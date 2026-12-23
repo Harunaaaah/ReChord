@@ -292,6 +292,11 @@ internal fun AppSettings.readAll() {
     glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
     progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, false)
     lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
+    graphicsShadows.value = prefs.getBoolean(KEY_GRAPHICS_SHADOWS, true)
+    detailedTextures.value = prefs.getBoolean(KEY_DETAILED_TEXTURES, true)
+    motionFrameRate.value = runCatching {
+        MotionFrameRate.valueOf(prefs.getString(KEY_MOTION_FRAME_RATE, null) ?: MotionFrameRate.DISPLAY.name)
+    }.getOrDefault(MotionFrameRate.DISPLAY)
     lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
         .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
     translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "").orEmpty()
