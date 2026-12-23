@@ -130,7 +130,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.geometry.Offset
@@ -248,6 +247,7 @@ import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.components.detailSkeleton
 import com.music.bitchord.ui.components.chrome.topBarContentPadding
 import com.music.bitchord.ui.components.trackColumnWidth
+import com.music.bitchord.ui.effects.effectShadow
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import com.music.bitchord.ui.icons.BitChordIcons
@@ -398,7 +398,7 @@ internal fun ArtistHeader(
             Box(
                 Modifier
                     .size(sleeveSize)
-                    .shadow(SLEEVE_SHADOW, SLEEVE_SHAPE)
+                    .effectShadow(SLEEVE_SHADOW, SLEEVE_SHAPE)
                     .background(palette.elevated)
                     .thumbnailBorder(SLEEVE_SHAPE),
             ) {

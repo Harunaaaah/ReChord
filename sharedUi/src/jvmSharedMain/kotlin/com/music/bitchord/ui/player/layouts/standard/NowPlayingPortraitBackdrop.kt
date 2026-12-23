@@ -337,7 +337,7 @@ internal fun BoxScope.NowPlayingPortraitBackdropAndHero(
                                         scaleX = artScale
                                         scaleY = artScale
                                         translationX = swipeSettle.value
-                                        shadowElevation = 10.dp.toPx()
+                                        shadowElevation = if (castsShadows) 10.dp.toPx() else 0f
                                         shape = TileShape
                                         clip = true
                                     }

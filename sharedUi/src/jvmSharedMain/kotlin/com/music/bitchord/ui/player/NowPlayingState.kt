@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.constrain
 import androidx.compose.ui.unit.Constraints
+import com.music.bitchord.ui.effects.LocalGraphicsEffects
 import com.music.bitchord.ui.graphics.FADE_CURVE_STOPS
 import com.music.bitchord.ui.graphics.smootherStep
 import com.music.bitchord.playback.PlaybackPosition
@@ -323,6 +324,7 @@ internal class NowPlayingPrefs(
     val reduceAnimation: Boolean,
     val hideVolumeBar: Boolean,
     val disableBlendEffects: Boolean,
+    val castsShadows: Boolean,
     val lyricSlotHeight: Dp,
     val hideSongStatus: Boolean,
     val showNerdStats: Boolean,
@@ -398,6 +400,7 @@ internal fun rememberNowPlayingPrefs(args: NowPlayingArgs): NowPlayingPrefs {
         reduceAnimation = reduceAnimation,
         hideVolumeBar = args.previewHideVolume ?: savedHideVolumeBar,
         disableBlendEffects = disableBlendEffects,
+        castsShadows = LocalGraphicsEffects.current.shadows,
         lyricSlotHeight = lyricSlotHeight,
         hideSongStatus = hideSongStatus,
         showNerdStats = showNerdStats,
