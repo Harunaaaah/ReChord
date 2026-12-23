@@ -259,6 +259,7 @@ private fun rememberLocalMusicSectionPrefs(): LocalMusicSectionPrefs {
 internal fun SettingsPerformanceSection(
     search: SettingsSearch,
     onRequestPerformanceWarning: () -> Unit,
+    onOpenChoice: (SettingsChoiceKind) -> Unit,
 ) {
     val highPerformanceMode by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
     val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
@@ -277,6 +278,13 @@ internal fun SettingsPerformanceSection(
     run {
         SearchableSettingsGroup(search, header = stringResource(R.string.performance)) {
             BackgroundPlaybackRow()
+            row(
+                stringResource(R.string.graphics_quality),
+                "graphics", "quality", "preset", "effects", "low", "ultra", "fps", "lag", "slow", "smooth",
+            ) {
+                GraphicsQualityRow(onOpen = { onOpenChoice(SettingsChoiceKind.GRAPHICS_QUALITY) })
+            }
+            GraphicsSearchRows(onOpenChoice)
             val highPerformanceModeTitle = stringResource(R.string.high_performance_mode)
             row(highPerformanceModeTitle, "frame rate", "refresh rate", "hz", "battery", "smooth") {
                 SettingsRow(
