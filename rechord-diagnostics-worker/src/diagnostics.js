@@ -1,3 +1,5 @@
+import { triageAndReplyToThread } from "./triage.js";
+
 const MAX_BODY_BYTES = 320 * 1024;
 const MAX_MULTIPART_BODY_BYTES = 9 * 1024 * 1024;
 const MAX_METADATA_BYTES = 16 * 1024;
@@ -69,7 +71,7 @@ export function neutralizeMentions(text) {
     .replace(/\]\(/g, "]\u200b(");
 }
 
-function cleanSingleLine(value, maxChars) {
+export function cleanSingleLine(value, maxChars) {
   return String(value ?? "")
     .replace(/[\r\n\t]+/g, " ")
     .replace(/[\x00-\x1f\x7f]/g, "")
@@ -623,6 +625,36 @@ export async function handleDiagnosticsRequest(request, env = {}, options = {}) 
   if (!discordResponse.ok) {
     rateLimiter?.release?.(clientIp, requestTs);
     return jsonResponse({ ok: false, error: "upstream_failed" }, 502);
+  }
+
+  if (
+    isForum &&
+    typeof options.waitUntil === "function" &&
+    typeof env.DISCORD_DEFECTS_BOT_TOKEN === "string" &&
+    env.DISCORD_DEFECTS_BOT_TOKEN.trim()
+  ) {
+    const discordMessage = await discordResponse.json().catch(() => null);
+    const threadId = discordMessage?.channel_id || discordMessage?.id || "";
+    if (SNOWFLAKE_RE.test(String(threadId))) {
+      options.waitUntil(
+        triageAndReplyToThread(
+          {
+            threadId: String(threadId),
+            referenceId,
+            category: safeCategory,
+            appLabel,
+            phoneModel: safePhoneModel,
+            androidVersion: safeAndroidVersion,
+            outputUsed: safeOutputUsed,
+            description,
+            report,
+            attachmentCount: attachments.length,
+          },
+          env,
+          { fetch: fetchImpl }
+        ).catch(() => null)
+      );
+    }
   }
 
   return jsonResponse({ ok: true, referenceId }, 200);
