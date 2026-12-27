@@ -134,6 +134,7 @@ import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.listentogether.PartyMember
 import com.music.bitchord.data.settings.TrackAnalysisState
 import com.music.bitchord.data.settings.AudioQuality
+import com.music.bitchord.data.settings.SeekbarStyle
 import com.music.bitchord.data.model.Song
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -227,6 +228,8 @@ internal fun PlayerScrubber(
     transitionWindow: ClosedFloatingPointRange<Float>?,
     onScrub: (Float) -> Unit,
     onScrubFinished: () -> Unit,
+    /** Overrides the saved seekbar style, so a layout preview shows the pending choice. */
+    previewSeekbarStyle: SeekbarStyle? = null,
     centerLabel: @Composable BoxScope.() -> Unit = {},
 ) {
     val shown = shown()
@@ -237,6 +240,8 @@ internal fun PlayerScrubber(
     val mixBlend = PlayerSettings.smartMixBlend.collectAsStateWithLifecycle()
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val showTotalDuration by PlayerSettings.showTotalDuration.collectAsStateWithLifecycle()
+    val savedSeekbarStyle by PlayerSettings.seekbarStyle.collectAsStateWithLifecycle()
+    val seekbarStyle = previewSeekbarStyle ?: savedSeekbarStyle
     val totalDuration = durationMs.takeIf { it > 0L }
     // One clock for the bar and the "Mixing" label, so they breathe on the same beat.
     val mixPulse = rememberMixPulse({ mixBlend.value }, enabled = !reduceAnimation)
@@ -249,6 +254,7 @@ internal fun PlayerScrubber(
             mixing = mixing,
             mixPulse = mixPulse,
             transitionWindow = transitionWindow,
+            style = seekbarStyle,
         )
         Box(
             modifier = Modifier
@@ -471,9 +477,16 @@ internal fun NerdAndAutomixStats(
     ) {
         val stats = matchingStats?.describe()
         if (stats != null || reserveSpace) {
+            val slotHeight = with(LocalDensity.current) {
+                nerdStatsSlotHeightDp(
+                    lineHeightSp = nerdStyle.lineHeight.takeIf { it.isSp }?.value ?: 0f,
+                    fontScale = fontScale,
+                )
+            }
             Text(
                 text = stats.orEmpty(),
-                modifier = if (stats == null) Modifier.clearAndSetSemantics {} else Modifier,
+                modifier = (if (stats == null) Modifier.clearAndSetSemantics {} else Modifier)
+                    .then(if (reserveSpace) Modifier.height(slotHeight) else Modifier),
                 style = nerdStyle,
                 color = Color.White.copy(alpha = 0.65f),
                 maxLines = 1,
@@ -1988,6 +2001,10 @@ internal fun formatTime(ms: Long): String {
     val seconds = TimeUnit.MILLISECONDS.toSeconds(ms) % 60
     return "%d:%02d".format(Locale.ROOT, minutes, seconds)
 }
+
+/** Fixed height of the stats line so the deck layout stays stable when stats arrive. */
+internal fun nerdStatsSlotHeightDp(lineHeightSp: Float, fontScale: Float): Dp =
+    if (lineHeightSp > 0f) (lineHeightSp * fontScale).dp else 16.dp
 
 /**
  * The gap between the two timestamps under the seek bar: just the "Lossless"
