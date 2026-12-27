@@ -1549,6 +1549,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     ): List<Song> = playlistManagementDelegate.applyLikedOrderIfNeeded(browseId, listener, songs)
 
     fun hasCustomLikedOrder(): Boolean = playlistManagementDelegate.hasCustomLikedOrder()
+    fun hasCustomPlaylistOrder(browseId: String): Boolean = playlistManagementDelegate.hasCustomPlaylistOrder(browseId)
+    fun saveCustomPlaylistOrder(browseId: String, reordered: List<Song>, onResult: (Boolean) -> Unit = {}) =
+        playlistManagementDelegate.saveCustomPlaylistOrder(browseId, reordered, onResult)
+    fun resetCustomPlaylistOrder(browseId: String, onOrderRestored: (List<Song>) -> Unit = {}, onResult: (Boolean) -> Unit = {}) =
+        playlistManagementDelegate.resetCustomPlaylistOrder(browseId, onOrderRestored, onResult)
+    fun retrySpotifyTrackMatch(browseId: String, song: Song, onResult: (Result<Song?>) -> Unit = {}) =
+        playlistManagementDelegate.retrySpotifyTrackMatch(browseId, song, onResult)
 
     fun loadPlaylistEntries(playlist: UserPlaylist, onResult: (Result<List<Song>>) -> Unit) =
         playlistManagementDelegate.loadPlaylistEntries(playlist, onResult)
@@ -1644,7 +1651,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 UiState.Error(update.error)
                             update.complete && update.songs.isEmpty() && existing.isNullOrEmpty() ->
                                 UiState.Error(text(R.string.spotify_empty_tracks))
-                            update.songs.isNotEmpty() -> UiState.Success(update.songs)
+                            update.songs.isNotEmpty() -> UiState.Success(
+                                playlistManagementDelegate.applyLikedOrderIfNeeded(
+                                    update.browseId,
+                                    playlistCacheListener(),
+                                    update.songs,
+                                ),
+                            )
                             else -> page.songs
                         }
                         val nextArt = update.coverUrl?.takeIf(String::isNotBlank) ?: page.thumbnailUrl
@@ -2493,7 +2506,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 playlistId,
             )
             if (cached != null && cached.entries.isNotEmpty()) {
-                val cachedSongs = cached.toSongs()
+                val cachedSongs = playlistManagementDelegate.applyLikedOrderIfNeeded(
+                    browseId,
+                    playlistCacheListener(),
+                    cached.toSongs(),
+                )
                 val bestCover = cached.coverUrl?.takeIf(String::isNotBlank) ?: thumbnailUrl
                 _detailStack.value = _detailStack.value.map { page ->
                     if (page.browseId == browseId && page.songs is UiState.Loading) {
