@@ -449,12 +449,6 @@ private const val MESH_REFRESH_MS = 3_000L
 /** How long the mesh's seam takes to reach a clip's edge, in step with the clip's own fade. */
 private const val MESH_SEAM_MOVE_MS = 220
 
-/**
- * The widest portrait clip that still gets [PortraitClipScrim]. Narrower than a
- * 3:4 cover, which stops above the controls and has the mesh to stand on there.
- */
-private const val PORTRAIT_SCRIM_MAX_ASPECT = 0.7f
-
 private val PortraitClipScrim = Brush.verticalGradient(
     0f to Color.Transparent,
     0.40f to Color.Transparent,
@@ -2368,22 +2362,18 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
     var heroHeight by remember { mutableStateOf(0.dp) }
     var playerBounds by remember { mutableStateOf(IntSize.Zero) }
     var expandedSquare by remember { mutableStateOf(Rect.Zero) }
-    // The bottom of a top-aligned, contained clip in the full-player view.
-    // Use measured pixels and the decoded display aspect, never screen constants.
-    fun canvasBottom(aspect: Float): Dp =
-        if (aspect > 0f && aspect < 1f && playerBounds.width > 0 && playerBounds.height > 0) {
-            val viewAspect = playerBounds.width.toFloat() / playerBounds.height
-            val videoHeight = if (aspect >= viewAspect) playerBounds.width / aspect
-                else playerBounds.height.toFloat()
-            with(density) { videoHeight.toDp() }
-        } else 0.dp
+    // The bottom and dissolve of a top-aligned, contained clip in the full-player view.
+    // 3:4-class covers dissolve cleanly above the credits; taller < 0.7 clips run full height.
+    fun portraitFade(aspect: Float): PortraitCanvasFade = computePortraitCanvasFade(
+        aspect = aspect,
+        viewWidthPx = playerBounds.width.toFloat(),
+        viewHeightPx = playerBounds.height.toFloat(),
+        heroHeightPx = with(density) { heroHeight.toPx() },
+        heroFadeFraction = heroFadeFraction,
+        compactPortrait = compactPortrait,
+    )
     // For the mounted clip — see [heroClipMounted].
-    val clipBottom = if (clipPortrait) canvasBottom(canvasAspect) else 0.dp
-    // Match the old hero's fade height in physical pixels, not its much larger
-    // percentage of a portrait video. The mask ends at the real video bottom.
-    fun clipFadeFraction(bottom: Dp): Float = if (bottom > 0.dp) {
-        (heroHeight.value * heroFadeFraction / bottom.value).coerceIn(0f, 1f)
-    } else 0f
+    val clipBottom = if (clipPortrait) with(density) { portraitFade(canvasAspect).fadeEndPx.toDp() } else 0.dp
     val statusBarTop = if (layoutPreview) {
         0.dp
     } else {
@@ -2944,21 +2934,28 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
     // until the clip has painted the same frame again.
     fun stillTakesOver(): Boolean = still() != null && CanvasStills.fresh &&
         (collapseStarted || dockMoving || lyricsOpen || queueOpen || queueDragging || !canvasRendered)
-    // A portrait still is the clip's whole picture, not the banner's square:
-    // top-aligned across the player's width, as the clip is contained, and as
-    // tall. Read off the still, which is there before a reopened clip knows
-    // its own shape.
-    fun stillBottomPx(): Float {
-        val image = still()?.image ?: return 0f
-        if (!heroMode || image.width >= image.height || playerBounds.width <= 0) return 0f
-        return minOf(playerBounds.width * image.height / image.width.toFloat(), playerBounds.height.toFloat())
+    // A portrait still uses the same dissolve edge and band as live playback so
+    // collapse, docking, and swipe handoffs never pop between fade heights.
+    fun stillPortraitFade(): PortraitCanvasFade {
+        val image = still()?.image ?: return PortraitCanvasFade(0f, 0f, false)
+        if (!heroMode || image.width >= image.height || playerBounds.width <= 0 || playerBounds.height <= 0) {
+            return PortraitCanvasFade(0f, 0f, false)
+        }
+        return computePortraitCanvasFade(
+            aspect = image.width.toFloat() / image.height.toFloat(),
+            viewWidthPx = playerBounds.width.toFloat(),
+            viewHeightPx = playerBounds.height.toFloat(),
+            heroHeightPx = with(density) { heroHeight.toPx() },
+            heroFadeFraction = heroFadeFraction,
+            compactPortrait = compactPortrait,
+        )
     }
-    // The clip's dissolve, held at the banner's height in pixels — see [clipFadeFraction].
+    fun stillBottomPx(): Float = stillPortraitFade().fadeEndPx
     fun sleeveStillBottomPx(): Float = if (heroIncomingStill != null || gesturePair != null) 0f else stillBottomPx()
     fun stillFadeFraction(): Float {
-        val bottom = sleeveStillBottomPx()
-        if (bottom <= 0f) return heroFadeFraction
-        return (with(density) { heroHeight.toPx() } * heroFadeFraction / bottom).coerceIn(0f, 1f)
+        if (heroIncomingStill != null || gesturePair != null) return heroFadeFraction
+        val fade = stillPortraitFade()
+        return if (fade.fadeEndPx > 0f) fade.fadeFraction else heroFadeFraction
     }
     // Where a clip starts, read once as it mounts — see each — from its still,
     // so the first frame it paints is the one already on screen.
@@ -3815,7 +3812,7 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
                         var slotAspect by remember { mutableFloatStateOf(0f) }
                         val fullscreen = fullCanvasWindow && clip.source == CanvasSource.SPOTIFY
                         val portrait = !fullscreen && slotAspect > 0f && slotAspect < 1f
-                        val bottom = if (portrait) canvasBottom(slotAspect) else 0.dp
+                        val clipFade = if (portrait) portraitFade(slotAspect) else PortraitCanvasFade(0f, 0f, false)
 
                         CanvasArtworkPlayer(
                             canvas = clip,
@@ -3937,11 +3934,10 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
                             onCoverChanged = { if (!standby) canvasCover.floatValue = it },
                             bottomFade = when {
                                 fullscreen -> 0f
-                                portrait -> clipFadeFraction(bottom)
+                                portrait -> clipFade.fadeFraction
                                 else -> heroFadeFraction
                             },
-                            bottomFadeEndPx = if (portrait) with(density) { bottom.toPx() }
-                                else null,
+                            bottomFadeEndPx = if (portrait) clipFade.fadeEndPx else null,
                             modifier = Modifier
                                 .align(Alignment.TopStart)
                                 .then(
