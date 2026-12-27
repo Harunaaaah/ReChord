@@ -21,6 +21,7 @@ Automatically updated from ReChord's maintainer and merged pull requests.
 - [@jomzxc](https://github.com/jomzxc)
 - [@MaeSantos](https://github.com/MaeSantos)
 - [@OwPor](https://github.com/OwPor)
+- [@Harunaaaah](https://github.com/Harunaaaah)
 - [@Jirankun](https://github.com/Jirankun)
 <!-- END RECHORD CONTRIBUTORS -->
 
@@ -36,18 +37,18 @@ Includes upstream BitChord contributors and ReChord contributors, automatically 
 - [@Rudraksh88](https://github.com/Rudraksh88)
 - [@HeyTurcios](https://github.com/HeyTurcios)
 - [@itsmeadarsh2008](https://github.com/itsmeadarsh2008)
-- [@MaverickRox](https://github.com/MaverickRox)
 - [@iamarielae](https://github.com/iamarielae)
+- [@MaverickRox](https://github.com/MaverickRox)
 - [@justcontributor](https://github.com/justcontributor)
 - [@penetratorcwl](https://github.com/penetratorcwl)
 - [@jomzxc](https://github.com/jomzxc)
 - [@Kaaaaii](https://github.com/Kaaaaii)
 - [@MaeSantos](https://github.com/MaeSantos)
-- [@hongducdev](https://github.com/hongducdev)
 - [@kmmiio99o](https://github.com/kmmiio99o)
-- [@byburak3525](https://github.com/byburak3525)
-- [@ArekatlaNishanthchowdary](https://github.com/ArekatlaNishanthchowdary)
+- [@hongducdev](https://github.com/hongducdev)
 - [@AbhiTheModder](https://github.com/AbhiTheModder)
+- [@ArekatlaNishanthchowdary](https://github.com/ArekatlaNishanthchowdary)
+- [@byburak3525](https://github.com/byburak3525)
 - [@tadikwa](https://github.com/tadikwa)
 - [@omprakashparida](https://github.com/omprakashparida)
 - [@cengo12](https://github.com/cengo12)
@@ -93,6 +94,7 @@ Includes upstream BitChord contributors and ReChord contributors, automatically 
 - [@BernoldM](https://github.com/BernoldM)
 - [@bazilbycom](https://github.com/bazilbycom)
 - [@Aimar-18](https://github.com/Aimar-18)
+- [@Harunaaaah](https://github.com/Harunaaaah)
 <!-- END CONTRIBUTORS -->
 
 > Project rules and the full doc index: see [AGENTS.md](AGENTS.md#documentation-map).
