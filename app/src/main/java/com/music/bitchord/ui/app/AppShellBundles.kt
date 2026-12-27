@@ -606,6 +606,7 @@ internal fun AppShellLifecycleEffects(
         appForeground = appForeground,
         controller = controller,
         switchingAudioVersion = shell.switchingAudioVersion,
+        localOnly = localOnly,
         videoModeSong = player.song,
         queueIndex = player.queueIndex,
         convertedFromVideo = shell.convertedFromVideo,
@@ -613,6 +614,12 @@ internal fun AppShellLifecycleEffects(
         versionContext = context,
         viewModel = viewModel,
         showQueueNotice = shell::showQueueNotice,
+    )
+    LocalOnlyVideoExitEffect(
+        localOnly = localOnly,
+        fullVideoMode = shell.fullVideoModeState,
+        fullVideoSearching = shell.fullVideoSearchingState,
+        song = player.song,
     )
     AppExternalLinkEffect(
         context = context,
