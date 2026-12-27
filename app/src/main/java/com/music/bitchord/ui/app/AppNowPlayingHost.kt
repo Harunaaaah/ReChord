@@ -436,7 +436,7 @@ internal fun AppNowPlayingContent(
 
     val displayedSong = rememberDisplayedPlayerSong(song, shell)
     val playedBy = partyState
-        .takeIf { it.inParty && it.playback.track?.videoId == displayedSong.videoId }
+        .takeIf { !localOnly && it.inParty && it.playback.track?.videoId == displayedSong.videoId }
         ?.playback
         ?.let { playback ->
             playback.startedByName?.takeIf(String::isNotBlank)

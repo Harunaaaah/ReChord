@@ -290,9 +290,9 @@ class CastPlayback(
      * dropped, should not have the phone start playing out loud unprompted.
      */
     fun onSessionEnded(error: Int) {
-        if (!active) return
         val resume = resumeHereOnEnd && endWasPlaying
         resumeHereOnEnd = false
+        if (!active) return
         release()
         // Notify route listeners BEFORE resuming local playback so remoteSpeakerActive
         // clears before ExoPlayer opens its sink on any attached USB/wired DAC.
@@ -322,6 +322,7 @@ class CastPlayback(
         loading = false
         wantsPlay = false
         finished = false
+        resumeHereOnEnd = false
         lastItemId = MediaQueueItem.INVALID_ITEM_ID
     }
 

@@ -359,6 +359,8 @@ interface PlayerSettingsSource {
     val showBestPart: StateFlow<Boolean> get() = DefaultTrue
     /** Whether the output / Listen Together pill sits under the transport. */
     val showListenTogetherButton: StateFlow<Boolean> get() = DefaultTrue
+    /** True in Local only app mode, where online-only player entries are hidden. */
+    val localOnlyMode: StateFlow<Boolean> get() = DefaultFalse
     val smartAnalysis: StateFlow<SmartAnalysis>
     /**
      * Automix's detailed stats line — both songs' analysis, then the planned
@@ -417,6 +419,12 @@ private val DefaultLyricsAutoSync = MutableStateFlow<LyricsAutoSyncState>(Lyrics
 private val defaultAutoMixArtwork: StateFlow<AutoMixArtworkPreferences> = MutableStateFlow(AutoMixArtworkPreferences())
 private val defaultAutomixLiveBadge: StateFlow<Boolean> = MutableStateFlow(true)
 private val defaultSmartMixStatus: StateFlow<AutomixLiveStatus?> = MutableStateFlow(null)
+
+/** Whether the player's Audio output sheet offers the Listen Together row. */
+internal fun listenTogetherEntryVisible(localOnly: Boolean): Boolean = !localOnly
+
+/** Whether the player's Audio output sheet offers the Cast row. */
+internal fun castEntryVisible(localOnly: Boolean): Boolean = !localOnly
 
 /** The player's name for the installed host's settings, read where AppSettings used to be. */
 internal val PlayerSettings: PlayerSettingsSource

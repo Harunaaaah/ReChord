@@ -31,6 +31,7 @@ import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.lyrics.LyricsTranslation
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.StopAfterTrack
+import com.music.bitchord.data.settings.AppMode
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.LyricsStyle
 import com.music.bitchord.data.settings.NowPlayingLayout
@@ -130,6 +131,13 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
     override val supportsAutoMixCanvas: Boolean get() = true
 
+    private val localOnlyModeFlow: StateFlow<Boolean> by lazy {
+        AppSettings.appMode
+            .map { it == AppMode.LOCAL_ONLY }
+            .distinctUntilChanged()
+            .stateIn(scope, SharingStarted.Eagerly, AppSettings.appMode.value == AppMode.LOCAL_ONLY)
+    }
+
     override val settings: PlayerSettingsSource = object : PlayerSettingsSource {
         override val animatedCanvas get() = AppSettings.animatedCanvas
         override val audioQualityCellular get() = AppSettings.audioQualityCellular
@@ -176,6 +184,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val showNerdStats get() = AppSettings.showNerdStats
         override val showBestPart get() = AppSettings.showBestPart
         override val showListenTogetherButton get() = AppSettings.showListenTogetherButton
+        override val localOnlyMode get() = localOnlyModeFlow
         override val smartAnalysis get() = AppSettings.smartAnalysis
         override val automixDetail get() = AppSettings.automixDetail
         override val smartFadeEnabled get() = AppSettings.smartFadeEnabled
@@ -234,6 +243,17 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
                 MusicVideoEngine.noPictureIds,
             ) { _, _, _, _, _ -> Unit }.collect {
                 main.post { videoVisibilityVersion.intValue += 1 }
+            }
+        }
+        scope.launch(Dispatchers.Main.immediate) {
+            AppSettings.appMode.collect { mode ->
+                if (CastController.shouldDisconnectForLocalOnly(
+                        mode = mode,
+                        casting = CastController.state.value.casting,
+                    )
+                ) {
+                    CastController.disconnect(resumeHere = true)
+                }
             }
         }
     }
@@ -320,9 +340,13 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     }
 
     override val party: StateFlow<PartyUi> by lazy {
-        ListenTogether.state
-            .map { it.toPartyUi() }
-            .stateIn(scope, SharingStarted.Eagerly, ListenTogether.state.value.toPartyUi())
+        combine(ListenTogether.state, localOnlyModeFlow) { state, localOnly ->
+            if (localOnly) PartyUi() else state.toPartyUi()
+        }.stateIn(
+            scope,
+            SharingStarted.Eagerly,
+            if (localOnlyModeFlow.value) PartyUi() else ListenTogether.state.value.toPartyUi(),
+        )
     }
 
     override suspend fun translateLyrics(
