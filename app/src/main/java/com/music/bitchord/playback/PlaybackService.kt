@@ -48,6 +48,7 @@ import com.music.bitchord.playback.output.RecoveryWakeLease
 import com.music.bitchord.playback.output.OutputCoordinator
 import com.music.bitchord.playback.output.MeasuredStream
 import com.music.bitchord.playback.output.OutputRouter
+import com.music.bitchord.playback.output.BackgroundFocusGate
 import com.music.bitchord.playback.output.BluetoothLossGuard
 import com.music.bitchord.playback.output.OutputTriggers
 import com.music.bitchord.playback.output.PlayerRebuilder
@@ -1792,6 +1793,7 @@ class PlaybackService : MediaLibraryService() {
             active = { requireNotNull(player) },
             standby = { requireNotNull(spare) },
             onHandoff = ::adoptPlayer,
+            mayMoveFocus = { BackgroundFocusGate.mayMoveFocus(this) },
             analysisFor = { item -> trackAnalyzer.analysisFor(item.mediaId) },
             requestAnalysis = { item, durationMs ->
                 item.localConfiguration?.uri?.takeUnless { memoryUnderPressure() }?.let { uri ->
