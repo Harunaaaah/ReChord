@@ -130,6 +130,7 @@ import com.music.bitchord.ui.screens.ReplayYearBadge
 import com.music.bitchord.ui.screens.SearchScreen
 import com.music.bitchord.ui.screens.SegmentedControl
 import com.music.bitchord.ui.screens.SettingsChoicePage
+import com.music.bitchord.ui.screens.SettingsChoiceKind
 import com.music.bitchord.ui.screens.SettingsScreen
 import com.music.bitchord.ui.screens.SourcesScreen
 import com.music.bitchord.ui.screens.SpotifyLibraryScreen
@@ -1456,7 +1457,7 @@ internal fun SettingsAndIntegrationRoute(
                 onListenTogether = { navigator.push(AppRoute.ListenTogether) },
                 onWearOs = { navigator.push(AppRoute.WearOs) },
                 onSpotifyCanvasAuth = { showSpotifyCanvasAuth = true },
-                onAppLanguage = { showAppLanguage = true },
+                onAppLanguage = { navigator.push(AppRoute.SettingsChoice(SettingsChoiceKind.APP_LANGUAGE)) },
                 onEditSignatureApi = { editingSignatureApi = true },
                 onOpenAudioPipeline = { showAudioPipeline = true },
                 onConfirmJioSaavn = { confirmJioSaavn = true },

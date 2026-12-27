@@ -120,8 +120,7 @@ fun NowPlayingLayoutPicker(
         ) {
             TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             Button(
-                onClick = { onApply(layouts[pages.settledPage]) },
-                enabled = !pages.isScrollInProgress,
+                onClick = { onApply(layouts[pages.targetPage]) },
             ) { Text(stringResource(Res.string.apply_layout)) }
         }
     }

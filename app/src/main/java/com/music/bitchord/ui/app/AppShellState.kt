@@ -170,7 +170,6 @@ internal class AppChromeModals {
     var editingSignatureApi by mutableStateOf(false)
     var librarySortMenuOpen by mutableStateOf(false)
     var showLyricsSources by mutableStateOf(false)
-    var showAppLanguage by mutableStateOf(false)
     var showTranslationLanguage by mutableStateOf(false)
     var showAccountSelector by mutableStateOf(false)
     var showListenBrainzLogin by mutableStateOf(false)

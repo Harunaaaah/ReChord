@@ -101,7 +101,10 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
+import com.music.bitchord.data.LocaleTags
 import com.music.bitchord.data.lyrics.translationLanguageName
+import com.music.bitchord.ui.components.SUPPORTED_LANGUAGES
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -721,8 +724,31 @@ fun SettingsChoicePage(
             SettingsChoiceKind.SECURE_DNS -> {
                 SecureDnsChoiceSection(onChosen = onChosen)
             }
+            SettingsChoiceKind.APP_LANGUAGE -> {
+                AppLanguageChoiceSection(onChosen = onChosen)
+            }
         }
         if (!fixedPage) Spacer(Modifier.height(32.dp))
+    }
+}
+
+@Composable
+private fun AppLanguageChoiceSection(onChosen: () -> Unit) {
+    val currentLanguage = LocaleTags.normalizeAppTag(
+        AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
+            ?: Locale.getDefault().toLanguageTag(),
+    )
+    val selected = SUPPORTED_LANGUAGES.firstOrNull {
+        LocaleTags.normalizeAppTag(it.tag) == currentLanguage
+    } ?: SUPPORTED_LANGUAGES.first()
+    ChoiceGroup(
+        options = SUPPORTED_LANGUAGES,
+        selected = selected,
+        label = { stringResource(it.nameRes) },
+        footer = stringResource(R.string.app_language_description),
+    ) { language ->
+        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language.tag))
+        onChosen()
     }
 }
 
