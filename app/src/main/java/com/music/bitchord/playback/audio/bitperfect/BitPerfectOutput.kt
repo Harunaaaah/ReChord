@@ -224,7 +224,8 @@ internal object BitPerfectOutput {
     private const val MAX_RATE_ATTEMPTS = 3
     /** How long a stopped Direct USB stream may wait for the next one. */
     private const val PARK_MS = 15_000L
-    private const val WIRED_ATTACHMENT = "wired:"
+    const val EXCLUSIVE_UNAVAILABLE = "exclusive_unavailable"
+    private const val WIRED_ATTACHMENT = RouteMemory.WIRED_ATTACHMENT
     private const val ANDROID_USB_ATTACHMENT = RouteMemory.ANDROID_ATTACHMENT
 
     data class Status(
@@ -913,8 +914,8 @@ internal object BitPerfectOutput {
         @Volatile var policyReopenDirect = false
         @Volatile var androidPollAtMs = 0L
         @Volatile var androidWaitStartedAtMs: Long? = null
-        val mixerAnswer = MixerAnswerRetry(usbMixerOnly)
-        val wiredMixerAnswer = MixerAnswerRetry(wiredMixerOnly)
+        val mixerAnswer = MixerAnswerRetry(usbMixerOnly, android.os.SystemClock::elapsedRealtime)
+        val wiredMixerAnswer = MixerAnswerRetry(wiredMixerOnly, android.os.SystemClock::elapsedRealtime)
         @Volatile var failedDirectDepth: Int? = null
         /** The DAC's volume control went missing once in this stream and was given another chance. */
         @Volatile var volumeRetried = false
@@ -2625,6 +2626,13 @@ internal object BitPerfectOutput {
                 }
                 reopen.policyReopenDirect = false
                 noteMixerAnswerOpened(reopen, opened, chosen)
+                supervisor.settled?.let { note ->
+                    com.music.bitchord.data.AppDiagnostics.recordUsb(
+                        "internal DAC: ${note.rate} Hz plays as ${opened.driver.name} ${opened.sampleRate}Hz/" +
+                            "${opened.outputBits}bit; ${note.refused} refused outputs skipped for " +
+                            "${note.skipMs / 60_000} minutes",
+                    )
+                }
                 androidUsb = opened !is UsbdacDirectTransport &&
                     opened.driver != BitPerfectDriver.ANDROID_MIXER &&
                     chosen?.attachment?.startsWith(WIRED_ATTACHMENT) == false
@@ -2861,7 +2869,10 @@ internal object BitPerfectOutput {
         val delay = if (wired) {
             // The rates listed for a phone's own output are its mixer's, not those Direct PCM opens
             // at. Before anything of ours played, something else may still hold the output.
-            retry.next(candidate.sampleRate, mixerAnswerSince() ?: 0L, rateListed = true)
+            retry.next(
+                candidate.sampleRate, mixerAnswerSince() ?: 0L, rateListed = true,
+                hasAlternative = routeMemory.wasSettled(candidate),
+            )
         } else {
             // An empty list means Android lists no limit.
             val rates = MixerTransport.usbDevice(audio)?.sampleRates ?: intArrayOf()

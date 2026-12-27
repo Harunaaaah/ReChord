@@ -46,6 +46,9 @@ internal object AndroidWarmup {
     fun mixerRetryDelayMs(attempt: Int): Long? = MIXER_RETRY_MS.getOrNull(attempt)
 
     private val MIXER_RETRY_MS = longArrayOf(100L, 200L, 400L, 800L)
+
+    /** The same limit on the clock: each question can itself take half a second to be answered. */
+    val MIXER_RETRY_BUDGET_MS = MIXER_RETRY_MS.sum()
 }
 
 /**
@@ -83,7 +86,12 @@ internal class MixerOnlyRates(
  * while the DAC is still held by whatever played last. One per sink and kind of DAC; what waiting
  * did not change is remembered in [mixerOnly].
  */
-internal class MixerAnswerRetry(private val mixerOnly: MixerOnlyRates) {
+internal class MixerAnswerRetry(
+    private val mixerOnly: MixerOnlyRates,
+    private val clock: () -> Long = { 0L },
+) {
+    private var firstAnswerAtMs = 0L
+
     /** The rate the repeats were spent on: a stream waits for one rate, not for its whole ladder. */
     private var waitedRate: Int? = null
 
@@ -101,14 +109,17 @@ internal class MixerAnswerRetry(private val mixerOnly: MixerOnlyRates) {
      * How long to wait before asking again for [rate], or null to take the answer as it is.
      * [sinceChangeMs] is the time since anything let go of the DAC or it was attached: without
      * such a moment nearby there is nothing to wait for. [rateListed] is false when Android lists
-     * the DAC's rates and this is not one of them, so its mixer has to resample.
+     * the DAC's rates and this is not one of them, so its mixer has to resample. [hasAlternative]
+     * is true when another output is known to play instead: then one question is enough.
      */
-    fun next(rate: Int, sinceChangeMs: Long?, rateListed: Boolean): Long? {
+    fun next(rate: Int, sinceChangeMs: Long?, rateListed: Boolean, hasAlternative: Boolean = false): Long? {
         exhausted = false
-        if (!rateListed || rate in mixerOnly) return null
+        if (!rateListed || hasAlternative || rate in mixerOnly) return null
         if (attempts > 0 && rate != waitedRate) return null
         if (attempts == 0 && (sinceChangeMs == null || sinceChangeMs !in 0..AndroidWarmup.WINDOW_MS)) return null
+        if (attempts == 0) firstAnswerAtMs = clock()
         val delay = AndroidWarmup.mixerRetryDelayMs(attempts)
+            ?.takeIf { clock() - firstAnswerAtMs < AndroidWarmup.MIXER_RETRY_BUDGET_MS }
         if (delay == null) {
             exhausted = true
             mixerOnly.mark(rate)

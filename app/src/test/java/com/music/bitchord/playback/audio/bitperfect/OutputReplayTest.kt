@@ -5,6 +5,7 @@ import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectDriver.ANDROID_MIXER
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectDriver.DIRECT_PCM
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectDriver.USB_DIRECT
+import com.music.bitchord.playback.audio.bitperfect.route.RouteMemory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -308,6 +309,61 @@ class OutputReplayTest {
         val again = WorldPlayback(world)
         again.start(96_000)
         assertFalse(again.offer())
+    }
+
+    // ---- RC-PJSPZ5: a player whose own DAC never plays 44.1 kHz exactly (ReChord 1.32.7, Android 14) ---
+
+    /** Each question takes half a second there, so asking them all again put 3 to 6 s before every track. */
+    private fun neverExactAt44() = internalDac(mapOf(44_100 to Int.MAX_VALUE)).apply {
+        convert = true
+        openCostMs = 450L
+    }
+
+    private fun OutputWorld.playTrack(rate: Int = 44_100): Long {
+        val play = WorldPlayback(this)
+        val began = now
+        play.start(rate)
+        while (!play.offer()) {
+            now += 10
+            play.tick()
+            assertTrue("never starts", now - began < 10_000)
+        }
+        assertTrue(play.router.isBitPerfect)
+        val waited = now - began
+        play.router.reset()
+        return waited
+    }
+
+    @Test
+    fun theOutputThatWorkedIsUsedAtOnceForTheNextTracks() {
+        val world = neverExactAt44()
+        assertTrue("the repeats keep to their limit", world.playTrack() < 4_500)
+        repeat(3) {
+            val before = world.attempts.size
+            assertTrue(world.playTrack() < 1_000)
+            assertEquals("one question", 1, world.attempts.size - before)
+        }
+        assertEquals(List(4) { 88_200 }, world.opened.map { it.sampleRate })
+    }
+
+    @Test
+    fun theExactOutputIsAskedForAgainLaterWithoutRepeatsAndIsUsedOnceItOpens() {
+        val world = neverExactAt44()
+        world.playTrack()
+        world.now += RouteMemory.STALL_RETRY_MS
+        val before = world.attempts.size
+        world.playTrack()
+        assertEquals("three depths once each, then the one that works", 4, world.attempts.size - before)
+
+        world.now += RouteMemory.STALL_RETRY_MS
+        val held = world.attempts.size
+        world.playTrack()
+        assertEquals("a second refusal is believed for longer", 1, world.attempts.size - held)
+
+        world.mixerAnswers.clear()
+        world.now += RouteMemory.SETTLED_LONG_MS
+        world.playTrack()
+        assertEquals(44_100, world.opened.last().sampleRate)
     }
 
     @Test

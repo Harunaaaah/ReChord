@@ -158,6 +158,31 @@ class AndroidWarmupTest {
     }
 
     @Test
+    fun slowAnswersUseUpTheSameTimeAsQuickOnes() {
+        var now = 0L
+        val rates = MixerOnlyRates()
+        val retry = MixerAnswerRetry(rates) { now }
+        var asked = 0
+        while (true) {
+            val wait = retry.next(44_100, 0L, rateListed = true) ?: break
+            asked++
+            now += wait + 450
+        }
+        assertEquals(3, asked)
+        assertTrue(retry.exhausted)
+        assertTrue(44_100 in rates)
+    }
+
+    @Test
+    fun aRateWithAKnownAlternativeIsNotWaitedFor() {
+        val rates = MixerOnlyRates()
+        val retry = MixerAnswerRetry(rates)
+        assertNull(retry.next(44_100, 0L, rateListed = true, hasAlternative = true))
+        assertFalse(retry.exhausted)
+        assertFalse(44_100 in rates)
+    }
+
+    @Test
     fun aStreamWaitsForOneRateAndLeavesTheRestOfItsLadderUnmarked() {
         val rates = MixerOnlyRates()
         val retry = MixerAnswerRetry(rates)

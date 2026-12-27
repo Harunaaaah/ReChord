@@ -16,6 +16,7 @@ import com.music.bitchord.playback.audio.bitperfect.route.MixerAnswerRetry
 import com.music.bitchord.playback.audio.bitperfect.route.MixerOnlyRates
 import com.music.bitchord.playback.audio.bitperfect.route.OutputRoutePlanner
 import com.music.bitchord.playback.audio.bitperfect.route.OutputSupervisor
+import com.music.bitchord.playback.audio.bitperfect.route.RouteCandidate
 import com.music.bitchord.playback.audio.bitperfect.route.RouteMemory
 import com.music.bitchord.playback.audio.bitperfect.route.RoutingInputs
 import com.music.bitchord.playback.audio.bitperfect.route.SettingsSnapshot
@@ -63,8 +64,14 @@ internal class OutputWorld(var mode: BitPerfectMode, var sdk: Int = 34) : BitPer
             androidListed = !value
         }
     private val wiredMixerOnly = MixerOnlyRates(RouteMemory.STALL_RETRY_MS) { now }
-    private val usbMixerRetry = MixerAnswerRetry(arrival.mixerOnly)
-    private val wiredMixerRetry = MixerAnswerRetry(wiredMixerOnly)
+    private val usbMixerRetry = MixerAnswerRetry(arrival.mixerOnly) { now }
+    private val wiredMixerRetry = MixerAnswerRetry(wiredMixerOnly) { now }
+
+    /** The internal DAC may also be opened at twice the track's rate, by converting it. */
+    var convert = false
+
+    /** What each question to Android costs, whatever it answers. */
+    var openCostMs = 0L
     private val mixerRetry get() = if (wired) wiredMixerRetry else usbMixerRetry
     private var ownReleaseAtMs: Long? = null
 
@@ -93,7 +100,7 @@ internal class OutputWorld(var mode: BitPerfectMode, var sdk: Int = 34) : BitPer
 
     fun plan(rate: Int, channels: Int, bits: Int, ignoreTransient: Boolean = false) = OutputRoutePlanner.plan(
         RoutingInputs(
-            SettingsSnapshot(mode, WiredHiResDriver.AUTO, convert = false),
+            SettingsSnapshot(mode, WiredHiResDriver.AUTO, convert = convert),
             DeviceSnapshot(
                 sdkInt = sdk,
                 usbDirect = UsbDirectSnapshot("/dev/usb/$usbDeviceId", permission, true, UsbVolumeMode.HARDWARE)
@@ -103,7 +110,8 @@ internal class OutputWorld(var mode: BitPerfectMode, var sdk: Int = 34) : BitPer
                     directDepths = if (androidOffered) mapOf(rate to setOf(16, 24, 32)) else emptyMap(),
                 ).takeIf { androidListed },
                 wired = WiredSnapshot(
-                    "wired:jack", aaudioExclusive = false, directDepths = mapOf(rate to setOf(16, 24, 32)),
+                    "wired:jack", aaudioExclusive = false,
+                    directDepths = listOfNotNull(rate, (rate * 2).takeIf { convert }).associateWith { setOf(16, 24, 32) },
                 ).takeIf { wired },
             ),
             StreamFormat(rate, channels, bits),
@@ -191,8 +199,9 @@ internal class OutputWorld(var mode: BitPerfectMode, var sdk: Int = 34) : BitPer
     ): BitPerfectTransport {
         return supervisor.open(plan) { candidate ->
             attempts += candidate.driver
+            now += openCostMs
             val claimed = candidate.driver == USB_DIRECT
-            if (candidate.driver == DIRECT_PCM) answerWithMixer(sampleRate)
+            if (candidate.driver == DIRECT_PCM) answerWithMixer(candidate)
             val kind = refuse[candidate.driver] ?: FailureKind.FORMAT_REJECTED.takeIf { refuseRate == sampleRate }
             if (kind != null) {
                 val didClaim = claimed && !refuseWithoutClaim
@@ -208,13 +217,14 @@ internal class OutputWorld(var mode: BitPerfectMode, var sdk: Int = 34) : BitPer
             lastPausedFor = null
             openedMode = mode
             openedRevision = revision
-            BitPerfectAudioSinkTest.FakeTransport(sampleRate, channels, 16, driver = candidate.driver)
+            BitPerfectAudioSinkTest.FakeTransport(candidate.sampleRate, channels, 16, driver = candidate.driver)
                 .also(opened::add)
         }
     }
 
     /** As [BitPerfectOutput.open]: Android's mixer instead of the exact output, asked for again or taken. */
-    private fun answerWithMixer(rate: Int) {
+    private fun answerWithMixer(candidate: RouteCandidate) {
+        val rate = candidate.sampleRate
         val left = mixerAnswers[rate] ?: 0
         if (left == 0) {
             mixerRetry.opened(rate)
@@ -230,7 +240,9 @@ internal class OutputWorld(var mode: BitPerfectMode, var sdk: Int = 34) : BitPer
         )
         val delay = when {
             !may -> null
-            wired -> mixerRetry.next(rate, since ?: 0L, rateListed = true)
+            wired -> mixerRetry.next(
+                rate, since ?: 0L, rateListed = true, hasAlternative = memory.wasSettled(candidate),
+            )
             else -> mixerRetry.next(rate, since, rateListed = ratesListed?.contains(rate) != false)
         }
         if (delay != null) pollAt = now + delay

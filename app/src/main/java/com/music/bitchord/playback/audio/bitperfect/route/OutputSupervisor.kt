@@ -1,6 +1,7 @@
 package com.music.bitchord.playback.audio.bitperfect.route
 
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectDriver
+import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectTransportException
 import com.music.bitchord.playback.audio.bitperfect.FailureKind
 import com.music.bitchord.playback.audio.bitperfect.usb.UsbFailureClass
@@ -16,6 +17,15 @@ import com.music.bitchord.playback.audio.bitperfect.usb.UsbdacDirectTransport
  */
 internal class OutputSupervisor(private val memory: RouteMemory) {
     private val failed = HashSet<RouteCandidate>()
+
+    /** What the internal DAC refused to open in this stream, and with what answer. */
+    private val refusedByWired = LinkedHashMap<RouteCandidate, String>()
+
+    /** The last [open] passed over refusals the next streams will skip; for the log. */
+    @Volatile var settled: SettledNote? = null
+        private set
+
+    data class SettledNote(val rate: Int, val refused: Int, val skipMs: Long)
     private var plan: RoutePlan? = null
     private var current: RouteCandidate? = null
     private var routeLosses = 0
@@ -54,6 +64,7 @@ internal class OutputSupervisor(private val memory: RouteMemory) {
     @Synchronized
     fun newStream() {
         failed.clear()
+        refusedByWired.clear()
         attempts.clear()
         streamRetries = 0
         offeredBefore.clear()
@@ -118,6 +129,19 @@ internal class OutputSupervisor(private val memory: RouteMemory) {
         memory.record(candidate, kind)
     }
 
+    /**
+     * Remembers the refusals [opened] made up for. Only when Android's mixer was among the answers:
+     * that is the one refusal that is slow to get and that a new stream would ask for again.
+     */
+    private fun settle(opened: RouteCandidate): SettledNote? {
+        val refused = refusedByWired.filterValues { it in SETTLED_ANSWERS }.keys - opened
+        val mixer = refused.firstOrNull { refusedByWired[it] == BitPerfectOutput.DIRECT_ROUTED_TO_MIXER }
+        refusedByWired.clear()
+        if (mixer == null || opened.attachment != mixer.attachment) return null
+        val skipMs = memory.settle(refused, opened) ?: return null
+        return SettledNote(mixer.sampleRate, refused.size, skipMs)
+    }
+
     /** How many times the open candidate has been claimed again, for the log. */
     val retriesUsed: Int @Synchronized get() = streamRetries
 
@@ -132,6 +156,7 @@ internal class OutputSupervisor(private val memory: RouteMemory) {
             if (retrying) this.plan?.let { offeredBefore += it.candidates }
             this.plan = plan
             current = null
+            settled = null
         }
         val passedOver = mutableListOf<RouteSkip>()
         var firstError: BitPerfectTransportException? = null
@@ -155,6 +180,7 @@ internal class OutputSupervisor(private val memory: RouteMemory) {
                         val opened = factory(candidate)
                         synchronized(this) {
                             memory.forget(candidate)
+                            settled = settle(candidate)
                             clearRetry()
                             current = candidate
                             note = passedOver.firstOrNull { !it.isAnsweredBy(candidate) }
@@ -185,6 +211,9 @@ internal class OutputSupervisor(private val memory: RouteMemory) {
                             } else {
                                 clearRetry()
                                 condemn(candidate, error.kind)
+                                if (candidate.attachment.startsWith(RouteMemory.WIRED_ATTACHMENT) && !error.awaitsHandback) {
+                                    refusedByWired[candidate] = error.message.orEmpty()
+                                }
                                 passedOver += skipOf(candidate, RouteMemory.reasonFor(error.kind))
                                 if (error.awaitsHandback) {
                                     note = passedOver.first()
@@ -260,6 +289,8 @@ internal class OutputSupervisor(private val memory: RouteMemory) {
     }
 
     private companion object {
+        val SETTLED_ANSWERS = setOf(BitPerfectOutput.DIRECT_ROUTED_TO_MIXER, BitPerfectOutput.EXCLUSIVE_UNAVAILABLE)
+
         /** Route losses forgiven per stream; a route that keeps vanishing is a fault. */
         const val MAX_ROUTE_LOSSES = 2
         /** Physical disconnect losses forgiven per stream while the DAC is still attached. */

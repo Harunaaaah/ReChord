@@ -16,6 +16,9 @@ import com.music.bitchord.playback.audio.bitperfect.FailureKind
  * again. Only after [DIRECT_FAILED_STREAMS] streams in a row without it playing
  * steadily is it held back, for [STALL_RETRY_MS] at a time, so a DAC that cannot
  * work does not put a silence before every track.
+ *
+ * What an internal DAC refused before another output of it opened is remembered across
+ * streams ([settle]): asking for the same refusals again costs seconds before every track.
  */
 internal class RouteMemory(
     private val onLasting: (RouteCandidate, SkipReason) -> Unit = { _, _ -> },
@@ -34,6 +37,11 @@ internal class RouteMemory(
 
     private val entries = LinkedHashMap<RouteCandidate, Entry>()
     private val stalled = HashSet<RouteCandidate>()
+
+    /** [opened] played after the refused candidate it is stored under; [times] counts how often that repeated. */
+    private data class Settled(val opened: RouteCandidate, val times: Int, val expiresAtMs: Long)
+
+    private val settled = HashMap<RouteCandidate, Settled>()
     private var usbSettings: UsbSettings? = null
     private var directFailedStreams = 0
     private var directFailedInStream = false
@@ -45,14 +53,35 @@ internal class RouteMemory(
     /** [ignoreTransient]: only a block that will not expire counts, for the one try per track. */
     @Synchronized
     fun blocked(candidate: RouteCandidate, ignoreTransient: Boolean = false): SkipReason? {
-        val entry = entries[candidate] ?: return null
-        if (clock() >= entry.expiresAtMs) {
-            entries.remove(candidate)
-            return null
+        val entry = entries[candidate]
+        if (entry != null && clock() >= entry.expiresAtMs) entries.remove(candidate)
+        val live = entries[candidate]
+        return when {
+            live != null && !(ignoreTransient && live.expiresAtMs != Long.MAX_VALUE) -> live.reason
+            ignoreTransient -> null
+            settled[candidate]?.let { clock() < it.expiresAtMs } == true -> SkipReason.FAILED
+            else -> null
         }
-        if (ignoreTransient && entry.expiresAtMs != Long.MAX_VALUE) return null
-        return entry.reason
     }
+
+    /**
+     * [opened] works where each of [refused] did not, so the next streams go straight to it. They are
+     * tried again after [STALL_RETRY_MS], and only every [SETTLED_LONG_MS] once that changed nothing.
+     * Returns how long they are skipped, or null when there is nothing to remember.
+     */
+    @Synchronized
+    fun settle(refused: Collection<RouteCandidate>, opened: RouteCandidate): Long? {
+        if (refused.isEmpty()) return null
+        val times = refused.maxOf { settled[it]?.times ?: 0 } + 1
+        val skipMs = if (times == 1) STALL_RETRY_MS else SETTLED_LONG_MS
+        if (settled.size + refused.size > MAX_ENTRIES) settled.clear()
+        refused.forEach { settled[it] = Settled(opened, times, clock() + skipMs) }
+        return skipMs
+    }
+
+    /** Another output was already found to play in place of [candidate], however long ago. */
+    @Synchronized
+    fun wasSettled(candidate: RouteCandidate): Boolean = candidate in settled
 
     fun record(candidate: RouteCandidate, kind: FailureKind) {
         val lasting = synchronized(this) {
@@ -68,6 +97,8 @@ internal class RouteMemory(
             }
             entries.remove(candidate)
             entries[candidate] = Entry(reason, expiresAt)
+            // The output the others were passed over for no longer plays: they all get their turn again.
+            settled.values.removeAll { it.opened == candidate }
             if (entries.size > MAX_ENTRIES) entries.remove(entries.keys.first())
             if (expiresAt == Long.MAX_VALUE) reason else null
         }
@@ -96,12 +127,14 @@ internal class RouteMemory(
         if (entries.keys.any { it.driver == BitPerfectDriver.USB_DIRECT && predicate(it) }) noteDirectUsbPlayed()
         entries.keys.removeAll(predicate)
         stalled.removeAll(predicate)
+        settled.entries.removeAll { predicate(it.key) || predicate(it.value.opened) }
     }
 
     @Synchronized
     fun clear() {
         entries.clear()
         stalled.clear()
+        settled.clear()
         noteDirectUsbPlayed()
     }
 
@@ -134,6 +167,7 @@ internal class RouteMemory(
     @Synchronized
     fun forget(candidate: RouteCandidate) {
         entries.remove(candidate)
+        settled.remove(candidate)
     }
 
     /** What the last [updateUsb] saw change, for the log; empty before the first. */
@@ -161,8 +195,12 @@ internal class RouteMemory(
     companion object {
         /** Prefix of a candidate's attachment when it is the DAC's Android output. */
         const val ANDROID_ATTACHMENT = "android:"
+
+        /** Prefix of a candidate's attachment when it is the internal DAC or the jack. */
+        const val WIRED_ATTACHMENT = "wired:"
         const val TRANSIENT_MS = 30_000L
         const val STALL_RETRY_MS = 5 * 60_000L
+        const val SETTLED_LONG_MS = 30 * 60_000L
 
         /** Streams in a row on which Direct USB may fail before it is held back for a while. */
         const val DIRECT_FAILED_STREAMS = 3

@@ -13,6 +13,38 @@ class RouteMemoryTest {
     private val usb = candidate(BitPerfectDriver.USB_DIRECT)
     private val mixer = candidate(BitPerfectDriver.ANDROID_MIXER)
 
+    private val exact = RouteCandidate(BitPerfectDriver.DIRECT_PCM, "wired:dac", 44_100, 2, 24, convert = false)
+    private val converted = RouteCandidate(BitPerfectDriver.DIRECT_PCM, "wired:dac", 88_200, 2, 24, convert = true)
+
+    @Test fun aSettledRefusalOutlivesTheStreamAndIsCheckedAgainLessOftenEachTime() {
+        assertNull(memory.settle(emptyList(), converted))
+        assertEquals(RouteMemory.STALL_RETRY_MS, memory.settle(listOf(exact), converted))
+        memory.newStream()
+        assertEquals(SkipReason.FAILED, memory.blocked(exact))
+        assertNull("still tried when nothing else is left", memory.blocked(exact, ignoreTransient = true))
+        assertNull(memory.blocked(converted))
+        now = RouteMemory.STALL_RETRY_MS
+        assertNull(memory.blocked(exact))
+        assertTrue(memory.wasSettled(exact))
+        assertEquals(RouteMemory.SETTLED_LONG_MS, memory.settle(listOf(exact), converted))
+        now += RouteMemory.SETTLED_LONG_MS - 1
+        assertEquals(SkipReason.FAILED, memory.blocked(exact))
+    }
+
+    @Test fun aSettledRefusalEndsWithWhatItRestedOn() {
+        fun ended(because: String, change: () -> Unit) {
+            memory.settle(listOf(exact), converted)
+            change()
+            assertTrue(because, !memory.wasSettled(exact))
+            assertNull(because, memory.blocked(exact))
+            memory.clear()
+        }
+        ended("the output that worked failed") { memory.record(converted, FailureKind.IO) }
+        ended("it opened after all") { memory.forget(exact) }
+        ended("the jack changed") { memory.invalidate { it.attachment.startsWith(RouteMemory.WIRED_ATTACHMENT) } }
+        ended("a setting changed") { memory.clear() }
+    }
+
     @Test fun transientFailureExpires() {
         memory.record(usb, FailureKind.IO)
         assertEquals(SkipReason.FAILED, memory.blocked(usb))
