@@ -352,6 +352,15 @@
     <string name="enable_high_performance_confirmation">Attivala solo se l\'uso della batteria di ReChord è impostato su Illimitato. Android può comunque limitare la frequenza di aggiornamento quando il dispositivo è caldo o ha poca batteria.</string>
     <string name="enable">Attiva</string>
     <string name="not_yet">Non ancora</string>
+    <string name="background_playback">Continua a riprodurre in background</string>
+    <string name="background_playback_allowed">Consentito</string>
+    <string name="background_playback_limited">Limitato dalle impostazioni batteria del telefono</string>
+    <string name="background_playback_restricted">Limitato. La musica può fermarsi quando esci da ReChord.</string>
+    <string name="background_playback_message">Il telefono può chiudere ReChord per risparmiare batteria, e la musica si ferma con lui. Lascia che ReChord resti in background per evitarlo. Potrebbe consumare un po\' più di batteria.</string>
+    <string name="background_playback_unrestricted_hint">Nelle impostazioni dell\'app, apri Batteria e scegli Illimitato.</string>
+    <string name="background_playback_phone_hint">Alcuni telefoni hanno anche un interruttore proprio per l\'uso della batteria in background.</string>
+    <string name="background_playback_open_app_settings">Apri impostazioni app</string>
+    <string name="background_playback_allow">Consenti</string>
     <string name="activity">Attività</string>
     <string name="activity_competing">In gara</string>
     <string name="activity_dialog_message">Il verbo mostrato sopra la scheda.</string>

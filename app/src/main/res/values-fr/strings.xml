@@ -289,6 +289,15 @@
     <string name="enable_high_performance_confirmation">Activez-le seulement si l\'utilisation de la batterie de ReChord est réglée sur Illimitée. Android peut tout de même limiter le taux de rafraîchissement lorsque l\'appareil est chaud ou en manque d\'énergie.</string>
     <string name="enable">Activer</string>
     <string name="not_yet">Pas encore</string>
+    <string name="background_playback">Continuer la lecture en arrière-plan</string>
+    <string name="background_playback_allowed">Autorisé</string>
+    <string name="background_playback_limited">Limité par les paramètres de batterie de votre téléphone</string>
+    <string name="background_playback_restricted">Restreint. La musique peut s\'arrêter quand vous quittez ReChord.</string>
+    <string name="background_playback_message">Votre téléphone peut arrêter ReChord pour économiser la batterie, et la musique s\'arrête avec lui. Laissez ReChord fonctionner en arrière-plan pour l\'éviter. Cela peut consommer un peu plus de batterie.</string>
+    <string name="background_playback_unrestricted_hint">Dans les paramètres de l\'application, ouvrez Batterie et choisissez Illimitée.</string>
+    <string name="background_playback_phone_hint">Certains téléphones ont aussi leur propre interrupteur pour l\'utilisation de la batterie en arrière-plan.</string>
+    <string name="background_playback_open_app_settings">Ouvrir les paramètres de l\'application</string>
+    <string name="background_playback_allow">Autoriser</string>
     <string name="activity">Activité</string>
     <string name="activity_competing">Compétition</string>
     <string name="activity_dialog_message">Le verbe affiché au-dessus de la carte.</string>

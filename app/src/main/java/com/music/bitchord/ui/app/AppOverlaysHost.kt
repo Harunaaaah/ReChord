@@ -81,6 +81,7 @@ import com.music.bitchord.ui.AddonBlockedAlert
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.components.AccountProfileSelector
 import com.music.bitchord.ui.components.AudioPipelineDialog
+import com.music.bitchord.ui.components.BackgroundPlaybackNoticeHost
 import com.music.bitchord.ui.components.ChoiceAlert
 import com.music.bitchord.ui.components.ConfirmationAlert
 import com.music.bitchord.ui.components.DacVolumeHud
@@ -1028,6 +1029,8 @@ private fun AppSourceAndSystemDialogs(
     }
 
     DacVolumeHud(shell.hazeState)
+
+    BackgroundPlaybackNoticeHost()
 
     modals.blockedAddonSong?.let { song ->
         AddonBlockedAlert(

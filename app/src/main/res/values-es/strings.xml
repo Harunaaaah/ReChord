@@ -322,6 +322,15 @@
     <string name="enable_high_performance_confirmation">Actívalo solo si el uso de batería de ReChord está configurado como Sin restricciones. Android aún puede limitar la frecuencia si el dispositivo está caliente o tiene poca batería.</string>
     <string name="enable">Activar</string>
     <string name="not_yet">Ahora no</string>
+    <string name="background_playback">Seguir reproduciendo en segundo plano</string>
+    <string name="background_playback_allowed">Permitido</string>
+    <string name="background_playback_limited">Limitado por la configuración de batería de tu teléfono</string>
+    <string name="background_playback_restricted">Restringido. La música puede detenerse al salir de ReChord.</string>
+    <string name="background_playback_message">Tu teléfono puede cerrar ReChord para ahorrar batería, y la música se detiene con él. Deja que ReChord se ejecute en segundo plano para evitarlo. Puede gastar un poco más de batería.</string>
+    <string name="background_playback_unrestricted_hint">En la configuración de la app, abre Batería y elige Sin restricciones.</string>
+    <string name="background_playback_phone_hint">Algunos teléfonos también tienen su propio interruptor para el uso de energía en segundo plano.</string>
+    <string name="background_playback_open_app_settings">Abrir configuración de la app</string>
+    <string name="background_playback_allow">Permitir</string>
     <string name="activity">Actividad</string>
     <string name="activity_competing">Compitiendo</string>
     <string name="activity_dialog_message">El verbo que aparece encima de la tarjeta.</string>

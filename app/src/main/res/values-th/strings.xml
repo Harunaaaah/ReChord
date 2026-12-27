@@ -324,6 +324,15 @@
     <string name="enable_high_performance_confirmation">เปิดใช้งานเฉพาะเมื่อการใช้แบตเตอรี่ของ ReChord ตั้งเป็นไม่จำกัด Android ยังสามารถจำกัดอัตรารีเฟรชเมื่ออุปกรณ์ร้อนหรือแบตเตอรี่ต่ำ</string>
     <string name="enable">เปิดใช้งาน</string>
     <string name="not_yet">ยังไม่ใช่ตอนนี้</string>
+    <string name="background_playback">เล่นต่อในเบื้องหลัง</string>
+    <string name="background_playback_allowed">อนุญาตแล้ว</string>
+    <string name="background_playback_limited">จำกัดโดยการตั้งค่าแบตเตอรี่ของโทรศัพท์</string>
+    <string name="background_playback_restricted">ถูกจำกัด เพลงอาจหยุดเมื่อคุณออกจาก ReChord</string>
+    <string name="background_playback_message">โทรศัพท์อาจปิด ReChord เพื่อประหยัดแบตเตอรี่ และเพลงจะหยุดไปด้วย ให้ ReChord ทำงานในเบื้องหลังเพื่อป้องกันสิ่งนี้ อาจใช้แบตเตอรี่เพิ่มขึ้นเล็กน้อย</string>
+    <string name="background_playback_unrestricted_hint">ในการตั้งค่าแอป ให้เปิดแบตเตอรี่แล้วเลือกไม่จำกัด</string>
+    <string name="background_playback_phone_hint">โทรศัพท์บางรุ่นมีสวิตช์การใช้พลังงานในเบื้องหลังของตัวเองด้วย</string>
+    <string name="background_playback_open_app_settings">เปิดการตั้งค่าแอป</string>
+    <string name="background_playback_allow">อนุญาต</string>
     <string name="activity">กิจกรรม</string>
     <string name="activity_competing">กำลังแข่งขัน</string>
     <string name="activity_dialog_message">คำกริยาที่แสดงเหนือการ์ด</string>

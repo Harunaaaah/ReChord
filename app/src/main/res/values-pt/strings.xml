@@ -290,6 +290,15 @@
     <string name="enable_high_performance_confirmation">Ative apenas se o uso de bateria do ReChord estiver definido como Irrestrito. O Android ainda pode limitar a taxa de atualização quando o dispositivo estiver quente ou com pouca bateria.</string>
     <string name="enable">Ativar</string>
     <string name="not_yet">Ainda não</string>
+    <string name="background_playback">Continuar tocando em segundo plano</string>
+    <string name="background_playback_allowed">Permitido</string>
+    <string name="background_playback_limited">Limitado pelas configurações de bateria do seu celular</string>
+    <string name="background_playback_restricted">Restrito. A música pode parar quando você sair do ReChord.</string>
+    <string name="background_playback_message">Seu celular pode fechar o ReChord para economizar bateria, e a música para junto. Deixe o ReChord rodar em segundo plano para evitar isso. Pode gastar um pouco mais de bateria.</string>
+    <string name="background_playback_unrestricted_hint">Nas configurações do app, abra Bateria e escolha Irrestrito.</string>
+    <string name="background_playback_phone_hint">Alguns celulares também têm um interruptor próprio para o uso de energia em segundo plano.</string>
+    <string name="background_playback_open_app_settings">Abrir configurações do app</string>
+    <string name="background_playback_allow">Permitir</string>
     <string name="activity">Atividade</string>
     <string name="activity_competing">Competindo</string>
     <string name="activity_dialog_message">O verbo mostrado acima do cartão.</string>

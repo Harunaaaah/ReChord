@@ -18,6 +18,7 @@ import androidx.media3.exoplayer.source.MediaLoadData
 import com.music.bitchord.data.AppDiagnostics
 import com.music.bitchord.data.DiagnosticLog
 import com.music.bitchord.playback.StableSessionPlayer
+import com.music.bitchord.playback.background.BackgroundNotice
 import java.io.IOException
 import java.util.Locale
 import kotlin.math.abs
@@ -37,6 +38,9 @@ internal class PlaybackTimeline(
     private val later: (Long, () -> Unit) -> (() -> Unit),
     /** The output and the phone, for the line that says all is well. */
     private val surroundings: () -> String = { "" },
+    /** Something plays; and the app was found not to have run while it did. */
+    private val onPlaying: () -> Unit = {},
+    private val onNotRun: () -> Unit = {},
     private val origin: (String, MediaItem?) -> String = TrackOrigin::kind,
     /** Which of the players behind the session's one it is on now. */
     private val deckOf: (Player?) -> Player? = {
@@ -156,7 +160,10 @@ internal class PlaybackTimeline(
         stopRunCheck = null
         noteTimeNotRun()
         lastRanAtMs = null
-        if (isPlaying) scheduleRunCheck()
+        if (isPlaying) {
+            onPlaying()
+            scheduleRunCheck()
+        }
     }
 
     /** A phone can freeze the app while its notification still says "playing"; nothing else would show it. */
@@ -172,6 +179,7 @@ internal class PlaybackTimeline(
         val away = clock() - (lastRanAtMs ?: return)
         if (away >= NOT_RUN_MS) {
             log("the app did not run for about ${away / 1_000} s while playing; ${surroundings()}", true)
+            onNotRun()
         }
     }
 
@@ -334,6 +342,8 @@ internal class PlaybackTimeline(
                     cancel
                 },
                 surroundings = PlaybackDiagnostics::surroundings,
+                onPlaying = BackgroundNotice::notePlayed,
+                onNotRun = PlaybackDiagnostics::noteNotRun,
             )
         }
     }

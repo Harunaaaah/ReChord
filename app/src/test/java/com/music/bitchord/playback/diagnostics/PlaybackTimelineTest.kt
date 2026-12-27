@@ -40,7 +40,10 @@ class PlaybackTimelineTest {
         }
     } as Player
 
+    private var notRun = 0
+
     private val timeline = PlaybackTimeline(
+        onNotRun = { notRun++ },
         log = { line, now -> lines += line; if (now) urgent += line },
         clock = { now },
         later = { delayMs, task ->
@@ -169,7 +172,9 @@ class PlaybackTimelineTest {
         check(PlaybackTimeline.RUN_CHECK_MS)
         check(PlaybackTimeline.NOT_RUN_MS - 1)
         assertEquals(emptyList<String>(), urgent)
+        assertEquals(0, notRun)
         check(42_000)
+        assertEquals(1, notRun)
         assertEquals(listOf("the app did not run for about 42 s while playing; output USB"), urgent)
         // Stopped by whatever happens first once it runs again.
         now += 20_000
@@ -179,6 +184,7 @@ class PlaybackTimelineTest {
         now += 60_000
         timeline.onIsPlayingChanged(true)
         assertEquals(2, urgent.size)
+        assertEquals("a pause is not one", 2, notRun)
     }
 
     @Test

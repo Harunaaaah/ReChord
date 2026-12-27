@@ -289,6 +289,15 @@
     <string name="enable_high_performance_confirmation">הפעל רק אם השימוש בסוללה של ReChord מוגדר ללא הגבלה. אנדרואיד עדיין יכולה להגביל את קצב הרענון כשהמכשיר חם או כשהסוללה חלשה.</string>
     <string name="enable">הפעל</string>
     <string name="not_yet">עדיין לא</string>
+    <string name="background_playback">המשך להפעיל ברקע</string>
+    <string name="background_playback_allowed">מותר</string>
+    <string name="background_playback_limited">מוגבל על ידי הגדרות הסוללה של הטלפון</string>
+    <string name="background_playback_restricted">מוגבל. המוזיקה עלולה להיעצר כשיוצאים מ-ReChord.</string>
+    <string name="background_playback_message">הטלפון יכול לסגור את ReChord כדי לחסוך בסוללה, והמוזיקה נעצרת איתו. אפשר לתת ל-ReChord לפעול ברקע כדי למנוע זאת. זה עשוי לצרוך קצת יותר סוללה.</string>
+    <string name="background_playback_unrestricted_hint">בהגדרות האפליקציה, פתחו סוללה ובחרו ללא הגבלה.</string>
+    <string name="background_playback_phone_hint">לחלק מהטלפונים יש גם מתג משלהם לשימוש בחשמל ברקע.</string>
+    <string name="background_playback_open_app_settings">פתח הגדרות אפליקציה</string>
+    <string name="background_playback_allow">אפשר</string>
     <string name="activity">פעילות</string>
     <string name="activity_competing">מתחרה</string>
     <string name="activity_dialog_message">הפועל המוצג מעל הכרטיס.</string>

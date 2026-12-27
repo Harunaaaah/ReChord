@@ -288,6 +288,15 @@
     <string name="enable_high_performance_confirmation">Aktiviere dies nur, wenn der Akkuverbrauch von ReChord auf Uneingeschränkt gesetzt ist. Android kann die Bildwiederholrate weiterhin einschränken, wenn das Gerät heiß ist oder der Akku schwach ist.</string>
     <string name="enable">Aktivieren</string>
     <string name="not_yet">Noch nicht</string>
+    <string name="background_playback">Im Hintergrund weiterspielen</string>
+    <string name="background_playback_allowed">Erlaubt</string>
+    <string name="background_playback_limited">Durch die Akku-Einstellungen deines Telefons eingeschränkt</string>
+    <string name="background_playback_restricted">Eingeschränkt. Musik kann stoppen, wenn du ReChord verlässt.</string>
+    <string name="background_playback_message">Dein Telefon kann ReChord zum Akkusparen beenden, und die Musik stoppt dabei. Lass ReChord im Hintergrund laufen, um das zu verhindern. Es kann etwas mehr Akku verbrauchen.</string>
+    <string name="background_playback_unrestricted_hint">Öffne in den App-Einstellungen Akku und wähle Uneingeschränkt.</string>
+    <string name="background_playback_phone_hint">Manche Telefone haben außerdem einen eigenen Schalter für die Hintergrundnutzung des Akkus.</string>
+    <string name="background_playback_open_app_settings">App-Einstellungen öffnen</string>
+    <string name="background_playback_allow">Zulassen</string>
     <string name="activity">Aktivität</string>
     <string name="activity_competing">Tritt an</string>
     <string name="activity_dialog_message">Das Verb, das über der Karte angezeigt wird.</string>

@@ -279,6 +279,15 @@
     <string name="enable_high_performance_confirmation">仅当 ReChord 的电量使用设置为“不受限制”时才启用。设备发热或电量不足时，Android 仍可能限制刷新率。</string>
     <string name="enable">启用</string>
     <string name="not_yet">暂不</string>
+    <string name="background_playback">在后台继续播放</string>
+    <string name="background_playback_allowed">已允许</string>
+    <string name="background_playback_limited">受手机电池设置限制</string>
+    <string name="background_playback_restricted">受限。离开 ReChord 后，音乐可能会停止。</string>
+    <string name="background_playback_message">手机可能会为了省电而关闭 ReChord，音乐也会随之停止。让 ReChord 在后台运行即可避免这种情况。这可能会多耗一点电量。</string>
+    <string name="background_playback_unrestricted_hint">在应用设置中，打开“电池”并选择“不受限制”。</string>
+    <string name="background_playback_phone_hint">部分手机还有各自的后台耗电开关。</string>
+    <string name="background_playback_open_app_settings">打开应用设置</string>
+    <string name="background_playback_allow">允许</string>
     <string name="activity">活动</string>
     <string name="activity_competing">竞赛</string>
     <string name="activity_dialog_message">显示在卡片上方的动词。</string>

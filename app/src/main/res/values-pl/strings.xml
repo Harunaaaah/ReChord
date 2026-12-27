@@ -294,6 +294,15 @@
     <string name="enable_high_performance_confirmation">Włącz tylko wtedy, gdy użycie baterii przez ReChord jest ustawione na Bez ograniczeń. Android nadal może ograniczyć częstotliwość odświeżania, gdy urządzenie jest gorące lub ma mało energii.</string>
     <string name="enable">Włącz</string>
     <string name="not_yet">Jeszcze nie</string>
+    <string name="background_playback">Odtwarzaj w tle</string>
+    <string name="background_playback_allowed">Dozwolone</string>
+    <string name="background_playback_limited">Ograniczone przez ustawienia baterii telefonu</string>
+    <string name="background_playback_restricted">Ograniczone. Muzyka może się zatrzymać, gdy wyjdziesz z ReChord.</string>
+    <string name="background_playback_message">Telefon może zamknąć ReChord, aby oszczędzać baterię, a wraz z nim zatrzyma się muzyka. Pozwól ReChord działać w tle, aby temu zapobiec. Może to zużywać nieco więcej baterii.</string>
+    <string name="background_playback_unrestricted_hint">W ustawieniach aplikacji otwórz Bateria i wybierz Bez ograniczeń.</string>
+    <string name="background_playback_phone_hint">Niektóre telefony mają też własny przełącznik użycia energii w tle.</string>
+    <string name="background_playback_open_app_settings">Otwórz ustawienia aplikacji</string>
+    <string name="background_playback_allow">Zezwól</string>
     <string name="activity">Aktywność</string>
     <string name="activity_competing">Rywalizuje</string>
     <string name="activity_dialog_message">Czasownik wyświetlany nad kartą.</string>

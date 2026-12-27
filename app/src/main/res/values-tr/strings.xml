@@ -334,6 +334,15 @@
     <string name="enable_high_performance_confirmation">Yalnızca ReChord\'un pil kullanımı Sınırsız olarak ayarlıysa etkinleştirin. Cihaz ısındığında veya pil azaldığında Android yine de yenileme hızını sınırlayabilir.</string>
     <string name="enable">Etkinleştir</string>
     <string name="not_yet">Henüz değil</string>
+    <string name="background_playback">Arka planda çalmaya devam et</string>
+    <string name="background_playback_allowed">İzin verildi</string>
+    <string name="background_playback_limited">Telefonunuzun pil ayarları tarafından sınırlandı</string>
+    <string name="background_playback_restricted">Kısıtlı. ReChord\'dan çıktığınızda müzik durabilir.</string>
+    <string name="background_playback_message">Telefonunuz pil tasarrufu için ReChord\'u durdurabilir ve müzik de onunla birlikte durur. Bunu önlemek için ReChord\'un arka planda çalışmasına izin verin. Biraz daha fazla pil kullanabilir.</string>
+    <string name="background_playback_unrestricted_hint">Uygulama ayarlarında Pil\'i açın ve Sınırsız\'ı seçin.</string>
+    <string name="background_playback_phone_hint">Bazı telefonların arka planda güç kullanımı için ayrı bir anahtarı da bulunur.</string>
+    <string name="background_playback_open_app_settings">Uygulama ayarlarını aç</string>
+    <string name="background_playback_allow">İzin ver</string>
     <string name="activity">Etkinlik</string>
     <string name="activity_competing">Yarışıyor</string>
     <string name="activity_dialog_message">Kartın üstünde gösterilen fiil.</string>

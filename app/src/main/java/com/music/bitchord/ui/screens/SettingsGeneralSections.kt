@@ -886,6 +886,7 @@ internal fun SettingsPerformanceSection(
 ) {
     with(prefs) {
         SearchableSettingsGroup(search, header = stringResource(R.string.performance)) {
+            BackgroundPlaybackRow()
             val highPerformanceModeTitle = stringResource(R.string.high_performance_mode)
             row(highPerformanceModeTitle, "frame rate", "refresh rate", "hz", "battery", "smooth") {
                 SettingsRow(

@@ -20,6 +20,8 @@ import androidx.media3.common.Player
 import com.music.bitchord.data.AppDiagnostics
 import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.AudioRouting
+import com.music.bitchord.playback.background.BackgroundNotice
+import com.music.bitchord.playback.cast.CastController
 import com.music.bitchord.playback.audio.FallbackReason
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
 import kotlinx.coroutines.CoroutineScope
@@ -157,6 +159,11 @@ internal class PlaybackDiagnostics(private val context: Context, parent: Corouti
 
     companion object {
         @Volatile private var running: Context? = null
+
+        /** A phone that casts may sleep: the sound comes from elsewhere. */
+        fun noteNotRun() {
+            if (!CastController.state.value.casting) running?.let(BackgroundNotice::noteFrozen)
+        }
 
         private fun processState(context: Context): String =
             runCatching { PhoneFacts.processState(context) }.getOrDefault("app state unknown")

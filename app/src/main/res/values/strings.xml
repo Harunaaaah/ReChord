@@ -507,6 +507,15 @@
     <string name="enable_high_performance_confirmation">Enable only if ReChord\'s battery use is set to Unrestricted. Android can still limit the refresh rate when the device is hot or low on power.</string>
     <string name="enable">Enable</string>
     <string name="not_yet">Not yet</string>
+    <string name="background_playback">Keep playing in the background</string>
+    <string name="background_playback_allowed">Allowed</string>
+    <string name="background_playback_limited">Limited by your phone\'s battery settings</string>
+    <string name="background_playback_restricted">Restricted. Music can stop when you leave ReChord.</string>
+    <string name="background_playback_message">Your phone can stop ReChord to save battery, and the music stops with it. Let ReChord run in the background to prevent that. It may use a little more battery.</string>
+    <string name="background_playback_unrestricted_hint">In the app settings, open Battery and choose Unrestricted.</string>
+    <string name="background_playback_phone_hint">Some phones also have their own switch for background power use.</string>
+    <string name="background_playback_open_app_settings">Open app settings</string>
+    <string name="background_playback_allow">Allow</string>
     <string name="activity">Activity</string>
     <string name="activity_competing">Competing</string>
     <string name="activity_dialog_message">The verb shown above the card.</string>

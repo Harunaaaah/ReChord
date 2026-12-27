@@ -342,6 +342,15 @@
     <string name="enable_high_performance_confirmation">Chỉ bật nếu mức sử dụng pin của ReChord được đặt thành Không hạn chế. Android vẫn có thể giới hạn tần số quét khi thiết bị nóng hoặc pin yếu.</string>
     <string name="enable">Bật</string>
     <string name="not_yet">Chưa bật</string>
+    <string name="background_playback">Tiếp tục phát trong nền</string>
+    <string name="background_playback_allowed">Được phép</string>
+    <string name="background_playback_limited">Bị giới hạn bởi cài đặt pin của điện thoại</string>
+    <string name="background_playback_restricted">Bị hạn chế. Nhạc có thể dừng khi bạn rời khỏi ReChord.</string>
+    <string name="background_playback_message">Điện thoại có thể đóng ReChord để tiết kiệm pin, và nhạc cũng sẽ dừng theo. Hãy cho ReChord chạy trong nền để ngăn điều này. Có thể sẽ tốn thêm một chút pin.</string>
+    <string name="background_playback_unrestricted_hint">Trong cài đặt ứng dụng, mở Pin và chọn Không hạn chế.</string>
+    <string name="background_playback_phone_hint">Một số điện thoại cũng có công tắc riêng để quản lý việc dùng pin trong nền.</string>
+    <string name="background_playback_open_app_settings">Mở cài đặt ứng dụng</string>
+    <string name="background_playback_allow">Cho phép</string>
     <string name="activity">Hoạt động</string>
     <string name="activity_competing">Đang thi đấu</string>
     <string name="activity_dialog_message">Động từ hiển thị phía trên thẻ.</string>

@@ -279,6 +279,15 @@
     <string name="enable_high_performance_confirmation">Aktifkan hanya jika penggunaan baterai ReChord diatur ke Tidak Dibatasi. Android tetap dapat membatasi refresh rate saat perangkat panas atau baterai lemah.</string>
     <string name="enable">Aktifkan</string>
     <string name="not_yet">Belum</string>
+    <string name="background_playback">Tetap putar di latar belakang</string>
+    <string name="background_playback_allowed">Diizinkan</string>
+    <string name="background_playback_limited">Dibatasi oleh pengaturan baterai ponsel Anda</string>
+    <string name="background_playback_restricted">Dibatasi. Musik dapat berhenti saat Anda keluar dari ReChord.</string>
+    <string name="background_playback_message">Ponsel Anda dapat menghentikan ReChord untuk menghemat baterai, dan musik ikut berhenti. Biarkan ReChord berjalan di latar belakang untuk mencegahnya. Penggunaan baterai mungkin sedikit lebih besar.</string>
+    <string name="background_playback_unrestricted_hint">Di pengaturan aplikasi, buka Baterai dan pilih Tidak Dibatasi.</string>
+    <string name="background_playback_phone_hint">Beberapa ponsel juga punya sakelar sendiri untuk penggunaan daya di latar belakang.</string>
+    <string name="background_playback_open_app_settings">Buka pengaturan aplikasi</string>
+    <string name="background_playback_allow">Izinkan</string>
     <string name="activity">Aktivitas</string>
     <string name="activity_competing">Berkompetisi</string>
     <string name="activity_dialog_message">Kata kerja yang ditampilkan di atas kartu.</string>

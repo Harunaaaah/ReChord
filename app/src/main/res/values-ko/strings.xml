@@ -467,6 +467,15 @@
     <string name="enable_high_performance_confirmation">ReChord의 배터리 사용을 제한 없음으로 설정한 경우에만 켜세요. 기기가 뜨겁거나 배터리 잔량이 적다면 Android에서 여전히 주사율을 제한할 수 있습니다.</string>
     <string name="enable">켜기</string>
     <string name="not_yet">나중에</string>
+    <string name="background_playback">백그라운드에서 계속 재생</string>
+    <string name="background_playback_allowed">허용됨</string>
+    <string name="background_playback_limited">휴대폰의 배터리 설정으로 제한됨</string>
+    <string name="background_playback_restricted">제한됨. ReChord를 벗어나면 음악이 멈출 수 있습니다.</string>
+    <string name="background_playback_message">휴대폰은 배터리를 아끼기 위해 ReChord를 중지할 수 있으며, 그러면 음악도 멈춥니다. ReChord가 백그라운드에서 실행되도록 하면 이를 막을 수 있습니다. 배터리를 조금 더 사용할 수 있습니다.</string>
+    <string name="background_playback_unrestricted_hint">앱 설정에서 배터리를 열고 “제한 없음”을 선택하세요.</string>
+    <string name="background_playback_phone_hint">일부 휴대폰에는 백그라운드 전원 사용을 위한 별도의 설정도 있습니다.</string>
+    <string name="background_playback_open_app_settings">앱 설정 열기</string>
+    <string name="background_playback_allow">허용</string>
     <string name="activity">활동</string>
     <string name="activity_competing">경쟁 중</string>
     <string name="activity_dialog_message">카드 위에 표시할 동사입니다.</string>

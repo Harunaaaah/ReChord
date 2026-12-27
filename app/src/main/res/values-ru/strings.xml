@@ -306,6 +306,15 @@
     <string name="enable_high_performance_confirmation">Включайте только если для использования батареи ReChord установлено значение «Без ограничений». Android всё равно может ограничивать частоту обновления, если устройство нагревается или заряд низкий.</string>
     <string name="enable">Включить</string>
     <string name="not_yet">Не сейчас</string>
+    <string name="background_playback">Продолжать работу в фоне</string>
+    <string name="background_playback_allowed">Разрешено</string>
+    <string name="background_playback_limited">Ограничено настройками батареи телефона</string>
+    <string name="background_playback_restricted">Ограничено. Музыка может остановиться, когда вы выйдете из ReChord.</string>
+    <string name="background_playback_message">Телефон может закрыть ReChord, чтобы сэкономить заряд, и музыка остановится вместе с ним. Разрешите ReChord работать в фоне, чтобы этого не произошло. Это может немного увеличить расход заряда.</string>
+    <string name="background_playback_unrestricted_hint">В настройках приложения откройте Батарея и выберите Без ограничений.</string>
+    <string name="background_playback_phone_hint">На некоторых телефонах есть и собственный переключатель энергопотребления в фоне.</string>
+    <string name="background_playback_open_app_settings">Открыть настройки приложения</string>
+    <string name="background_playback_allow">Разрешить</string>
     <string name="activity">Активность</string>
     <string name="activity_competing">Соревнуется</string>
     <string name="activity_dialog_message">Глагол, отображаемый над карточкой.</string>

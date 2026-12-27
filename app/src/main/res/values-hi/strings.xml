@@ -288,6 +288,15 @@
     <string name="enable_high_performance_confirmation">इसे तभी चालू करें जब ReChord की बैटरी उपयोग सेटिंग “अप्रतिबंधित” पर हो। डिवाइस गर्म होने या पावर कम होने पर Android फिर भी रिफ़्रेश रेट सीमित कर सकता है।</string>
     <string name="enable">चालू करें</string>
     <string name="not_yet">अभी नहीं</string>
+    <string name="background_playback">बैकग्राउंड में चलते रहें</string>
+    <string name="background_playback_allowed">अनुमति है</string>
+    <string name="background_playback_limited">आपके फ़ोन की बैटरी सेटिंग से सीमित</string>
+    <string name="background_playback_restricted">प्रतिबंधित। ReChord से बाहर जाने पर संगीत रुक सकता है।</string>
+    <string name="background_playback_message">बैटरी बचाने के लिए आपका फ़ोन ReChord को बंद कर सकता है, और उसके साथ संगीत भी रुक जाएगा। ऐसा होने से रोकने के लिए ReChord को बैकग्राउंड में चलने दें। इससे थोड़ी ज़्यादा बैटरी लग सकती है।</string>
+    <string name="background_playback_unrestricted_hint">ऐप सेटिंग में बैटरी खोलें और “अप्रतिबंधित” चुनें।</string>
+    <string name="background_playback_phone_hint">कुछ फ़ोन में बैकग्राउंड में बैटरी उपयोग के लिए अपना अलग स्विच भी होता है।</string>
+    <string name="background_playback_open_app_settings">ऐप सेटिंग खोलें</string>
+    <string name="background_playback_allow">अनुमति दें</string>
     <string name="activity">एक्टिविटी</string>
     <string name="activity_competing">प्रतिस्पर्धा</string>
     <string name="activity_dialog_message">कार्ड के ऊपर दिखाई जाने वाली क्रिया।</string>

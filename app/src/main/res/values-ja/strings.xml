@@ -279,6 +279,15 @@
     <string name="enable_high_performance_confirmation">ReChordのバッテリー使用が「制限なし」に設定されている場合のみ有効にしてください。デバイスが熱くなったり電力が少なくなったりすると、Androidがリフレッシュレートを制限することがあります。</string>
     <string name="enable">有効にする</string>
     <string name="not_yet">今はしない</string>
+    <string name="background_playback">バックグラウンドで再生を続ける</string>
+    <string name="background_playback_allowed">許可済み</string>
+    <string name="background_playback_limited">スマートフォンのバッテリー設定により制限されています</string>
+    <string name="background_playback_restricted">制限されています。ReChord を離れると音楽が止まることがあります。</string>
+    <string name="background_playback_message">バッテリーを節約するため、スマートフォンが ReChord を停止することがあり、その場合は音楽も止まります。ReChord がバックグラウンドで動作するようにすると防げます。バッテリーを少し多く使う場合があります。</string>
+    <string name="background_playback_unrestricted_hint">アプリの設定で「バッテリー」を開き、「制限なし」を選んでください。</string>
+    <string name="background_playback_phone_hint">一部の端末には、バックグラウンドでの電力使用を管理する独自の設定もあります。</string>
+    <string name="background_playback_open_app_settings">アプリの設定を開く</string>
+    <string name="background_playback_allow">許可</string>
     <string name="activity">アクティビティ</string>
     <string name="activity_competing">参加中</string>
     <string name="activity_dialog_message">カードの上に表示される動詞です。</string>
