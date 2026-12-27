@@ -108,7 +108,11 @@ internal fun BackgroundPlaybackNoticeHost() {
     val pending by BackgroundNotice.pending.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, onboarded) {
-        if (onboarded) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { BackgroundNotice.check(context) }
+        if (onboarded) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                BackgroundNotice.frozen.collect { BackgroundNotice.check(context) }
+            }
+        }
     }
     if (pending) BackgroundPlaybackDialog(onDismiss = BackgroundNotice::dismiss)
 }
