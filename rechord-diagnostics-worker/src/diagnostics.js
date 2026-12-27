@@ -651,7 +651,10 @@ export async function handleDiagnosticsRequest(request, env = {}, options = {}) 
             attachmentCount: attachments.length,
           },
           env,
-          { fetch: fetchImpl }
+          {
+            fetch: fetchImpl,
+            channelId: env.DISCORD_DEFECTS_CHANNEL_ID || "",
+          }
         ).catch(() => null)
       );
     }

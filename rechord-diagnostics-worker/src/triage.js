@@ -17,6 +17,148 @@ const SWEEP_MIN_THREAD_AGE_MS = 2 * 60 * 1000;
 const MAX_SWEEP_ATTEMPTS_PER_RUN = 6;
 const MAX_SWEEP_SUBREQUESTS = 40;
 const MAX_HISTORY_CHECK_PAGES = 3;
+const MAX_APPLIED_TAGS = 5;
+
+const PRIORITY_TAG_NAMES = ["High", "Medium", "Low", "Not in Priority"];
+const STATUS_TAG_NAMES = ["Fixed", "Needs Info", "Duplicate"];
+const PRIORITY_BY_LOWER = new Map(PRIORITY_TAG_NAMES.map((name) => [name.toLowerCase(), name]));
+const STATUS_BY_LOWER = new Map(STATUS_TAG_NAMES.map((name) => [name.toLowerCase(), name]));
+
+function normalizeTagKey(value) {
+  return String(value ?? "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
+export function normalizePriority(value) {
+  return PRIORITY_BY_LOWER.get(normalizeTagKey(value)) || null;
+}
+
+export function extractPriorityFromSummary(summaryText) {
+  const text = String(summaryText ?? "");
+  const match = text.match(/Priority\s*(?:&|and)\s*Category\**\s*:\**\s*([^\n·|—–-]+)/i);
+  if (!match) return null;
+  return normalizePriority(match[1].replace(/[*_`]/g, ""));
+}
+
+export function extractNeedsInfoFromSummary(summaryText) {
+  const text = String(summaryText ?? "");
+  const match = text.match(/Status\s*(?:&|and|\/)\s*Next Step\**\s*:\**\s*([^\n]+)/i);
+  if (!match) return false;
+  return /\b(?:needs\s+(?:more\s+)?(?:info|information|reporter\s+details|details)|insufficient\s+(?:info|details))\b/i.test(
+    match[1]
+  );
+}
+
+export function classifyRuleBasedTriage(input, signals) {
+  const attachmentCount = Number(input?.attachmentCount || 0);
+  const descLen = String(input?.description || "").trim().length;
+  if (
+    signals.hasCrash ||
+    signals.fgsBlockedCount > 0 ||
+    signals.internalDacRetryExhausted ||
+    signals.maxAudioWaitMs >= 3000 ||
+    signals.underrunCount > 0 ||
+    signals.dropoutCount >= 2
+  ) {
+    return { priority: "High", needsInfo: false };
+  }
+
+  const hasActionableSignal = Boolean(
+    signals.topException ||
+      signals.hasUsbIssues ||
+      signals.focusLossCount > 0 ||
+      signals.dropoutCount > 0 ||
+      signals.positionJumpCount > 0 ||
+      signals.maxAudioWaitMs >= 2000 ||
+      signals.directMixerFailCount >= 4 ||
+      signals.killedBySystemCount > 0 ||
+      signals.lowMemoryKillCount > 0
+  );
+
+  if (descLen < 12 && !hasActionableSignal && attachmentCount === 0) {
+    return { priority: "Not in Priority", needsInfo: true };
+  }
+  if (descLen < 12 && !hasActionableSignal && attachmentCount > 0) {
+    return { priority: "Low", needsInfo: true };
+  }
+  return { priority: "Medium", needsInfo: false };
+}
+
+export function buildUpdatedAppliedTags(
+  existingTagIds,
+  {
+    priorityTagId = null,
+    statusTagId = null,
+    priorityTagIds = new Set(),
+    statusTagIds = new Set(),
+    preserveExistingStatus = false,
+  } = {}
+) {
+  const cleaned = [];
+  const seen = new Set();
+  for (const raw of Array.isArray(existingTagIds) ? existingTagIds : []) {
+    const id = String(raw || "").trim();
+    if (SNOWFLAKE_RE.test(id) && !seen.has(id)) {
+      seen.add(id);
+      cleaned.push(id);
+    }
+  }
+
+  const hasExistingStatus = cleaned.some((id) => statusTagIds.has(id));
+  const effectivePriorityTagId =
+    priorityTagId && SNOWFLAKE_RE.test(String(priorityTagId)) ? String(priorityTagId) : null;
+  const effectiveStatusTagId =
+    statusTagId &&
+    SNOWFLAKE_RE.test(String(statusTagId)) &&
+    !(preserveExistingStatus && hasExistingStatus)
+      ? String(statusTagId)
+      : null;
+
+  let next = cleaned.filter((id) => {
+    if (effectivePriorityTagId && priorityTagIds.has(id)) return false;
+    if (effectiveStatusTagId && statusTagIds.has(id)) return false;
+    return true;
+  });
+
+  const toAdd = [];
+  if (effectivePriorityTagId && !next.includes(effectivePriorityTagId)) {
+    toAdd.push(effectivePriorityTagId);
+  }
+  if (
+    effectiveStatusTagId &&
+    !next.includes(effectiveStatusTagId) &&
+    !toAdd.includes(effectiveStatusTagId)
+  ) {
+    toAdd.push(effectiveStatusTagId);
+  }
+
+  if (next.length + toAdd.length > MAX_APPLIED_TAGS) {
+    let overflow = next.length + toAdd.length - MAX_APPLIED_TAGS;
+    // Evict non-Status tags first so existing Fixed/Duplicate tags survive the 5-tag cap.
+    for (let i = next.length - 1; i >= 0 && overflow > 0; i -= 1) {
+      if (!statusTagIds.has(next[i])) {
+        next.splice(i, 1);
+        overflow -= 1;
+      }
+    }
+    if (overflow > 0) {
+      next = next.slice(0, Math.max(0, MAX_APPLIED_TAGS - toAdd.length));
+    }
+  }
+  return [...next, ...toAdd];
+}
+
+function sameTagIdSet(a, b) {
+  const setA = new Set((Array.isArray(a) ? a : []).map((id) => String(id || "").trim()).filter(Boolean));
+  const setB = new Set((Array.isArray(b) ? b : []).map((id) => String(id || "").trim()).filter(Boolean));
+  if (setA.size !== setB.size) return false;
+  for (const id of setA) {
+    if (!setB.has(id)) return false;
+  }
+  return true;
+}
 
 function stripUserReportHeader(reportText) {
   const text = String(reportText ?? "");
@@ -133,19 +275,7 @@ export function buildRuleBasedTriage(input, signals) {
   const outputUsed = cleanSingleLine(input.outputUsed || "Not specified", 120);
   const attachmentCount = Number(input.attachmentCount || 0);
 
-  let priority = "Medium";
-  if (
-    signals.hasCrash ||
-    signals.fgsBlockedCount > 0 ||
-    signals.internalDacRetryExhausted ||
-    signals.maxAudioWaitMs >= 3000 ||
-    signals.underrunCount > 0 ||
-    signals.dropoutCount >= 2
-  ) {
-    priority = "High";
-  } else if (String(input.description || "").trim().length < 12 && !signals.topException) {
-    priority = "Low";
-  }
+  const { priority, needsInfo } = classifyRuleBasedTriage(input, signals);
 
   const findings = [];
   if (signals.hasCrash) {
@@ -230,8 +360,8 @@ export function buildRuleBasedTriage(input, signals) {
   } else if (signals.fgsBlockedCount > 0 || signals.backgroundRestricted) {
     nextStep =
       "Confirmed OS background restriction — advise disabling Battery Optimization / Background Restriction, and inspect background track transition handling.";
-  } else if (priority === "Low") {
-    nextStep = "Needs reporter details — ask the user for clear symptoms and steps to reproduce.";
+  } else if (needsInfo) {
+    nextStep = "Needs info — ask the user for clear symptoms and steps to reproduce.";
   } else if (attachmentCount > 0) {
     nextStep = "Needs investigation — review attached screenshot/video alongside the `.txt` log.";
   }
@@ -275,11 +405,12 @@ export async function generateAiTriage(input, signals, env, fetchImpl = fetch) {
     "4. Do not use @mentions, URLs, or markdown links.",
     "5. Follow this exact structure:",
     `**Triage Summary (${refId})**`,
-    "- **Priority & Category:** <High|Medium|Low> · <Category>",
+    "- **Priority & Category:** <High|Medium|Low|Not in Priority> · <Category>",
+    "  (Priority guide: High = crash, >=3s audio stall, DAC retry failure, OS background/FGS kill, underruns, repeated dropouts; Medium = confirmed UI, playlist, library, sync, or functional bug; Low = minor edge case; Not in Priority = vague/no-info report with no errors and no attachments, duplicate, or feature request.)",
     "- **Device & Build:** <App> · <Phone> · <Android> · <Output>",
     "- **Log Findings (Confirmed):**",
     "  - <2 to 4 concise bullet points citing exact log facts>",
-    "- **Status & Next Step:** <Confirmed|Likely|Needs investigation> — <concise next step or user workaround>",
+    "- **Status & Next Step:** <Confirmed|Likely|Needs investigation|Needs info> — <concise next step or user workaround>",
     "",
     `Metadata: App=${cleanSingleLine(input.appLabel || "Unknown", 80)}, Phone=${cleanSingleLine(input.phoneModel || "Unknown", 120)}, Android=${cleanSingleLine(input.androidVersion || "Unknown", 80)}, Output=${cleanSingleLine(input.outputUsed || "Not specified", 120)}, Category=${cleanSingleLine(input.category || "Other", 60)}, Attachments=${Number(input.attachmentCount || 0)}`,
     `<user_description>\n${safeDesc}\n</user_description>`,
@@ -356,6 +487,95 @@ async function discordApiJson(token, endpoint, fetchImpl, method = "GET", body =
   } catch {
     return { ok: false, status: 0, data: null };
   }
+}
+
+export async function fetchForumTagLookup(channelId, token, fetchImpl = fetch) {
+  if (!SNOWFLAKE_RE.test(String(channelId || ""))) return null;
+  const res = await discordApiJson(token, `/channels/${channelId}`, fetchImpl);
+  if (!res.ok || !Array.isArray(res.data?.available_tags)) {
+    return null;
+  }
+  const byLowerName = new Map();
+  const priorityTagIds = new Set();
+  const statusTagIds = new Set();
+  for (const tag of res.data.available_tags) {
+    const id = String(tag?.id || "").trim();
+    const lower = normalizeTagKey(tag?.name);
+    if (!SNOWFLAKE_RE.test(id) || !lower) continue;
+    byLowerName.set(lower, id);
+    if (PRIORITY_BY_LOWER.has(lower)) priorityTagIds.add(id);
+    if (STATUS_BY_LOWER.has(lower)) statusTagIds.add(id);
+  }
+  return { byLowerName, priorityTagIds, statusTagIds };
+}
+
+async function applyTriageTagsToThread({
+  threadId,
+  channelId,
+  priority,
+  needsInfo,
+  token,
+  tagLookup,
+  tagLookupAttempted = false,
+  fetchImpl,
+}) {
+  if (tagLookupAttempted && !tagLookup) {
+    return { tagApplied: false, appliedTags: null, tagError: "lookup_unavailable" };
+  }
+
+  // Always read the thread's latest applied_tags right before PATCH so concurrent Status
+  // (Fixed/Duplicate) and custom tags added during Gemini are preserved; fail closed on error.
+  const threadRes = await discordApiJson(token, `/channels/${threadId}`, fetchImpl);
+  if (!threadRes.ok || !threadRes.data) {
+    return {
+      tagApplied: false,
+      appliedTags: null,
+      tagError: `thread_fetch_http_${threadRes.status}`,
+    };
+  }
+
+  let parentId = String(channelId || "").trim();
+  if (!SNOWFLAKE_RE.test(parentId) && SNOWFLAKE_RE.test(String(threadRes.data.parent_id || ""))) {
+    parentId = String(threadRes.data.parent_id);
+  }
+
+  const lookup = tagLookup || (await fetchForumTagLookup(parentId, token, fetchImpl));
+  if (!lookup) {
+    return { tagApplied: false, appliedTags: null, tagError: "lookup_unavailable" };
+  }
+
+  const priorityTagId = priority ? lookup.byLowerName.get(normalizeTagKey(priority)) || null : null;
+  const statusTagId = needsInfo ? lookup.byLowerName.get("needs info") || null : null;
+  if (!priorityTagId && !statusTagId) {
+    return { tagApplied: false, appliedTags: null, tagError: "tags_not_found" };
+  }
+
+  const currentTags = Array.isArray(threadRes.data.applied_tags)
+    ? threadRes.data.applied_tags
+    : [];
+  const nextTags = buildUpdatedAppliedTags(currentTags, {
+    priorityTagId,
+    statusTagId,
+    priorityTagIds: lookup.priorityTagIds,
+    statusTagIds: lookup.statusTagIds,
+    preserveExistingStatus: true,
+  });
+
+  if (sameTagIdSet(currentTags, nextTags)) {
+    return { tagApplied: true, appliedTags: nextTags, skippedPatch: true };
+  }
+
+  const patchRes = await discordApiJson(
+    token,
+    `/channels/${threadId}`,
+    fetchImpl,
+    "PATCH",
+    { applied_tags: nextTags }
+  );
+  if (!patchRes.ok) {
+    return { tagApplied: false, appliedTags: null, tagError: `discord_http_${patchRes.status}` };
+  }
+  return { tagApplied: true, appliedTags: nextTags };
 }
 
 export async function resolveBotUserId(token, fetchImpl = fetch) {
@@ -464,6 +684,7 @@ export async function triageAndReplyToThread(input, env, options = {}) {
   }
 
   const signals = extractLogSignals(reportText);
+  const ruleClassification = classifyRuleBasedTriage(input, signals);
   let source = "ai";
   let content = await generateAiTriage(input, signals, env, fetchImpl);
   if (!content) {
@@ -489,6 +710,16 @@ export async function triageAndReplyToThread(input, env, options = {}) {
     }
   }
 
+  const priority =
+    source === "ai"
+      ? extractPriorityFromSummary(content) || ruleClassification.priority
+      : ruleClassification.priority;
+  const needsInfo =
+    source === "ai"
+      ? extractNeedsInfoFromSummary(content) ||
+        (priority === "Not in Priority" && ruleClassification.needsInfo)
+      : ruleClassification.needsInfo;
+
   const posted = await discordApiJson(
     token,
     `/channels/${threadId}/messages`,
@@ -505,11 +736,26 @@ export async function triageAndReplyToThread(input, env, options = {}) {
     return { status: "POST_FAILED", threadId, httpStatus: posted.status };
   }
 
+  const tagResult = await applyTriageTagsToThread({
+    threadId,
+    channelId: options.channelId || env?.DISCORD_DEFECTS_CHANNEL_ID || "",
+    priority,
+    needsInfo,
+    token,
+    tagLookup: options.tagLookup || null,
+    tagLookupAttempted: Boolean(options.tagLookupAttempted),
+    fetchImpl,
+  });
+
   return {
     status: "POSTED",
     threadId,
     messageId: posted.data?.id || null,
     source,
+    priority,
+    needsInfo,
+    tagApplied: tagResult.tagApplied,
+    appliedTags: tagResult.appliedTags,
     chars: content.length,
   };
 }
@@ -614,6 +860,11 @@ export async function runScheduledTriageSweep(env, options = {}) {
     })
     .sort((a, b) => (BigInt(b.id) > BigInt(a.id) ? 1 : -1));
 
+  const tagLookupAttempted = candidates.length > 0;
+  const tagLookup = tagLookupAttempted
+    ? await fetchForumTagLookup(channelId, token, budgetedFetch)
+    : null;
+
   let scanned = 0;
   let attempts = 0;
   let posted = 0;
@@ -622,7 +873,7 @@ export async function runScheduledTriageSweep(env, options = {}) {
   const results = [];
 
   for (const thread of candidates) {
-    if (attempts >= maxAttempts || subrequestsUsed + 6 > maxSubrequests) break;
+    if (attempts >= maxAttempts || subrequestsUsed + 10 > maxSubrequests) break;
     scanned += 1;
 
     try {
@@ -686,6 +937,9 @@ export async function runScheduledTriageSweep(env, options = {}) {
         fetch: budgetedFetch,
         botUserId,
         alreadyVerifiedNoBotComment: true,
+        channelId,
+        tagLookup,
+        tagLookupAttempted,
       });
       results.push(replyRes);
       if (replyRes.status === "POSTED") {
