@@ -700,7 +700,8 @@ private const val ARTWORK_SCALE_DURATION_MS = 250
  */
 private val CONTROL_GAP_SPREAD_MAX = 24.dp
 /**
- * The spread [NowPlayingScreen] settled on the last time it was laid out.
+ * The spread (in integer pixels) [NowPlayingScreen] settled on the last time it
+ * was laid out.
  *
  * It follows from the window, so it is very nearly the same answer on every open
  * — and the player is torn down with its sheet, so without this the first frame
@@ -708,11 +709,11 @@ private val CONTROL_GAP_SPREAD_MAX = 24.dp
  * a head start: the frame after re-derives it either way. A plain var because
  * that is all it is, a cache of a measurement, not state anything observes.
  */
-private var lastControlSpread: Dp = 0.dp
+private var lastControlSpreadPx: Int = 0
 
 /**
  * Whether the full-bleed banner had settled the last time the player was open
- * — the same kind of head start as [lastControlSpread], for the same reason:
+ * — the same kind of head start as [lastControlSpreadPx], for the same reason:
  * the player is torn down with its sheet, and without this every open would
  * start on the card and then grow it out into the banner it was a moment ago.
  */
@@ -4148,6 +4149,7 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
                     // above SlidingPlayerDeck. The deck still lays out and animates normally.
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                         val queueHostHeight = maxHeight
+                        val queueHostHeightPx = constraints.maxHeight
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -4189,12 +4191,20 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
                     // on screen saying the player is still working.
                     val versionAligning by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()
                     val versionSwitching = versionAligning || audioVersionSwitching
-                    // Height the artwork block below turns out not to need, spent by the
-                    // controls at the foot of the screen. Filled in from inside the box,
-                    // where the sleeve's real size is known; see [lastControlSpread].
-                    var controlSpread by remember(compactPortrait, layoutPreview) {
-                        mutableStateOf(if (compactPortrait || layoutPreview) 0.dp else lastControlSpread)
+                    // Height the artwork block turns out not to need, spent by the
+                    // controls at the foot of the screen. Computed from the outer
+                    // host height minus the deck's spread-free base height so it
+                    // never feeds back through the inner BoxWithConstraints.
+                    val maxSpreadPx = with(density) { (CONTROL_GAP_SPREAD_MAX * 2).roundToPx() }
+                    val spreadState = remember(compactPortrait, layoutPreview) {
+                        PortraitControlSpreadState(
+                            if (compactPortrait || layoutPreview) 0 else lastControlSpreadPx.coerceAtMost(maxSpreadPx),
+                        )
                     }
+                    val controlDeckIsMeasured = !spotifyCanvasPresentation || playerDeckSettledOpen
+                    val captureControlSpread = !compactPortrait && !lyricsOpen && !queueOpen &&
+                        !queueDragging && collapseAtRest && controlDeckIsMeasured
+                    val appliedSpreadPx = if (compactPortrait) 0 else spreadState.evenSpreadPx
                     BoxWithConstraints(
                         modifier = Modifier
                             .weight(1f)
@@ -4214,7 +4224,16 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
                         ) {
                             SideEffect { spotifyCanvasExpandedTopHeight = maxHeight }
                         }
-                        val roomy = maxHeight + controlSpread
+                        val roomy = with(density) {
+                            val artPadPx = ART_BOX_TOP_PAD.roundToPx() + artBoxBottomPadding.roundToPx()
+                            computeRoomyHeightPx(
+                                queueHostHeightPx = queueHostHeightPx,
+                                baseDeckHeightPx = if (controlDeckIsMeasured) spreadState.baseDeckHeightPx else 0,
+                                artBoxVerticalPadPx = artPadPx,
+                                fallbackMaxHeightPx = constraints.maxHeight,
+                                fallbackSpreadPx = appliedSpreadPx,
+                            ).toDp()
+                        }
                         val portraitExpandedHeaderHeight = portraitHeaderHeight + portraitOriginHeight
                         val framedLift = if (!heroMode && !videoPresentation) {
                             if (layoutPreview) {
@@ -4250,65 +4269,22 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
                         // Handed to the two gaps around the transport row instead, which
                         // is where a tall screen should be doing its breathing.
                         //
-                        // Assigned, not added to: [slack] is stated in terms the spread
-                        // cannot move, so this is the whole answer in one step, and it
-                        // gives the room back just as readily when the controls grow
-                        // into it again.
+                        // Derived from [queueHostHeightPx] minus the deck's spread-free
+                        // [PortraitControlSpreadState.baseDeckHeightPx], and floored to
+                        // even integer pixels, so the grant settles in a single pass
+                        // without feeding back through [maxHeight].
                         //
-                        // The settled spread is retained while either panel is up. It is
-                        // part of the controls' footprint, not part of the artwork, and
-                        // removing it only for lyrics made the half-player jump shorter
-                        // at the exact moment the sleeve started collapsing.
-                        //
-                        // Granted in whole even pixels, and only when it actually moves.
-                        // This is a measurement feeding the layout it was measured from,
-                        // and [roomy] cancels that by adding the grant back — but only if
-                        // this pass's [maxHeight] already reflects the grant about to be
-                        // written, which needs the Column above to have re-measured the
-                        // controls at that grant already. It doesn't always have: on some
-                        // aspect ratios
-                        // the cancellation lands a pass late, the grant overshoots, the
-                        // next pass corrects past it the other way, and the two chase
-                        // each other through the same handful of values forever instead
-                        // of settling — a full-amplitude standing oscillation, not the
-                        // single-pixel shiver this rounding alone was built to absorb.
-                        // See [granted] below for the fix.
-                        // Do not feed transitional artwork measurements back into the controls.
-                        // The settled player's spread is retained throughout the return animation.
-                        // Spotify's compact Canvas state removes the entire deck, making this
-                        // weighted box much taller. That newly empty space is not control slack:
-                        // recording it here inflated both transport gaps when a queue swipe
-                        // brought the deck back. Only measure while the deck is actually present.
-                        val controlDeckIsMeasured = !spotifyCanvasPresentation || playerDeckSettledOpen
-                        // The panels asked about first, so a collapse on its way in
-                        // — whose sleeve leaves rest on its first frame — isn't
-                        // listened for here at all.
-                        if (!compactPortrait && !lyricsOpen && !queueOpen && !queueDragging &&
-                            collapseAtRest && controlDeckIsMeasured
-                        ) {
-                            val target = with(density) {
-                                val half = slack
-                                    .coerceAtMost(CONTROL_GAP_SPREAD_MAX * 2)
-                                    .toPx()
-                                    .div(2f)
-                                    .roundToInt()
-                                (half * 2).toDp()
-                            }
-                            // Stepped towards [target] rather than jumped there in one
-                            // grant, so a late cancellation (see above) decays instead of
-                            // standing: still one pass to settle when the cancellation
-                            // does land on time, and a fast-converging approach rather
-                            // than a full-amplitude swing on the passes where it doesn't.
-                            val granted = with(density) {
-                                stepControlSpreadPx(
-                                    currentPx = controlSpread.toPx().roundToInt(),
-                                    targetPx = target.toPx().roundToInt(),
-                                ).toDp()
-                            }
-                            if (granted != controlSpread) {
+                        // Retained while Lyrics/Queue/collapse/compact Spotify Canvas
+                        // are active so controls never jump when a panel slides in.
+                        if (captureControlSpread) {
+                            val targetSpreadPx = computeTargetControlSpreadPx(
+                                slackPx = with(density) { slack.toPx() },
+                                maxSpreadPx = maxSpreadPx,
+                            )
+                            if (targetSpreadPx != spreadState.spreadPx) {
                                 SideEffect {
-                                    controlSpread = granted
-                                    if (!layoutPreview) lastControlSpread = granted
+                                    spreadState.spreadPx = targetSpreadPx
+                                    if (!layoutPreview) lastControlSpreadPx = targetSpreadPx
                                 }
                             }
                         }
@@ -5498,14 +5474,20 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
                     ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.onSizeChanged { size ->
-                            if (spotifyCanvasPresentation) {
-                                val measuredHeight = with(density) { size.height.toDp() }
-                                if (measuredHeight != spotifyCanvasDeckHeight) {
-                                    spotifyCanvasDeckHeight = measuredHeight
+                        modifier = Modifier
+                            .measureDeckBaseHeight(
+                                appliedSpreadPx = appliedSpreadPx,
+                                enabled = captureControlSpread,
+                                state = spreadState,
+                            )
+                            .onSizeChanged { size ->
+                                if (spotifyCanvasPresentation) {
+                                    val measuredHeight = with(density) { size.height.toDp() }
+                                    if (measuredHeight != spotifyCanvasDeckHeight) {
+                                        spotifyCanvasDeckHeight = measuredHeight
+                                    }
                                 }
-                            }
-                        },
+                            },
                     ) {
                     Column(
                         modifier = Modifier
@@ -5624,38 +5606,17 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
                                 (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
                         )
                     }
-                    if (!hideVolumeBar) {
-                        // The transport rides midway between the two blocks it
-                        // separates: the scrubber above it, and the volume bar and
-                        // toggle row below, which sit close enough together to read
-                        // as one. Both of its own gaps take half the spread, so on a
-                        // tall screen it holds the centre rather than drifting up
-                        // under the seek bar.
-                        Spacer(Modifier.height(transportTopGap + controlSpread / 2))
-                        transport()
-                        Spacer(Modifier.height(transportBottomGap + controlSpread / 2))
-                        VolumeRow(
-                            value = { volume.level.value },
-                            onValueChange = onVolumeChange,
-                            onValueChangeFinished = onVolumeChangeFinished,
-                        )
-                        // The volume slider already has 13dp below its drawn track.
-                        // Balance that invisible inset with the caption gap below the icons.
-                        Spacer(Modifier.height(volumeBottomGap))
-                    } else {
-                        // No volume bar: the transport centres itself in the whole run
-                        // between the scrubber and the bottom row instead. The run is
-                        // exactly as tall as with the bar, so the half-player's height
-                        // never depends on the setting — only where the transport sits.
-                        // The scrubber draws its times 9dp above their slot, which
-                        // leaves that much more visible room above; half of it moves
-                        // from the top gap to the bottom one.
-                        val run = transportTopGap + transportBottomGap + volumeBottomGap + controlSpread + VOLUME_ROW_HEIGHT
-                        val lift = SCRUBBER_LABEL_LIFT / 2
-                        Spacer(Modifier.height(run / 2 - lift))
-                        transport()
-                        Spacer(Modifier.height(run / 2 + lift))
-                    }
+                    PortraitTransportAndVolumeSection(
+                        hideVolumeBar = hideVolumeBar,
+                        transportTopGap = transportTopGap,
+                        transportBottomGap = transportBottomGap,
+                        volumeBottomGap = volumeBottomGap,
+                        spreadPx = appliedSpreadPx,
+                        transport = transport,
+                        volumeValue = { volume.level.value },
+                        onVolumeChange = onVolumeChange,
+                        onVolumeChangeFinished = onVolumeChangeFinished,
+                    )
 
                     playerActions(false)
                     Spacer(Modifier.height(deckBottomPadding))
@@ -5672,19 +5633,6 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
     }
     }
     }
-}
-
-/**
- * Steps [currentPx] toward [targetPx] in even-pixel increments so splitting
- * `controlSpread / 2` across the two transport spacers cannot round up by 1px
- * and trigger a 1–2px layout oscillation loop.
- */
-internal fun stepControlSpreadPx(currentPx: Int, targetPx: Int): Int {
-    // Round down to an even pixel so granting controlSpread never exceeds available slack.
-    val evenTarget = (targetPx.coerceAtLeast(0) / 2) * 2
-    if (abs(evenTarget - currentPx) <= 2) return evenTarget
-    val stepped = currentPx + (evenTarget - currentPx) * 0.4f
-    return ((stepped.coerceAtLeast(0f)) / 2f).roundToInt() * 2
 }
 
 /**
