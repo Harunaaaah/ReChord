@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -120,6 +121,26 @@ internal class FeedViewModelDelegate(
     private var topPicksSlotShown: String? = null
     private var lastObservedBlockedKeys: Set<String> = emptySet()
     private val prependedShelfTitles = HashSet<String>()
+
+    init {
+        scope.launch {
+            combine(
+                AppSettings.filterAiMusic,
+                AppSettings.aiFilterAllowlist,
+            ) { enabled, allowlist -> enabled to allowlist }
+                .drop(1)
+                .collect {
+                    featuredDirty = true
+                    if (AppSettings.appMode.value == com.music.bitchord.data.settings.AppMode.LOCAL_ONLY) {
+                        return@collect
+                    }
+                    if (_home.value is UiState.Success || homeLoadGeneration.get() > 0L) {
+                        loadHome()
+                    }
+                    _selectedMoodGenre.value?.let(::openMoodGenre)
+                }
+        }
+    }
 
     fun markFeaturedDirty() {
         featuredDirty = true
