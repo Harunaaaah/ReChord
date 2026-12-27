@@ -147,14 +147,38 @@ class PlaybackTimelineTest {
     @Test
     fun aHealthyLineComesEveryFiveMinutesOnlyWhilePlaying() {
         timeline.onIsPlayingChanged(true)
-        val (delay, beat) = timers.single()
-        assertEquals(PlaybackTimeline.HEARTBEAT_MS, delay)
-        timers.clear()
-        beat()
+        val beat = timers.single { it.first == PlaybackTimeline.HEARTBEAT_MS }
+        timers -= beat
+        beat.second()
         assertEquals("status: playing no track at 0:00, 30 s ready, output USB", lines.last())
-        assertEquals(1, timers.size)
+        assertEquals(1, timers.count { it.first == PlaybackTimeline.HEARTBEAT_MS })
         timeline.onIsPlayingChanged(false)
         assertTrue(timers.isEmpty())
+    }
+
+    @Test
+    fun timeTheAppDidNotRunWhilePlayingIsLogged() {
+        fun check(afterMs: Long) {
+            now += afterMs
+            val timer = timers.single { it.first == PlaybackTimeline.RUN_CHECK_MS }
+            timers -= timer
+            timer.second()
+        }
+        urgent.clear()
+        timeline.onIsPlayingChanged(true)
+        check(PlaybackTimeline.RUN_CHECK_MS)
+        check(PlaybackTimeline.NOT_RUN_MS - 1)
+        assertEquals(emptyList<String>(), urgent)
+        check(42_000)
+        assertEquals(listOf("the app did not run for about 42 s while playing; output USB"), urgent)
+        // Stopped by whatever happens first once it runs again.
+        now += 20_000
+        timeline.onIsPlayingChanged(false)
+        assertEquals(2, urgent.size)
+        assertTrue(timers.isEmpty())
+        now += 60_000
+        timeline.onIsPlayingChanged(true)
+        assertEquals(2, urgent.size)
     }
 
     @Test

@@ -48,7 +48,7 @@ internal class PlaybackDiagnostics(private val context: Context, parent: Corouti
             log(
                 when (intent.action) {
                     Intent.ACTION_SCREEN_ON -> "screen on"
-                    Intent.ACTION_SCREEN_OFF -> "screen off"
+                    Intent.ACTION_SCREEN_OFF -> "screen off, ${processState(context)}"
                     Intent.ACTION_POWER_CONNECTED -> "charger connected"
                     Intent.ACTION_POWER_DISCONNECTED -> "charger removed"
                     PowerManager.ACTION_POWER_SAVE_MODE_CHANGED,
@@ -158,11 +158,15 @@ internal class PlaybackDiagnostics(private val context: Context, parent: Corouti
     companion object {
         @Volatile private var running: Context? = null
 
+        private fun processState(context: Context): String =
+            runCatching { PhoneFacts.processState(context) }.getOrDefault("app state unknown")
+
         /** The output and the phone in one line. */
         fun surroundings(): String {
             val power = running?.let { runCatching { PhoneFacts.powerState(it) }.getOrNull() } ?: "phone state unknown"
+            val process = running?.let(::processState) ?: "app state unknown"
             return "output ${androidOutput(AudioOutputStatus.current.value)}, " +
-                "exclusive ${exclusiveOutput(BitPerfectOutput.status.value)}, $power"
+                "exclusive ${exclusiveOutput(BitPerfectOutput.status.value)}, $power, $process"
         }
 
         internal fun androidOutput(now: AudioOutputStatus.Snapshot): String =

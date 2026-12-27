@@ -404,6 +404,15 @@ internal class BitPerfectAudioSink(
         }
     }
 
+    private var decodedJumps = 0
+
+    private fun noteDecodedJump(jumpUs: Long, toUs: Long) {
+        if (!DiagnosticLog.worthLogging(++decodedJumps)) return
+        com.music.bitchord.data.AppDiagnostics.recordPlayback(
+            "decoded audio jumped by ${jumpUs / 1_000} ms to ${toUs / 1_000_000} s in the stream (count $decodedJumps)",
+        )
+    }
+
     /**
      * Moves a faulted stream to the next candidate: the device is fenced at its
      * last confirmed frame and the rest of the decoded PCM stays staged. With
@@ -1066,6 +1075,7 @@ internal class BitPerfectAudioSink(
         val pcm = staging?.also { it.capacityFrames = stagingFrames } ?: DecodedPcmStaging(
             input.format, input.frameBytes, stagingFrames, listener,
             encoderDelay = remainingPrimingAfterSeek ?: input.format.encoderDelay,
+            onUnexpectedJump = ::noteDecodedJump,
         ).also { staging = it }
         converter = if (!active.isRawDsd && (convertingRate || active.validBits < input.sourceBits)) {
             DacFormatConverter(
@@ -1325,6 +1335,8 @@ internal class DecodedPcmStaging(
     var capacityFrames: Long,
     private val listener: AudioSink.Listener?,
     encoderDelay: Int,
+    /** The decoder left something out, or gave it twice: how far it jumped and where to, in us. */
+    private val onUnexpectedJump: (jumpUs: Long, toUs: Long) -> Unit = { _, _ -> },
 ) {
     private data class Chunk(val start: Long, val epochUs: Long, val data: ByteBuffer)
 
@@ -1373,7 +1385,8 @@ internal class DecodedPcmStaging(
     }
 
     /** A seek within the same configuration keeps only priming still owed. */
-    fun fresh(): DecodedPcmStaging = DecodedPcmStaging(format, frameBytes, capacityFrames, listener, remainingPriming)
+    fun fresh(): DecodedPcmStaging =
+        DecodedPcmStaging(format, frameBytes, capacityFrames, listener, remainingPriming, onUnexpectedJump)
 
     fun offer(buffer: ByteBuffer, presentationTimeUs: Long) {
         check(!finished)
@@ -1381,6 +1394,7 @@ internal class DecodedPcmStaging(
             val relativeUs = durationUs(end)
             val expectedUs = epochUs + relativeUs
             if (epochUs == C.TIME_UNSET || resync || abs(expectedUs - presentationTimeUs) > MAX_TIMESTAMP_DRIFT_US) {
+                if (epochUs != C.TIME_UNSET && !resync) onUnexpectedJump(presentationTimeUs - expectedUs, presentationTimeUs)
                 if (epochUs != C.TIME_UNSET && expectedUs != presentationTimeUs) listener?.onPositionDiscontinuity()
                 epochUs = presentationTimeUs - relativeUs
             }

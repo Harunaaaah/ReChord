@@ -2184,6 +2184,25 @@ class BitPerfectAudioSinkTest {
         assertNotNull(sink.pendingFailure())
         assertEquals(1, outputs.recoverCalls)
     }
+
+    @Test
+    fun onlyAJumpNobodyAskedForIsReported() {
+        val jumps = mutableListOf<Long>()
+        val pcm = DecodedPcmStaging(format(), 4, 44_100L, null, 0) { jumpUs, _ -> jumps += jumpUs / 1_000 }
+        pcm.offer(pcm16(441), 5_000_000)
+        pcm.offer(pcm16(441), 5_010_000)
+        pcm.handleDiscontinuity()
+        pcm.offer(pcm16(441), 9_000_000)
+        assertEquals(emptyList<Long>(), jumps)
+        pcm.offer(pcm16(441), 9_510_000)
+        assertEquals(listOf(500L), jumps)
+        pcm.offer(pcm16(441), 9_520_000)
+        val afterSeek = pcm.fresh()
+        afterSeek.offer(pcm16(441), 1_000_000)
+        assertEquals("a seek is not one", 1, jumps.size)
+        afterSeek.offer(pcm16(441), 500_000)
+        assertEquals("repeated audio counts too", listOf(500L, -510L), jumps)
+    }
 }
 
 /** Every AudioSink method as a harmless default, for fakes to override selectively. */

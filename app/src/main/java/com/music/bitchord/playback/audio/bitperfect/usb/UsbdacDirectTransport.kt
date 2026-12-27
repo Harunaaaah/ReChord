@@ -911,11 +911,11 @@ internal class UsbdacDirectTransport private constructor(
         const val VOLUME_UNAVAILABLE = "volume_unavailable"
         const val CLOCK_UNVERIFIED_MESSAGE = "clock_unverified"
 
-        /** The one or two underruns [shouldReportUsbUnderruns] passes over while the stream plays. */
-        internal fun leftUnreported(count: Long, reported: Long): Boolean = count > 0L && reported <= 0L
+        /** Underruns [shouldReportUsbUnderruns] has not come to yet when the stream closes. */
+        internal fun leftUnreported(count: Long, reported: Long): Boolean = count > reported
 
         internal fun shouldReportUsbUnderruns(count: Long, lastReported: Long): Boolean {
-            if (count < 3L) return false
+            if (count < 1L) return false
             if (lastReported <= 0L) return true
             val step = when {
                 lastReported < 20L -> 20L

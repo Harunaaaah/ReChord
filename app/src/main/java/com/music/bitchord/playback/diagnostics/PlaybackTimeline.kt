@@ -50,6 +50,8 @@ internal class PlaybackTimeline(
     private var waitingSinceMs: Long? = null
     private var stopWaitCheck: (() -> Unit)? = null
     private var stopHeartbeat: (() -> Unit)? = null
+    private var stopRunCheck: (() -> Unit)? = null
+    private var lastRanAtMs: Long? = null
     private val counts = HashMap<String, Int>()
 
     fun attach(next: Player) {
@@ -65,6 +67,9 @@ internal class PlaybackTimeline(
         runCatching { old.removeListener(this) }
         stopWaitCheck?.invoke()
         stopHeartbeat?.invoke()
+        stopRunCheck?.invoke()
+        stopRunCheck = null
+        lastRanAtMs = null
         stopWaitCheck = null
         stopHeartbeat = null
         waitingSinceMs = null
@@ -147,6 +152,27 @@ internal class PlaybackTimeline(
         stopHeartbeat?.invoke()
         stopHeartbeat = null
         if (isPlaying) scheduleHeartbeat()
+        stopRunCheck?.invoke()
+        stopRunCheck = null
+        noteTimeNotRun()
+        lastRanAtMs = null
+        if (isPlaying) scheduleRunCheck()
+    }
+
+    /** A phone can freeze the app while its notification still says "playing"; nothing else would show it. */
+    private fun scheduleRunCheck() {
+        lastRanAtMs = clock()
+        stopRunCheck = later(RUN_CHECK_MS) {
+            noteTimeNotRun()
+            scheduleRunCheck()
+        }
+    }
+
+    private fun noteTimeNotRun() {
+        val away = clock() - (lastRanAtMs ?: return)
+        if (away >= NOT_RUN_MS) {
+            log("the app did not run for about ${away / 1_000} s while playing; ${surroundings()}", true)
+        }
     }
 
     private fun scheduleHeartbeat() {
@@ -273,6 +299,10 @@ internal class PlaybackTimeline(
 
     companion object {
         const val HEARTBEAT_MS = 5 * 60_000L
+        const val RUN_CHECK_MS = 10_000L
+
+        /** Longer than [RUN_CHECK_MS] by more than a busy main thread explains. */
+        const val NOT_RUN_MS = 15_000L
         const val LONG_WAIT_MS = 3_000L
         const val SHORT_WAIT_MS = 300L
         const val JUMP_MS = 2_000L
