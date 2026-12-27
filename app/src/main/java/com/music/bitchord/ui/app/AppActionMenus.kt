@@ -194,7 +194,7 @@ internal fun AppSongMenuBody(
                 action = action,
                 song = song,
                 versionMenuSong = versionMenuSong,
-                inParty = partyState.inParty,
+                inParty = partyState.inParty && !localOnly,
                 context = context,
                 scope = scope,
                 shell = shell,

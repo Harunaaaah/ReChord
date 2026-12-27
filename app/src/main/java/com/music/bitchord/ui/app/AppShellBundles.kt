@@ -466,11 +466,15 @@ internal fun AppShellLifecycleEffects(
             PlayerDeepLink.handled()
         }
     }
-    LaunchedEffect(shell.listenTogetherAfterPlayer, shell.showNowPlaying) {
+    LaunchedEffect(shell.listenTogetherAfterPlayer, shell.showNowPlaying, localOnly) {
         if (shell.listenTogetherAfterPlayer && !shell.showNowPlaying) {
-            withFrameNanos { }
-            navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether)
-            shell.listenTogetherAfterPlayer = false
+            if (localOnly) {
+                shell.listenTogetherAfterPlayer = false
+            } else {
+                withFrameNanos { }
+                navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether)
+                shell.listenTogetherAfterPlayer = false
+            }
         }
     }
     LaunchedEffect(appForeground) {
@@ -501,6 +505,8 @@ internal fun AppShellLifecycleEffects(
     }
     LaunchedEffect(localOnly) {
         if (localOnly) {
+            shell.activeJamInviteCode = null
+            shell.activeJamInviteServer = null
             if (shell.selectedTab == TAB_HOME) shell.selectedTab = TAB_LOCAL
             val currentSource = viewModel.searchSource.value
             if (currentSource != SearchSource.LIBRARY) {
@@ -515,13 +521,22 @@ internal fun AppShellLifecycleEffects(
         }
     }
     LaunchedEffect(localOnly, route) {
-        if (localOnly && (route == AppRoute.Explore || route == AppRoute.Radio)) {
+        if (localOnly && (
+                route == AppRoute.Explore ||
+                    route == AppRoute.Radio ||
+                    route == AppRoute.ListenTogether
+                )
+        ) {
             navigator.pop()
         }
     }
     val incomingJamInvite by JamInviteLink.pending.collectAsStateWithLifecycle()
-    LaunchedEffect(incomingJamInvite) {
+    LaunchedEffect(incomingJamInvite, localOnly) {
         val invite = incomingJamInvite ?: return@LaunchedEffect
+        if (localOnly) {
+            JamInviteLink.handled()
+            return@LaunchedEffect
+        }
         shell.activeJamInviteCode = invite.code
         shell.activeJamInviteServer = invite.serverUrl
         actions.dismissPlayer()
@@ -531,8 +546,8 @@ internal fun AppShellLifecycleEffects(
         navigator.reset(AppRoute.Settings, AppRoute.ListenTogether)
         JamInviteLink.handled()
     }
-    LaunchedEffect(signedIn, shell.activeJamInviteCode) {
-        if (signedIn && shell.activeJamInviteCode != null) {
+    LaunchedEffect(signedIn, shell.activeJamInviteCode, localOnly) {
+        if (!localOnly && signedIn && shell.activeJamInviteCode != null) {
             navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether)
         }
     }
