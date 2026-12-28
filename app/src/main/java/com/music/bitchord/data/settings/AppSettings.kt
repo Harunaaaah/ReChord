@@ -644,7 +644,7 @@ object AppSettings {
     val dolbyAtmos = MutableStateFlow(false)
 
     /** Resolve addons before playback; prepare only the current and next queued tracks. */
-    val directSourceStream = MutableStateFlow(false)
+    val directSourceStream = MutableStateFlow(true)
 
     /** Opt-in seamless mid-track rendition handoff; disabled for existing installs. */
     val seamlessQualityUpgrade = MutableStateFlow(false)
@@ -1592,10 +1592,16 @@ object AppSettings {
         } else {
             dolbyAtmos.value = prefs.getBoolean(KEY_DOLBY_ATMOS, false)
         }
-        directSourceStream.value = prefs.getBoolean(KEY_DIRECT_SOURCE_STREAM, false)
+        val savedDirectSource = if (prefs.contains(KEY_DIRECT_SOURCE_STREAM)) {
+            prefs.getBoolean(KEY_DIRECT_SOURCE_STREAM, true)
+        } else {
+            null
+        }
         val savedSeamlessUpgrade = prefs.getBoolean(KEY_SEAMLESS_QUALITY_UPGRADE, false)
-        seamlessQualityUpgrade.value = savedSeamlessUpgrade && !directSourceStream.value
-        if (savedSeamlessUpgrade && directSourceStream.value) {
+        val (resolvedDirect, resolvedSeamless) = resolveDirectSourceAndSeamless(savedDirectSource, savedSeamlessUpgrade)
+        directSourceStream.value = resolvedDirect
+        seamlessQualityUpgrade.value = resolvedSeamless
+        if (savedSeamlessUpgrade && resolvedDirect) {
             prefs.edit().putBoolean(KEY_SEAMLESS_QUALITY_UPGRADE, false).apply()
         }
         spatialAudio.value = prefs.getBoolean(KEY_SPATIAL_AUDIO, false)
@@ -2243,6 +2249,15 @@ object AppSettings {
 
     fun effectiveBitPerfectMode(): BitPerfectMode =
         if (dolbyAtmos.value) BitPerfectMode.OFF else bitPerfectMode.value
+
+    internal fun resolveDirectSourceAndSeamless(
+        savedDirectSource: Boolean?,
+        savedSeamlessUpgrade: Boolean,
+    ): Pair<Boolean, Boolean> {
+        val direct = savedDirectSource ?: !savedSeamlessUpgrade
+        val seamless = savedSeamlessUpgrade && !direct
+        return direct to seamless
+    }
 
     fun setDirectSourceStream(value: Boolean) {
         val edit = prefs.edit().putBoolean(KEY_DIRECT_SOURCE_STREAM, value)

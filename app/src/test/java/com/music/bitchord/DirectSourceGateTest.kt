@@ -1,5 +1,6 @@
 package com.music.bitchord
 
+import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.DirectSourceGate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -56,5 +57,14 @@ class DirectSourceGateTest {
         assertFalse(shared.isCancelled)
         shared.complete("flac")
         assertEquals("flac", DirectSourceGate.awaitPreparation(shared))
+    }
+
+    @Test
+    fun `direct source stream defaults to on unless user opted out or enabled seamless upgrade`() {
+        assertEquals(true to false, AppSettings.resolveDirectSourceAndSeamless(savedDirectSource = null, savedSeamlessUpgrade = false))
+        assertEquals(false to false, AppSettings.resolveDirectSourceAndSeamless(savedDirectSource = false, savedSeamlessUpgrade = false))
+        assertEquals(false to true, AppSettings.resolveDirectSourceAndSeamless(savedDirectSource = null, savedSeamlessUpgrade = true))
+        assertEquals(false to true, AppSettings.resolveDirectSourceAndSeamless(savedDirectSource = false, savedSeamlessUpgrade = true))
+        assertEquals(true to false, AppSettings.resolveDirectSourceAndSeamless(savedDirectSource = true, savedSeamlessUpgrade = true))
     }
 }
