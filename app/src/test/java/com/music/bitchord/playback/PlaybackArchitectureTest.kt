@@ -47,6 +47,12 @@ class PlaybackArchitectureTest {
         assertTrue(publish.none { "mediaSession" in it })
     }
 
+    /** It once lost its only caller, and no report described the DAC for months. */
+    @Test
+    fun theDacsDescriptionReachesTheLog() {
+        assertEquals(listOf("audio/bitperfect/BitPerfectOutput.kt"), filesCalling("AppDiagnostics.noteUsbOpen("))
+    }
+
     @Test
     fun theServiceOnlyGetsSmaller() {
         val lines = File(playback, "PlaybackService.kt").readLines().size

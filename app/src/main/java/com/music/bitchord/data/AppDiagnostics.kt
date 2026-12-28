@@ -34,8 +34,8 @@ internal object AppDiagnostics {
     private val savePending = AtomicBoolean()
     private val handlingCrash = AtomicBoolean()
 
-    private const val MAX_USB_EVENTS = 64
-    private const val MAX_USB_FILE_CHARS = 16 * 1024
+    private const val MAX_USB_EVENTS = 120
+    private const val MAX_USB_FILE_CHARS = 32 * 1024
     private const val MAX_FEEDBACK_TRACE_CHARS = 128 * 1024
     internal const val MAX_FULL_REPORT_BYTES = 220_000
     private const val MAX_PLAYBACK_LOG_CHARS = 64_000
@@ -56,6 +56,7 @@ internal object AppDiagnostics {
     @Volatile private var retainedFeedbackTrace: RetainedTrace? = null
     @Volatile private var retainedFailureFeedbackTrace: RetainedTrace? = null
     @Volatile private var liveFeedbackTraceProvider: (() -> String?)? = null
+    @Volatile private var liveUsbStateProvider: (() -> String?)? = null
     private val startMs = System.nanoTime() / 1_000_000
     @Volatile private var snapshot: (() -> String)? = null
     private val writer by lazy {
@@ -68,7 +69,7 @@ internal object AppDiagnostics {
         writer.schedule(task, delayMs, TimeUnit.MILLISECONDS)
     }
     internal var nowMs: () -> Long = { System.nanoTime() / 1_000_000 }
-    private val clockFormat = DateTimeFormatter.ofPattern("MM-dd HH:mm:ss", Locale.ROOT)
+    private val clockFormat = DateTimeFormatter.ofPattern("MM-dd HH:mm:ss.SSS", Locale.ROOT)
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss XXX", Locale.ROOT)
     private val runStarted = ZonedDateTime.now()
 
@@ -177,7 +178,6 @@ internal object AppDiagnostics {
      * once per DAC), then the ring is saved so it survives a restart.
      */
     fun recordUsb(label: String) {
-        val text: String
         synchronized(usbEvents) {
             val line = buildString {
                 append(stamp()).append(' ').append(safeText(label))
@@ -193,10 +193,9 @@ internal object AppDiagnostics {
             }
             if (usbEvents.size == MAX_USB_EVENTS) usbEvents.removeFirst()
             usbEvents.addLast(line)
-            text = persistText()
         }
         val file = usbFile ?: return
-        runOffThread(Runnable { writeUsbFile(file, text) })
+        runOffThread(Runnable { writeUsbFile(file, synchronized(usbEvents) { persistText() }) })
     }
 
     /** Remembers how the last Direct USB open went; nothing is written until an issue is recorded. */
@@ -216,6 +215,11 @@ internal object AppDiagnostics {
     /** A snapshot of in-memory counters, built only when the user exports. */
     fun setSnapshot(provider: (() -> String)?) {
         snapshot = provider
+    }
+
+    /** The open DAC and its counters, asked for only when the user exports, never while the app crashes. */
+    fun setLiveUsbStateProvider(provider: (() -> String?)?) {
+        liveUsbStateProvider = provider
     }
 
     /** Optional live feedback-trace reader queried when exporting diagnostics. */
@@ -284,16 +288,13 @@ internal object AppDiagnostics {
         previousUsb = ""
         snapshot = null
         liveFeedbackTraceProvider = null
+        liveUsbStateProvider = null
         clearUsbFeedbackTrace()
     }
 
     internal fun usbSection(includePrevious: Boolean = true): String = buildString {
         val current = synchronized(usbEvents) { usbEvents.toList() }
-        if (includePrevious && previousUsb.isNotBlank()) {
-            appendLine()
-            appendLine("USB events from the previous runs")
-            appendLine(previousUsb)
-        }
+        // Newest first: a report that is too long is cut at its end.
         if (current.isNotEmpty()) {
             appendLine()
             appendLine("Recent USB events")
@@ -306,6 +307,17 @@ internal object AppDiagnostics {
             appendLine(summary)
         }
         if (includePrevious) {
+            val live = runCatching { liveUsbStateProvider?.invoke() }.getOrNull()
+            if (!live.isNullOrBlank()) {
+                appendLine()
+                appendLine("USB DAC now")
+                appendLine(live)
+            }
+            if (previousUsb.isNotBlank()) {
+                appendLine()
+                appendLine("USB events from the previous runs")
+                appendLine(previousUsb)
+            }
             runCatching { liveFeedbackTraceProvider?.invoke() }.getOrNull()
                 ?.let { retainUsbFeedbackTrace(it, isFailure = false) }
             val failureTrace = retainedFailureFeedbackTrace
@@ -504,7 +516,7 @@ internal object AppDiagnostics {
             if (usable > 2_000) {
                 val usbBytes = utf8Length(usbPart)
                 val headBytes = utf8Length(beforeUsb)
-                val usbBudget = minOf(usbBytes, maxOf(usable / 3, usable - headBytes))
+                val usbBudget = minOf(usbBytes, maxOf(usable / 2, usable - headBytes))
                 val headBudget = (usable - usbBudget).coerceAtLeast(0)
                 val keptHead = if (headBytes <= headBudget) {
                     beforeUsb
@@ -527,6 +539,7 @@ internal object AppDiagnostics {
             "\n\nUSB events from the previous runs\n",
             "\n\nRecent USB events\n",
             "\n\nOutput snapshot\n",
+            "\n\nUSB DAC now\n",
             "\n\nUSB feedback trace",
         )
         return markers

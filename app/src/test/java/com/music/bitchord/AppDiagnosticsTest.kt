@@ -25,12 +25,31 @@ class AppDiagnosticsTest {
 
     @Test
     fun usbEventsKeepOrderBoundAndElapsedPrefix() {
-        repeat(70) { AppDiagnostics.recordUsb("event $it") }
+        repeat(126) { AppDiagnostics.recordUsb("event $it") }
         val section = AppDiagnostics.usbSection()
         assertFalse(section.contains("event 5\n"))
         assertTrue(section.contains("event 6\n"))
-        assertTrue(section.indexOf("event 6\n") < section.indexOf("event 69"))
-        assertTrue(Regex("\\+\\d+s event 69").containsMatchIn(section))
+        assertTrue(section.indexOf("event 6\n") < section.indexOf("event 125"))
+        assertTrue(Regex("\\d\\d:\\d\\d:\\d\\d\\.\\d{3} \\+\\d+s event 125").containsMatchIn(section))
+    }
+
+    @Test
+    fun aFullReportKeepsTheUsbLinesNextToALongTrace() {
+        repeat(120) { AppDiagnostics.recordUsb("event $it " + "x".repeat(700)) }
+        AppDiagnostics.setLiveUsbStateProvider { "dac: usb=1:2 uac=V2" }
+        AppDiagnostics.retainUsbFeedbackTrace("t".repeat(200_000), isFailure = true)
+        val body = "Phone\nmodel: Test\n" + "playback line\n".repeat(12_000) + AppDiagnostics.usbSection()
+        val report = AppDiagnostics.assembleFullReport(null, body, { "track log\n".repeat(it / 10) })
+        assertTrue(report.toByteArray().size <= AppDiagnostics.MAX_FULL_REPORT_BYTES)
+        assertTrue(report.contains("event 0 "))
+        assertTrue(report.contains("event 119 "))
+        assertTrue(report.contains("USB DAC now\ndac: usb=1:2 uac=V2"))
+    }
+
+    @Test
+    fun theOpenDacIsNotAskedWhileTheAppCrashes() {
+        AppDiagnostics.setLiveUsbStateProvider { error("must not run") }
+        assertEquals("", AppDiagnostics.usbSection(includePrevious = false))
     }
 
     @Test
@@ -70,8 +89,8 @@ class AppDiagnosticsTest {
         AppDiagnostics.resetUsbForTest()
         AppDiagnostics.configureUsbStore(file)
         assertTrue(AppDiagnostics.usbSection().contains("USB events from the previous runs"))
-        repeat(40) { AppDiagnostics.recordUsb("x".repeat(900) + it) }
-        assertTrue(file.readText().length <= 16 * 1024)
+        repeat(80) { AppDiagnostics.recordUsb("x".repeat(900) + it) }
+        assertTrue(file.readText().length <= 32 * 1024)
         file.delete()
     }
 
@@ -153,9 +172,9 @@ class AppDiagnosticsTest {
             assertFalse(AppDiagnostics.usbSection().contains("stale old driver event"))
 
             AppDiagnostics.configureUsbStore(file, currentHeaderLine = AppDiagnostics.currentBuildHeaderLine())
-            repeat(40) { AppDiagnostics.recordUsb("y".repeat(900) + it) }
+            repeat(80) { AppDiagnostics.recordUsb("y".repeat(900) + it) }
             val saved = file.readText(Charsets.UTF_8)
-            assertTrue(saved.length <= 16 * 1024)
+            assertTrue(saved.length <= 32 * 1024)
             assertEquals(AppDiagnostics.currentBuildHeaderLine(), saved.lineSequence().first())
 
             // Reloading keeps previous events without leaking the build header line into the event body.

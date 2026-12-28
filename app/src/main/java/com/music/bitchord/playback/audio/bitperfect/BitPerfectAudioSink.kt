@@ -24,6 +24,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.audio.AudioSink
 import com.music.bitchord.data.DiagnosticLog
+import com.music.bitchord.playback.audio.bitperfect.usb.UsbSessionTally
 import com.music.bitchord.playback.dsd.DsdFormat
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -118,7 +119,7 @@ internal class BitPerfectAudioSink(
     /** The latest stream fault, kept so a fall back to normal output can say why. */
     internal var lastFault: FaultNote? = null
         private set
-    /** When the current output opened, until its first confirmed audio; see [SLOW_START_MS]. */
+    /** When the current output opened, until its first confirmed audio; see [noteFirstAudio]. */
     private var openedAtMs: Long? = null
     private var playedAtMs: Long? = null
     /** The fault being recovered from, until the next candidate opens with the retained PCM. */
@@ -343,10 +344,21 @@ internal class BitPerfectAudioSink(
             if (acceptedWireFrames > 0 || taken) {
                 val pausedAt = pausedAtMs ?: clock().also { pausedAtMs = it }
                 val elapsed = clock() - pausedAt
-                if (elapsed >= if (taken) FOCUS_RELEASE_MS else IDLE_RELEASE_MS) {
+                val releaseAfter = when {
+                    !taken -> IDLE_RELEASE_MS
+                    // Android's own outputs mute the other app, so only Direct USB waits longer.
+                    active.driver == BitPerfectDriver.USB_DIRECT -> outputs.briefFocusHoldMs() ?: FOCUS_RELEASE_MS
+                    else -> FOCUS_RELEASE_MS
+                }
+                if (elapsed >= releaseAfter) {
                     focusPollScheduled = false
                     focusPollEpoch++
                     yieldedAt = if (taken) outputs.listenerActions() else null
+                    if (taken) {
+                        com.music.bitchord.data.AppDiagnostics.recordPlayback(
+                            "DAC let go after $elapsed ms: another app has the audio, ${active.driver.name}",
+                        )
+                    }
                     fenceTransport()
                     suspended = true
                     idleResumeRetried = false
@@ -356,12 +368,14 @@ internal class BitPerfectAudioSink(
                     outputs.publishIdle(this)
                     return
                 }
-                if (!taken && !focusPollScheduled) {
-                    val remaining = IDLE_RELEASE_MS - elapsed
-                    if (remaining > FOCUS_POLL_MS) {
+                if (!focusPollScheduled) {
+                    val remaining = releaseAfter - elapsed
+                    // Nothing else ticks a paused sink, and a passing loss can turn into a lasting one.
+                    val wait = if (taken) minOf(remaining + WAKE_MARGIN_MS, FOCUS_RELEASE_MS) else FOCUS_POLL_MS
+                    if (taken || remaining > FOCUS_POLL_MS) {
                         focusPollScheduled = true
                         val epoch = focusPollEpoch
-                        wakeAfter(FOCUS_POLL_MS) {
+                        wakeAfter(wait) {
                             if (focusPollEpoch == epoch) {
                                 focusPollScheduled = false
                                 tick()
@@ -381,10 +395,7 @@ internal class BitPerfectAudioSink(
                 !endOfStream &&
                 !drainRequested
             ) {
-                val dry = confirmedWireFrames >= acceptedWireFrames &&
-                    !pcm.hasPlayableFrames &&
-                    !wire.hasRemaining()
-                if (dry) {
+                if (ranDry(pcm)) {
                     val since = starvedSinceMs ?: clock().also { starvedSinceMs = it }
                     if (clock() - since >= USB_STARVATION_PAUSE_MS) {
                         ranDryAtMs = since
@@ -403,6 +414,15 @@ internal class BitPerfectAudioSink(
             latch(TransportFailure(FailureKind.IO, error.message.orEmpty()))
         }
     }
+
+    /**
+     * Everything that can play has played. A sample-rate converter reads ahead, so it may still
+     * hold the last frames until more input or the end of the stream lets it finish them.
+     */
+    private fun ranDry(pcm: DecodedPcmStaging): Boolean =
+        confirmedWireFrames >= acceptedWireFrames && !wire.hasRemaining() &&
+            (!pcm.hasPlayableFrames ||
+                (converter != null && !endOfStream && convertedSourceFrame >= pcm.playableEnd))
 
     private var decodedJumps = 0
 
@@ -841,7 +861,7 @@ internal class BitPerfectAudioSink(
     }
 
     override fun hasPendingData(): Boolean =
-        failure != null || staging?.hasPlayableFrames == true || wire.hasRemaining() ||
+        failure != null || staging?.let { it.hasPlayableFrames && !ranDry(it) } == true || wire.hasRemaining() ||
             (endOfStream && recovering != null && current != null) ||
             (endOfStream && transport != null && !isEnded())
 
@@ -1135,10 +1155,11 @@ internal class BitPerfectAudioSink(
         openedAtMs = null
         val now = clock()
         val took = now - opened
-        if (took < SLOW_START_MS) return
         val active = transport ?: return
-        val played = playedAtMs ?: now
         val leadInMs = if (active.sampleRate > 0) leadFrames * 1000 / active.sampleRate else 0L
+        if (active.driver == BitPerfectDriver.USB_DIRECT) UsbSessionTally.process.started(took, leadInMs)
+        if (!OutputDiagnostics.shouldReportSlowStart(took)) return
+        val played = playedAtMs ?: now
         com.music.bitchord.data.AppDiagnostics.recordUsb(
             OutputDiagnostics.slowStartLine(active.driver.name, took, played - opened, now - played, leadInMs),
         )
@@ -1252,6 +1273,8 @@ internal class BitPerfectAudioSink(
             "played $confirmedWireFrames of $acceptedWireFrames frames: ${reason.message}"
         Log.w(TAG, "Output fault on $detail")
         if (lastFault == null || failingSinceMs == null) lastFault = FaultNote(clock(), active.driver.name, reason.kind.name, reason.message)
+        // A setting the listener changed is not a fault; an output that keeps being replaced is.
+        if (reason.policy && !final) return
         com.music.bitchord.data.AppDiagnostics.recordUsb(
             "Exclusive output fault: kind=${reason.kind.name}, $detail",
         )
@@ -1282,7 +1305,6 @@ internal class BitPerfectAudioSink(
          * fault until audio is confirmed again.
          */
         internal const val FAILOVER_LIMIT_MS = 4_000L
-        private const val SLOW_START_MS = 1_500L
         /** Confirmed audio on one opening after which the output counts as recovered. */
         internal const val STEADY_PLAYBACK_MS = 10_000L
         internal const val USB_STARVATION_PAUSE_MS = 1_500L

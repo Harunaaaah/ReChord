@@ -32,6 +32,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import androidx.media3.common.util.UnstableApi
+import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.model.SearchFilter
@@ -106,6 +107,14 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
 
     /** The last thermal status the system reported; see [overheated]. */
     @Volatile private var thermalStatus = 0
+
+    /** Tracks already logged as waiting for the phone to cool: a request comes several times a second. */
+    private val heatWaitLogged = ConcurrentHashMap.newKeySet<String>()
+
+    private fun noteHeatWait(trackId: String) {
+        if (!heatWaitLogged.add(trackId)) return
+        TrackLog.w(TAG, "analysis waits: phone is hot (status=$thermalStatus)", trackId)
+    }
 
     /**
      * Registered on first use rather than at construction, for the reason
@@ -415,6 +424,8 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         // only the work below waits for the phone to cool.
         if (overheated) {
             restoreOnce(trackId)
+            if (trackId in restoreInFlight) return
+            if (getResult(trackId) == null || trackId in provisional) noteHeatWait(trackId)
             return
         }
         val analysisUri = analysisUriFor(trackId, uri) ?: return
@@ -1766,6 +1777,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         sourceResolutionAttempted.clear()
         headAttempts.clear()
         headSkipLogged.clear()
+        heatWaitLogged.clear()
         provisional.clear()
         restoreAttempted.clear()
         restoreInFlight.clear()

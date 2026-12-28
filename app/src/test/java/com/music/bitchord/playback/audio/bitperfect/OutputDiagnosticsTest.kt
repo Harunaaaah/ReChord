@@ -105,6 +105,12 @@ class OutputDiagnosticsTest {
     }
 
     @Test
+    fun onlyALongStartIsAFault() {
+        assertFalse(OutputDiagnostics.shouldReportSlowStart(1_499))
+        assertTrue(OutputDiagnostics.shouldReportSlowStart(1_500))
+    }
+
+    @Test
     fun slowStartLineSplitsTheWait() {
         assertEquals(
             "slow start: USB_DIRECT took 1916 ms from open to first audio " +

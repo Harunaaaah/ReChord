@@ -105,6 +105,10 @@ internal object UsbdacWakeLock {
         }
     }
 
+    fun isHeld(): Boolean = synchronized(lock) {
+        held && runCatching { wakeLock?.isHeld == true }.getOrDefault(false)
+    }
+
     private fun ensureWakeLockLocked(context: Context): PowerManager.WakeLock? {
         wakeLock?.let { return it }
         val pm = context.getSystemService(PowerManager::class.java) ?: return null
@@ -148,7 +152,7 @@ internal object UsbdacSilentKeepAlive {
     /** Failed starts on this attachment, and when the next one may be tried; see [mayStart]. */
     @Volatile private var failures = 0
     @Volatile private var retryAtMs = 0L
-    @Volatile private var noSpeakerReported = false
+    @Volatile private var noSpeaker = false
     private var lastHeadPosition = NO_HEAD
     private var stillChecks = 0
     @Volatile private var stallDetected: Boolean = false
@@ -177,6 +181,13 @@ internal object UsbdacSilentKeepAlive {
     fun isActiveOrRecentlyStopped(nowMs: Long = SystemClock.elapsedRealtime()): Boolean =
         isActiveOrRecentlyStopped(active, lastStoppedAtMs, nowMs)
 
+    /** For a fault line: whether keep-alive ran, or the phone has no speaker to run it on. */
+    fun label(): String = when {
+        noSpeaker -> "no-speaker"
+        isActiveOrRecentlyStopped() -> "yes"
+        else -> "no"
+    }
+
     fun enableOnSchedulerStall(generation: Long, speaker: AudioDeviceInfo?) {
         if (stallDetected) return
         stallDetected = true
@@ -185,13 +196,8 @@ internal object UsbdacSilentKeepAlive {
 
     fun start(generation: Long, speaker: AudioDeviceInfo?) {
         if (!shouldStartProactively(Build.VERSION.SDK_INT, Build.MANUFACTURER.orEmpty()) && !stallDetected) return
-        if (speaker == null) {
-            if (!noSpeakerReported) {
-                noSpeakerReported = true
-                AppDiagnostics.recordUsb("USB keep-alive skipped: no built-in speaker")
-            }
-            return
-        }
+        noSpeaker = speaker == null
+        if (speaker == null) return
         if (ownerGeneration > generation || !mayStartNow()) return
         val seq = claim(generation) ?: return
         executor.execute { startOnExecutor(seq, speaker) }

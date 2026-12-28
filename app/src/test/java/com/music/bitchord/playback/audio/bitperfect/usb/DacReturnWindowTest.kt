@@ -40,8 +40,8 @@ class DacReturnWindowTest {
     }
 
     @Test
-    fun anAbsentAnotherOrAForbiddenDacExpires() {
-        for ((model, permitted) in listOf(null to true, OTHER to true, DAC to false)) {
+    fun anAbsentOrAnotherDacExpires() {
+        for ((model, permitted) in listOf(null to true, OTHER to true, OTHER to false)) {
             window.begin(5, DAC)
             val began = now - 1_000L
             assertEquals(State.WAITING, look(began + 2_999, model, permitted))
@@ -49,6 +49,30 @@ class DacReturnWindowTest {
             assertFalse(window.open)
             window.close()
         }
+    }
+
+    @Test
+    fun aDacThatIsBackInTimeGetsAndroidsPermission() {
+        window.begin(5, DAC)
+        assertEquals(State.WAITING, look(1_500, DAC, permitted = false))
+        assertEquals(State.WAITING, look(3_800, DAC, permitted = false))
+        assertEquals(State.WAITING, look(3_900, DAC))
+        assertEquals(State.RETURNED, look(4_400, DAC))
+    }
+
+    @Test
+    fun aPermissionThatNeverComesEndsTheWait() {
+        window.begin(5, DAC)
+        look(1_500, DAC, permitted = false)
+        assertEquals(State.WAITING, look(7_999, DAC, permitted = false))
+        assertEquals(State.EXPIRED, look(8_000, DAC, permitted = false))
+    }
+
+    @Test
+    fun aDacThatLeavesAgainBeforeItsPermissionExpires() {
+        window.begin(5, DAC)
+        look(1_500, DAC, permitted = false)
+        assertEquals(State.EXPIRED, look(3_500))
     }
 
     @Test

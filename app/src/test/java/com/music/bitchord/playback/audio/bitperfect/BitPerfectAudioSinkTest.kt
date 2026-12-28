@@ -6,6 +6,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioSink
 import com.music.bitchord.playback.audio.PosterSpectrumTap
+import com.music.bitchord.playback.audio.bitperfect.usb.UsbStrandedFrames
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -45,6 +46,10 @@ class BitPerfectAudioSinkTest {
         /** Frames Android threw away while moving the track: accepted, never presented. */
         var lostFrames = 0
         override var startHeadroomFrames = 0
+        /** Frames a USB DAC did not take: gone from the ring, and never counted as played. */
+        var neverTaken = 0L
+        var settlesLoss = true
+        private val stranded = UsbStrandedFrames()
 
         override fun write(buffer: ByteBuffer, generation: Long, startFrame: Long): WriteResult {
             assertEquals(this.generation, generation)
@@ -72,7 +77,13 @@ class BitPerfectAudioSinkTest {
             starvationPauseCalls++
             playing = false
         }
-        override fun flush() { written = 0; played = 0; bytes.reset() }
+        override fun flush() {
+            written = 0
+            played = 0
+            neverTaken = 0
+            stranded.reset()
+            bytes.reset()
+        }
         override fun requestDrain(finalFrame: Long) {
             assertEquals(written, finalFrame)
             stopped = true
@@ -86,7 +97,9 @@ class BitPerfectAudioSinkTest {
                 playing -> TransportState.RUNNING
                 else -> TransportState.PAUSED
             }
-            return HealthSnapshot(if (staleHealth) generation - 1 else generation, state, played, fault)
+            if (neverTaken > 0 && settlesLoss) stranded.check(written, played, written - neverTaken - played)
+            val confirmed = (played + stranded.frames).coerceAtMost(written)
+            return HealthSnapshot(if (staleHealth) generation - 1 else generation, state, confirmed, fault)
         }
         override fun close() { released = true }
 
@@ -97,7 +110,7 @@ class BitPerfectAudioSinkTest {
         }
 
         fun advance(frames: Long) {
-            played = minOf(written, played + frames)
+            played = minOf(written - neverTaken, played + frames)
         }
     }
 
@@ -593,6 +606,61 @@ class BitPerfectAudioSinkTest {
         assertTrue(sink.isEnded())
     }
 
+    /** A playing 96 kHz stream on a Direct USB DAC that stops at 48 kHz. */
+    private fun convertedUsbSink(outputs: FakeOutputs, clock: () -> Long): BitPerfectAudioSink {
+        outputs.driver = BitPerfectDriver.USB_DIRECT
+        outputs.dacRate = 48_000
+        outputs.dacBits = 16
+        return BitPerfectAudioSink(outputs, clock = clock).apply {
+            configure(config(format(rate = 96_000)))
+            play()
+        }
+    }
+
+    @Test
+    fun aConvertedTrackWaitingForMoreInputIsNotPending() {
+        var now = 5_000L
+        val outputs = FakeOutputs()
+        val sink = convertedUsbSink(outputs) { now }
+        assertTrue(sink.handleBuffer(pcm16(4_800), 0, 1))
+        val transport = outputs.opened.single()
+        assertTrue("part of the input is still inside the filter", transport.written < 2_400)
+        assertTrue(sink.hasPendingData())
+
+        transport.advance(transport.written)
+        sink.tick()
+        assertFalse(sink.hasPendingData())
+        now += BitPerfectAudioSink.USB_STARVATION_PAUSE_MS
+        sink.tick()
+        assertEquals(1, transport.starvationPauseCalls)
+    }
+
+    @Test
+    fun aGapInAConvertedTrackLosesNoFrames() {
+        val whole = FakeOutputs()
+        convertedUsbSink(whole) { 0L }.run {
+            assertTrue(handleBuffer(pcm16(4_800), 0, 1))
+            assertTrue(handleBuffer(pcm16(4_800), 50_000, 1))
+            playToEndOfStream()
+        }
+
+        val gapped = FakeOutputs()
+        val sink = convertedUsbSink(gapped) { 0L }
+        assertTrue(sink.handleBuffer(pcm16(4_800), 0, 1))
+        val transport = gapped.opened.single()
+        transport.advance(transport.written)
+        sink.tick()
+        assertTrue(sink.handleBuffer(pcm16(4_800), 50_000, 1))
+        sink.playToEndOfStream()
+        assertTrue("the filter's tail is still to be heard", sink.hasPendingData())
+
+        assertEquals(4_800L, transport.written)
+        assertTrue(whole.opened.single().bytes.toByteArray().contentEquals(transport.bytes.toByteArray()))
+        transport.advance(transport.written)
+        sink.getCurrentPositionUs(true)
+        assertTrue(sink.isEnded())
+    }
+
     @Test
     fun trackTheDacCanTakeIsNotConverted() {
         val outputs = FakeOutputs().apply { dacRate = 44100; dacBits = 24 }
@@ -700,6 +768,170 @@ class BitPerfectAudioSinkTest {
         now = wakes.first().first
         wakes.first().second()
         assertTrue(fake.opened.single().released)
+    }
+
+    /** A paused sink whose audio another app took, with a clock that runs its scheduled checks in order. */
+    private class FocusLoss(driver: BitPerfectDriver) {
+        var now = 0L
+        var taken = false
+        var hold: Long? = FocusHandoff.BRIEF_HOLD_MS
+        private val wakes = mutableListOf<Pair<Long, () -> Unit>>()
+        val fake = FakeOutputs().apply { this.driver = driver }
+        val sink = BitPerfectAudioSink(
+            object : BitPerfectOutputs by fake {
+                override fun audioTakenByAnotherApp() = taken
+                override fun briefFocusHoldMs() = hold
+            },
+            { delay, check -> wakes += (now + delay) to check },
+        ) { now }
+
+        fun runTo(time: Long) {
+            while (true) {
+                val next = wakes.filter { it.first <= time }.minByOrNull { it.first } ?: break
+                wakes.remove(next)
+                now = maxOf(now, next.first)
+                next.second()
+            }
+            now = time
+        }
+    }
+
+    private fun playThenLose(driver: BitPerfectDriver, hold: Long? = FocusHandoff.BRIEF_HOLD_MS) =
+        FocusLoss(driver).apply {
+            this.hold = hold
+            sink.configure(config(format()))
+            sink.play()
+            sink.handleBuffer(pcm16(441), 0, 1)
+            sink.pause()
+            taken = true
+        }
+
+    @Test
+    fun aPassingLossKeepsTheUsbDacOpen() {
+        val loss = playThenLose(BitPerfectDriver.USB_DIRECT)
+        loss.runTo(1_000)
+        val transport = loss.fake.opened.single()
+        assertFalse(transport.released)
+        assertFalse("nothing plays over the other app", transport.playing)
+
+        loss.taken = false
+        loss.sink.play()
+        assertTrue(transport.playing)
+        loss.runTo(10_000)
+        assertFalse(transport.released)
+        assertEquals(1, loss.fake.opened.size)
+    }
+
+    private fun usbLines() = com.music.bitchord.data.AppDiagnostics.usbSection(includePrevious = false)
+        .substringAfter("Recent USB events\n", "").substringBefore("\n\n")
+
+    private fun timeline() = com.music.bitchord.data.AppDiagnostics.runText().substringAfter("Playback\n")
+
+    @Test
+    fun aHealthySessionWritesNoLogLine() {
+        com.music.bitchord.data.AppDiagnostics.resetUsbForTest()
+        val file = java.io.File.createTempFile("usb", ".txt").apply { delete() }
+        try {
+            com.music.bitchord.data.AppDiagnostics.configureUsbStore(file)
+            val before = timeline()
+            var now = 1_000L
+            val outputs = FakeOutputs().apply { driver = BitPerfectDriver.USB_DIRECT }
+            val sink = BitPerfectAudioSink(outputs) { now }
+            fun playSome(rate: Int, atUs: Long) {
+                sink.configure(config(format(rate = rate)))
+                sink.play()
+                assertTrue(sink.handleBuffer(pcm16(441), atUs, 1))
+                now += 900L // A rate change takes this long on some DACs, and half of it is wanted silence.
+                outputs.opened.last().advance(441L)
+                sink.tick()
+            }
+            playSome(44_100, 0)
+            sink.pause()
+            now += 5_000L
+            sink.play()
+            sink.flush()
+            playSome(44_100, 1_000_000)
+            sink.flush()
+            playSome(96_000, 2_000_000)
+            assertEquals(2, outputs.opened.size)
+            sink.pause()
+            sink.tick()
+            now += BitPerfectAudioSink.IDLE_RELEASE_MS + 1_000L
+            sink.tick()
+            assertTrue(outputs.opened.last().released)
+            assertEquals("", usbLines())
+            assertEquals(before, timeline())
+            assertFalse(file.exists())
+        } finally {
+            file.delete()
+            com.music.bitchord.data.AppDiagnostics.resetUsbForTest()
+        }
+    }
+
+    @Test
+    fun aChangedSettingIsNotLoggedAsAFaultAndARealFaultIs() {
+        com.music.bitchord.data.AppDiagnostics.resetUsbForTest()
+        try {
+            val outputs = FakeOutputs().apply { dacBits = 16 }
+            val router = BitPerfectRoutingSink(RecordingSink(), BitPerfectAudioSink(outputs))
+            router.configure(config(format()))
+            router.play()
+            assertTrue(router.handleBuffer(pcm16(10), 0, 1))
+            outputs.policyCurrent = false
+            router.getCurrentPositionUs(false)
+            assertFalse(router.isBitPerfect)
+            assertEquals("", usbLines())
+
+            val faulty = FakeOutputs().apply { driver = BitPerfectDriver.USB_DIRECT }
+            val sink = BitPerfectAudioSink(faulty)
+            sink.configure(config(format()))
+            sink.play()
+            assertTrue(sink.handleBuffer(pcm16(441), 0, 1))
+            faulty.opened.single().fault = TransportFailure(FailureKind.IO, "transfer")
+            sink.tick()
+            assertTrue(usbLines().contains("Exclusive output fault: kind=IO, USB_DIRECT"))
+        } finally {
+            com.music.bitchord.data.AppDiagnostics.resetUsbForTest()
+        }
+    }
+
+    @Test
+    fun onlyADacGivenToAnotherAppIsNotedInTheTimeline() {
+        fun notes() = Regex("DAC let go after \\d+ ms: another app has the audio, USB_DIRECT").findAll(timeline()).count()
+        val before = notes()
+        val kept = playThenLose(BitPerfectDriver.USB_DIRECT)
+        kept.runTo(1_000)
+        assertEquals(before, notes())
+        kept.runTo(FocusHandoff.BRIEF_HOLD_MS + 50)
+        assertEquals(before + 1, notes())
+    }
+
+    @Test
+    fun aLongerLossGivesTheUsbDacUpWithoutAnotherTick() {
+        val loss = playThenLose(BitPerfectDriver.USB_DIRECT)
+        loss.runTo(FocusHandoff.BRIEF_HOLD_MS - 1)
+        assertFalse(loss.fake.opened.single().released)
+        loss.runTo(FocusHandoff.BRIEF_HOLD_MS + 50)
+        assertTrue(loss.fake.opened.single().released)
+    }
+
+    @Test
+    fun aPassingLossThatTurnsLastingGivesTheUsbDacUpSoon() {
+        val loss = playThenLose(BitPerfectDriver.USB_DIRECT, hold = FocusHandoff.REPEATED_HOLD_MS)
+        loss.runTo(1_000)
+        assertFalse(loss.fake.opened.single().released)
+        loss.hold = null
+        loss.runTo(1_000 + BitPerfectAudioSink.FOCUS_RELEASE_MS)
+        assertTrue(loss.fake.opened.single().released)
+    }
+
+    @Test
+    fun androidsOwnOutputsAreGivenUpAtOnceEvenForAPassingLoss() {
+        for (driver in listOf(BitPerfectDriver.ANDROID_MIXER, BitPerfectDriver.AAUDIO_EXCLUSIVE)) {
+            val loss = playThenLose(driver)
+            loss.runTo(BitPerfectAudioSink.FOCUS_RELEASE_MS + 50)
+            assertTrue(driver.name, loss.fake.opened.single().released)
+        }
     }
 
     @Test
@@ -2000,6 +2232,90 @@ class BitPerfectAudioSinkTest {
         sink.pause()
         assertFalse(transport.playing)
         assertEquals(1, transport.pauseCalls)
+    }
+
+    /** A Direct USB stream that played all it was given, except [lost] frames the DAC never took. */
+    private fun dryAfterLoss(outputs: FakeOutputs, sink: BitPerfectAudioSink, lost: Long = 5L): FakeTransport {
+        sink.configure(config(format()))
+        sink.play()
+        assertTrue(sink.handleBuffer(pcm16(441), 0, 1))
+        return outputs.opened.single().apply {
+            neverTaken = lost
+            advance(441L)
+        }
+    }
+
+    @Test
+    fun lostUsbFramesDoNotLeaveTheSinkPendingOnceTheRingIsDry() {
+        val outputs = FakeOutputs().apply { driver = BitPerfectDriver.USB_DIRECT }
+        val sink = BitPerfectAudioSink(outputs) { 5_000L }
+        dryAfterLoss(outputs, sink)
+        sink.tick()
+        sink.tick()
+        assertFalse(sink.hasPendingData())
+        assertEquals(10_000, sink.getCurrentPositionUs(false))
+    }
+
+    @Test
+    fun aLossThatIsNeverSettledKeepsTheSinkPending() {
+        val outputs = FakeOutputs().apply { driver = BitPerfectDriver.USB_DIRECT }
+        val sink = BitPerfectAudioSink(outputs) { 5_000L }
+        dryAfterLoss(outputs, sink).settlesLoss = false
+        repeat(4) { sink.tick() }
+        assertTrue(sink.hasPendingData())
+    }
+
+    @Test
+    fun aDryStreamStillPausesForStarvationAfterALoss() {
+        var now = 5_000L
+        val outputs = FakeOutputs().apply { driver = BitPerfectDriver.USB_DIRECT }
+        val sink = BitPerfectAudioSink(outputs) { now }
+        val transport = dryAfterLoss(outputs, sink)
+        repeat(2) { sink.tick() }
+        now += BitPerfectAudioSink.USB_STARVATION_PAUSE_MS
+        sink.tick()
+        assertEquals(1, transport.starvationPauseCalls)
+        assertFalse(transport.playing)
+
+        assertTrue(sink.handleBuffer(pcm16(3_600), 10_000, 1))
+        assertTrue(transport.playing)
+        assertEquals(1, outputs.opened.size)
+    }
+
+    @Test
+    fun playbackCarriesOnAfterALossWithoutGoingBackOrFailing() {
+        val outputs = FakeOutputs().apply { driver = BitPerfectDriver.USB_DIRECT }
+        val sink = BitPerfectAudioSink(outputs) { 5_000L }
+        val transport = dryAfterLoss(outputs, sink)
+        repeat(2) { sink.tick() }
+        var position = sink.getCurrentPositionUs(false)
+
+        assertTrue(sink.handleBuffer(pcm16(441), 10_000, 1))
+        assertTrue("new audio is pending again", sink.hasPendingData())
+        repeat(5) {
+            transport.advance(100L)
+            val next = sink.getCurrentPositionUs(false)
+            assertTrue("$next after $position", next >= position)
+            position = next
+        }
+        assertEquals(20_000, position)
+        assertFalse("the second gap is a plain wait for data", sink.hasPendingData())
+        assertEquals(0, outputs.recoverCalls)
+    }
+
+    @Test
+    fun aSeekAfterALossStartsCountingAfresh() {
+        val outputs = FakeOutputs().apply { driver = BitPerfectDriver.USB_DIRECT }
+        val sink = BitPerfectAudioSink(outputs) { 5_000L }
+        val transport = dryAfterLoss(outputs, sink)
+        repeat(2) { sink.tick() }
+
+        sink.flush()
+        assertTrue(sink.handleBuffer(pcm16(441), 1_000_000, 1))
+        assertEquals(1, outputs.opened.size)
+        assertEquals(1_000_000, sink.getCurrentPositionUs(false))
+        transport.advance(441L)
+        assertEquals(1_010_000, sink.getCurrentPositionUs(false))
     }
 
     @Test

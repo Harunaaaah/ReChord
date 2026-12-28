@@ -507,9 +507,11 @@ internal class BitPerfectRoutingSink(
             com.music.bitchord.data.AppDiagnostics.record("Exclusive audio fallback", error)
         }
         val pauseOnDisconnect = (pendingFault?.disconnected == true && !pendingFault.policy) || openDisconnect
-        com.music.bitchord.data.AppDiagnostics.recordUsb(
-            fallbackNote(bitPerfect.lastFault, error, SystemClock.elapsedRealtime(), pausedOnDisconnect = pauseOnDisconnect),
-        )
+        if (pendingFault?.policy != true) {
+            com.music.bitchord.data.AppDiagnostics.recordUsb(
+                fallbackNote(bitPerfect.lastFault, error, SystemClock.elapsedRealtime(), pausedOnDisconnect = pauseOnDisconnect),
+            )
+        }
         Log.w(
             TAG,
             if (pauseOnDisconnect) "Bit-perfect output disconnected; holding silent for pause" else "Bit-perfect output failed; continuing on normal output",

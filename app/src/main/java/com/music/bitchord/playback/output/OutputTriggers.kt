@@ -76,6 +76,7 @@ internal class OutputTriggers(
             syncCarMode()
             listener.onDevicesChanging()
             listener.forgetOutputFailures()
+            BitPerfectOutput.noteHeldDacGone(context)
             if (keepsWaitingFor(removedDevices)) return
             // Also drops a pick whose device has gone.
             router.syncArrivals()
@@ -109,6 +110,7 @@ internal class OutputTriggers(
     private val noisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != AudioManager.ACTION_AUDIO_BECOMING_NOISY) return
+            BitPerfectOutput.noteHeldDacGone(context)
             // Nothing sounds while a dropped DAC is waited for; the wait itself ends in a pause.
             if (BitPerfectOutput.awaitingDacReturn) return
             val usbStillAttached = UsbDirectDevices.manager(context)?.let(UsbDirectDevices::audioDevice) != null
