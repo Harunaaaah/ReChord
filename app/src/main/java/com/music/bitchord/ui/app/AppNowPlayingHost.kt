@@ -114,6 +114,7 @@ import com.music.bitchord.ui.navigation.AppRoute
 import com.music.bitchord.ui.player.LocalPlayerDock
 import com.music.bitchord.ui.player.MusicVideoEngine
 import com.music.bitchord.ui.player.NowPlayingLayoutPicker
+import com.music.bitchord.ui.player.rememberLayoutPreviewCache
 import com.music.bitchord.ui.player.NowPlayingScreen
 import com.music.bitchord.ui.player.PlayerDock
 import com.music.bitchord.ui.player.QueueBulkAction
@@ -323,6 +324,7 @@ private fun PlayerLayoutPickerDialog(
                 .heightIn(max = dialogMaxHeight),
             shape = MaterialTheme.shapes.extraLarge,
         ) {
+            val previewCache = rememberLayoutPreviewCache()
             NowPlayingLayoutPicker(
                 selected = nowPlayingLayout,
                 onApply = {
@@ -333,6 +335,7 @@ private fun PlayerLayoutPickerDialog(
                 artwork = artwork,
                 defaultSeekbarStyle = AppSettings.seekbarStyle.value,
                 availableHeight = dialogMaxHeight,
+                previewCache = previewCache,
             )
         }
     }

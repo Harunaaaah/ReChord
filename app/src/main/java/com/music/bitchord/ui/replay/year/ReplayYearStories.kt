@@ -8,7 +8,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -52,7 +51,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -134,7 +132,10 @@ fun ReplayYearStories(
     )
     var ready by remember { mutableStateOf(false) }
     var muted by remember { mutableStateOf(readMuted(context)) }
-    var progress by remember { mutableFloatStateOf(0f) }
+    // A fresh clock for every slide: the old animation keeps writing only to
+    // the old clock, so a skipped-to card always starts at 0 with its full
+    // duration. Holding keeps this clock and resumes it.
+    val progress = remember(index) { Animatable(0f) }
 
     // Off screen (home, another app, the screen locked) the story stops where
     // it is, music and all, as if a finger were on the card, and carries on
@@ -196,7 +197,7 @@ fun ReplayYearStories(
     LaunchedEffect(index, ready, beats) {
         if (!ready) return@LaunchedEffect
         var last = -1f
-        snapshotFlow { progress * PAGE_MS }.collect { now ->
+        snapshotFlow { progress.value * PAGE_MS }.collect { now ->
             val hit = beats.strongestBetween(last, now)
             last = now
             // With motion reduced nothing slides or counts, so only the landings are felt.
@@ -207,9 +208,6 @@ fun ReplayYearStories(
     fun goTo(target: Int) {
         if (target !in slides.indices) return
         forward = target > index
-        // Reset in the same frame the card changes: the new card's clock reads
-        // this, and a reset that waited a frame would show it already finished.
-        progress = 0f
         index = target
     }
 
@@ -223,8 +221,8 @@ fun ReplayYearStories(
 
     LaunchedEffect(index, held, paused, hidden, ready) {
         if (!ready || held || paused || hidden) return@LaunchedEffect
-        val remaining = ((1f - progress) * PAGE_MS).toInt().coerceAtLeast(0)
-        animate(progress, 1f, animationSpec = tween(remaining, easing = LinearEasing)) { value, _ -> progress = value }
+        val remaining = ((1f - progress.value) * PAGE_MS).toInt().coerceAtLeast(0)
+        progress.animateTo(1f, tween(remaining, easing = LinearEasing))
         // The last card waits out its time and then closes, as the Replay story does.
         if (index == slides.lastIndex) onClose() else goTo(index + 1)
     }
@@ -304,7 +302,7 @@ fun ReplayYearStories(
                         val clock = remember(live, reduceMotion, beats) {
                             // A card on its way out stays as it finished rather
                             // than replaying its entrance as it leaves.
-                            if (live) SlideClock({ progress * PAGE_MS }, reduceMotion, beats)
+                            if (live) SlideClock({ progress.value * PAGE_MS }, reduceMotion, beats)
                             else SlideClock({ Float.MAX_VALUE / 4f }, reduceMotion)
                         }
                         androidx.compose.runtime.CompositionLocalProvider(LocalSlideClock provides clock) {
@@ -317,7 +315,7 @@ fun ReplayYearStories(
                     year = year.year,
                     count = slides.size,
                     current = index,
-                    progress = { progress },
+                    progress = { progress.value },
                     muted = muted,
                     onMute = {
                         muted = !muted

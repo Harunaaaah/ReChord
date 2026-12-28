@@ -215,6 +215,7 @@ import com.music.bitchord.data.stats.Backup
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.ui.player.LyricsStyleSample
 import com.music.bitchord.ui.player.NowPlayingLayoutPicker
+import com.music.bitchord.ui.player.rememberLayoutPreviewCache
 import com.music.bitchord.ui.player.lyricsStyleLabel
 import com.music.bitchord.ui.player.nowPlayingLayoutLabel
 import com.music.bitchord.ui.player.VinylAppearanceEditor
@@ -910,6 +911,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.NowPlayingLayoutChoic
             NowPlayingLayout.SPEAKER -> speakerHide
         }
     }
+    val previewCache = rememberLayoutPreviewCache()
     NowPlayingLayoutPicker(
         selected = layout,
         initialPage = when (choice) {
@@ -937,6 +939,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.NowPlayingLayoutChoic
         defaultPlayerTheme = theme,
         defaultSeekbarStyle = seekbarStyle,
         availableHeight = windowHeight,
+        previewCache = previewCache,
         options = { skin ->
             Column(Modifier.fillMaxWidth()) {
                 if (skin == NowPlayingLayout.VINYL) {

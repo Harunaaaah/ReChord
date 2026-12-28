@@ -212,7 +212,8 @@ fun ReplayStories(
         }
         // Resumed from where the hold left it rather than restarted, so letting
         // go doesn't hand back a card that was nearly finished. The clock is
-        // fresh (0f) whenever current changed, so a skip starts at 0.
+        // fresh (0f) whenever current changed, so a skip starts at 0 with the
+        // full page duration.
         val remaining = ((1f - progress.value) * PAGE_MILLIS).toInt().coerceAtLeast(0)
         progress.animateTo(1f, tween(remaining, easing = LinearEasing))
         // Handed to [goTo] rather than scrolled from here, and that is the whole
