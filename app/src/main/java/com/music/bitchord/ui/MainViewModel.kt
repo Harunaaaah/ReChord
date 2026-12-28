@@ -727,20 +727,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }.onFailure {
                 if (identity == listenerKey() && _playlists.value.isEmpty()) {
-                    val cachedPage = LibrarySnapshotCache.read(getApplication(), identity)
-                    val cachedPlaylists = cachedPage?.shelves
-                        ?.firstOrNull { it.title == YtMusicRepository.PLAYLISTS_SHELF }
-                        ?.items
-                        ?.mapNotNull { item ->
-                            val bid = item.browseId?.takeIf(String::isNotBlank) ?: return@mapNotNull null
-                            UserPlaylist(
-                                playlistId = bid.removePrefix("VL"),
-                                title = item.title,
-                                subtitle = item.subtitle,
-                                thumbnailUrl = item.thumbnailUrl,
-                            )
-                        }
-                        .orEmpty()
+                    val cachedPlaylists = LibrarySnapshotCache.readUserPlaylists(getApplication(), identity)
                     if (cachedPlaylists.isNotEmpty() && identity == listenerKey() && _playlists.value.isEmpty()) {
                         _playlists.value = PlaylistSnapshotCache.reconcileUserPlaylists(
                             playlistCacheListener(),
@@ -1941,42 +1928,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     listener,
                     reconciledLiked,
                 )
-                val localPlaylistsById = _playlists.value.associateBy { it.browseId }
-                val existingShelfById = (_library.value as? UiState.Success)?.data?.shelves
-                    ?.firstOrNull { it.title == YtMusicRepository.PLAYLISTS_SHELF }
-                    ?.items?.mapNotNull { item -> item.browseId?.let { it to item } }
-                    ?.toMap().orEmpty()
-                val hasPlaylistsShelf = page.shelves.any { it.title == YtMusicRepository.PLAYLISTS_SHELF }
-                val baseShelves = page.shelves.mapNotNull { shelf ->
-                    if (shelf.title != YtMusicRepository.PLAYLISTS_SHELF) {
-                        shelf
-                    } else {
-                        val reconciledItems = PlaylistSnapshotCache.reconcileLibraryPlaylistsShelf(listener, shelf.items)
-                            .map { item ->
-                                val bid = item.browseId
-                                if (bid != null && PlaylistSnapshotCache.hasPendingMutations(listener, bid)) {
-                                    val localSub = localPlaylistsById[bid]?.subtitle?.takeIf(String::isNotBlank)
-                                        ?: existingShelfById[bid]?.subtitle?.takeIf(String::isNotBlank)
-                                    val localArt = localPlaylistsById[bid]?.thumbnailUrl?.takeIf(String::isNotBlank)
-                                        ?: existingShelfById[bid]?.thumbnailUrl?.takeIf(String::isNotBlank)
-                                    item.copy(
-                                        subtitle = localSub ?: item.subtitle,
-                                        thumbnailUrl = item.thumbnailUrl ?: localArt,
-                                    )
-                                } else {
-                                    item
-                                }
-                            }
-                        if (reconciledItems.isEmpty()) null else shelf.copy(items = reconciledItems)
-                    }
-                }
-                val reconciledShelves = if (hasPlaylistsShelf) {
-                    baseShelves
-                } else {
-                    val createdOnly = PlaylistSnapshotCache.reconcileLibraryPlaylistsShelf(listener, emptyList())
-                    if (createdOnly.isEmpty()) baseShelves
-                    else listOf(HomeShelf(YtMusicRepository.PLAYLISTS_SHELF, createdOnly)) + baseShelves
-                }
+                val reconciledShelves = LibrarySnapshotCache.reconcileLibraryShelves(
+                    listener = listener,
+                    serverShelves = page.shelves,
+                    localPlaylists = _playlists.value,
+                    existingLibrary = (_library.value as? UiState.Success)?.data,
+                )
                 if (listener != null) {
                     val shelfBrowseIds = reconciledShelves
                         .firstOrNull { it.title == YtMusicRepository.PLAYLISTS_SHELF }
@@ -1997,26 +1954,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     likedSongs = presentedLiked,
                     likedContinuation = null,
                 )
-                if (adjusted.isEmpty) {
-                    if (identity == listenerKey()) {
-                        LibrarySnapshotCache.clear(getApplication(), identity)
-                    }
-                    UiState.Error(text(R.string.library_empty))
-                } else {
-                    if (identity == listenerKey()) {
-                        LibrarySnapshotCache.write(getApplication(), identity, adjusted)
-                    }
-                    UiState.Success(adjusted)
+                if (identity == listenerKey()) {
+                    LibrarySnapshotCache.sync(getApplication(), identity, adjusted)
                 }
+                if (adjusted.isEmpty) UiState.Error(text(R.string.library_empty)) else UiState.Success(adjusted)
             },
             onFailure = { err ->
-                val existing = (_library.value as? UiState.Success)?.takeIf { identity == listenerKey() }
-                if (existing != null) {
-                    existing
-                } else {
-                    val cached = LibrarySnapshotCache.read(getApplication(), identity)
-                    if (cached != null) UiState.Success(cached) else UiState.Error(err.friendly())
-                }
+                (_library.value as? UiState.Success)?.takeIf { identity == listenerKey() }
+                    ?: LibrarySnapshotCache.read(getApplication(), identity)?.let { UiState.Success(it) }
+                    ?: UiState.Error(err.friendly())
             },
         )
         if (identity == listenerKey()) _library.value = next

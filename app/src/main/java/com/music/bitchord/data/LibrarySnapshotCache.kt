@@ -8,6 +8,7 @@ import com.music.bitchord.data.model.LibraryPage
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.ShelfLayout
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.UserPlaylist
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
@@ -90,6 +91,71 @@ internal object LibrarySnapshotCache {
                     Log.w(TAG, "Failed to persist cached library snapshot: ${it::class.simpleName}")
                 }
             }
+        }
+    }
+
+    internal suspend fun sync(context: Context, listener: String?, page: LibraryPage) {
+        if (page.isEmpty) clear(context, listener) else write(context, listener, page)
+    }
+
+    internal suspend fun readUserPlaylists(context: Context, listener: String?): List<UserPlaylist> {
+        val cachedPage = read(context, listener) ?: return emptyList()
+        return cachedPage.shelves
+            .firstOrNull { it.title == YtMusicRepository.PLAYLISTS_SHELF }
+            ?.items
+            ?.mapNotNull { item ->
+                val bid = item.browseId?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+                UserPlaylist(
+                    playlistId = bid.removePrefix("VL"),
+                    title = item.title,
+                    subtitle = item.subtitle,
+                    thumbnailUrl = item.thumbnailUrl,
+                )
+            }
+            .orEmpty()
+    }
+
+    internal fun reconcileLibraryShelves(
+        listener: String?,
+        serverShelves: List<HomeShelf>,
+        localPlaylists: List<UserPlaylist>,
+        existingLibrary: LibraryPage?,
+    ): List<HomeShelf> {
+        val localPlaylistsById = localPlaylists.associateBy { it.browseId }
+        val existingShelfById = existingLibrary?.shelves
+            ?.firstOrNull { it.title == YtMusicRepository.PLAYLISTS_SHELF }
+            ?.items?.mapNotNull { item -> item.browseId?.let { it to item } }
+            ?.toMap().orEmpty()
+        val hasPlaylistsShelf = serverShelves.any { it.title == YtMusicRepository.PLAYLISTS_SHELF }
+        val baseShelves = serverShelves.mapNotNull { shelf ->
+            if (shelf.title != YtMusicRepository.PLAYLISTS_SHELF) {
+                shelf
+            } else {
+                val reconciledItems = PlaylistSnapshotCache.reconcileLibraryPlaylistsShelf(listener, shelf.items)
+                    .map { item ->
+                        val bid = item.browseId
+                        if (bid != null && PlaylistSnapshotCache.hasPendingMutations(listener, bid)) {
+                            val localSub = localPlaylistsById[bid]?.subtitle?.takeIf(String::isNotBlank)
+                                ?: existingShelfById[bid]?.subtitle?.takeIf(String::isNotBlank)
+                            val localArt = localPlaylistsById[bid]?.thumbnailUrl?.takeIf(String::isNotBlank)
+                                ?: existingShelfById[bid]?.thumbnailUrl?.takeIf(String::isNotBlank)
+                            item.copy(
+                                subtitle = localSub ?: item.subtitle,
+                                thumbnailUrl = item.thumbnailUrl ?: localArt,
+                            )
+                        } else {
+                            item
+                        }
+                    }
+                if (reconciledItems.isEmpty()) null else shelf.copy(items = reconciledItems)
+            }
+        }
+        return if (hasPlaylistsShelf) {
+            baseShelves
+        } else {
+            val createdOnly = PlaylistSnapshotCache.reconcileLibraryPlaylistsShelf(listener, emptyList())
+            if (createdOnly.isEmpty()) baseShelves
+            else listOf(HomeShelf(YtMusicRepository.PLAYLISTS_SHELF, createdOnly)) + baseShelves
         }
     }
 
