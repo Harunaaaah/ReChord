@@ -1855,10 +1855,11 @@ object Downloads {
 
     suspend fun deleteCollection(context: Context, id: String): Boolean = withContext(Dispatchers.IO) {
         if (id == com.music.bitchord.data.YtMusicRepository.LIKED_MUSIC) AppSettings.setDownloadLikedSongs(false)
-        val record = _collections.value[id]
-        val protectedUris = otherCollectionUris(id, _collections.value, _saved.value, _savedCopies.value)
-        val copiesSnap = _savedCopies.value
-        val savedSnap = _saved.value
+        val (collectionsSnap, copiesSnap, savedSnap) = synchronized(recordLock) {
+            Triple(_collections.value, _savedCopies.value, _saved.value)
+        }
+        val record = collectionsSnap[id]
+        val protectedUris = otherCollectionUris(id, collectionsSnap, savedSnap, copiesSnap)
         val targetVideoIds = record?.videoIds.orEmpty().toSet()
         val keptUris = urisKeptAfterCollectionDelete(id, targetVideoIds, protectedUris, copiesSnap, savedSnap)
 

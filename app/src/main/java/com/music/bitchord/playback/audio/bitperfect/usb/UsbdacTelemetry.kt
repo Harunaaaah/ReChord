@@ -13,11 +13,13 @@ import dev.usbdac.BitPerfectBlocker
 import dev.usbdac.BitPerfectState
 import dev.usbdac.ClockChoice
 import dev.usbdac.ClockResolution
+import dev.usbdac.DacCapabilities
 import dev.usbdac.DacStreamStats
 import dev.usbdac.Pacing
 import dev.usbdac.StreamEncoding
 import dev.usbdac.StreamFormat
 import dev.usbdac.UacVersion
+import kotlin.math.roundToLong
 
 /**
  * Pure, JVM-testable mapper from `dev.usbdac` live runtime telemetry into
@@ -195,20 +197,94 @@ internal object UsbdacTelemetry {
         if (clock.isNotEmpty()) append(" clock=").append(clock)
     }
 
-    /** Fixed-code feedback timing counters appended to stale/underrun/loss diagnostics. */
-    fun feedbackDiagnosticsSuffix(pacing: Pacing, stats: DacStreamStats?): String {
-        if (stats == null) return ""
-        return buildString {
-            stats.feedbackAgeMs?.let { append(" ageMs=").append(it) }
-            append(" empty=").append(stats.feedbackEmpty)
-            append(" rej=").append(stats.feedbackRejected)
-            if (pacing is Pacing.ImplicitFeedback) {
-                append(" ifbDepth=").append(stats.implicitFifoDepth)
-                append(" ifbWaits=").append(stats.implicitWaits)
-                append(" ifbInvalid=").append(stats.implicitInvalidPackets)
-            }
+    /**
+     * The stream's counters for a fault line. All are totals since the stream opened, so two lines
+     * can be subtracted. The first group is always there; the rest only when it is not zero.
+     */
+    fun counters(stats: DacStreamStats): String = buildString {
+        append("state=").append(stats.state?.name ?: "?")
+        append(" under=").append(stats.underruns)
+        append(" lost=").append(stats.lostFrames)
+        append(" buf=").append(stats.bufferMs).append('/').append(stats.bufferTargetMs)
+            .append('/').append(stats.bufferCapacityMs).append("ms")
+        append(" queued=").append(stats.queuedFrames)
+        append(" latencyMs=").append(stats.latencyMs.toLong())
+        append(" rate=").append(hz(stats.effectiveRateHz))
+        append(" fbLocked=").append(if (stats.feedbackLocked) "yes" else "no")
+
+        fun count(name: String, value: Long) {
+            if (value != 0L) append(' ').append(name).append('=').append(value)
         }
+        count("short", stats.shortPackets)
+        count("zero", stats.zeroPackets)
+        count("timeouts", stats.urbTimeouts)
+        count("gaps10", stats.workerGapOver10ms)
+        count("gaps50", stats.workerGapOver50ms)
+        count("maxGapMs", stats.maxWorkerGapUs / 1_000L)
+        count("maxLoopMs", stats.maxWorkerLoopGapUs / 1_000L)
+        count("submitGapMs", stats.maxSubmitGapUs / 1_000L)
+        count("turnMs", stats.maxTurnaroundUs / 1_000L)
+        count("pumpMs", stats.maxEventPumpElapsedUs / 1_000L)
+        count("pumpLateMs", stats.maxEventPumpTimeoutOverrunUs / 1_000L)
+        count("retireMs", stats.maxCallbackRetirementUs / 1_000L)
+        count("lateRetire", stats.callbackRetirementOver10ms)
+        count("lateRetireLost", stats.callbackRetirementLossOver10ms)
+        if (stats.adaptiveQueueSlots != 0L) {
+            append(" queue=").append(stats.adaptiveQueueSlots).append('/').append(stats.adaptiveQueueUs).append("us")
+        }
+        count("queueChanges", stats.adaptiveQueueChanges)
+        if (stats.feedbackStale) append(" fbStale=yes")
+        count("fbTimeouts", stats.feedbackTimeouts)
+        count("fbErrors", stats.feedbackErrors)
+        count("fbRejected", stats.feedbackRejected)
+        count("fbEmpty", stats.feedbackEmpty)
+        count("fbAgeMs", stats.feedbackAgeMs ?: 0L)
+        stats.feedbackRateHz?.let { append(" fbRate=").append(hz(it)) }
+        if (stats.implicitInTransfers != 0L) {
+            append(" ifbDepth=").append(stats.implicitFifoDepth).append('/').append(stats.implicitFifoHighWater)
+        }
+        count("ifbWaits", stats.implicitWaits)
+        count("ifbEmptyBus", stats.implicitEmptyBus)
+        count("ifbOverruns", stats.implicitOverruns)
+        count("ifbOutOfOrder", stats.implicitOutOfOrder)
+        count("ifbInvalid", stats.implicitInvalidPackets)
     }
+
+    /** What the DAC says it can do, on one line: ids of its settings, never a name or serial number. */
+    fun layoutSummary(capabilities: DacCapabilities): String = OutputDiagnostics.sanitize(
+        buildString {
+            append("uac=").append(capabilities.uacVersion.name)
+            append(" link=").append(capabilities.linkSpeed.name)
+            append(" volume=")
+            append(capabilities.volume?.let { "${it.minDb}..${it.maxDb}/${it.resDb}dB" } ?: "none")
+            append(" mute=").append(if (capabilities.hasMute) "yes" else "no")
+            append(" dop=").append(capabilities.dopMaxDsdBitRate?.toString() ?: "no")
+            append(" dsd=").append(capabilities.nativeDsdBitRates.joinToString("/").ifEmpty { "no" })
+            for (alt in capabilities.altSettings) {
+                append(" | i").append(alt.interfaceNumber).append("a").append(alt.altSetting)
+                append(' ').append(alt.format.name)
+                append(' ').append(alt.validBits).append('/').append(alt.subslotBytes * 8).append('b')
+                append(' ').append(alt.channels).append("ch ")
+                append(
+                    alt.sampleRates.joinToString("/", transform = ::khz)
+                        .ifEmpty { alt.rateRanges.joinToString("/") { "${khz(it.minHz)}-${khz(it.maxHz)}" } },
+                )
+                append(" sync=").append(alt.syncType.name.take(5))
+                alt.feedbackEndpoint?.let { append(" fb=0x").append(Integer.toHexString(it)) }
+                append(" max=").append(alt.maxPacketBytes)
+                append(" int=").append(alt.serviceIntervalUs)
+            }
+        },
+        MAX_LAYOUT_CHARS,
+    )
+
+    private const val MAX_LAYOUT_CHARS = 1_000
+
+    private fun khz(rate: Int): String = (rate / 1_000.0).toString().removeSuffix(".0")
+
+    /** One decimal, and no crash on a rate that was never measured. */
+    private fun hz(rate: Double): String =
+        if (rate.isFinite()) ((rate * 10).roundToLong() / 10.0).toString() else "?"
 
     internal fun setupSummary(
         uac: UacVersion,

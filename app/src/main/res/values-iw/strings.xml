@@ -924,13 +924,15 @@
     <string name="playlist_updates_channel">עדכוני רשימות השמעה</string>
 
     <string name="player_theme">ערכת נושא לנגן</string>
-    <string name="player_theme_default">ברירת מחדל</string>
-    <string name="player_theme_legacy">קלאסי</string>
-    <string name="player_theme_simple">פשוט</string>
-    <string name="player_theme_default_subtitle">צבעי העטיפה ממשיכים מתחתיה</string>
+    <string name="player_theme_default">מיזוג</string>
+    <string name="player_theme_legacy">הילה</string>
+    <string name="player_theme_simple">טשטוש</string>
+    <string name="player_theme_solid">אחיד</string>
+    <string name="player_theme_default_subtitle">צבעי העטיפה ממשיכים מאחורי הנגן</string>
     <string name="player_theme_simple_subtitle">העטיפה מטושטשת מאחורי הנגן כולו</string>
 
-    <string name="player_theme_legacy_subtitle">מחזיר את כתמי הצבע הנעים מגרסה v1.5</string>
+    <string name="player_theme_legacy_subtitle">כתמי צבע מרחפים וזוהרים מאחורי הנגן</string>
+    <string name="player_theme_solid_subtitle">רקע כהה בגוון העטיפה</string>
 
     <string name="liquid_glass">זכוכית נוזלית</string>
 
@@ -1404,6 +1406,7 @@
     <string name="artist_signatures_unconfigured">לא מוגדר — הקש כדי להגדיר את כתובת ה-API</string>
     <string name="artist_signatures_test_failed">לא ניתן היה להתחבר ל-API בכתובת זו</string>
     <string name="search_source_addons">תוספים</string>
+    <string name="search_in_source">לחפש ב-%1$s</string>
     <string name="search_addons_none">אין תוספים מופעלים. אפשר להוסיף אחד בהגדרות ← מקורות.</string>
     <string name="app_icon">סמל האפליקציה</string>
     <string name="app_icon_default">ברירת מחדל</string>

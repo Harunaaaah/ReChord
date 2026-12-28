@@ -2,11 +2,14 @@ package com.music.bitchord.playback.diagnostics
 
 import android.app.ActivityManager
 import android.content.Context
+import android.hardware.display.DisplayManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
+import android.view.Display
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.playback.PlaybackService
+import kotlin.math.roundToInt
 
 /** What an exported log says about the phone: its model and the limits Android puts on the app. */
 internal object PhoneFacts {
@@ -37,6 +40,18 @@ internal object PhoneFacts {
         return "screen ${if (power?.isInteractive == false) "off" else "on"}, " +
             "battery ${percent?.let { "$it%" } ?: "unknown"}${if (battery?.isCharging == true) " charging" else ""}" +
             if (power?.isPowerSaveMode == true) ", battery saver on" else ""
+    }
+
+    /** What the phone is busy showing and how hot it is; importance 100 means the app is on screen. */
+    fun displayState(context: Context): String {
+        val power = context.getSystemService(PowerManager::class.java)
+        val display = context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
+        val process = ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState)
+        val heat = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) power?.currentThermalStatus else null
+        return "screen ${if (power?.isInteractive == false) "off" else "on"}, " +
+            "${display?.refreshRate?.roundToInt() ?: "?"} Hz, importance ${process.importance}, thermal ${heat ?: "?"}" +
+            (if (power?.isPowerSaveMode == true) ", battery saver on" else "") +
+            if (power?.isIgnoringBatteryOptimizations(context.packageName) == false) ", not exempt from battery limits" else ""
     }
 
     /** What Android lets the app do right now: its rank among processes, and the service that keeps it running. */

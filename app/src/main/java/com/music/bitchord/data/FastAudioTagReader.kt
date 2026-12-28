@@ -1241,6 +1241,7 @@ object FastAudioTagReader {
         startOffset: Int = 0,
         endOffset: Int = body.size,
     ): FastTags? {
+        if (startOffset < 0 || startOffset >= body.size) return null
         val effectiveSlice = if (majorVersion == 3 && (flags and 0x80) != 0) {
             deunsynchronise(body, startOffset, endOffset.coerceIn(startOffset, body.size) - startOffset)
         } else {

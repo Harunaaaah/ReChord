@@ -76,12 +76,12 @@ class UsbdacSessionHostTest {
         assertEquals(500, config.bufferTargetMs)
         assertEquals(1_000, config.bufferCapacityMs)
         assertEquals(100, config.startThresholdMs)
-        assertEquals(16, config.busQueueMs)
-        assertEquals(8, config.transfersInFlight)
+        assertEquals(30, config.busQueueMs)
+        assertEquals(15, config.transfersInFlight)
         assertNull(config.transferPeriodUs)
         assertTrue(config.realtimePriority)
         assertTrue(config.captureFeedbackTrace)
-        assertTrue(config.adaptiveQueue)
+        assertFalse(config.adaptiveQueue)
     }
 
     @Test
@@ -105,8 +105,8 @@ class UsbdacSessionHostTest {
         assertEquals(1_000, strict.bufferTargetMs)
         assertEquals(1_500, strict.bufferCapacityMs)
         assertEquals(120, strict.startThresholdMs)
-        assertEquals(16, strict.busQueueMs)
-        assertEquals(4, strict.transfersInFlight)
+        assertEquals(28, strict.busQueueMs)
+        assertEquals(7, strict.transfersInFlight)
         assertNull(strict.transferPeriodUs)
         assertFalse(strict.adaptiveQueue)
 

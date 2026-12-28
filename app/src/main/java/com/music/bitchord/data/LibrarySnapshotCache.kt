@@ -64,10 +64,13 @@ internal object LibrarySnapshotCache {
         if (page.isEmpty) return
         val gen = clearGeneration.get()
         val stripped = page.copy(likedContinuation = null)
-        memory[key] = stripped
+        if (clearGeneration.get() == gen) memory[key] = stripped
         withContext(Dispatchers.IO) {
             writeMutex.withLock {
-                if (clearGeneration.get() != gen) return@withLock
+                if (clearGeneration.get() != gen) {
+                    memory.remove(key, stripped)
+                    return@withLock
+                }
                 val file = snapshotFile(context, key)
                 runCatching {
                     val dir = cacheDir(context)
@@ -85,7 +88,7 @@ internal object LibrarySnapshotCache {
                     }
                     if (clearGeneration.get() != gen) {
                         file.delete()
-                        memory.remove(key)
+                        memory.remove(key, stripped)
                     }
                 }.onFailure {
                     Log.w(TAG, "Failed to persist cached library snapshot: ${it::class.simpleName}")

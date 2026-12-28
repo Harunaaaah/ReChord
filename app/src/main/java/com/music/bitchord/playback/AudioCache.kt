@@ -315,6 +315,7 @@ object AudioCache {
         // the first switch after a wipe asks for its head from a clean slate —
         // [discardBadRendition] clears one track's claim for the same reason.
         analysisHeads.clear()
+        headRetry.clear()
         analysisHeadsInFlight.clear()
         analysisHeadWant.clear()
         renditionKeys.clear()
@@ -429,7 +430,10 @@ object AudioCache {
                 // Deleting the bytes is only half of it. The head fetch runs once
                 // per track per session, so without this the entry it just made
                 // room for is never refilled and the discard buys nothing.
-                uri.getQueryParameter("v")?.let(analysisHeads::remove)
+                uri.getQueryParameter("v")?.let {
+                    analysisHeads.remove(it)
+                    headRetry.forget(it)
+                }
             }
             .onFailure {
                 TrackLog.d(TAG, "undecodable rendition $key still in use: ${it.message}", about = about)
@@ -1018,6 +1022,7 @@ object AudioCache {
         if (!::cache.isInitialized || mediaId.isBlank()) return@withContext 0
         playedIds.remove(mediaId)
         analysisHeads.remove(mediaId)
+        headRetry.forget(mediaId)
         analysisHeadsInFlight.remove(mediaId)
         analysisHeadWant.remove(mediaId)
         renditionKeys.remove(mediaId)
@@ -1173,6 +1178,7 @@ object AudioCache {
                         dropped++
                         mediaId?.let { id ->
                             analysisHeads.remove(id)
+                            headRetry.forget(id)
                             analysisHeadWant.remove(id)
                             renditionKeys.remove(id)
                         }
@@ -2008,6 +2014,7 @@ object AudioCache {
      * it leads to a fresh pull rather than to nothing.
      */
     private val analysisHeads = ConcurrentHashMap<String, Boolean>()
+    private val headRetry = AnalysisHeadRetry()
 
     /** Video ids with a head fetch in the air, so a tick cannot stack another on top. */
     private val analysisHeadsInFlight = ConcurrentHashMap.newKeySet<String>()
@@ -2197,6 +2204,21 @@ object AudioCache {
         )
     }
 
+    /**
+     * Whether the copy the analyzer reads arrived. [alignmentHeadComplete] is no answer to that:
+     * it also accepts another source's copy, which alignment can use and the analyzer cannot.
+     */
+    private fun analysisHeadHeld(videoId: String): Boolean {
+        val needed = analysisHeadNeeded(videoId, analysisHeadWant[videoId] ?: return false)
+        return cache.getCachedLength(videoId, 0, needed) >= needed
+    }
+
+    /** [want] was sized without knowing the length when the stream would not say; a file is never longer than itself. */
+    private fun analysisHeadNeeded(videoId: String, want: Long): Long {
+        val length = ContentMetadata.getContentLength(cache.getContentMetadata(videoId))
+        return if (length > 0) minOf(want, length) else want
+    }
+
     fun requestAnalysisHead(uri: Uri) {
         // Each of these gates used to stop a head dead with nothing in the
         // log to show for it: an unwired cache or upstream looked from the
@@ -2210,10 +2232,14 @@ object AudioCache {
             return
         }
         val videoId = uri.getQueryParameter("v") ?: return
+        // A retry is never spent on a track whose round is still running.
+        if (videoId in analysisHeadsInFlight) return
         // One round per track per session, and it is sized correctly up front
         // rather than grown into. See [analysisHeadSize] for why growing it was
-        // the wrong shape.
-        if (analysisHeads.putIfAbsent(videoId, true) != null) return
+        // the wrong shape. Only a round that failed is run again, a few times.
+        if (analysisHeads.putIfAbsent(videoId, true) != null &&
+            !headRetry.takeDue(videoId, SystemClock.elapsedRealtime()) { !isOffline() }
+        ) return
         // Checked before the round is claimed, so the playback thread pays a set
         // lookup per tick rather than queueing coroutines four times a second on
         // top of a fetch that is still running.
@@ -2283,6 +2309,11 @@ object AudioCache {
                 }
             } finally {
                 analysisHeadsInFlight.remove(videoId)
+                if (analysisHeadHeld(videoId)) {
+                    headRetry.forget(videoId)
+                } else {
+                    headRetry.failed(videoId, SystemClock.elapsedRealtime(), offline = isOffline())
+                }
             }
         }
     }
@@ -2325,7 +2356,7 @@ object AudioCache {
     private fun clearPartialHead(videoId: String, want: Long): Boolean {
         val held = cache.getCachedBytes(videoId, 0, want)
         if (held <= 0L) return true
-        if (held >= want) return false
+        if (held >= analysisHeadNeeded(videoId, want)) return false
         return runCatching { cache.removeResource(videoId) }
             .onSuccess {
                 TrackLog.d(TAG, "cleared partial analysis head for $videoId ($held of $want)", about = videoId)

@@ -7,9 +7,9 @@ import android.os.Bundle
 /**
  * Lightweight no-display trampoline for [UsbManager.ACTION_USB_DEVICE_ATTACHED].
  *
- * Enabled only while Direct USB mode is active so Android prompts for exclusive
- * USB DAC access when a DAC is plugged in outside ReChord without bothering
- * listeners who use standard output.
+ * Enabled while Direct USB is the mode or saved for some DAC, so Android prompts for
+ * exclusive USB DAC access when it is plugged in without bothering listeners who
+ * use standard output.
  */
 class UsbAttachActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {

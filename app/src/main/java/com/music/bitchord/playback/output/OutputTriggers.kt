@@ -76,6 +76,7 @@ internal class OutputTriggers(
             syncCarMode()
             listener.onDevicesChanging()
             listener.forgetOutputFailures()
+            BitPerfectOutput.noteHeldDacGone(context)
             if (keepsWaitingFor(removedDevices)) return
             // Also drops a pick whose device has gone.
             router.syncArrivals()
@@ -109,6 +110,7 @@ internal class OutputTriggers(
     private val noisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != AudioManager.ACTION_AUDIO_BECOMING_NOISY) return
+            BitPerfectOutput.noteHeldDacGone(context)
             // Nothing sounds while a dropped DAC is waited for; the wait itself ends in a pause.
             if (BitPerfectOutput.awaitingDacReturn) return
             val usbStillAttached = UsbDirectDevices.manager(context)?.let(UsbDirectDevices::audioDevice) != null
@@ -310,7 +312,7 @@ internal class OutputTriggers(
                 BitPerfectOutput.refreshReady(context)
                 UsbDirectDevices.syncAttachPrompt(context)
                 if (mode == BitPerfectMode.USB_DIRECT && !AppSettings.dolbyAtmos.value) {
-                    UsbDirectDevices.requestPermission(context)
+                    UsbDirectDevices.requestForMode(context)
                 }
             }
         }
@@ -318,7 +320,7 @@ internal class OutputTriggers(
             AppSettings.bitPerfectMode.drop(1).collect { mode ->
                 pauseWithoutDac()
                 if (mode == BitPerfectMode.USB_DIRECT && !AppSettings.dolbyAtmos.value) {
-                    UsbDirectDevices.requestPermission(context, force = true)
+                    UsbDirectDevices.requestForMode(context, force = true)
                 }
                 listener.request(rebuild = true)
             }
@@ -392,7 +394,7 @@ internal class OutputTriggers(
         handledCarMode = nowCar
         if (nowCar) {
             bluetoothLoss.resetExternal()
-            BitPerfectOutput.releaseParked()
+            BitPerfectOutput.releaseParked("the car takes over")
         } else if (!BluetoothLossGuard.isExternal(router.routeKind(router.activeDevice()))) {
             bluetoothLoss.onBecomingNoisy { true }
         }
@@ -407,7 +409,7 @@ internal class OutputTriggers(
     /** Called when Chromecast or Wear OS Watch Speaker becomes active or hands back to the phone. */
     fun onRemoteSpeakerActiveChanged(active: Boolean) {
         if (!AudioRouting.setRemoteSpeakerActive(active)) return
-        if (active) BitPerfectOutput.releaseParked()
+        if (active) BitPerfectOutput.releaseParked("another device takes over")
         UsbDirectDevices.syncAttachPrompt(context)
         BitPerfectOutput.refreshReady(context)
         if (!active) {

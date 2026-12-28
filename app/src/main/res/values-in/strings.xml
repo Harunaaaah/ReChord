@@ -894,13 +894,15 @@
     <string name="playlist_updates_channel">Pembaruan playlist</string>
 
     <string name="player_theme">Tema pemutar</string>
-    <string name="player_theme_default">Default</string>
-    <string name="player_theme_legacy">Lama</string>
-    <string name="player_theme_simple">Sederhana</string>
-    <string name="player_theme_default_subtitle">Warna sampul berlanjut di bawahnya</string>
+    <string name="player_theme_default">Paduan</string>
+    <string name="player_theme_legacy">Aura</string>
+    <string name="player_theme_simple">Buram</string>
+    <string name="player_theme_solid">Solid</string>
+    <string name="player_theme_default_subtitle">Warna sampul berlanjut di belakang pemutar</string>
     <string name="player_theme_simple_subtitle">Sampul buram di belakang seluruh pemutar</string>
 
-    <string name="player_theme_legacy_subtitle">Kembalikan efek warna mengalir di belakang pemutar dari v1.5</string>
+    <string name="player_theme_legacy_subtitle">Kilau warna lembut yang melayang di belakang pemutar</string>
+    <string name="player_theme_solid_subtitle">Latar gelap bernuansa warna sampul</string>
 
     <string name="liquid_glass">Kaca Cair</string>
 
@@ -1372,6 +1374,7 @@
     <string name="artist_signatures_unconfigured">Belum dikonfigurasi — ketuk untuk mengatur URL API</string>
     <string name="artist_signatures_test_failed">Tidak dapat menjangkau API di URL tersebut</string>
     <string name="search_source_addons">Addon</string>
+    <string name="search_in_source">Cari di %1$s</string>
     <string name="search_addons_none">Tidak ada addon yang aktif. Tambahkan satu di Pengaturan → Sumber.</string>
     <string name="app_icon">Ikon aplikasi</string>
     <string name="app_icon_default">Default</string>

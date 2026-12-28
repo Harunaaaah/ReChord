@@ -433,15 +433,35 @@ class OutputReplayTest {
         play.assertSilentOnPhone()
     }
 
-    /** A replugged DAC needs the listener's permission again, which rarely takes under three seconds. */
+    /** HiBy R6 III: Android asks at every replug which app to open, and the answer takes about 2.4 s. */
     @Test
-    fun aDacBackWithoutPermissionPauses() {
+    fun aDacBackInTimePlaysOnOnceItsPermissionComes() {
+        val play = playingDirect()
+        play.world.dropDac()
+        play.pump(times = 20, step = 100)
+        play.world.permission = false
+        play.world.returnDac()
+        play.pump(times = 24, step = 100)
+        assertEquals("still waiting", 0, play.world.pauses)
+        play.world.permission = true
+        play.pump(times = 8, step = 100)
+        assertEquals(2, play.world.opened.size)
+        assertEquals(4L, play.world.opened.last().written)
+        assertEquals(0, play.world.pauses)
+        play.assertSilentOnPhone()
+    }
+
+    /** Nobody answers Android's question: the wait ends within the time a stream may take to recover. */
+    @Test
+    fun aDacBackWithoutPermissionPausesOnce() {
         val play = playingDirect()
         play.world.dropDac()
         play.pump(times = 10, step = 100)
         play.world.permission = false
         play.world.returnDac()
-        play.pump(times = 24, step = 100)
+        play.pump(times = 64, step = 100)
+        assertEquals(1, play.world.pauses)
+        play.pump(times = 20, step = 100)
         assertEquals(1, play.world.pauses)
         assertEquals(1, play.world.opened.size)
         play.assertSilentOnPhone()

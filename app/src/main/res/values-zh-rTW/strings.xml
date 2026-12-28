@@ -894,13 +894,15 @@
     <string name="playlist_updates_channel">播放清單更新</string>
 
     <string name="player_theme">播放器主題</string>
-    <string name="player_theme_default">預設</string>
-    <string name="player_theme_legacy">舊版</string>
-    <string name="player_theme_simple">簡潔</string>
-    <string name="player_theme_default_subtitle">封面的色彩向下延伸</string>
+    <string name="player_theme_default">融合</string>
+    <string name="player_theme_legacy">光暈</string>
+    <string name="player_theme_simple">模糊</string>
+    <string name="player_theme_solid">純色</string>
+    <string name="player_theme_default_subtitle">封面的色彩延伸至播放器後方</string>
     <string name="player_theme_simple_subtitle">在整個播放器背後顯示模糊的封面</string>
 
-    <string name="player_theme_legacy_subtitle">恢復 v1.5 中播放器背後的流動色塊效果</string>
+    <string name="player_theme_legacy_subtitle">在播放器後方流動發光的色彩光暈</string>
+    <string name="player_theme_solid_subtitle">以封面色調呈現的深色背景</string>
 
     <string name="liquid_glass">液態玻璃 （Liquid Glass）</string>
 
@@ -1365,6 +1367,7 @@
     <string name="spotify_sign_in">使用 Spotify 登入</string>
     <string name="spotify_track_unavailable">在 YouTube Music 上找不到該歌曲</string>
     <string name="search_source_addons">外掛</string>
+    <string name="search_in_source">在%1$s中搜尋</string>
     <string name="search_addons_none">尚未啟用任何外掛。請在「設定 → 來源」中新增。</string>
     <string name="app_icon">應用程式圖示</string>
     <string name="app_icon_default">預設</string>

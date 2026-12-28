@@ -103,6 +103,9 @@ enum class PlayerTheme {
 
     /** The cover blurred across the whole screen, as the lyrics and queue are. */
     SIMPLE,
+
+    /** Each alternate skin's original dark tinted studio backdrop (subtle 36% mesh on Poster). */
+    SOLID,
 }
 
 /** The surface that was last open inside the expanded player. */

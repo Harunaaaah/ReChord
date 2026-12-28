@@ -343,6 +343,7 @@ interface PlayerSettingsSource {
     /** Tape Deck layout in landscape, with whole reels: level with each other instead of staggered. */
     val tapeDeckReelsLevel: StateFlow<Boolean> get() = DefaultFalse
     val playerTheme: StateFlow<PlayerTheme>
+    fun playerThemeFor(layout: NowPlayingLayout): StateFlow<PlayerTheme> = playerTheme
     val lyricsBlur: StateFlow<Boolean>
     val lyricsOffsetMs: StateFlow<Int>
     val perSongLyricsOffsets: StateFlow<Map<String, Int>> get() = DefaultPerSongLyricsOffsets

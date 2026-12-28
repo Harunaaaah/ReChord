@@ -17,6 +17,7 @@ import com.music.bitchord.data.playlist.preservePlaylistAddedOrder
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.download.Downloads
 import com.music.bitchord.playback.AudioCache
+import com.music.bitchord.ui.navigation.ReleasePages
 import com.music.bitchord.ui.screens.CACHE_FOLDER_BROWSE_ID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +29,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -39,7 +39,7 @@ import kotlinx.coroutines.withContext
 internal class LocalLibraryViewModelDelegate(
     private val app: Application,
     private val scope: CoroutineScope,
-    private val detailStack: MutableStateFlow<List<DetailPage>>,
+    private val releasePages: ReleasePages<DetailPage>,
     private val onLibrarySongsCleared: () -> Unit,
     private val onIndexedLocalSongsUpdated: (List<Song>) -> Unit,
     private val text: (Int) -> String,
@@ -86,7 +86,7 @@ internal class LocalLibraryViewModelDelegate(
                 }
                 _localRootPage.value = _localRootPage.value.copy(songs = rootSongsState)
                 onIndexedLocalSongsUpdated(songs)
-                val currentStack = detailStack.value
+                val currentStack = releasePages.all()
                 fun isLocalRootPage(id: String) =
                     id == "local:all" || com.music.bitchord.ui.screens.LocalFolderTab.fromCategoryBrowseId(id) != null
                 if (currentStack.any { isLocalRootPage(it.browseId) || LocalGroups.folderOf(it.browseId) == "local:all" }) {
@@ -113,22 +113,18 @@ internal class LocalLibraryViewModelDelegate(
                     val localPages = updatedStack.filter {
                         isLocalRootPage(it.browseId) || LocalGroups.folderOf(it.browseId) == "local:all"
                     }.associateBy { it.browseId }
-                    detailStack.update { stack ->
-                        stack.map { page ->
-                            localPages[page.browseId]?.let {
-                                page.copy(songs = it.songs, thumbnailUrl = it.thumbnailUrl ?: page.thumbnailUrl)
-                            } ?: page
-                        }
+                    releasePages.edit { page ->
+                        localPages[page.browseId]?.let {
+                            page.copy(songs = it.songs, thumbnailUrl = it.thumbnailUrl ?: page.thumbnailUrl)
+                        } ?: page
                     }
                 }
             }
         }
         scope.launch {
             OfflinePlaylists.playlists.drop(1).collect { playlists ->
-                val openOfflineIds = detailStack.value
-                    .map { it.browseId }
+                val openOfflineIds = releasePages.ids()
                     .filter { OfflinePlaylists.isOfflinePlaylist(it) }
-                    .distinct()
                 openOfflineIds.forEach { browseId ->
                     if (playlists.any { it.browseId == browseId }) {
                         reloadLocalDetail(browseId)
@@ -138,17 +134,15 @@ internal class LocalLibraryViewModelDelegate(
         }
         scope.launch {
             com.music.bitchord.data.spotify.LocalPlaylistStore.playlists.drop(1).collect { playlists ->
-                val openLocalIds = detailStack.value
-                    .map { it.browseId }
+                val openLocalIds = releasePages.ids()
                     .filter { id -> playlists.any { it.browseId == id } }
-                    .distinct()
                 openLocalIds.forEach { reloadLocalDetail(it) }
             }
         }
         scope.launch {
             // Emptied from Settings while the folder sits open underneath.
             AudioCache.contentsChanged.drop(1).collect {
-                if (detailStack.value.any { page -> page.browseId == CACHE_FOLDER_BROWSE_ID }) {
+                if (CACHE_FOLDER_BROWSE_ID in releasePages) {
                     reloadLocalDetail(CACHE_FOLDER_BROWSE_ID)
                 }
             }
@@ -220,16 +214,14 @@ internal class LocalLibraryViewModelDelegate(
     }
 
     private fun reloadRemoteDetail(browseId: String) {
-        if (detailStack.value.any { page -> page.browseId == browseId }) {
+        if (browseId in releasePages) {
             reloadLocalDetail(browseId)
         }
     }
 
     fun updateOfflinePlaylistCoverInOpenPages(browseId: String, coverUrl: String?) {
-        detailStack.update { stack ->
-            stack.map { page ->
-                if (page.browseId == browseId) page.copy(thumbnailUrl = coverUrl) else page
-            }
+        releasePages.edit { page ->
+            if (page.browseId == browseId) page.copy(thumbnailUrl = coverUrl) else page
         }
     }
 
@@ -246,70 +238,70 @@ internal class LocalLibraryViewModelDelegate(
                 byLocalUri[song.localUri!!] = song
             }
         }
-        detailStack.update { stack ->
-            stack.map { page ->
-                val state = page.songs as? UiState.Success ?: return@map page
-                var changed = false
-                var firstUpdatedCover: String? = null
-                val nextSongs = state.data.map { s ->
-                    val updated = if (s.clipStartMs != null) {
-                        byVideoId[s.videoId]
-                    } else {
-                        byVideoId[s.videoId] ?: s.localUri?.let { byLocalUri[it] }
-                    }
-                    if (updated != null) {
-                        val patched = s.copy(
-                            title = updated.title,
-                            artist = updated.artist,
-                            albumName = updated.albumName,
-                            thumbnailUrl = if (includeArtwork) updated.thumbnailUrl else s.thumbnailUrl,
-                            localAlbumArtwork = if (includeArtwork) updated.localAlbumArtwork else s.localAlbumArtwork,
-                            localAlbumArtist = updated.localAlbumArtist,
-                            trackNumber = updated.trackNumber,
-                            localDiscNumber = updated.localDiscNumber,
-                            localGenre = updated.localGenre,
-                            localYear = updated.localYear,
-                            localFileSizeBytes = updated.localFileSizeBytes ?: s.localFileSizeBytes,
-                            localDateModifiedSeconds = updated.localDateModifiedSeconds ?: s.localDateModifiedSeconds,
-                        )
-                        if (patched != s) {
-                            changed = true
-                            if (includeArtwork && firstUpdatedCover == null) {
-                                firstUpdatedCover = patched.localAlbumArtwork ?: patched.thumbnailUrl
-                            }
-                        }
-                        patched
-                    } else {
-                        s
-                    }
-                }
-                if (changed) {
-                    val isLocalGroup = includeArtwork &&
-                        page.browseId.startsWith("local:") &&
-                        !page.browseId.startsWith("local:playlist:") &&
-                        !page.browseId.startsWith("local:offline:")
-                    val nextThumb = if (isLocalGroup) {
-                        firstUpdatedCover ?: nextSongs.firstNotNullOfOrNull { it.localAlbumArtwork ?: it.thumbnailUrl }
-                    } else {
-                        page.thumbnailUrl
-                    }
-                    page.copy(songs = UiState.Success(nextSongs), thumbnailUrl = nextThumb)
+        releasePages.edit { page ->
+            val state = page.songs as? UiState.Success ?: return@edit page
+            var changed = false
+            var firstUpdatedCover: String? = null
+            val nextSongs = state.data.map { s ->
+                val updated = if (s.clipStartMs != null) {
+                    byVideoId[s.videoId]
                 } else {
-                    page
+                    byVideoId[s.videoId] ?: s.localUri?.let { byLocalUri[it] }
                 }
+                if (updated != null) {
+                    val patched = s.copy(
+                        title = updated.title,
+                        artist = updated.artist,
+                        albumName = updated.albumName,
+                        thumbnailUrl = if (includeArtwork) updated.thumbnailUrl else s.thumbnailUrl,
+                        localAlbumArtwork = if (includeArtwork) updated.localAlbumArtwork else s.localAlbumArtwork,
+                        localAlbumArtist = updated.localAlbumArtist,
+                        trackNumber = updated.trackNumber,
+                        localDiscNumber = updated.localDiscNumber,
+                        localGenre = updated.localGenre,
+                        localYear = updated.localYear,
+                        localFileSizeBytes = updated.localFileSizeBytes ?: s.localFileSizeBytes,
+                        localDateModifiedSeconds = updated.localDateModifiedSeconds ?: s.localDateModifiedSeconds,
+                    )
+                    if (patched != s) {
+                        changed = true
+                        if (includeArtwork && firstUpdatedCover == null) {
+                            firstUpdatedCover = patched.localAlbumArtwork ?: patched.thumbnailUrl
+                        }
+                    }
+                    patched
+                } else {
+                    s
+                }
+            }
+            if (changed) {
+                val isLocalGroup = includeArtwork &&
+                    page.browseId.startsWith("local:") &&
+                    !page.browseId.startsWith("local:playlist:") &&
+                    !page.browseId.startsWith("local:offline:")
+                val nextThumb = if (isLocalGroup) {
+                    firstUpdatedCover ?: nextSongs.firstNotNullOfOrNull { it.localAlbumArtwork ?: it.thumbnailUrl }
+                } else {
+                    page.thumbnailUrl
+                }
+                page.copy(songs = UiState.Success(nextSongs), thumbnailUrl = nextThumb)
+            } else {
+                page
             }
         }
     }
 
     fun openLocalGroup(group: LocalGroup) {
-        if (detailStack.value.lastOrNull()?.browseId == group.browseId) return
-        detailStack.value += DetailPage(
-            browseId = group.browseId,
-            title = group.title,
-            subtitle = group.subtitle,
-            thumbnailUrl = group.thumbnailUrl,
-            songs = if (group.songs.isEmpty()) UiState.Error(text(R.string.no_tracks_here)) else UiState.Success(group.songs),
-            type = group.type,
+        if (releasePages.open.value.lastOrNull()?.browseId == group.browseId) return
+        releasePages.push(
+            DetailPage(
+                browseId = group.browseId,
+                title = group.title,
+                subtitle = group.subtitle,
+                thumbnailUrl = group.thumbnailUrl,
+                songs = if (group.songs.isEmpty()) UiState.Error(text(R.string.no_tracks_here)) else UiState.Success(group.songs),
+                type = group.type,
+            ),
         )
     }
 
@@ -324,7 +316,7 @@ internal class LocalLibraryViewModelDelegate(
             songs = UiState.Success(currentSongs),
             type = BrowseType.PLAYLIST,
         )
-        detailStack.update { stack ->
+        releasePages.updateOpen { stack ->
             val top = stack.lastOrNull()?.browseId
             when {
                 top == id -> stack
@@ -337,12 +329,12 @@ internal class LocalLibraryViewModelDelegate(
 
     fun retitleDetail(browseId: String, title: String) {
         if (title.isBlank()) return
-        detailStack.value = detailStack.value.map { if (it.browseId == browseId) it.copy(title = title) else it }
+        releasePages.edit { if (it.browseId == browseId) it.copy(title = title) else it }
     }
 
     fun toggleFavoriteArtist(browseId: String) {
         if (!LocalGroups.isArtist(browseId)) return
-        val page = detailStack.value.lastOrNull { it.browseId == browseId }
+        val page = releasePages.last(browseId)
         val fallbackTitle = browseId.removePrefix(LocalGroups.PREFIX)
             .split(':', limit = 3)
             .getOrNull(2)
@@ -398,7 +390,7 @@ internal class LocalLibraryViewModelDelegate(
             com.music.bitchord.data.LocalLibraryIndex.clearLibrary(app)
             onLibrarySongsCleared()
             _localRootPage.value = _localRootPage.value.copy(songs = UiState.Success(emptyList()))
-            detailStack.value = detailStack.value.map { page ->
+            releasePages.edit { page ->
                 if (page.browseId == "local:all") page.copy(songs = UiState.Success(emptyList())) else page
             }
         }
@@ -430,7 +422,7 @@ internal class LocalLibraryViewModelDelegate(
                     ?.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl
                 else -> null
             }
-            detailStack.value = detailStack.value.map {
+            releasePages.edit {
                 if (it.browseId == browseId) {
                     it.copy(
                         songs = state,

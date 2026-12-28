@@ -892,7 +892,11 @@ private fun androidx.compose.foundation.layout.ColumnScope.NowPlayingLayoutChoic
     var speakerHide by rememberSaveable { mutableStateOf(AppSettings.hideSpeakerVolumeBar.value) }
     var fullBleed by rememberSaveable { mutableStateOf(AppSettings.fullBleedArtwork.value) }
     var nativeAspect by rememberSaveable { mutableStateOf(AppSettings.nativeAspectArtwork.value) }
-    var theme by rememberSaveable { mutableStateOf(AppSettings.playerTheme.value) }
+    var defaultTheme by rememberSaveable { mutableStateOf(AppSettings.playerTheme.value) }
+    var vinylTheme by rememberSaveable { mutableStateOf(AppSettings.vinylPlayerTheme.value) }
+    var posterTheme by rememberSaveable { mutableStateOf(AppSettings.posterPlayerTheme.value) }
+    var tapeDeckTheme by rememberSaveable { mutableStateOf(AppSettings.tapeDeckPlayerTheme.value) }
+    var speakerTheme by rememberSaveable { mutableStateOf(AppSettings.speakerPlayerTheme.value) }
     var seekbarStyle by rememberSaveable { mutableStateOf(AppSettings.seekbarStyle.value) }
     var cellular by rememberSaveable { mutableStateOf(AppSettings.canvasOverCellular.value) }
     var autoHide by rememberSaveable { mutableStateOf(AppSettings.spotifyCanvasAutoHide.value) }
@@ -912,6 +916,15 @@ private fun androidx.compose.foundation.layout.ColumnScope.NowPlayingLayoutChoic
         }
     }
     val previewCache = rememberLayoutPreviewCache()
+    val themeFor: (NowPlayingLayout) -> PlayerTheme = { skin ->
+        when (skin) {
+            NowPlayingLayout.DEFAULT -> defaultTheme
+            NowPlayingLayout.VINYL -> vinylTheme
+            NowPlayingLayout.POSTER -> posterTheme
+            NowPlayingLayout.TAPE_DECK -> tapeDeckTheme
+            NowPlayingLayout.SPEAKER -> speakerTheme
+        }
+    }
     NowPlayingLayoutPicker(
         selected = layout,
         initialPage = when (choice) {
@@ -924,8 +937,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.NowPlayingLayoutChoic
         },
         onApply = {
             AppSettings.applyNowPlayingLayoutSettings(
-                it, defaultHide, vinylHide, posterHide, fullBleed, theme, cellular, autoHide, tapeDeckHide,
-                speakerHide, nativeAspect, seekbarStyle,
+                it, defaultHide, vinylHide, posterHide, fullBleed, defaultTheme, cellular, autoHide, tapeDeckHide,
+                speakerHide, nativeAspect, seekbarStyle, vinylTheme, posterTheme, tapeDeckTheme, speakerTheme,
             )
             onChosen()
         },
@@ -934,9 +947,10 @@ private fun androidx.compose.foundation.layout.ColumnScope.NowPlayingLayoutChoic
         showTitle = false,
         artwork = currentArtwork,
         hideVolumeFor = hideVolume,
+        playerThemeFor = themeFor,
         defaultArtworkFullBleed = fullBleed,
         defaultArtworkNativeAspect = nativeAspect,
-        defaultPlayerTheme = theme,
+        defaultPlayerTheme = defaultTheme,
         defaultSeekbarStyle = seekbarStyle,
         availableHeight = windowHeight,
         previewCache = previewCache,
@@ -976,6 +990,34 @@ private fun androidx.compose.foundation.layout.ColumnScope.NowPlayingLayoutChoic
                     title = stringResource(R.string.hide_volume_bar),
                     trailing = { IosSwitch(checked = volumeHidden, onCheckedChange = setVolumeHidden) },
                     onClick = { setVolumeHidden(!volumeHidden) },
+                )
+                val themeOptions = if (skin == NowPlayingLayout.DEFAULT) {
+                    listOf(PlayerTheme.DEFAULT, PlayerTheme.LEGACY, PlayerTheme.SIMPLE)
+                } else {
+                    listOf(PlayerTheme.SOLID, PlayerTheme.DEFAULT, PlayerTheme.LEGACY, PlayerTheme.SIMPLE)
+                }
+                val skinTheme = themeFor(skin).let { current ->
+                    if (current in themeOptions) current else themeOptions.first()
+                }
+                val setSkinTheme: (PlayerTheme) -> Unit = { selectedTheme ->
+                    when (skin) {
+                        NowPlayingLayout.DEFAULT -> defaultTheme = selectedTheme
+                        NowPlayingLayout.VINYL -> vinylTheme = selectedTheme
+                        NowPlayingLayout.POSTER -> posterTheme = selectedTheme
+                        NowPlayingLayout.TAPE_DECK -> tapeDeckTheme = selectedTheme
+                        NowPlayingLayout.SPEAKER -> speakerTheme = selectedTheme
+                    }
+                }
+                SettingsRow(
+                    icon = SfIcons.Gradient,
+                    title = stringResource(R.string.player_theme),
+                    subtitle = skinTheme.description(),
+                )
+                SegmentedControl(
+                    options = themeOptions.map { it.localizedLabel() },
+                    selectedIndex = themeOptions.indexOf(skinTheme).coerceAtLeast(0),
+                    onSelect = { setSkinTheme(themeOptions[it]) },
+                    modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET, top = 4.dp, bottom = 8.dp),
                 )
                 if (skin == NowPlayingLayout.VINYL) {
                     SettingsRow(
@@ -1040,17 +1082,6 @@ private fun androidx.compose.foundation.layout.ColumnScope.NowPlayingLayoutChoic
                             onClick = { nativeAspect = !nativeAspect },
                         )
                     }
-                    SettingsRow(
-                        icon = SfIcons.Gradient,
-                        title = stringResource(R.string.player_theme),
-                        subtitle = theme.description(),
-                    )
-                    SegmentedControl(
-                        options = PlayerTheme.entries.map { it.localizedLabel() },
-                        selectedIndex = theme.ordinal,
-                        onSelect = { theme = PlayerTheme.entries[it] },
-                        modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET, top = 4.dp, bottom = 8.dp),
-                    )
                     SettingsRow(
                         icon = SfIcons.Tune,
                         title = stringResource(R.string.seekbar_style),

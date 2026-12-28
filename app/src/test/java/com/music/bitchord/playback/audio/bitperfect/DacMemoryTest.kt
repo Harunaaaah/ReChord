@@ -34,6 +34,23 @@ class DacMemoryTest {
     }
 
     @Test
+    fun aDacPlayedThroughDirectUsbIsKnownWhileItIsAway() {
+        assertEquals(false, memory.knowsDirectDac)
+        memory.saveDriver(dac, BitPerfectMode.USB_DIRECT)
+        memory.saveDriver(DacId.usb("1:3:maker:dac", "A"), BitPerfectMode.USB_ANDROID)
+        assertEquals(true, memory.knowsDirectDac)
+        assertEquals(true, DacMemory(store, stamp = "2").knowsDirectDac)
+        memory.saveDriver(dac, BitPerfectMode.USB_ANDROID)
+        assertEquals(false, memory.knowsDirectDac)
+
+        // Saved by an earlier version, which kept no list.
+        memory.noteDirect(dac, true)
+        assertEquals(true, memory.knowsDirectDac)
+        memory.clear()
+        assertEquals(false, memory.knowsDirectDac)
+    }
+
+    @Test
     fun aForgottenLevelGivesTheStartingLevelAgain() {
         memory.saveVolume(dac, hardware, 0.9f)
         memory.forgetVolume(dac, hardware)

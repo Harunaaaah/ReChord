@@ -903,13 +903,15 @@
     <string name="playlist_updates_channel">Actualizaciones de playlists</string>
 
     <string name="player_theme">Tema del reproductor</string>
-    <string name="player_theme_default">Predeterminado</string>
-    <string name="player_theme_legacy">Clásico</string>
-    <string name="player_theme_simple">Simple</string>
-    <string name="player_theme_default_subtitle">Los colores de la portada continúan debajo de ella</string>
+    <string name="player_theme_default">Fusión</string>
+    <string name="player_theme_legacy">Aura</string>
+    <string name="player_theme_simple">Desenfoque</string>
+    <string name="player_theme_solid">Sólido</string>
+    <string name="player_theme_default_subtitle">Los colores de la portada continúan detrás del reproductor</string>
     <string name="player_theme_simple_subtitle">La portada difuminada detrás de todo el reproductor</string>
 
-    <string name="player_theme_legacy_subtitle">Recupera las manchas de color en movimiento detrás del reproductor de la v1.5</string>
+    <string name="player_theme_legacy_subtitle">Manchas de color flotantes brillando detrás del reproductor</string>
+    <string name="player_theme_solid_subtitle">Un fondo oscuro teñido con el color de la portada</string>
 
     <string name="lyrics_debug_logs">Registros de depuración de letras</string>
 
@@ -1371,6 +1373,7 @@
     <string name="artist_signatures_unconfigured">Sin configurar — toca para establecer la URL de la API</string>
     <string name="artist_signatures_test_failed">No se pudo contactar con la API en esa URL</string>
     <string name="search_source_addons">Addons</string>
+    <string name="search_in_source">Buscar en %1$s</string>
     <string name="search_addons_none">No hay addons activados. Añade uno en Ajustes → Fuentes.</string>
     <string name="app_icon">Icono de la app</string>
     <string name="app_icon_default">Predeterminado</string>

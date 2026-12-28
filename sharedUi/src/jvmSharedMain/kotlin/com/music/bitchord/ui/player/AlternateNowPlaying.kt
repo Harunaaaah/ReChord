@@ -155,6 +155,7 @@ import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.settings.NowPlayingLayout
+import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.sharedui.resources.*
 import com.music.bitchord.ui.components.menuAnchor
 import com.music.bitchord.ui.haptics.Haptic
@@ -372,6 +373,7 @@ internal fun AlternateNowPlaying(
     videoAspect: Float = 16f / 9f,
     videoSquare: Boolean = false,
     artPx: Int = ART_PX,
+    playerTheme: PlayerTheme = PlayerTheme.DEFAULT,
     posterCanvas: CanvasArtwork? = null,
 ) {
     AlternateNowPlayingBody(
@@ -435,6 +437,7 @@ internal fun AlternateNowPlaying(
             videoAspect = videoAspect,
             videoSquare = videoSquare,
             artPx = artPx,
+            playerTheme = playerTheme,
             posterCanvas = posterCanvas,
         ),
     )
@@ -500,10 +503,144 @@ private class AlternateNowPlayingArgs(
     val videoAspect: Float,
     val videoSquare: Boolean,
     val artPx: Int,
+    val playerTheme: PlayerTheme,
     val posterCanvas: CanvasArtwork?,
 ) {
     val liveTapeDeck: Boolean get() = layout == NowPlayingLayout.TAPE_DECK && !preview
     val liveSpeaker: Boolean get() = layout == NowPlayingLayout.SPEAKER && !preview
+}
+
+@Composable
+private fun AlternatePlayerBackdrop(
+    playerTheme: PlayerTheme,
+    isPoster: Boolean,
+    artworkUrl: String?,
+    artPx: Int,
+    song: Song,
+    tracks: List<Pair<Int, Song>>,
+    prevArt: String?,
+    nextArt: String?,
+    swipe: AlternateTrackSwipe,
+    swipingNow: Boolean,
+    liveTapeDeck: Boolean,
+    liveSpeaker: Boolean,
+    reduceAnimation: Boolean,
+    preview: Boolean,
+) {
+    when (playerTheme) {
+        PlayerTheme.SOLID -> {
+            // Vinyl, Tape deck, and Speaker use the parent Box's solid dark artwork-tinted
+            // backdrop directly; Poster layers a subtle 36% mesh tint over that dark base.
+            if (!isPoster) return
+            val skinBinding = if (!preview) LocalAutoMixSkinBinding.current else null
+            val snapKey = skinBinding?.ambientSnapKey
+            val skinAmbientMix = skinBinding?.ambientMix
+            val currentMesh = key(snapKey) {
+                rememberArtworkMesh(artworkUrl, null, artPx, skinBinding?.ambientSeed)
+            }
+            var hadMesh by remember { mutableStateOf(false) }
+            if (currentMesh != null) hadMesh = true
+            key(snapKey) {
+                ArtworkMeshBackdrop(
+                    mesh = currentMesh,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = if (hadMesh || currentMesh != null || skinAmbientMix != null) {
+                            0.36f * (1f - abs(swipe.artworkOffset(song))).coerceIn(0f, 1f)
+                        } else 0f
+                    },
+                    seam = { 0.dp },
+                    fallback = Color.Transparent,
+                    mix = skinAmbientMix,
+                    currentIsOutgoing = skinBinding?.coverEntry != null && skinBinding.coverEntry == skinAmbientMix?.outgoing,
+                    hasArtwork = isArtworkMeshLoading(artworkUrl),
+                    snapImmediate = swipe.isSwipeCommittedPending(song.swipeIdentity),
+                )
+            }
+            if (swipingNow) {
+                for ((slot, track) in tracks) {
+                    if (slot == 0) continue
+                    key(track.swipeIdentity) {
+                        val mesh = rememberArtworkMesh(if (slot == -1) prevArt else nextArt, artPx = artPx)
+                        if (mesh != null) {
+                            ArtworkMeshBackdrop(
+                                mesh,
+                                Modifier.graphicsLayer {
+                                    alpha = 0.36f * (1f - abs(slot + swipe.artworkOffset(song))).coerceIn(0f, 1f)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        PlayerTheme.DEFAULT -> {
+            // Keep slot 0's ArtworkMeshBackdrop mounted and unkeyed so track changes
+            // crossfade directly from the previous mesh to the new mesh without unmounting.
+            val skinBinding = if (!preview) LocalAutoMixSkinBinding.current else null
+            val snapKey = skinBinding?.ambientSnapKey
+            val skinAmbientMix = skinBinding?.ambientMix
+            val currentMesh = key(snapKey) {
+                rememberArtworkMesh(artworkUrl, null, artPx, skinBinding?.ambientSeed)
+            }
+            var hadMesh by remember { mutableStateOf(false) }
+            if (currentMesh != null) hadMesh = true
+            val followSwipe = !liveTapeDeck && !liveSpeaker
+            key(snapKey) {
+                ArtworkMeshBackdrop(
+                    mesh = currentMesh,
+                    modifier = Modifier.graphicsLayer {
+                        val ready = hadMesh || currentMesh != null || skinAmbientMix != null
+                        // Keep slot 0 at full alpha during swipes so the incoming neighbor
+                        // crossfades cleanly over it without dipping into the dark base layer.
+                        alpha = if (ready) 1f else 0f
+                    },
+                    seam = { 0.dp },
+                    fallback = Color.Transparent,
+                    mix = skinAmbientMix,
+                    currentIsOutgoing = skinBinding?.coverEntry != null && skinBinding.coverEntry == skinAmbientMix?.outgoing,
+                    hasArtwork = isArtworkMeshLoading(artworkUrl),
+                    snapImmediate = swipe.isSwipeCommittedPending(song.swipeIdentity),
+                )
+            }
+            if (followSwipe && swipingNow) {
+                for ((slot, track) in tracks) {
+                    if (slot == 0) continue
+                    key(track.swipeIdentity) {
+                        val mesh = rememberArtworkMesh(if (slot == -1) prevArt else nextArt, artPx = artPx)
+                        if (mesh != null) {
+                            ArtworkMeshBackdrop(
+                                mesh,
+                                Modifier.graphicsLayer {
+                                    alpha = (1f - abs(slot + swipe.artworkOffset(song))).coerceIn(0f, 1f)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        PlayerTheme.LEGACY -> {
+            val palette = rememberArtworkColors(artworkUrl)
+            MeshGradientBackground(
+                palette = palette,
+                modifier = Modifier.fillMaxSize(),
+                trackKey = song.swipeIdentity,
+                animated = !reduceAnimation && !preview,
+                colorFadeMillis = 420,
+            )
+        }
+        PlayerTheme.SIMPLE -> {
+            val blurImage = rememberFullArtworkBlurImage(artworkUrl, artPx = artPx, prepare = true)
+            var hadBlur by remember { mutableStateOf(false) }
+            if (blurImage != null) hadBlur = true
+            if (blurImage != null || hadBlur) {
+                FullArtworkBlurBackdrop(
+                    image = blurImage,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -745,50 +882,22 @@ private fun AlternateNowPlayingBody(args: AlternateNowPlayingArgs): Unit = with(
                 if (strength > 0.001f) drawRect(toward, alpha = strength.coerceAtMost(1f))
             }
         }) {
-            if (!vinyl) {
-                // Keep slot 0's ArtworkMeshBackdrop mounted and unkeyed so track changes
-                // crossfade directly from the previous mesh to the new mesh without unmounting.
-                val skinBinding = if (!preview) LocalAutoMixSkinBinding.current else null
-                val snapKey = skinBinding?.ambientSnapKey
-                val skinAmbientMix = skinBinding?.ambientMix
-                val currentMesh = key(snapKey) {
-                    rememberArtworkMesh(artworkUrl, null, artPx, skinBinding?.ambientSeed)
-                }
-                var hadPosterMesh by remember { mutableStateOf(false) }
-                if (currentMesh != null) hadPosterMesh = true
-                key(snapKey) {
-                    ArtworkMeshBackdrop(
-                        mesh = currentMesh,
-                        modifier = Modifier.graphicsLayer {
-                            alpha = if (hadPosterMesh || currentMesh != null || skinAmbientMix != null) {
-                                0.36f * (1f - abs(swipe.artworkOffset(song))).coerceIn(0f, 1f)
-                            } else 0f
-                        },
-                        seam = { 0.dp },
-                        fallback = Color.Transparent,
-                        mix = skinAmbientMix,
-                        currentIsOutgoing = skinBinding?.coverEntry != null && skinBinding.coverEntry == skinAmbientMix?.outgoing,
-                        hasArtwork = isArtworkMeshLoading(artworkUrl),
-                        snapImmediate = swipe.isSwipeCommittedPending(song.swipeIdentity),
-                    )
-                }
-                if (swipingNow) {
-                    for ((slot, track) in tracks) {
-                        if (slot == 0) continue
-                        key(track.swipeIdentity) {
-                            val mesh = rememberArtworkMesh(if (slot == -1) prevArt else nextArt, artPx = artPx)
-                            if (mesh != null) {
-                                ArtworkMeshBackdrop(
-                                    mesh,
-                                    Modifier.graphicsLayer {
-                                        alpha = 0.36f * (1f - abs(slot + swipe.artworkOffset(song))).coerceIn(0f, 1f)
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            AlternatePlayerBackdrop(
+                playerTheme = playerTheme,
+                isPoster = !vinyl,
+                artworkUrl = artworkUrl,
+                artPx = artPx,
+                song = song,
+                tracks = tracks,
+                prevArt = prevArt,
+                nextArt = nextArt,
+                swipe = swipe,
+                swipingNow = swipingNow,
+                liveTapeDeck = liveTapeDeck,
+                liveSpeaker = liveSpeaker,
+                reduceAnimation = reduceAnimation,
+                preview = preview,
+            )
             val playerSafeInsets = WindowInsets.navigationBars
                 .union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
             var inheritedInsets by remember { mutableStateOf(WindowInsets(0, 0, 0, 0)) }

@@ -933,13 +933,15 @@
     <string name="playlist_updates_channel">Aggiornamenti playlist</string>
 
     <string name="player_theme">Tema del lettore</string>
-    <string name="player_theme_default">Predefinito</string>
-    <string name="player_theme_legacy">Classico</string>
-    <string name="player_theme_simple">Semplice</string>
-    <string name="player_theme_default_subtitle">I colori della copertina proseguono sotto di essa</string>
+    <string name="player_theme_default">Fusione</string>
+    <string name="player_theme_legacy">Aura</string>
+    <string name="player_theme_simple">Sfocato</string>
+    <string name="player_theme_solid">Solido</string>
+    <string name="player_theme_default_subtitle">I colori della copertina proseguono dietro al lettore</string>
     <string name="player_theme_simple_subtitle">La copertina sfocata dietro tutto il lettore</string>
 
-    <string name="player_theme_legacy_subtitle">Ripristina le sfumature di colore animate dietro il lettore della v1.5</string>
+    <string name="player_theme_legacy_subtitle">Macchie di colore fluttuanti dietro al lettore</string>
+    <string name="player_theme_solid_subtitle">Uno sfondo scuro con la tonalità della copertina</string>
 
     <string name="lyrics_debug_logs">Log di debug dei testi</string>
 
@@ -1338,6 +1340,7 @@
     <string name="artist_signatures_unconfigured">Non configurato — tocca per impostare l\'URL dell\'API</string>
     <string name="artist_signatures_test_failed">Impossibile raggiungere l\'API a questo URL</string>
     <string name="search_source_addons">Addon</string>
+    <string name="search_in_source">Cerca in %1$s</string>
     <string name="search_addons_none">Nessun addon attivo. Aggiungine uno in Impostazioni → Fonti.</string>
     <string name="app_icon">Icona dell’app</string>
     <string name="app_icon_default">Predefinita</string>

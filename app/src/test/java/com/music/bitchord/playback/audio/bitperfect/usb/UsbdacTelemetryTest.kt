@@ -7,17 +7,25 @@ package com.music.bitchord.playback.audio.bitperfect.usb
 
 import com.music.bitchord.playback.audio.bitperfect.DsdTransportMode
 import com.music.bitchord.playback.audio.bitperfect.VerificationTier
+import dev.usbdac.AltFormat
+import dev.usbdac.AltSetting
 import dev.usbdac.BitPerfectBlocker
 import dev.usbdac.BitPerfectState
 import dev.usbdac.ClockChoice
 import dev.usbdac.ClockResolution
+import dev.usbdac.DacCapabilities
 import dev.usbdac.DacStreamStats
+import dev.usbdac.LinkSpeed
 import dev.usbdac.Pacing
+import dev.usbdac.RateRange
 import dev.usbdac.StreamEncoding
 import dev.usbdac.StreamState
+import dev.usbdac.SyncType
 import dev.usbdac.UacVersion
+import dev.usbdac.VolumeRange
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UsbdacTelemetryTest {
@@ -160,16 +168,76 @@ class UsbdacTelemetryTest {
     }
 
     @Test
-    fun formatsFeedbackDiagnosticsForExplicitAndImplicitPacing() {
-        val explicitStats = streamStats().copy(feedbackAgeMs = 12L, feedbackEmpty = 3L, feedbackRejected = 1L)
-        val explicit = UsbdacTelemetry.feedbackDiagnosticsSuffix(Pacing.ExplicitFeedback(0x81), explicitStats)
-        assertEquals(" ageMs=12 empty=3 rej=1", explicit)
+    fun countersShowTheBufferAlwaysAndTheRestOnlyWhenNotZero() {
+        val clean = streamStats().copy(maxTurnaroundUs = 0L, maxSubmitGapUs = 0L, feedbackAgeMs = null, feedbackRateHz = null)
+        assertEquals(
+            "state=PLAYING under=0 lost=0 buf=20/20/250ms queued=2048 latencyMs=10 rate=96000.0 fbLocked=yes",
+            UsbdacTelemetry.counters(clean),
+        )
+        val troubled = clean.copy(
+            underruns = 2L,
+            lostFrames = 12L,
+            workerGapOver10ms = 3L,
+            maxWorkerGapUs = 14_900L,
+            callbackRetirementLossOver10ms = 1L,
+            adaptiveQueueSlots = 8L,
+            adaptiveQueueUs = 1_000L,
+            feedbackAgeMs = 12L,
+            feedbackRateHz = 96_000.14,
+            effectiveRateHz = Double.NaN,
+        )
+        assertEquals(
+            "state=PLAYING under=2 lost=12 buf=20/20/250ms queued=2048 latencyMs=10 rate=? fbLocked=yes " +
+                "gaps10=3 maxGapMs=14 lateRetireLost=1 queue=8/1000us fbAgeMs=12 fbRate=96000.1",
+            UsbdacTelemetry.counters(troubled),
+        )
+        val implicit = clean.copy(implicitInTransfers = 9L, implicitFifoDepth = 4, implicitFifoHighWater = 6, implicitWaits = 2L)
+        assertTrue(UsbdacTelemetry.counters(implicit).endsWith(" ifbDepth=4/6 ifbWaits=2"))
+    }
 
-        val implicitStats = explicitStats.copy(implicitFifoDepth = 4, implicitWaits = 2L, implicitInvalidPackets = 1L)
-        val implicit = UsbdacTelemetry.feedbackDiagnosticsSuffix(Pacing.ImplicitFeedback(1, 1, 0x82), implicitStats)
-        assertEquals(" ageMs=12 empty=3 rej=1 ifbDepth=4 ifbWaits=2 ifbInvalid=1", implicit)
-
-        assertEquals("", UsbdacTelemetry.feedbackDiagnosticsSuffix(Pacing.Adaptive, null))
+    @Test
+    fun layoutListsEverySettingWithinItsLimit() {
+        val pcm = AltSetting(
+            interfaceNumber = 1,
+            altSetting = 1,
+            endpointAddress = 0x01,
+            format = AltFormat.PCM,
+            channels = 2,
+            subslotBytes = 4,
+            validBits = 24,
+            rateRanges = emptyList(),
+            sampleRates = listOf(44_100, 96_000),
+            syncType = SyncType.ASYNCHRONOUS,
+            feedbackEndpoint = 0x81,
+            maxPacketBytes = 392,
+            serviceIntervalUs = 125,
+            uacVersion = UacVersion.V2,
+        )
+        val ranged = pcm.copy(altSetting = 2, sampleRates = emptyList(), rateRanges = listOf(RateRange(44_100, 48_000, 0)), feedbackEndpoint = null)
+        fun dac(alts: List<AltSetting>) = DacCapabilities(
+            uacVersion = UacVersion.V2,
+            linkSpeed = LinkSpeed.HIGH,
+            altSettings = alts,
+            pcmSampleRates = listOf(44_100, 96_000),
+            pcmBitDepths = listOf(24),
+            channelCounts = listOf(2),
+            supportsPcm = true,
+            supportsDop = false,
+            dopMaxDsdBitRate = null,
+            supportsNativeDsd = false,
+            nativeDsdBitRates = emptyList(),
+            hasExplicitFeedback = true,
+            volume = VolumeRange(-60.0, 0.0, 0.5),
+            hasHardwareVolume = true,
+            hasMute = true,
+        )
+        assertEquals(
+            "uac=V2 link=HIGH volume=-60.0..0.0/0.5dB mute=yes dop=no dsd=no" +
+                " | i1a1 PCM 24/32b 2ch 44.1/96 sync=ASYNC fb=0x81 max=392 int=125" +
+                " | i1a2 PCM 24/32b 2ch 44.1-48 sync=ASYNC max=392 int=125",
+            UsbdacTelemetry.layoutSummary(dac(listOf(pcm, ranged))),
+        )
+        assertEquals(1_000, UsbdacTelemetry.layoutSummary(dac(List(60) { pcm })).length)
     }
 
     @Test

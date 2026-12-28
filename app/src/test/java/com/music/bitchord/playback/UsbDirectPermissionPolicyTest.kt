@@ -1,11 +1,37 @@
 package com.music.bitchord.playback
 
+import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.playback.audio.bitperfect.usb.UsbDirectDevices
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UsbDirectPermissionPolicyTest {
+
+    /** RC-UZENMZ: at an unplug the mode falls back, and the entry with the listener's "always" must stay. */
+    @Test
+    fun attachEntry_staysForAKnownDirectDacWhateverTheModeIsMeanwhile() {
+        assertTrue(UsbDirectDevices.wantsAttachPrompt(BitPerfectMode.USB_DIRECT, knowsDirectDac = false, carOrRemote = false))
+        assertTrue(UsbDirectDevices.wantsAttachPrompt(BitPerfectMode.USB_ANDROID, knowsDirectDac = true, carOrRemote = false))
+        assertFalse(UsbDirectDevices.wantsAttachPrompt(BitPerfectMode.USB_ANDROID, knowsDirectDac = false, carOrRemote = false))
+        assertFalse(UsbDirectDevices.wantsAttachPrompt(BitPerfectMode.OFF, knowsDirectDac = true, carOrRemote = false))
+        assertFalse(UsbDirectDevices.wantsAttachPrompt(BitPerfectMode.USB_DIRECT, knowsDirectDac = true, carOrRemote = true))
+    }
+
+    @Test
+    fun onePlugInNeverBringsTwoQuestions() {
+        assertFalse(UsbDirectDevices.mayShowRequest(attachPromptEnabled = true, onScreen = false))
+        assertTrue(UsbDirectDevices.mayShowRequest(attachPromptEnabled = true, onScreen = true))
+        assertTrue(UsbDirectDevices.mayShowRequest(attachPromptEnabled = false, onScreen = false))
+
+        assertTrue(UsbDirectDevices.plugInAsks(attachPromptEnabled = true, attachedAtMs = 1_000, nowMs = 1_300))
+        assertFalse(UsbDirectDevices.plugInAsks(attachPromptEnabled = false, attachedAtMs = 1_000, nowMs = 1_300))
+        assertFalse(UsbDirectDevices.plugInAsks(attachPromptEnabled = true, attachedAtMs = null, nowMs = 1_300))
+        assertFalse(
+            "chosen by hand long after the plug-in",
+            UsbDirectDevices.plugInAsks(true, attachedAtMs = 1_000, nowMs = 1_000 + UsbDirectDevices.PLUG_IN_ASKS_MS),
+        )
+    }
 
     @Test
     fun shouldRequestPermission_suppressesDuplicateFromSameSurfaceWithinWindow() {

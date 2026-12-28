@@ -118,6 +118,7 @@ fun NowPlayingLayoutPicker(
     showTitle: Boolean = true,
     initialPage: NowPlayingLayout = selected,
     hideVolumeFor: ((NowPlayingLayout) -> Boolean)? = null,
+    playerThemeFor: ((NowPlayingLayout) -> PlayerTheme)? = null,
     options: (@Composable (NowPlayingLayout) -> Unit)? = null,
     defaultArtworkFullBleed: Boolean? = null,
     defaultArtworkNativeAspect: Boolean? = null,
@@ -236,7 +237,7 @@ fun NowPlayingLayoutPicker(
                                 hideVolume = hideVolumeFor?.invoke(layouts[page]),
                                 fullBleed = defaultArtworkFullBleed,
                                 nativeAspect = defaultArtworkNativeAspect,
-                                playerTheme = defaultPlayerTheme,
+                                playerTheme = playerThemeFor?.invoke(layouts[page]) ?: defaultPlayerTheme,
                                 seekbarStyle = defaultSeekbarStyle,
                                 modifier = Modifier.fillMaxSize(),
                                 landscape = true,
@@ -309,7 +310,7 @@ fun NowPlayingLayoutPicker(
                                     hideVolume = hideVolumeFor?.invoke(layouts[page]),
                                     fullBleed = defaultArtworkFullBleed,
                                     nativeAspect = defaultArtworkNativeAspect,
-                                    playerTheme = defaultPlayerTheme,
+                                    playerTheme = playerThemeFor?.invoke(layouts[page]) ?: defaultPlayerTheme,
                                     seekbarStyle = defaultSeekbarStyle,
                                     modifier = Modifier.fillMaxSize(),
                                     landscape = true,
@@ -374,7 +375,7 @@ fun NowPlayingLayoutPicker(
                             hideVolume = hideVolumeFor?.invoke(layouts[page]),
                             fullBleed = defaultArtworkFullBleed,
                             nativeAspect = defaultArtworkNativeAspect,
-                            playerTheme = defaultPlayerTheme,
+                            playerTheme = playerThemeFor?.invoke(layouts[page]) ?: defaultPlayerTheme,
                             seekbarStyle = defaultSeekbarStyle,
                             modifier = Modifier.fillMaxWidth().height(cardHeight),
                             highlighted = { pages.currentPage == page },
@@ -412,6 +413,7 @@ fun NowPlayingLayoutPicker(
                 hideVolumeFor = hideVolumeFor,
                 fullBleed = defaultArtworkFullBleed,
                 nativeAspect = defaultArtworkNativeAspect,
+                playerThemeFor = playerThemeFor,
                 playerTheme = defaultPlayerTheme,
                 seekbarStyle = defaultSeekbarStyle,
                 landscape = useWideLandscape,
@@ -468,6 +470,7 @@ private fun HiddenLayoutPrewarm(
     hideVolumeFor: ((NowPlayingLayout) -> Boolean)?,
     fullBleed: Boolean?,
     nativeAspect: Boolean?,
+    playerThemeFor: ((NowPlayingLayout) -> PlayerTheme?)?,
     playerTheme: PlayerTheme?,
     seekbarStyle: SeekbarStyle?,
     landscape: Boolean,
@@ -493,7 +496,7 @@ private fun HiddenLayoutPrewarm(
                             hideVolume = hideVolumeFor?.invoke(layout),
                             fullBleed = fullBleed,
                             nativeAspect = nativeAspect,
-                            playerTheme = playerTheme,
+                            playerTheme = playerThemeFor?.invoke(layout) ?: playerTheme,
                             seekbarStyle = seekbarStyle,
                             modifier = Modifier.fillMaxSize(),
                             landscape = landscape,
@@ -526,7 +529,7 @@ private fun LayoutPreview(
     val savedHideVolume by PlayerSettings.hideVolumeBarFor(layout).collectAsStateWithLifecycle()
     val savedFullBleed by PlayerSettings.fullBleedArtwork.collectAsStateWithLifecycle()
     val savedNativeAspect by PlayerSettings.nativeAspectArtwork.collectAsStateWithLifecycle()
-    val savedPlayerTheme by PlayerSettings.playerTheme.collectAsStateWithLifecycle()
+    val savedPlayerTheme by PlayerSettings.playerThemeFor(layout).collectAsStateWithLifecycle()
     val savedSeekbarStyle by PlayerSettings.seekbarStyle.collectAsStateWithLifecycle()
     val savedVinylAppearance by PlayerSettings.vinylAppearance.collectAsStateWithLifecycle()
     val savedVinylLandscapeFullDisc by PlayerSettings.vinylLandscapeFullDisc.collectAsStateWithLifecycle()
@@ -555,18 +558,18 @@ private fun LayoutPreview(
             effectiveFullBleed, effectiveNativeAspect, effectiveTheme, effectiveSeekbar,
         ).joinToString("|")
         NowPlayingLayout.VINYL -> listOf(
-            savedVinylAppearance,
+            effectiveTheme, savedVinylAppearance,
             if (landscape) savedVinylLandscapeFullDisc else null,
         ).joinToString("|")
         // Poster's visualizer, lyrics and animated-artwork switches do not change
         // the frozen preview, so they must not create another cached picture.
-        NowPlayingLayout.POSTER -> ""
+        NowPlayingLayout.POSTER -> effectiveTheme.toString()
         NowPlayingLayout.TAPE_DECK -> listOf(
-            savedTapeDeckAppearance,
+            effectiveTheme, savedTapeDeckAppearance,
             if (landscape) savedTapeDeckWholeReels else null,
             if (landscape) savedTapeDeckReelsLevel else null,
         ).joinToString("|")
-        NowPlayingLayout.SPEAKER -> savedSpeakerAppearance.toString()
+        NowPlayingLayout.SPEAKER -> listOf(effectiveTheme, savedSpeakerAppearance).joinToString("|")
     }
     val cache = previewCache
     val key = remember(
@@ -724,7 +727,7 @@ private fun LayoutPreview(
                 } else androidx.compose.runtime.CompositionLocalProvider(LocalPlayerAccent provides palette) {
                     AlternateNowPlaying(
                         layout = layout, song = track, previousSong = null, nextSong = null,
-                        artwork = artwork, durationMs = 225_000L, isPlaying = false, isLoading = false,
+                        artwork = artwork, artworkUrl = artwork as? String, durationMs = 225_000L, isPlaying = false, isLoading = false,
                         liked = false, previousEnabled = true, nextEnabled = true, canSeek = false,
                         shown = { 0.38f }, onScrub = {}, onScrubFinished = {}, onScrubCanceled = {},
                         onFavorite = {}, onPrevious = {}, onPlayPause = {}, onNext = {}, onMenu = {},
@@ -744,6 +747,7 @@ private fun LayoutPreview(
                         actions = { Box(Modifier.height(44.dp)) },
                         preview = true,
                         landscape = landscape,
+                        playerTheme = playerTheme ?: savedPlayerTheme,
                     )
                 }
                 // Keep the preview inert while leaving horizontal paging to its parent.

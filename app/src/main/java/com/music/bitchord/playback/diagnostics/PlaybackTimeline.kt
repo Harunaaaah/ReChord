@@ -33,6 +33,8 @@ import kotlin.math.abs
 @OptIn(UnstableApi::class)
 internal class PlaybackTimeline(
     private val log: (line: String, urgent: Boolean) -> Unit,
+    /** A line about something that went wrong. */
+    private val trouble: (line: String) -> Unit = { log(it, true) },
     private val clock: () -> Long,
     /** Runs a task after a delay in ms and returns how to cancel it. */
     private val later: (Long, () -> Unit) -> (() -> Unit),
@@ -80,14 +82,17 @@ internal class PlaybackTimeline(
         log("playback service stopped", true)
     }
 
-    /** One line with the state of everything, written while playing and before an export. */
+    /**
+     * One line with the state of everything, written while playing and before an export. Saved at
+     * once, so that a long stretch of playback is not lost when Android closes the app.
+     */
     fun noteStatus() {
         val now = player ?: return
         runCatching {
             log(
                 "status: ${if (now.isPlaying) "playing" else "not playing"} ${track(now.currentMediaItem)} at " +
                     "${seconds(now.currentPosition)}, ${now.totalBufferedDuration / 1_000} s ready, ${surroundings()}",
-                false,
+                true,
             )
         }
     }
@@ -104,7 +109,7 @@ internal class PlaybackTimeline(
     /** For events that can repeat without end. */
     private fun counted(kind: String, line: (Int) -> String) {
         val count = counts.merge(kind, 1, Int::plus) ?: 1
-        if (DiagnosticLog.worthLogging(count)) log(line(count), false)
+        if (DiagnosticLog.worthLogging(count)) trouble(line(count))
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -140,7 +145,7 @@ internal class PlaybackTimeline(
         if (player?.playbackState != Player.STATE_BUFFERING || waitingSinceMs != null) return
         waitingSinceMs = clock()
         stopWaitCheck = later(LONG_WAIT_MS) {
-            if (waitingSinceMs != null) log("still waiting for audio after ${LONG_WAIT_MS / 1_000} s${at()}", true)
+            if (waitingSinceMs != null) trouble("still waiting for audio after ${LONG_WAIT_MS / 1_000} s${at()}")
         }
     }
 
@@ -178,7 +183,7 @@ internal class PlaybackTimeline(
     private fun noteTimeNotRun() {
         val away = clock() - (lastRanAtMs ?: return)
         if (away >= NOT_RUN_MS) {
-            log("the app did not run for about ${away / 1_000} s while playing; ${surroundings()}", true)
+            trouble("the app did not run for about ${away / 1_000} s while playing; ${surroundings()}")
             onNotRun()
         }
     }
@@ -218,7 +223,7 @@ internal class PlaybackTimeline(
         log("speed ${playbackParameters.speed}, pitch ${playbackParameters.pitch}", false)
 
     override fun onPlayerError(error: PlaybackException) =
-        log("playback error ${error.errorCode} ${causes(error.cause)}${at()}", true)
+        trouble("playback error ${error.errorCode} ${causes(error.cause)}${at()}")
 
     /** What [deck], a player behind the session, reports about the sound itself. */
     fun listenTo(deck: Player): AnalyticsListener = object : AnalyticsListener {
@@ -334,6 +339,7 @@ internal class PlaybackTimeline(
             val main = android.os.Handler(android.os.Looper.getMainLooper())
             PlaybackTimeline(
                 log = { line, urgent -> AppDiagnostics.recordPlayback(line, urgent) },
+                trouble = { line -> AppDiagnostics.recordPlayback(line, urgent = true, trouble = true) },
                 clock = android.os.SystemClock::elapsedRealtime,
                 later = { delayMs, task ->
                     val run = Runnable { task() }

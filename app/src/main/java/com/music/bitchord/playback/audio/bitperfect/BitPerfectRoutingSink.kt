@@ -344,7 +344,7 @@ internal class BitPerfectRoutingSink(
         playing = true
         if (pausedOnDisconnect) {
             if (!sawPauseAfterDisconnect) return
-            releaseDisconnectHold(startPlaying = true)
+            releaseDisconnectHold(startPlaying = true, mayReclaimExclusive = replay?.hasPlayableFrames != true)
             return
         }
         active.play()
@@ -365,7 +365,7 @@ internal class BitPerfectRoutingSink(
         deferredNormalError = null
         if (pausedOnDisconnect) {
             replay = replay?.fresh()
-            releaseDisconnectHold(startPlaying = playing)
+            releaseDisconnectHold(startPlaying = playing, mayReclaimExclusive = true)
         }
         if (active === bitPerfect && nextConfig != null) {
             bitPerfect.flushForFormatChange()
@@ -507,9 +507,11 @@ internal class BitPerfectRoutingSink(
             com.music.bitchord.data.AppDiagnostics.record("Exclusive audio fallback", error)
         }
         val pauseOnDisconnect = (pendingFault?.disconnected == true && !pendingFault.policy) || openDisconnect
-        com.music.bitchord.data.AppDiagnostics.recordUsb(
-            fallbackNote(bitPerfect.lastFault, error, SystemClock.elapsedRealtime(), pausedOnDisconnect = pauseOnDisconnect),
-        )
+        if (pendingFault?.policy != true) {
+            com.music.bitchord.data.AppDiagnostics.recordUsb(
+                fallbackNote(bitPerfect.lastFault, error, SystemClock.elapsedRealtime(), pausedOnDisconnect = pauseOnDisconnect),
+            )
+        }
         Log.w(
             TAG,
             if (pauseOnDisconnect) "Bit-perfect output disconnected; holding silent for pause" else "Bit-perfect output failed; continuing on normal output",
@@ -547,26 +549,41 @@ internal class BitPerfectRoutingSink(
         if (playing) normal.play()
     }
 
-    private fun configureNormalForHandoff(config: AudioSink.AudioSinkConfig, pcm: DecodedPcmStaging?) {
+    private fun withoutEncoderTrim(
+        config: AudioSink.AudioSinkConfig,
+        keepPadding: Boolean = false,
+    ): AudioSink.AudioSinkConfig {
         val format = config.format
-        val normalConfig = if (pcm == null || (format.encoderDelay == 0 && format.encoderPadding == 0)) {
-            config
-        } else {
-            val trimmed = format.buildUpon().setEncoderDelay(0).setEncoderPadding(0).build()
-            AudioSink.AudioSinkConfig.Builder(trimmed)
-                .setPreferredBufferSizeOverride(config.preferredBufferSizeOverride)
-                .setOutputChannelMapping(config.outputChannelMapping)
-                .setTimeline(config.timeline)
-                .setMediaPeriodId(config.mediaPeriodId)
-                .build()
-        }
+        val dropPadding = !keepPadding && format.encoderPadding != 0
+        if (format.encoderDelay == 0 && !dropPadding) return config
+        val trimmed = format.buildUpon()
+            .setEncoderDelay(0)
+            .apply { if (dropPadding) setEncoderPadding(0) }
+            .build()
+        return AudioSink.AudioSinkConfig.Builder(trimmed)
+            .setPreferredBufferSizeOverride(config.preferredBufferSizeOverride)
+            .setOutputChannelMapping(config.outputChannelMapping)
+            .setTimeline(config.timeline)
+            .setMediaPeriodId(config.mediaPeriodId)
+            .build()
+    }
+
+    private fun configureNormalForHandoff(config: AudioSink.AudioSinkConfig, pcm: DecodedPcmStaging?) {
+        val normalConfig = if (pcm == null) config else withoutEncoderTrim(config)
         normal.configure(normalConfig)
         reportNormalConfig = true
         normalDrainStarted = false
     }
 
-    private fun releaseDisconnectHold(startPlaying: Boolean) {
+    private fun releaseDisconnectHold(startPlaying: Boolean, mayReclaimExclusive: Boolean = false) {
         if (!pausedOnDisconnect) return
+        val config = activeConfig
+        if (mayReclaimExclusive && normalNeedsConfigure && config != null && bitPerfect.canAccept(config)) {
+            replay = null
+            bitPerfect.flush()
+            activate(withoutEncoderTrim(config, keepPadding = true), wantsExclusive = true)
+            return
+        }
         pausedOnDisconnect = false
         sawPauseAfterDisconnect = false
         disconnectHoldUntilMs = 0L

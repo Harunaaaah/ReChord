@@ -295,15 +295,35 @@ private val ART_BOX_TOP_PAD = 8.dp
  */
 private val VERSION_PILL_ART_INSET = 12.dp
 /**
- * Share of the motion-artwork banner's height given over to its dissolve.
- *
- * Kept to the lower seventh so almost the whole cover stays crisp and readable
- * while its foot still feathers into the backdrop instead of ending on a hard cut.
+ * How far above [bannerBottom] (`titleTop - artTitleGap / 2`) the full-bleed
+ * cover dissolve begins (~30 dp above the title text), softening bright pastel
+ * covers before reaching the title/artist text while keeping upper artwork crisp.
  */
-internal const val HERO_FADE_FRACTION = 0.14f
+internal val HERO_FADE_LEAD_IN = 24.dp
+
+/** Fallback share of the full-bleed cover banner's height (and non-credits presentations). */
+internal const val HERO_FADE_FRACTION = 0.38f
 
 /** [HERO_FADE_FRACTION] on a short portrait window, where the banner is smaller. */
-internal const val COMPACT_HERO_FADE_FRACTION = 0.12f
+internal const val COMPACT_HERO_FADE_FRACTION = 0.32f
+
+/**
+ * Computes the dissolve fraction for a full-bleed banner of height [bannerEnd]
+ * (ending right before the lyrics line) so the smootherstep fade starts
+ * [fadeLeadIn] above `bannerBottom` and reaches 0% opacity cleanly at [bannerEnd].
+ * Returns [fallback] when the banner does not extend through the credits block
+ * (e.g. unmeasured, video presentation, or Spotify Canvas).
+ */
+internal fun computeHeroFadeFraction(
+    bannerEnd: Dp,
+    creditsBlockHeight: Dp,
+    includeCredits: Boolean = true,
+    fallback: Float = HERO_FADE_FRACTION,
+    fadeLeadIn: Dp = HERO_FADE_LEAD_IN,
+): Float {
+    if (!includeCredits || bannerEnd <= 0.dp) return fallback
+    return ((creditsBlockHeight + fadeLeadIn) / bannerEnd).coerceIn(0.14f, 0.45f)
+}
 
 /** How far the sleeve shrinks back while paused: the Apple Music touch. */
 private const val PAUSED_ART_SCALE = 0.86f
@@ -567,7 +587,7 @@ private fun LandscapeThemedBackdrop(
                 trackKey = trackKey,
                 modifier = Modifier.fillMaxSize(),
             )
-            PlayerTheme.DEFAULT -> PlayerMeshBackdrop(
+            PlayerTheme.DEFAULT, PlayerTheme.SOLID -> PlayerMeshBackdrop(
                 artPx = artPx,
                 ambient = ambient,
                 entry = entry,
@@ -1427,7 +1447,7 @@ private fun rememberNowPlayingPrefs(args: NowPlayingArgs): NowPlayingPrefs {
     val mixing by PlayerSettings.smartMixInProgress.collectAsStateWithLifecycle()
     val savedFullBleed by PlayerSettings.fullBleedArtwork.collectAsStateWithLifecycle()
     val savedNativeAspect by PlayerSettings.nativeAspectArtwork.collectAsStateWithLifecycle()
-    val savedPlayerTheme by PlayerSettings.playerTheme.collectAsStateWithLifecycle()
+    val savedPlayerTheme by PlayerSettings.playerThemeFor(args.layout).collectAsStateWithLifecycle()
     val posterAnimatedArtwork by PlayerSettings.posterAnimatedArtwork.collectAsStateWithLifecycle()
 
     val lyricSlotHeight = with(density) {
@@ -2373,14 +2393,23 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
     var heroHeight by remember { mutableStateOf(0.dp) }
     var playerBounds by remember { mutableStateOf(IntSize.Zero) }
     var expandedSquare by remember { mutableStateOf(Rect.Zero) }
+    // Single owner for the active full-bleed fade fraction across static covers,
+    // stills, and Apple Music canvases; preserves the fallback fraction for video
+    // and Spotify Canvas presentations where heroHeight stops at bannerBottom.
+    fun activeHeroFadeFraction(): Float = computeHeroFadeFraction(
+        bannerEnd = heroHeight,
+        creditsBlockHeight = portraitHeaderHeight + portraitOriginHeight,
+        includeCredits = heroMode && !videoPresentation && !spotifyCanvasPresentation,
+        fallback = heroFadeFraction,
+    )
     // The bottom and dissolve of a top-aligned, contained clip in the full-player view.
-    // 3:4-class covers dissolve cleanly above the credits; taller < 0.7 clips run full height.
+    // 3:4-class covers dissolve cleanly before the lyrics line; taller < 0.7 clips run full height.
     fun portraitFade(aspect: Float): PortraitCanvasFade = computePortraitCanvasFade(
         aspect = aspect,
         viewWidthPx = playerBounds.width.toFloat(),
         viewHeightPx = playerBounds.height.toFloat(),
         heroHeightPx = with(density) { heroHeight.toPx() },
-        heroFadeFraction = heroFadeFraction,
+        heroFadeFraction = activeHeroFadeFraction(),
         compactPortrait = compactPortrait,
     )
     // For the mounted clip — see [heroClipMounted].
@@ -2959,16 +2988,17 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
             viewWidthPx = playerBounds.width.toFloat(),
             viewHeightPx = playerBounds.height.toFloat(),
             heroHeightPx = with(density) { heroHeight.toPx() },
-            heroFadeFraction = heroFadeFraction,
+            heroFadeFraction = activeHeroFadeFraction(),
             compactPortrait = compactPortrait,
         )
     }
     fun stillBottomPx(): Float = stillPortraitFade().fadeEndPx
     fun sleeveStillBottomPx(): Float = if (heroIncomingStill != null || gesturePair != null) 0f else stillBottomPx()
     fun stillFadeFraction(): Float {
-        if (heroIncomingStill != null || gesturePair != null) return heroFadeFraction
+        val activeHeroFade = activeHeroFadeFraction()
+        if (heroIncomingStill != null || gesturePair != null) return activeHeroFade
         val fade = stillPortraitFade()
-        return if (fade.fadeEndPx > 0f) fade.fadeFraction else heroFadeFraction
+        return if (fade.fadeEndPx > 0f) fade.fadeFraction else activeHeroFade
     }
     // Where a clip starts, read once as it mounts — see each — from its still,
     // so the first frame it paints is the one already on screen.
@@ -3055,7 +3085,7 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
         // And off everywhere with "Disable blend effects".
         chrome = !plainInk && !videoFullscreen,
         softened = !spotifyCanvasPresentation &&
-            (playerTheme == PlayerTheme.DEFAULT || playerTheme == PlayerTheme.LEGACY),
+            (playerTheme == PlayerTheme.DEFAULT || playerTheme == PlayerTheme.LEGACY || playerTheme == PlayerTheme.SOLID),
         frost = frost,
         live = spotifyCanvasPresentation,
         // Not the host's ⋯ menu: that takes its own still, of everything.
@@ -3246,6 +3276,7 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
                     artwork = art.request.takeIf { remoteArt != null },
                     artworkUrl = remoteArt,
                     artPx = artPx,
+                    playerTheme = playerTheme,
                     posterCanvas = canvas.takeIf { layout == NowPlayingLayout.POSTER && posterAnimatedArtwork && !reduceAnimation },
                     isPlaying = isPlaying,
                     isLoading = isLoading || audioVersionSwitching,
@@ -3726,7 +3757,7 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
                 // have no sleeve for a mesh to carry on from.
                 val legacyMeshBackdrop = !spotifyCanvasPresentation &&
                     playerTheme == PlayerTheme.LEGACY
-                val artworkMeshBackdrop = playerTheme == PlayerTheme.DEFAULT
+                val artworkMeshBackdrop = playerTheme == PlayerTheme.DEFAULT || playerTheme == PlayerTheme.SOLID
                 val fullArtworkBackdropAlpha by animateFloatAsState(
                     targetValue = if (
                         !legacyMeshBackdrop &&
@@ -3815,7 +3846,7 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
                                         clip = true
                                     }
                                 }
-                                .then(if (heroMode) Modifier.artworkBottomFade({ 1f }, { heroFadeFraction }) else Modifier)
+                                .then(if (heroMode) Modifier.artworkBottomFade({ 1f }, ::activeHeroFadeFraction) else Modifier)
                                 .hazeSource(playerHaze),
                             alignment = if (heroMode) Alignment.TopCenter else Alignment.Center,
                         )
@@ -3918,7 +3949,7 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
                                 pair?.outgoingStillBannerReveal(
                                     autoMixFrames,
                                     IntSize(playerBounds.width, with(density) { heroHeight.roundToPx() }),
-                                    heroFadeFraction,
+                                    activeHeroFadeFraction(),
                                     clipTransitionAlpha,
                                 )
                             } else null,
@@ -3948,7 +3979,7 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
                             bottomFade = when {
                                 fullscreen -> 0f
                                 portrait -> clipFade.fadeFraction
-                                else -> heroFadeFraction
+                                else -> activeHeroFadeFraction()
                             },
                             bottomFadeEndPx = if (portrait) clipFade.fadeEndPx else null,
                             modifier = Modifier
@@ -4347,37 +4378,19 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
                         // can simply be added back up rather than measured.
                         val bannerBottom = statusBarTop + topStrip + ART_BOX_TOP_PAD +
                             expandedLayout.titleTop - artTitleGap / 2
-                        // Frozen while lyrics are up. The controls now retain their full
-                        // footprint across the transition, so this answer is identical
-                        // on both sides; avoiding writes during the panel keeps the
-                        // backdrop independent of its animation. The first pass is
-                        // exempt so a player composed with lyrics already open still
-                        // receives an anchor.
-                        //
-                        // Guarded, like the spread above: this runs on every pass, and a
-                        // state write from inside a layout is a recomposition asked for
-                        // from inside a layout. Writing the same answer back costs a
-                        // comparison here and a whole frame if it is left to the snapshot
-                        // to notice.
-                        // On a short portrait window (the DAP's 16:9) the banner runs on
-                        // behind the credits, under the same bottom fade as always, so the
-                        // cover is not cut to the strip the sleeve leaves. Only with the
-                        // full-bleed banner itself on, and not under a clip or video.
-                        val shortBannerBottom = shortPortraitBannerBottom(
-                            bannerBottom = bannerBottom,
-                            // The box's own width until the player has been measured, so the
-                            // banner does not open short and grow a frame later.
-                            playerWidth = if (playerBounds.width > 0) {
-                                with(density) { playerBounds.width.toDp() }
-                            } else maxWidth,
-                            creditsHeight = portraitHeaderHeight,
-                            shortPortrait = compactPortrait && heroMode && canvas == null && !videoPresentation &&
-                                !spotifyCanvasPresentation,
-                        )
+                        // Extend the full-bleed banner through the credits block (Title,
+                        // Artist, and Playing-from line) so the smootherstep dissolve starts
+                        // just above the title and reaches 0% opacity right before the lyrics
+                        // text — the hard bottom edge of the artwork is never visible.
+                        val bannerEnd = if (heroMode && !videoPresentation && !spotifyCanvasPresentation) {
+                            bannerBottom + portraitHeaderHeight + portraitOriginHeight
+                        } else {
+                            bannerBottom
+                        }
                         val bannerSettled = (!lyricsOpen && !queueOpen && !queueDragging && collapseAtRest &&
                             (!spotifyCanvasPresentation || playerDeckSettledOpen)) || heroHeight == 0.dp
-                        if (bannerSettled && shortBannerBottom != heroHeight) {
-                            SideEffect { heroHeight = shortBannerBottom }
+                        if (bannerSettled && bannerEnd != heroHeight) {
+                            SideEffect { heroHeight = bannerEnd }
                         }
 
                         // Where the sleeve is drawn, as a function of the collapse — see

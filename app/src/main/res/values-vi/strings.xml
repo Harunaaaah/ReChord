@@ -286,12 +286,14 @@
     <string name="liquid_glass_unavailable">Yêu cầu Android 12 trở lên</string>
     <string name="full_screen_cover_art">Ảnh bìa toàn màn hình</string>
     <string name="player_theme">Giao diện trình phát</string>
-    <string name="player_theme_default">Mặc định</string>
-    <string name="player_theme_legacy">Cổ điển</string>
-    <string name="player_theme_simple">Đơn giản</string>
-    <string name="player_theme_default_subtitle">Màu của ảnh bìa kéo dài xuống bên dưới</string>
+    <string name="player_theme_default">Hòa trộn</string>
+    <string name="player_theme_legacy">Hào quang</string>
+    <string name="player_theme_simple">Mờ</string>
+    <string name="player_theme_solid">Đặc</string>
+    <string name="player_theme_default_subtitle">Màu của ảnh bìa kéo dài phía sau trình phát</string>
     <string name="player_theme_simple_subtitle">Ảnh bìa làm mờ phía sau toàn bộ trình phát</string>
-    <string name="player_theme_legacy_subtitle">Mang lại các đốm màu chuyển động phía sau trình phát từ phiên bản 1.5</string>
+    <string name="player_theme_legacy_subtitle">Các mảng màu trôi nhẹ phát sáng phía sau trình phát</string>
+    <string name="player_theme_solid_subtitle">Nền tối pha sắc màu từ ảnh bìa</string>
     <string name="animated_cover_art">Ảnh bìa động</string>
     <string name="synced_lyrics">Lời bài hát đồng bộ</string>
     <string name="synced_lyrics_subtitle">Làm sáng các từ trên trình phát khi đang được hát</string>
@@ -1312,6 +1314,7 @@
     <string name="artist_signatures_unconfigured">Chưa được định cấu hình — nhấn để đặt URL API</string>
     <string name="artist_signatures_test_failed">Không thể kết nối tới API tại URL này</string>
     <string name="search_source_addons">Addon</string>
+    <string name="search_in_source">Tìm trong %1$s</string>
     <string name="search_addons_none">Chưa bật addon nào. Hãy thêm một addon trong Cài đặt → Nguồn.</string>
     <string name="app_icon">Biểu tượng ứng dụng</string>
     <string name="app_icon_default">Mặc định</string>

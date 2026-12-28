@@ -5,6 +5,7 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.audio.bitperfect.route.RoutePlan
 import com.music.bitchord.playback.audio.bitperfect.route.RouteSkip
 import com.music.bitchord.playback.audio.bitperfect.route.RouteStep
+import com.music.bitchord.playback.audio.bitperfect.usb.UsbSessionTally
 import com.music.bitchord.playback.audio.bitperfect.usb.UsbdacSessionHost
 import dev.usbdac.DacException
 
@@ -16,6 +17,7 @@ import dev.usbdac.DacException
 internal object OutputDiagnostics {
     private const val MAX_ATTEMPTS = 480
     private const val MAX_DISTINCT = 32
+    private const val SLOW_START_MS = 1_500L
     private val allowed = Regex("[^A-Za-z0-9_@:;/=. |-]")
     private val opens = HashMap<String, Int>()
     private val failures = HashMap<String, Int>()
@@ -136,6 +138,8 @@ internal object OutputDiagnostics {
     fun audioTrackUnderrunLine(driver: String, rate: Int, bits: Int, count: Int, sinceOpenMs: Long): String =
         "AudioTrack underruns: $count on $driver ${rate}Hz/${bits}bit, ${sinceOpenMs} ms after open"
 
+    fun shouldReportSlowStart(tookMs: Long): Boolean = tookMs >= SLOW_START_MS
+
     fun slowStartLine(driver: String, totalMs: Long, openToPlayMs: Long, playToAudioMs: Long, leadInMs: Long): String =
         "slow start: $driver took $totalMs ms from open to first audio " +
             "(open to play $openToPlayMs ms, play to audio $playToAudioMs ms, lead-in silence $leadInMs ms)"
@@ -166,7 +170,8 @@ internal object OutputDiagnostics {
         blockReason: DirectUsbBlockReason? = BitPerfectOutput.directUsbBlockReason.value,
         dolbyAtmos: Boolean = AppSettings.dolbyAtmos.value,
     ): String {
-        if (opens.isEmpty() && failures.isEmpty() && blockReason == null && !dolbyAtmos) return ""
+        val streams = UsbSessionTally.process.summary()
+        if (opens.isEmpty() && failures.isEmpty() && blockReason == null && !dolbyAtmos && streams.isEmpty()) return ""
         return buildString {
             if (opens.isNotEmpty()) {
                 append("opens: ").append(opens.entries.sortedBy { it.key }.joinToString(", ") { "${it.key} ${it.value}" })
@@ -184,6 +189,10 @@ internal object OutputDiagnostics {
             lastPassedOver?.let {
                 if (isNotEmpty()) append('\n')
                 append("last passed over: ").append(it)
+            }
+            if (streams.isNotEmpty()) {
+                if (isNotEmpty()) append('\n')
+                append(streams)
             }
             blockReason?.let {
                 if (isNotEmpty()) append('\n')
@@ -262,6 +271,7 @@ internal object OutputDiagnostics {
 
     @Synchronized
     internal fun resetForTest() {
+        UsbSessionTally.process.reset()
         normalWithDac.clear()
         opens.clear()
         failures.clear()

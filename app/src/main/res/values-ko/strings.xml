@@ -31,6 +31,7 @@
     <string name="local_music">로컬 음악</string>
     <string name="search_source_youtube" translatable="false">YouTube</string>
     <string name="search_source_addons">애드온</string>
+    <string name="search_in_source">%1$s에서 검색</string>
     <string name="search_addons_none">켜진 애드온이 없습니다. 설정 → 소스에서 하나 켜세요.</string>
     <string name="audio_files_on_device">기기의 오디오 파일</string>
     <string name="on_device">기기 내</string>
@@ -404,12 +405,14 @@
     <string name="liquid_glass_unavailable">Android 12 이상 필요</string>
     <string name="full_screen_cover_art">전체화면 커버 아트</string>
     <string name="player_theme">플레이어 테마</string>
-    <string name="player_theme_default">기본</string>
-    <string name="player_theme_legacy">이전</string>
-    <string name="player_theme_simple">심플</string>
-    <string name="player_theme_default_subtitle">커버의 색상이 아래로 이어집니다</string>
+    <string name="player_theme_default">블렌드</string>
+    <string name="player_theme_legacy">오라</string>
+    <string name="player_theme_simple">블러</string>
+    <string name="player_theme_solid">단색</string>
+    <string name="player_theme_default_subtitle">커버의 색상이 플레이어 뒤로 이어집니다</string>
     <string name="player_theme_simple_subtitle">플레이어 전체 뒤에 흐린 커버를 표시합니다</string>
-    <string name="player_theme_legacy_subtitle">v1.5 버전의 플레이어 뒤에서 떠다니던 색상 거품을 다시 표시합니다</string>
+    <string name="player_theme_legacy_subtitle">플레이어 뒤에서 은은하게 흐르는 색상 오라</string>
+    <string name="player_theme_solid_subtitle">앨범 커버 색조의 어두운 배경</string>
     <string name="animated_cover_art">움직이는 커버 아트</string>
     <string name="artist_signatures">아티스트 서명</string>
     <string name="artist_signatures_subtitle">Apple Music에 타이틀 로고가 없으면 자필 서명을 표시합니다</string>

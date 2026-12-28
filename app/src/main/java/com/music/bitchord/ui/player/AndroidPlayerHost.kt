@@ -171,6 +171,13 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val tapeDeckWholeReels get() = AppSettings.tapeDeckWholeReels
         override val tapeDeckReelsLevel get() = AppSettings.tapeDeckReelsLevel
         override val playerTheme get() = AppSettings.playerTheme
+        override fun playerThemeFor(layout: NowPlayingLayout) = when (layout) {
+            NowPlayingLayout.DEFAULT -> AppSettings.playerTheme
+            NowPlayingLayout.VINYL -> AppSettings.vinylPlayerTheme
+            NowPlayingLayout.POSTER -> AppSettings.posterPlayerTheme
+            NowPlayingLayout.TAPE_DECK -> AppSettings.tapeDeckPlayerTheme
+            NowPlayingLayout.SPEAKER -> AppSettings.speakerPlayerTheme
+        }
         override val lyricsBlur get() = AppSettings.lyricsBlur
         override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs
         override val perSongLyricsOffsets get() = AppSettings.perSongLyricsOffsets

@@ -3,6 +3,7 @@ package com.music.bitchord.playback.audio.bitperfect
 import androidx.media3.common.Player
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -16,6 +17,47 @@ class FocusHandoffTest {
         focus.onSuppression(Player.PLAYBACK_SUPPRESSION_REASON_NONE)
         assertFalse(focus.taken)
         assertEquals(0, focus.listenerActions)
+    }
+
+    @Test
+    fun aPassingLossIsHeldBrieflyAndLongerWhenItKeepsHappening() {
+        var now = 0L
+        val timed = FocusHandoff(clock = { now })
+        val lost = Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS
+        val back = Player.PLAYBACK_SUPPRESSION_REASON_NONE
+        assertNull(timed.briefHoldMs)
+
+        timed.onSuppression(lost)
+        assertEquals(FocusHandoff.BRIEF_HOLD_MS, timed.briefHoldMs)
+        now += 3_000
+        timed.onSuppression(back)
+        assertNull(timed.briefHoldMs)
+
+        now += FocusHandoff.REPEAT_WINDOW_MS - 1
+        timed.onSuppression(lost)
+        assertEquals(FocusHandoff.REPEATED_HOLD_MS, timed.briefHoldMs)
+        now += 3_000
+        assertEquals("does not change under way", FocusHandoff.REPEATED_HOLD_MS, timed.briefHoldMs)
+
+        // A long one, such as a call, says nothing about the next.
+        now += FocusHandoff.REPEAT_WINDOW_MS
+        timed.onSuppression(back)
+        timed.onSuppression(lost)
+        assertEquals(FocusHandoff.BRIEF_HOLD_MS, timed.briefHoldMs)
+    }
+
+    @Test
+    fun aLastingLossIsNeverHeld() {
+        focus.onSuppression(Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS)
+        focus.onPlayWhenReady(false, Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS)
+        assertTrue(focus.taken)
+        assertNull(focus.briefHoldMs)
+
+        // Nor does it make the next short one count as a repeat.
+        focus.onSuppression(Player.PLAYBACK_SUPPRESSION_REASON_NONE)
+        focus.onPlayWhenReady(true, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+        focus.onSuppression(Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS)
+        assertEquals(FocusHandoff.BRIEF_HOLD_MS, focus.briefHoldMs)
     }
 
     @Test

@@ -64,8 +64,10 @@ internal class DacReturnWindow(private val clock: () -> Long) {
             val since = presentSinceMs ?: now.also { presentSinceMs = it }
             if (now - since >= SETTLE_MS) state = State.RETURNED
         }
-        // A DAC seen in time gets its settle, even when that ends just after the window.
-        if (state == State.WAITING && now - startedAtMs >= WINDOW_MS && presentSinceMs == null) state = State.EXPIRED
+        // A DAC seen in time gets its settle, even when that ends just after the window. It also gets
+        // Android's permission, which can take seconds after the DAC is back.
+        val limitMs = if (model == this.model) LIMIT_MS else WINDOW_MS
+        if (state == State.WAITING && now - startedAtMs >= limitMs && presentSinceMs == null) state = State.EXPIRED
         return state
     }
 

@@ -147,13 +147,13 @@ enum class UsbCompatibilityMode {
 
 /** USB isochronous transfer queue profile for Direct USB DACs. */
 enum class UsbBufferProfile {
-    /** 16 ms bus queue, 8 transfers, adaptive depth up to 255 packets. */
+    /** 30 ms bus queue, 15 transfers: about the most a DAC can have in flight. */
     BALANCED,
 
     /** Shorter 8 ms bus queue for faster seek/pause response. */
     LOW_LATENCY,
 
-    /** Fewer, larger transfers (4x4 ms) for lower CPU wakeups and battery use. */
+    /** Fewer, larger transfers (7x4 ms) for lower CPU wakeups and battery use. */
     LOW_CPU,
 }
 
@@ -1019,6 +1019,10 @@ object AppSettings {
     private const val VINYL_CUSTOM_COLOR = "vinyl_custom_color"
     private const val VINYL_SECONDARY_COLOR = "vinyl_secondary_color"
     val playerTheme = MutableStateFlow(PlayerTheme.DEFAULT)
+    val vinylPlayerTheme = MutableStateFlow(PlayerTheme.SOLID)
+    val posterPlayerTheme = MutableStateFlow(PlayerTheme.SOLID)
+    val tapeDeckPlayerTheme = MutableStateFlow(PlayerTheme.SOLID)
+    val speakerPlayerTheme = MutableStateFlow(PlayerTheme.SOLID)
 
     /** Restores the expanded player to the surface the listener left open. */
     val lastPlayerScreen = MutableStateFlow(LastPlayerScreen.MAIN)
@@ -1790,6 +1794,18 @@ object AppSettings {
         }.getOrElse {
             if (prefs.getBoolean(KEY_LEGACY_MESH_GRADIENT, false)) PlayerTheme.LEGACY else PlayerTheme.DEFAULT
         }
+        vinylPlayerTheme.value = runCatching {
+            PlayerTheme.valueOf(prefs.getString(KEY_VINYL_PLAYER_THEME, null).orEmpty())
+        }.getOrDefault(PlayerTheme.SOLID)
+        posterPlayerTheme.value = runCatching {
+            PlayerTheme.valueOf(prefs.getString(KEY_POSTER_PLAYER_THEME, null).orEmpty())
+        }.getOrDefault(PlayerTheme.SOLID)
+        tapeDeckPlayerTheme.value = runCatching {
+            PlayerTheme.valueOf(prefs.getString(KEY_TAPE_DECK_PLAYER_THEME, null).orEmpty())
+        }.getOrDefault(PlayerTheme.SOLID)
+        speakerPlayerTheme.value = runCatching {
+            PlayerTheme.valueOf(prefs.getString(KEY_SPEAKER_PLAYER_THEME, null).orEmpty())
+        }.getOrDefault(PlayerTheme.SOLID)
         lastPlayerScreen.value = runCatching {
             LastPlayerScreen.valueOf(
                 prefs.getString(KEY_LAST_PLAYER_SCREEN, null) ?: LastPlayerScreen.MAIN.name,
@@ -2975,6 +2991,10 @@ object AppSettings {
         speakerHideVolume: Boolean = hideSpeakerVolumeBar.value,
         nativeAspect: Boolean = nativeAspectArtwork.value,
         seekbarStyle: SeekbarStyle = this.seekbarStyle.value,
+        vinylTheme: PlayerTheme = vinylPlayerTheme.value,
+        posterTheme: PlayerTheme = posterPlayerTheme.value,
+        tapeDeckTheme: PlayerTheme = tapeDeckPlayerTheme.value,
+        speakerTheme: PlayerTheme = speakerPlayerTheme.value,
     ) {
         prefs.edit()
             .putString(KEY_NOW_PLAYING_LAYOUT, layout.name)
@@ -2986,6 +3006,10 @@ object AppSettings {
             .putBoolean(KEY_FULL_BLEED_ARTWORK, fullBleed)
             .putBoolean(KEY_NATIVE_ASPECT_ARTWORK, nativeAspect)
             .putString(KEY_PLAYER_THEME, theme.name)
+            .putString(KEY_VINYL_PLAYER_THEME, vinylTheme.name)
+            .putString(KEY_POSTER_PLAYER_THEME, posterTheme.name)
+            .putString(KEY_TAPE_DECK_PLAYER_THEME, tapeDeckTheme.name)
+            .putString(KEY_SPEAKER_PLAYER_THEME, speakerTheme.name)
             .putString(KEY_SEEKBAR_STYLE, seekbarStyle.name)
             .putBoolean(KEY_CANVAS_OVER_CELLULAR, coverOverCellular)
             .putBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, canvasAutoHide)
@@ -2998,6 +3022,10 @@ object AppSettings {
         fullBleedArtwork.value = fullBleed
         nativeAspectArtwork.value = nativeAspect
         playerTheme.value = theme
+        vinylPlayerTheme.value = vinylTheme
+        posterPlayerTheme.value = posterTheme
+        tapeDeckPlayerTheme.value = tapeDeckTheme
+        speakerPlayerTheme.value = speakerTheme
         this.seekbarStyle.value = seekbarStyle
         canvasOverCellular.value = coverOverCellular
         spotifyCanvasAutoHide.value = canvasAutoHide
@@ -4450,6 +4478,10 @@ object AppSettings {
     private const val KEY_SHOW_TOTAL_DURATION = "show_total_duration"
     private const val KEY_SEEKBAR_STYLE = "seekbar_style"
     private const val KEY_PLAYER_THEME = "player_theme"
+    private const val KEY_VINYL_PLAYER_THEME = "vinyl_player_theme"
+    private const val KEY_POSTER_PLAYER_THEME = "poster_player_theme"
+    private const val KEY_TAPE_DECK_PLAYER_THEME = "tape_deck_player_theme"
+    private const val KEY_SPEAKER_PLAYER_THEME = "speaker_player_theme"
     private const val KEY_LEGACY_MESH_GRADIENT = "legacy_mesh_gradient"
     private const val KEY_LAST_PLAYER_SCREEN = "last_player_screen"
     private const val KEY_SYNCED_LYRICS = "synced_lyrics"
