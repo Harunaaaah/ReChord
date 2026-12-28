@@ -68,6 +68,8 @@ import com.music.bitchord.data.model.TopPickKind
 import com.music.bitchord.data.model.TrackMutationTarget
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.model.UserPlaylist
+import com.music.bitchord.data.model.isMatchPending
+import com.music.bitchord.data.model.isUnresolvedSpotify
 import com.music.bitchord.data.model.resolveMutationTarget
 import com.music.bitchord.data.model.withoutVideos
 import com.music.bitchord.data.settings.AppSettings
@@ -698,6 +700,41 @@ private fun AppReleaseDetailPage(
                         },
                     )
                 }
+            } else if (clicked?.isMatchPending == true && SpotifySnapshotCache.isSpotifyPlaylist(page.browseId)) {
+                if (ListenTogether.state.value.controlsLocked) {
+                    actions.refusedByHost()
+                } else {
+                    val expectedGen = ++shell.playRequestGeneration
+                    val expectedBrowseId = page.browseId
+                    viewModel.retrySpotifyTrackMatch(expectedBrowseId, clicked) { result ->
+                        if (shell.playRequestGeneration != expectedGen ||
+                            viewModel.detailStack.value.lastOrNull()?.browseId != expectedBrowseId ||
+                            ListenTogether.state.value.controlsLocked
+                        ) {
+                            return@retrySpotifyTrackMatch
+                        }
+                        result.fold(
+                            onSuccess = { matched ->
+                                if (matched != null) {
+                                    val latestSongs = (viewModel.takePlaybackContext(expectedBrowseId)?.songs as? UiState.Success)
+                                        ?.data
+                                        .orEmpty()
+                                    val matchedIndex = latestSongs.indexOfFirst { it.videoId == matched.videoId }
+                                    if (matchedIndex >= 0) {
+                                        playDetailSongs(latestSongs, matchedIndex)
+                                    } else {
+                                        playDetailSongs(listOf(matched), 0)
+                                    }
+                                } else {
+                                    shell.showQueueNotice(context.getString(R.string.match_retry_not_found))
+                                }
+                            },
+                            onFailure = {
+                                shell.showQueueNotice(context.getString(R.string.failed))
+                            },
+                        )
+                    }
+                }
             } else {
                 playDetailSongs(songs, index)
             }
@@ -705,15 +742,95 @@ private fun AppReleaseDetailPage(
         onSongLongPress = { shell.openSongMenu(withAlbum(it)) },
         onSongSwipe = { actions.onSongSwipe(withAlbum(it)) },
         onPlay = { songs ->
-            if (songs.isNotEmpty()) {
+            val playableIndex = firstPlayableDetailIndex(songs, shuffle = false)
+            if (playableIndex != null) {
                 QueueShuffle.disableForNextQueue()
-                playDetailSongs(songs, 0)
+                playDetailSongs(songs, playableIndex)
+            } else {
+                val pending = songs.firstOrNull { it.isMatchPending }
+                if (pending != null && SpotifySnapshotCache.isSpotifyPlaylist(page.browseId)) {
+                    if (ListenTogether.state.value.controlsLocked) {
+                        actions.refusedByHost()
+                    } else {
+                        val expectedGen = ++shell.playRequestGeneration
+                        val expectedBrowseId = page.browseId
+                        viewModel.retrySpotifyTrackMatch(expectedBrowseId, pending) { result ->
+                            if (shell.playRequestGeneration != expectedGen ||
+                                viewModel.detailStack.value.lastOrNull()?.browseId != expectedBrowseId ||
+                                ListenTogether.state.value.controlsLocked
+                            ) {
+                                return@retrySpotifyTrackMatch
+                            }
+                            result.fold(
+                                onSuccess = { matched ->
+                                    if (matched != null) {
+                                        QueueShuffle.disableForNextQueue()
+                                        val latestSongs = (viewModel.takePlaybackContext(expectedBrowseId)?.songs as? UiState.Success)
+                                            ?.data
+                                            .orEmpty()
+                                        val matchedIndex = latestSongs.indexOfFirst { it.videoId == matched.videoId }
+                                        if (matchedIndex >= 0) {
+                                            playDetailSongs(latestSongs, matchedIndex)
+                                        } else {
+                                            playDetailSongs(listOf(matched), 0)
+                                        }
+                                    } else {
+                                        shell.showQueueNotice(context.getString(R.string.match_retry_not_found))
+                                    }
+                                },
+                                onFailure = {
+                                    shell.showQueueNotice(context.getString(R.string.failed))
+                                },
+                            )
+                        }
+                    }
+                }
             }
         },
         onShuffle = { songs ->
-            if (songs.isNotEmpty()) {
+            val playableIndex = firstPlayableDetailIndex(songs, shuffle = true)
+            if (playableIndex != null) {
                 QueueShuffle.enableForNextQueue()
-                playDetailSongs(songs, songs.indices.random())
+                playDetailSongs(songs, playableIndex)
+            } else {
+                val pending = songs.filter { it.isMatchPending }.randomOrNull()
+                if (pending != null && SpotifySnapshotCache.isSpotifyPlaylist(page.browseId)) {
+                    if (ListenTogether.state.value.controlsLocked) {
+                        actions.refusedByHost()
+                    } else {
+                        val expectedGen = ++shell.playRequestGeneration
+                        val expectedBrowseId = page.browseId
+                        viewModel.retrySpotifyTrackMatch(expectedBrowseId, pending) { result ->
+                            if (shell.playRequestGeneration != expectedGen ||
+                                viewModel.detailStack.value.lastOrNull()?.browseId != expectedBrowseId ||
+                                ListenTogether.state.value.controlsLocked
+                            ) {
+                                return@retrySpotifyTrackMatch
+                            }
+                            result.fold(
+                                onSuccess = { matched ->
+                                    if (matched != null) {
+                                        QueueShuffle.enableForNextQueue()
+                                        val latestSongs = (viewModel.takePlaybackContext(expectedBrowseId)?.songs as? UiState.Success)
+                                            ?.data
+                                            .orEmpty()
+                                        val matchedIndex = latestSongs.indexOfFirst { it.videoId == matched.videoId }
+                                        if (matchedIndex >= 0) {
+                                            playDetailSongs(latestSongs, matchedIndex)
+                                        } else {
+                                            playDetailSongs(listOf(matched), 0)
+                                        }
+                                    } else {
+                                        shell.showQueueNotice(context.getString(R.string.match_retry_not_found))
+                                    }
+                                },
+                                onFailure = {
+                                    shell.showQueueNotice(context.getString(R.string.failed))
+                                },
+                            )
+                        }
+                    }
+                }
             }
         },
         onSectionItemClick = { item ->
@@ -811,6 +928,20 @@ private fun AppReleaseDetailPage(
             null
         },
     )
+}
+
+internal fun firstPlayableDetailIndex(
+    songs: List<Song>,
+    shuffle: Boolean,
+    randomIndex: (Int) -> Int = { kotlin.random.Random.nextInt(it) },
+): Int? {
+    if (songs.isEmpty()) return null
+    if (!shuffle) {
+        return songs.indexOfFirst { !it.isUnresolvedSpotify }.takeIf { it >= 0 }
+    }
+    val resolvedIndices = songs.indices.filter { !songs[it].isUnresolvedSpotify }
+    if (resolvedIndices.isEmpty()) return null
+    return resolvedIndices[randomIndex(resolvedIndices.size).coerceIn(resolvedIndices.indices)]
 }
 
 private fun playDetailPageSongs(

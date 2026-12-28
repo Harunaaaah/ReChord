@@ -175,7 +175,10 @@ internal class PlaylistManagementViewModelDelegate(
     ) {
         val cookie = AppSettings.spotifySpdcToken.value
         val playlistId = browseId.removePrefix(com.music.bitchord.data.spotify.SPOTIFY_PAGE_PREFIX)
-        val spotifyId = song.videoId.removePrefix(com.music.bitchord.data.model.SPOTIFY_MISSING_PREFIX)
+        val isMissing = song.videoId.startsWith(com.music.bitchord.data.model.SPOTIFY_MISSING_PREFIX)
+        val spotifyId = song.videoId
+            .removePrefix(com.music.bitchord.data.model.SPOTIFY_MISSING_PREFIX)
+            .removePrefix(com.music.bitchord.data.model.SPOTIFY_PENDING_PREFIX)
             .takeIf { it.isNotBlank() && it != song.videoId }
             ?: return onResult(Result.success(null))
         scope.launch {
@@ -184,6 +187,8 @@ internal class PlaylistManagementViewModelDelegate(
                 cookie,
                 playlistId,
                 spotifyId,
+                bypassCache = isMissing,
+                fallbackSong = song,
             )
             onResult(result)
         }
