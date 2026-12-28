@@ -70,7 +70,12 @@ internal fun BoxWithConstraintsScope.PosterPortrait(
         Column(Modifier.fillMaxSize()) {
             PortraitPanes(args, clip = true) { active ->
                 PosterStage(args, poster, sizes, artworkLimit, active)
-                if (!args.showingVideo) StatusScrim(args.statusScrimAlpha)
+                if (!args.showingVideo) {
+                    // Fades with the cover as the queue is dragged in.
+                    Box(Modifier.graphicsLayer { alpha = 1f - (args.queuePreview?.invoke() ?: 0f) }) {
+                        StatusScrim(args.statusScrimAlpha)
+                    }
+                }
             }
             PortraitControls(
                 args, transport, sizes, measures, reveal,
