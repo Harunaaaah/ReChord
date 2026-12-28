@@ -245,10 +245,14 @@ internal fun AppPageHost(
                 shell.detailListStates.getOrPut(key) { LazyListState() }
             }
         }
-        val shelfKey = navigator.visibleEntry(detailStack.size)
-            ?.takeIf { it.route is AppRoute.ArtistShelf }
-            ?.let { AppDestination.Route(it).key }
-            .orEmpty()
+        val nonShelfRouteCount = navigator.entries.count { it.route !is AppRoute.ArtistShelf }
+        val shelfEntry = matchingArtistShelfEntry(
+            destination = destination,
+            visibleEntry = navigator.visibleEntry(detailStack.size),
+            nonShelfRouteCount = nonShelfRouteCount,
+        )
+        val destinationActiveShelf = (shelfEntry?.route as? AppRoute.ArtistShelf)?.shelf
+        val shelfKey = shelfEntry?.let { AppDestination.Route(it).key }.orEmpty()
         val pageShelfGridState = remember(shelfKey) {
             if (shelfKey.isEmpty()) null else shell.artistShelfGridStates.getOrPut(shelfKey) { LazyGridState() }
         }
@@ -295,7 +299,7 @@ internal fun AppPageHost(
                     windowHeight = windowHeight,
                     signedIn = signedIn,
                     activeLocalPage = activeLocalPage,
-                    detailActiveShelf = detailActiveShelf,
+                    detailActiveShelf = destinationActiveShelf,
                     pageDetailListState = pageDetailListState,
                     artistShelfGridState = pageShelfGridState,
                     artistShelfListState = pageShelfListState,
@@ -1327,6 +1331,17 @@ private fun LibraryTabContent(
         favoriteLocalArtists = favoriteLocalArtistItems,
         localOnly = localOnly,
     )
+}
+
+internal fun matchingArtistShelfEntry(
+    destination: AppDestination,
+    visibleEntry: com.music.bitchord.ui.navigation.RouteEntry?,
+    nonShelfRouteCount: Int = 0,
+): com.music.bitchord.ui.navigation.RouteEntry? {
+    val release = destination as? AppDestination.Release ?: return null
+    val shelfRoute = visibleEntry?.route as? AppRoute.ArtistShelf ?: return null
+    val expectedDepth = nonShelfRouteCount + visibleEntry.detailDepth
+    return visibleEntry.takeIf { shelfRoute.browseId == release.browseId && release.depth == expectedDepth }
 }
 
 internal fun isSettingsOrIntegrationRoute(route: AppRoute?): Boolean = when (route) {

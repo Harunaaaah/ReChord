@@ -13,6 +13,7 @@ import com.music.bitchord.auth.profileId
 import com.music.bitchord.auth.sessionId
 import com.music.bitchord.auth.adjacentProfile
 import com.music.bitchord.data.AppUpdateChecker
+import com.music.bitchord.data.LibrarySnapshotCache
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.YtMusicRepository
@@ -722,6 +723,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 cachedOwned + current
                             }
                         }
+                    }
+                }
+            }.onFailure {
+                if (identity == listenerKey() && _playlists.value.isEmpty()) {
+                    val cachedPage = LibrarySnapshotCache.read(getApplication(), identity)
+                    val cachedPlaylists = cachedPage?.shelves
+                        ?.firstOrNull { it.title == YtMusicRepository.PLAYLISTS_SHELF }
+                        ?.items
+                        ?.mapNotNull { item ->
+                            val bid = item.browseId?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+                            UserPlaylist(
+                                playlistId = bid.removePrefix("VL"),
+                                title = item.title,
+                                subtitle = item.subtitle,
+                                thumbnailUrl = item.thumbnailUrl,
+                            )
+                        }
+                        .orEmpty()
+                    if (cachedPlaylists.isNotEmpty() && identity == listenerKey() && _playlists.value.isEmpty()) {
+                        _playlists.value = PlaylistSnapshotCache.reconcileUserPlaylists(
+                            playlistCacheListener(),
+                            cachedPlaylists,
+                        )
                     }
                 }
             }
@@ -1883,8 +1907,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (AppSettings.appMode.value == com.music.bitchord.data.settings.AppMode.LOCAL_ONLY) return
         if (!_signedIn.value) return
         val identity = listenerKey()
-        _library.value = UiState.Loading
-        viewModelScope.launch { fetchLibrary(identity) }
+        if (_library.value !is UiState.Success) {
+            _library.value = UiState.Loading
+        }
+        viewModelScope.launch {
+            if (_library.value !is UiState.Success) {
+                val cached = LibrarySnapshotCache.read(getApplication(), identity)
+                if (cached != null && identity == listenerKey() && _library.value !is UiState.Success) {
+                    _library.value = UiState.Success(cached)
+                }
+            }
+            fetchLibrary(identity)
+        }
     }
 
     private suspend fun fetchLibrary(identity: String?) {
@@ -1963,10 +1997,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     likedSongs = presentedLiked,
                     likedContinuation = null,
                 )
-                if (adjusted.isEmpty) UiState.Error(text(R.string.library_empty))
-                else UiState.Success(adjusted)
+                if (adjusted.isEmpty) {
+                    if (identity == listenerKey()) {
+                        LibrarySnapshotCache.clear(getApplication(), identity)
+                    }
+                    UiState.Error(text(R.string.library_empty))
+                } else {
+                    if (identity == listenerKey()) {
+                        LibrarySnapshotCache.write(getApplication(), identity, adjusted)
+                    }
+                    UiState.Success(adjusted)
+                }
             },
-            onFailure = { UiState.Error(it.friendly()) },
+            onFailure = { err ->
+                val existing = (_library.value as? UiState.Success)?.takeIf { identity == listenerKey() }
+                if (existing != null) {
+                    existing
+                } else {
+                    val cached = LibrarySnapshotCache.read(getApplication(), identity)
+                    if (cached != null) UiState.Success(cached) else UiState.Error(err.friendly())
+                }
+            },
         )
         if (identity == listenerKey()) _library.value = next
     }
@@ -2841,7 +2892,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun listenerKey(): String? = accountDelegate.listenerKey()
 
-    fun signOut() = accountDelegate.signOut()
+    fun signOut() {
+        LibrarySnapshotCache.clear(getApplication())
+        accountDelegate.signOut()
+    }
 
     private fun Throwable.friendly(): String = when {
         message?.contains("resolve host", true) == true ||
