@@ -598,7 +598,11 @@ fun SettingsScreen(
             // The categories, each a page of its own — until there is a query,
             // when their rows answer here instead (below).
             if (!searching) {
-                SettingsCategoryList(localOnly = localOnly, onOpen = onOpenSection)
+                SettingsCategoryList(
+                    localOnly = localOnly,
+                    onAppLanguage = onAppLanguage,
+                    onOpen = onOpenSection,
+                )
                 if (watchAvailable) {
                     SettingsGroup {
                         WearOsSettingsRow(onClick = onWearOs)

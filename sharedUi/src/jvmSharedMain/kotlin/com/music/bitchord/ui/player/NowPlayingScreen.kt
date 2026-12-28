@@ -2527,7 +2527,9 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
             }
         }
     }
-    val skipSwipeGesture = Modifier.pointerInput(showAudioPipeline, showCast, panelScrolling, controlsLocked, queueOpen) {
+    // A picker preview is a still picture inside a pager: it must never
+    // compete with the pager's own swipe.
+    val skipSwipeGesture = if (layoutPreview) Modifier else Modifier.pointerInput(showAudioPipeline, showCast, panelScrolling, controlsLocked, queueOpen) {
         if (showAudioPipeline || showCast || panelScrolling || queueOpen) return@pointerInput
         var total = 0f
         var acceptsDrag = false
@@ -2581,7 +2583,7 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
         haptics.play(Haptic.Select)
         scrub.release(onSeekFraction)
     }
-    val playerPanelGestures = Modifier
+    val playerPanelGestures = if (layoutPreview) Modifier else Modifier
         .onGloballyPositioned { dismissBandSpace = it }
         .pointerInput(showAudioPipeline, showCast, panelScrolling) {
             if (showAudioPipeline || showCast || panelScrolling) return@pointerInput
@@ -2658,7 +2660,7 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
     val openLayoutPicker = onOpenLayoutPicker?.takeIf { !lyricsOpen && !queueOpen }?.let { open ->
         { haptics.play(Haptic.Select); open() }
     }
-    val layoutHold = Modifier.openLayoutOnHold(openLayoutPicker)
+    val layoutHold = if (layoutPreview) Modifier else Modifier.openLayoutOnHold(openLayoutPicker)
     val playerActions: @Composable (Boolean) -> Unit = { compactToFit ->
         PlayerActionRow(
             lyricsOpen = lyricsOpen,
@@ -4100,7 +4102,7 @@ private fun NowPlayingScreenBody(args: NowPlayingArgs): Unit = with(args) {
                         // the compact metadata row consume their own taps first; empty
                         // video above or below them toggles the lower deck either way.
                         .toggleSpotifyCanvasControlsOnTap(
-                            enabled = spotifyCanvasPresentation && !mixing,
+                            enabled = !layoutPreview && spotifyCanvasPresentation && !mixing,
                             onToggle = { spotifyCanvasControlsOpen = !spotifyCanvasControlsOpen },
                         )
                         .then(skipSwipeGesture),

@@ -51,6 +51,7 @@ import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.DetailPage
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.TopPick
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.model.UserPlaylist
 import com.music.bitchord.data.settings.AppMode
@@ -287,6 +288,8 @@ internal class AppShellState(
     var menuFromHistory by mutableStateOf(false)
     var songMenuOrigin by mutableStateOf<HeldItem?>(null)
     var songMenuAnchor by mutableStateOf<Rect?>(null)
+    /** Featured card whose hold opened the song menu (Continue Listening). */
+    var featuredHeldPick by mutableStateOf<TopPick?>(null)
     var linksLoading by mutableStateOf(false)
     var playlistTarget by mutableStateOf<Song?>(null)
     var albumPlaylistTarget by mutableStateOf<BrowseTarget?>(null)

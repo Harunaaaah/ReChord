@@ -1,7 +1,6 @@
 package com.music.bitchord.ui.player
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.size
@@ -20,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -37,8 +37,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
@@ -106,12 +111,7 @@ fun NowPlayingLayoutPicker(
 
     val layoutLabels = layouts.map { nowPlayingLayoutLabel(it) }
     val layoutTabs: @Composable (Modifier) -> Unit = { tabModifier ->
-        com.music.bitchord.ui.components.PillSegmentedControl(
-            options = layoutLabels,
-            selectedIndex = pages.currentPage,
-            onSelect = { index -> scope.launch { pages.animateScrollToPage(index) } },
-            modifier = tabModifier,
-        )
+        LayoutTabs(pages, layoutLabels, tabModifier)
     }
 
     val actionButtons: @Composable (Modifier) -> Unit = { rowModifier ->
@@ -169,7 +169,7 @@ fun NowPlayingLayoutPicker(
                                 seekbarStyle = defaultSeekbarStyle,
                                 modifier = Modifier.fillMaxSize(),
                                 landscape = true,
-                                highlighted = pages.currentPage == page,
+                                highlighted = { pages.currentPage == page },
                             )
                         }
                     }
@@ -237,7 +237,7 @@ fun NowPlayingLayoutPicker(
                                     seekbarStyle = defaultSeekbarStyle,
                                     modifier = Modifier.fillMaxSize(),
                                     landscape = true,
-                                    highlighted = pages.currentPage == page,
+                                    highlighted = { pages.currentPage == page },
                                 )
                             }
                         }
@@ -248,7 +248,7 @@ fun NowPlayingLayoutPicker(
                     ) {
                         layoutTabs(Modifier.fillMaxWidth())
                         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
-                            options?.invoke(layouts[pages.currentPage])
+                            options?.let { CurrentLayoutOptions(pages, layouts, it) }
                         }
                         actionButtons(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp))
                     }
@@ -296,7 +296,7 @@ fun NowPlayingLayoutPicker(
                             playerTheme = defaultPlayerTheme,
                             seekbarStyle = defaultSeekbarStyle,
                             modifier = Modifier.fillMaxWidth().height(cardHeight),
-                            highlighted = pages.currentPage == page,
+                            highlighted = { pages.currentPage == page },
                         )
                     }
                 }
@@ -312,12 +312,38 @@ fun NowPlayingLayoutPicker(
                             .padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
                     )
                 } else {
-                    options.invoke(layouts[pages.currentPage])
+                    CurrentLayoutOptions(pages, layouts, options)
                 }
                 actionButtons(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 16.dp))
             }
         }
     }
+}
+
+/**
+ * Reads the pager's current page only inside this small scope, so a page
+ * crossing during a swipe recomposes the tabs alone — not the whole picker
+ * and every preview in it.
+ */
+@Composable
+private fun LayoutTabs(pages: PagerState, labels: List<String>, modifier: Modifier) {
+    val scope = rememberCoroutineScope()
+    com.music.bitchord.ui.components.PillSegmentedControl(
+        options = labels,
+        selectedIndex = pages.currentPage,
+        onSelect = { index -> scope.launch { pages.animateScrollToPage(index) } },
+        modifier = modifier,
+    )
+}
+
+/** Reads the current page inside this small scope for the same reason as [LayoutTabs]. */
+@Composable
+private fun CurrentLayoutOptions(
+    pages: PagerState,
+    layouts: List<NowPlayingLayout>,
+    options: @Composable (NowPlayingLayout) -> Unit,
+) {
+    options(layouts[pages.currentPage])
 }
 
 /** The phone-sized screen a preview draws before scaling it into its card. */
@@ -331,7 +357,7 @@ private fun LayoutPreview(
     layout: NowPlayingLayout, artwork: Any?, artworkAccent: Color?, hideVolume: Boolean?,
     fullBleed: Boolean?, nativeAspect: Boolean?, playerTheme: PlayerTheme?, modifier: Modifier,
     seekbarStyle: SeekbarStyle? = null,
-    landscape: Boolean = false, highlighted: Boolean = false,
+    landscape: Boolean = false, highlighted: () -> Boolean = { false },
 ) {
     val savedHideVolume by PlayerSettings.hideVolumeBarFor(layout).collectAsStateWithLifecycle()
     val volumeHidden = hideVolume ?: savedHideVolume
@@ -343,11 +369,20 @@ private fun LayoutPreview(
     val line = stringResource(Res.string.lyrics_style_sample)
     Layout(
         modifier = modifier.clip(shape).background(MaterialTheme.colorScheme.surface)
-            .border(
-                if (highlighted) 2.dp else 1.dp,
-                if (highlighted) tint else ink.copy(alpha = 0.16f),
-                shape,
-            ).clearAndSetSemantics {},
+            // Read in the draw pass: swiping across a page changes the border
+            // without recomposing the preview inside it.
+            .drawWithContent {
+                drawContent()
+                val active = highlighted()
+                val stroke = (if (active) 2.dp else 1.dp).toPx()
+                drawRoundRect(
+                    color = if (active) tint else ink.copy(alpha = 0.16f),
+                    topLeft = Offset(stroke / 2f, stroke / 2f),
+                    size = Size(size.width - stroke, size.height - stroke),
+                    cornerRadius = CornerRadius(22.dp.toPx(), 22.dp.toPx()),
+                    style = Stroke(width = stroke),
+                )
+            }.clearAndSetSemantics {},
         content = {
             BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
                 if (layout == NowPlayingLayout.DEFAULT) {

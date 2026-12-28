@@ -1168,6 +1168,9 @@ private fun HomeTabContent(
         artworkMotion = artworkMotion,
         replayYear = replayYearBadge,
         onTopPickLongPress = { pick ->
+            shell.featuredHeldPick = pick.takeIf {
+                pick.kind == TopPickKind.CONTINUE_LISTENING && player.song != null
+            }
             handleTopPickLongPress(pick, player.song, shell::openSongMenu, shell::openBrowseMenu)
         },
     )

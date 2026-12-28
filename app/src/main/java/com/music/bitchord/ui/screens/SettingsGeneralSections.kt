@@ -1606,9 +1606,9 @@ internal fun SettingsLanguageSection(
     search: SettingsSearch,
     onAppLanguage: () -> Unit,
 ) {
-        SearchableSettingsGroup(search, header = stringResource(R.string.language)) {
+        SearchableSettingsGroup(search) {
             val appLanguageTitle = stringResource(R.string.app_language)
-            row(appLanguageTitle, "locale", "translate") {
+            row(appLanguageTitle, "locale", "translate", "language") {
                 val selectedLanguage = AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
                     ?: Locale.getDefault().toLanguageTag()
                 SettingsRow(
