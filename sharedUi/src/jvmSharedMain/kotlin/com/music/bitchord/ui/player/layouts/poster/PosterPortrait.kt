@@ -77,6 +77,7 @@ internal fun BoxWithConstraintsScope.PosterPortrait(
                 caption = args.song,
                 stageBehind = false,
                 captionModifier = Modifier.onGloballyPositioned(onTitlePlaced),
+                blendCredits = !args.reduceAnimation,
             ) { PosterTitleRow(args, poster.swipe, transport, sizes, onTitlePlaced) }
         }
         if (!sizes.compact && floatingControlsShown(args, reveal)) {
@@ -156,6 +157,8 @@ private fun PosterStage(
                     visualizer = poster.visualizerOn,
                     visualizerLevels = { poster.visualizer.bands },
                     visualizerTick = { poster.visualizer.tick },
+                    transitionWindow = poster.autoMix.transitionWindow,
+                    mixPulse = poster.autoMix.mixPulse,
                 ) { PosterCovers(args, poster, front = active) }
             }
             Box(
@@ -192,7 +195,7 @@ private fun PosterTitleRow(
             Box(
                 Modifier.fillMaxWidth().onGloballyPositioned(onTitlePlaced)
                     .graphicsLayer { alpha = if (args.onMainPane) swipe.titleOpacity(args.song) else 1f },
-            ) { LayoutCredits(args.song, args.onOpenAlbum, args.onOpenArtist) }
+            ) { LayoutCredits(args.song, args.onOpenAlbum, args.onOpenArtist, blendSongs = !args.reduceAnimation) }
             if (args.onMainPane) PlaybackOrigin(args)
         }
         if (sizes.compact) transport.CompactStacks() else Spacer(Modifier.width(52.dp))

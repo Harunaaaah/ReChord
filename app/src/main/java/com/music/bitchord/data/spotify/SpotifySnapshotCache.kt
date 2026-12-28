@@ -13,9 +13,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -33,6 +36,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
@@ -55,11 +59,15 @@ object SpotifySnapshotCache {
     private const val MAX_DISK_BYTES = 48L * 1024 * 1024
     private const val MAX_SNAPSHOT_BYTES = 16L * 1024 * 1024
     private const val DEFAULT_MAX_MEMORY_ENTRIES = 16
-    private const val MATCH_PARALLELISM = 4
+    private const val MATCH_PARALLELISM = 8
+    private const val MATCH_RETRY_BACKOFF_MS = 1_500L
+    private const val MATCH_TRACK_TIMEOUT_MS = 15_000L
     private const val UI_FLUSH_INTERVAL_MS = 350L
     private const val UI_FLUSH_BATCH_SIZE = 12
     private const val DISK_CHECKPOINT_BATCH = 50
     private const val SCHEMA = 1
+    /** Bumped when matching improves so cached playlists retry only previously missing tracks once. */
+    internal const val CURRENT_MATCH_VERSION = 3
 
     data class MenuUiState(
         val accountKey: String = "",
@@ -76,6 +84,7 @@ object SpotifySnapshotCache {
         val coverUrl: String?,
         val checkedAt: Long,
         val entries: List<CachedTrackEntry>,
+        val matchVersion: Int = 1,
     ) {
         fun toSongs(): List<Song> {
             val isLiked = playlistId == SpotifyLibrary.LIKED_ID
@@ -138,6 +147,7 @@ object SpotifySnapshotCache {
         val artistId: String? = null,
         val artists: List<StoredArtist> = emptyList(),
         val isExplicit: Boolean? = null,
+        val isVideo: Boolean = false,
     ) {
         fun toSong(stableKey: String, fallbackThumb: String?, addedOrdinal: Long? = null): Song = Song(
             videoId = videoId,
@@ -152,6 +162,7 @@ object SpotifySnapshotCache {
             setVideoId = stableKey,
             playlistAddedOrdinal = addedOrdinal,
             isExplicit = isExplicit,
+            isVideo = isVideo,
         )
 
         companion object {
@@ -166,6 +177,7 @@ object SpotifySnapshotCache {
                 artistId = song.artistId,
                 artists = song.artists.map { StoredArtist(it.name, it.browseId) },
                 isExplicit = song.isExplicit,
+                isVideo = song.isVideo,
             )
         }
     }
@@ -198,6 +210,7 @@ object SpotifySnapshotCache {
     @Serializable
     private data class StoredPlaylistSnapshot(
         val schema: Int = SCHEMA,
+        val matchVersion: Int = 1,
         val accountKey: String,
         val playlistId: String,
         val title: String? = null,
@@ -230,6 +243,7 @@ object SpotifySnapshotCache {
     private val locks = ConcurrentHashMap<PlaylistKey, Any>()
     private val jobs = ConcurrentHashMap<PlaylistKey, Job>()
     private val lastProbe = ConcurrentHashMap<PlaylistKey, Long>()
+    private val retriedMatches = ConcurrentHashMap<PlaylistKey, ConcurrentHashMap<String, StoredSong>>()
 
     private val syncingLock = Any()
     private val syncingCounts = HashMap<String, Int>()
@@ -377,7 +391,11 @@ object SpotifySnapshotCache {
                             )
                         }
                     }
-                    writeMenuToDisk(dir, account, fetched, refreshedAt)
+                    runCatching {
+                        writeMenuToDisk(dir, account, fetched, refreshedAt)
+                    }.onFailure { err ->
+                        Log.w(TAG, "Failed to persist Spotify menu snapshot", err)
+                    }
                 }.onFailure { err ->
                     Log.w(TAG, "Spotify menu sync failed; keeping existing cache", err)
                     synchronized(menuLock) {
@@ -468,9 +486,17 @@ object SpotifySnapshotCache {
         val now = System.currentTimeMillis()
         val hasPending = cached?.entries?.any { it.matched == null && !it.missing } == true
         val lastCheck = maxOf(lastProbe[key] ?: 0L, cached?.checkedAt ?: 0L)
+        // Auto-heal playlists poisoned by prior transient failures where every cached track
+        // was saved as missing (bounded by a 60s cooldown so rapid reopens never loop).
+        val allMissingHeal = cached != null &&
+            cached.entries.isNotEmpty() &&
+            cached.entries.none { it.matched != null } &&
+            cached.entries.all { it.missing } &&
+            now - lastCheck >= 60_000L
+        val outdatedMissing = needsMissingRetry(cached)
         val staleAfterReturn = lastCheck < foregroundReturnAtMs
-        if (!force && !staleAfterReturn && cached != null && !hasPending &&
-            now - lastCheck in 0L until REVALIDATE_AFTER_MS
+        if (!force && !staleAfterReturn && cached != null && !hasPending && !allMissingHeal &&
+            !outdatedMissing && now - lastCheck in 0L until REVALIDATE_AFTER_MS
         ) {
             return
         }
@@ -543,7 +569,11 @@ object SpotifySnapshotCache {
                 return
             }
 
-            val merged = mergeEntries(cached?.entries.orEmpty(), tracks, retryMissing = force)
+            val merged = mergeEntries(
+                cached?.entries.orEmpty(),
+                tracks,
+                retryMissing = force || allMissingHeal || outdatedMissing,
+            )
             val checkedAt = System.currentTimeMillis()
             lastProbe[key] = checkedAt
 
@@ -552,7 +582,7 @@ object SpotifySnapshotCache {
                 resolvedTitle == cached.title &&
                 resolvedSubtitle == cached.subtitle
             if (merged.unchanged && metadataUnchanged) {
-                val refreshed = cached!!.copy(checkedAt = checkedAt)
+                val refreshed = cached!!.copy(checkedAt = checkedAt, matchVersion = CURRENT_MATCH_VERSION)
                 if (activeAccountKey == key.accountKey) {
                     synchronized(lock(key)) { writePlaylistLocked(dir, key, refreshed) }
                 }
@@ -568,6 +598,7 @@ object SpotifySnapshotCache {
                 coverUrl = latestCover,
                 checkedAt = checkedAt,
                 entries = working.toList(),
+                matchVersion = CURRENT_MATCH_VERSION,
             )
             if (activeAccountKey != key.accountKey) return
             synchronized(lock(key)) { writePlaylistLocked(dir, key, initialSnapshot) }
@@ -588,89 +619,126 @@ object SpotifySnapshotCache {
             val gate = Semaphore(MATCH_PARALLELISM)
             val sinceLastEmit = AtomicInteger(0)
             val sinceLastDisk = AtomicInteger(0)
+            val emittedAny = AtomicBoolean(false)
             val lastEmitAt = AtomicLong(SystemClock.elapsedRealtime())
+            val pendingTotal = merged.pendingIndices.size
 
             coroutineScope {
                 for (index in merged.pendingIndices) {
                     val track = tracks[index]
                     launch {
-                        gate.withPermit {
-                            if (activeAccountKey != key.accountKey) return@withPermit
-                            val matchResult = try {
-                                Result.success(SpotifyImporter.matchTrack(track))
+                        var timedOut = false
+                        var matchResult = gate.withPermit {
+                            if (activeAccountKey != key.accountKey) return@launch
+                            try {
+                                Result.success(
+                                    withTimeout(MATCH_TRACK_TIMEOUT_MS) {
+                                        SpotifyImporter.matchTrackCached(track)
+                                    },
+                                )
+                            } catch (timeout: TimeoutCancellationException) {
+                                timedOut = true
+                                Result.failure(timeout)
                             } catch (cancel: CancellationException) {
                                 throw cancel
                             } catch (err: Exception) {
                                 Result.failure(err)
                             }
-                            if (activeAccountKey != key.accountKey) return@withPermit
-                            val updatedEntry = when {
-                                matchResult.isFailure -> working[index] // transient network error: keep pending for retry
-                                matchResult.getOrNull() != null -> {
-                                    val match = matchResult.getOrNull()!!
-                                    working[index].copy(
-                                        matched = StoredSong.from(
-                                            match.copy(thumbnailUrl = match.thumbnailUrl ?: track.imageUrl),
-                                        ),
-                                        missing = false,
+                        }
+                        if (matchResult.isFailure && !timedOut && activeAccountKey == key.accountKey) {
+                            delay(MATCH_RETRY_BACKOFF_MS)
+                            if (activeAccountKey != key.accountKey) return@launch
+                            matchResult = gate.withPermit {
+                                if (activeAccountKey != key.accountKey) return@launch
+                                try {
+                                    Result.success(
+                                        withTimeout(MATCH_TRACK_TIMEOUT_MS) {
+                                            SpotifyImporter.matchTrackCached(track)
+                                        },
                                     )
-                                }
-                                else -> working[index].copy(matched = null, missing = true)
-                            }
-                            val snapshotList = synchronized(workLock) {
-                                working[index] = updatedEntry
-                                val count = sinceLastEmit.incrementAndGet()
-                                val nowElapsed = SystemClock.elapsedRealtime()
-                                val shouldEmit = count >= UI_FLUSH_BATCH_SIZE ||
-                                    nowElapsed - lastEmitAt.get() >= UI_FLUSH_INTERVAL_MS
-                                if (shouldEmit) {
-                                    sinceLastEmit.set(0)
-                                    lastEmitAt.set(nowElapsed)
-                                    working.toList()
-                                } else null
-                            }
-                            if (sinceLastDisk.incrementAndGet() >= DISK_CHECKPOINT_BATCH &&
-                                activeAccountKey == key.accountKey
-                            ) {
-                                sinceLastDisk.set(0)
-                                val checkpoint = synchronized(workLock) { working.toList() }
-                                synchronized(lock(key)) {
-                                    writePlaylistLocked(
-                                        dir,
-                                        key,
-                                        PlaylistSnapshot(
-                                            playlistId = key.playlistId,
-                                            title = resolvedTitle,
-                                            subtitle = resolvedSubtitle,
-                                            coverUrl = latestCover,
-                                            checkedAt = System.currentTimeMillis(),
-                                            entries = checkpoint,
-                                        ),
-                                    )
+                                } catch (timeout: TimeoutCancellationException) {
+                                    Result.failure(timeout)
+                                } catch (cancel: CancellationException) {
+                                    throw cancel
+                                } catch (err: Exception) {
+                                    Result.failure(err)
                                 }
                             }
-                            if (snapshotList != null && activeAccountKey == key.accountKey) {
-                                val isLiked = key.playlistId == SpotifyLibrary.LIKED_ID
-                                val snapTotal = snapshotList.size
-                                updatesFlow.emit(
-                                    PlaylistUpdate(
-                                        accountKey = key.accountKey,
-                                        browseId = browseId,
-                                        songs = snapshotList.mapIndexed { i, e -> e.toSong(i, snapTotal, isLiked) },
-                                        complete = false,
+                        }
+                        if (activeAccountKey != key.accountKey) return@launch
+                        val updatedEntry = when {
+                            matchResult.isFailure -> working[index] // transient network error: keep pending for retry
+                            matchResult.getOrNull() != null -> {
+                                val match = matchResult.getOrNull()!!
+                                working[index].copy(
+                                    matched = StoredSong.from(
+                                        match.copy(thumbnailUrl = match.thumbnailUrl ?: track.imageUrl),
+                                    ),
+                                    missing = false,
+                                )
+                            }
+                            else -> working[index].copy(matched = null, missing = true)
+                        }
+                        val snapshotList = synchronized(workLock) {
+                            working[index] = updatedEntry
+                            val count = sinceLastEmit.incrementAndGet()
+                            val nowElapsed = SystemClock.elapsedRealtime()
+                            val shouldEmit = shouldFlushMatchUpdate(
+                                pendingTotal = pendingTotal,
+                                completedSinceEmit = count,
+                                emittedAny = emittedAny.get(),
+                                elapsedSinceEmitMs = nowElapsed - lastEmitAt.get(),
+                            )
+                            if (shouldEmit) {
+                                emittedAny.set(true)
+                                sinceLastEmit.set(0)
+                                lastEmitAt.set(nowElapsed)
+                                working.toList()
+                            } else null
+                        }
+                        if (sinceLastDisk.incrementAndGet() >= DISK_CHECKPOINT_BATCH &&
+                            activeAccountKey == key.accountKey
+                        ) {
+                            sinceLastDisk.set(0)
+                            val checkpoint = synchronized(workLock) { working.toList() }
+                            synchronized(lock(key)) {
+                                writePlaylistLocked(
+                                    dir,
+                                    key,
+                                    PlaylistSnapshot(
+                                        playlistId = key.playlistId,
                                         title = resolvedTitle,
                                         subtitle = resolvedSubtitle,
                                         coverUrl = latestCover,
+                                        checkedAt = System.currentTimeMillis(),
+                                        entries = checkpoint,
+                                        matchVersion = CURRENT_MATCH_VERSION,
                                     ),
                                 )
                             }
+                        }
+                        if (snapshotList != null && activeAccountKey == key.accountKey) {
+                            val isLiked = key.playlistId == SpotifyLibrary.LIKED_ID
+                            val mergedList = applyRetriedMatches(key, snapshotList)
+                            val snapTotal = mergedList.size
+                            updatesFlow.emit(
+                                PlaylistUpdate(
+                                    accountKey = key.accountKey,
+                                    browseId = browseId,
+                                    songs = mergedList.mapIndexed { i, e -> e.toSong(i, snapTotal, isLiked) },
+                                    complete = false,
+                                    title = resolvedTitle,
+                                    subtitle = resolvedSubtitle,
+                                    coverUrl = latestCover,
+                                ),
+                            )
                         }
                     }
                 }
             }
 
             if (activeAccountKey != key.accountKey) return
-            val finalEntries = synchronized(workLock) { working.toList() }
+            val finalEntries = applyRetriedMatches(key, synchronized(workLock) { working.toList() })
             val finalSnapshot = PlaylistSnapshot(
                 playlistId = key.playlistId,
                 title = resolvedTitle,
@@ -678,6 +746,7 @@ object SpotifySnapshotCache {
                 coverUrl = latestCover,
                 checkedAt = System.currentTimeMillis(),
                 entries = finalEntries,
+                matchVersion = CURRENT_MATCH_VERSION,
             )
             synchronized(lock(key)) { writePlaylistLocked(dir, key, finalSnapshot) }
             updatesFlow.emit(
@@ -695,6 +764,21 @@ object SpotifySnapshotCache {
             endSyncing(browseId)
         }
     }
+
+    internal fun shouldFlushMatchUpdate(
+        pendingTotal: Int,
+        completedSinceEmit: Int,
+        emittedAny: Boolean,
+        elapsedSinceEmitMs: Long,
+    ): Boolean = !emittedAny ||
+        pendingTotal <= UI_FLUSH_BATCH_SIZE ||
+        completedSinceEmit >= UI_FLUSH_BATCH_SIZE ||
+        elapsedSinceEmitMs >= UI_FLUSH_INTERVAL_MS
+
+    internal fun needsMissingRetry(snapshot: PlaylistSnapshot?): Boolean =
+        snapshot != null &&
+            snapshot.matchVersion < CURRENT_MATCH_VERSION &&
+            snapshot.entries.any { it.missing }
 
     internal data class MergeResult(
         val entries: List<CachedTrackEntry>,
@@ -824,6 +908,7 @@ object SpotifySnapshotCache {
                 coverUrl = stored.coverUrl,
                 checkedAt = stored.checkedAt,
                 entries = stored.entries,
+                matchVersion = stored.matchVersion,
             )
             synchronized(memoryLock) { memory[key] = snapshot }
             file.setLastModified(System.currentTimeMillis())
@@ -831,16 +916,143 @@ object SpotifySnapshotCache {
         }.getOrNull()
     }
 
+    /**
+     * Retries YouTube Music matching for a single unavailable Spotify track in
+     * [playlistId], bypassing the positive match cache. On a network error,
+     * leaves the cached entry untouched and returns [Result.failure]. On a
+     * successful match, persists the updated snapshot and emits a
+     * [PlaylistUpdate] so the open playlist refreshes in place.
+     */
+    suspend fun retryTrackMatch(
+        context: Context,
+        cookie: String,
+        playlistId: String,
+        spotifyTrackId: String,
+        bypassCache: Boolean = true,
+        fallbackSong: Song? = null,
+    ): Result<Song?> = withContext(Dispatchers.IO) {
+        val accKey = accountKey(cookie)
+        if (accKey.isEmpty() || spotifyTrackId.isBlank()) return@withContext Result.success(null)
+        val dir = cacheDir(context)
+        val key = PlaylistKey(accKey, playlistId)
+        val snapshot = readPlaylist(context, cookie, playlistId)
+        val sample = snapshot?.entries?.firstOrNull { it.spotifyId == spotifyTrackId }
+        val track = when {
+            sample != null -> SpotifyTrack(
+                id = sample.spotifyId,
+                title = sample.title,
+                artist = sample.artist,
+                album = sample.album,
+                durationMs = sample.durationMs,
+                imageUrl = sample.imageUrl,
+            )
+            fallbackSong != null -> SpotifyTrack(
+                id = spotifyTrackId,
+                title = fallbackSong.title,
+                artist = fallbackSong.artist,
+                album = fallbackSong.albumName,
+                durationMs = parseDurationMs(fallbackSong.durationText),
+                imageUrl = fallbackSong.thumbnailUrl,
+            )
+            else -> return@withContext Result.success(null)
+        }
+        val match = try {
+            withTimeout(MATCH_TRACK_TIMEOUT_MS) {
+                SpotifyImporter.matchTrackCached(track, bypassCache = bypassCache || sample == null)
+            }
+        } catch (timeout: TimeoutCancellationException) {
+            return@withContext Result.failure(timeout)
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (err: Exception) {
+            return@withContext Result.failure(err)
+        }
+        if (match == null) return@withContext Result.success(null)
+
+        val resolvedSong = match.copy(thumbnailUrl = match.thumbnailUrl ?: track.imageUrl)
+        if (sample == null) {
+            // Preview row before snapshot exists on disk: play immediately without
+            // persisting into retriedMatches so bulk sync saves the canonical match.
+            return@withContext Result.success(resolvedSong)
+        }
+
+        val storedMatch = StoredSong.from(resolvedSong)
+        val updatedSnapshot = synchronized(lock(key)) {
+            retriedMatches.computeIfAbsent(key) { ConcurrentHashMap() }[spotifyTrackId] = storedMatch
+            val latest = readPlaylistLocked(dir, key) ?: snapshot ?: return@synchronized null
+            val updatedEntries = latest.entries.map { entry ->
+                if (entry.spotifyId == spotifyTrackId) {
+                    entry.copy(
+                        matched = StoredSong.from(
+                            match.copy(thumbnailUrl = match.thumbnailUrl ?: entry.imageUrl),
+                        ),
+                        missing = false,
+                    )
+                } else {
+                    entry
+                }
+            }
+            val next = latest.copy(
+                entries = updatedEntries,
+                matchVersion = CURRENT_MATCH_VERSION,
+            )
+            writePlaylistLocked(dir, key, next)
+            next
+        }
+
+        if (updatedSnapshot != null) {
+            val browseId = SPOTIFY_PAGE_PREFIX + playlistId
+            val isComplete = updatedSnapshot.entries.none { it.matched == null && !it.missing }
+            updatesFlow.emit(
+                PlaylistUpdate(
+                    accountKey = accKey,
+                    browseId = browseId,
+                    songs = updatedSnapshot.toSongs(),
+                    complete = isComplete,
+                    title = updatedSnapshot.title,
+                    subtitle = updatedSnapshot.subtitle,
+                    coverUrl = updatedSnapshot.coverUrl,
+                ),
+            )
+        }
+        Result.success(resolvedSong)
+    }
+
+    private fun parseDurationMs(durationText: String?): Int {
+        val parts = durationText?.trim()?.split(":")?.mapNotNull { it.toIntOrNull() } ?: return 0
+        val seconds = when (parts.size) {
+            2 -> parts[0] * 60 + parts[1]
+            3 -> parts[0] * 3600 + parts[1] * 60 + parts[2]
+            else -> return 0
+        }
+        return (seconds * 1000).coerceAtLeast(0)
+    }
+
+    private fun applyRetriedMatches(key: PlaylistKey, entries: List<CachedTrackEntry>): List<CachedTrackEntry> {
+        val overlay = retriedMatches[key] ?: return entries
+        if (overlay.isEmpty()) return entries
+        return entries.map { entry ->
+            if (entry.matched == null) {
+                val retried = overlay[entry.spotifyId]
+                if (retried != null) entry.copy(matched = retried, missing = false) else entry
+            } else {
+                entry
+            }
+        }
+    }
+
     private fun writePlaylistLocked(dir: File, key: PlaylistKey, snapshot: PlaylistSnapshot) {
+        val mergedSnapshot = snapshot.copy(entries = applyRetriedMatches(key, snapshot.entries))
         val raw = json.encodeToString(
             StoredPlaylistSnapshot(
+                matchVersion = mergedSnapshot.matchVersion,
                 accountKey = key.accountKey,
                 playlistId = key.playlistId,
-                title = snapshot.title,
-                subtitle = snapshot.subtitle,
-                coverUrl = snapshot.coverUrl,
-                checkedAt = snapshot.checkedAt,
-                entries = snapshot.entries,
+                title = mergedSnapshot.title,
+                subtitle = mergedSnapshot.subtitle,
+                coverUrl = mergedSnapshot.coverUrl,
+                checkedAt = mergedSnapshot.checkedAt,
+                entries = mergedSnapshot.entries,
             ),
         )
         val bytes = raw.toByteArray(Charsets.UTF_8)
@@ -850,7 +1062,7 @@ object SpotifySnapshotCache {
         try {
             out.write(bytes)
             atomic.finishWrite(out)
-            synchronized(memoryLock) { memory[key] = snapshot }
+            synchronized(memoryLock) { memory[key] = mergedSnapshot }
         } catch (e: Exception) {
             atomic.failWrite(out)
             throw e

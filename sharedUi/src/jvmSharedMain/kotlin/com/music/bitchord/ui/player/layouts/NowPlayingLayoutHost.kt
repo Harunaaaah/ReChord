@@ -34,9 +34,15 @@ internal fun layoutAccent(layout: NowPlayingLayout, target: Color, songKey: Stri
     if (layout == NowPlayingLayout.SPEAKER) speakerColorHold.ink(target, songKey)
     else TapeDeckReloadBackdrop.accent(target, songKey, tapeDeck = layout == NowPlayingLayout.TAPE_DECK)
 
-/** How long [layout] takes to change that colour, in milliseconds. */
-internal fun layoutAccentMs(layout: NowPlayingLayout): Int =
-    if (layout == NowPlayingLayout.SPEAKER) SpeakerSwap.COLOR_MS else 240
+/** How long [layout] takes to change that colour, in milliseconds. Slower while AutoMix is [mixing] the songs' covers. */
+internal fun layoutAccentMs(layout: NowPlayingLayout, mixing: Boolean): Int = when {
+    layout == NowPlayingLayout.SPEAKER -> SpeakerSwap.COLOR_MS
+    mixing && (layout == NowPlayingLayout.DEFAULT || layoutBlendsSongs(layout)) -> 900
+    else -> 240
+}
+
+/** Whether [layout] blends one song's cover into the next while AutoMix mixes them. The Default layout does so itself. */
+internal fun layoutBlendsSongs(layout: NowPlayingLayout): Boolean = layout == NowPlayingLayout.POSTER
 
 /** Whether [layout] shows its lyrics as one line under the title, rather than as a large block. */
 internal fun showsLyricsLine(layout: NowPlayingLayout): Boolean = layout != NowPlayingLayout.POSTER

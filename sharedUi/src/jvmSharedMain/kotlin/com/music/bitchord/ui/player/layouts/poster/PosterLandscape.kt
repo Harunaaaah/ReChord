@@ -63,7 +63,10 @@ internal fun BoxWithConstraintsScope.PosterLandscape(
         },
     ) { active ->
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(sizes.spacing)) {
-            LandscapeTitle(args, sizes, args.song, Modifier.onGloballyPositioned(onTitlePlaced)) {
+            LandscapeTitle(
+                args, sizes, args.song, Modifier.onGloballyPositioned(onTitlePlaced),
+                blendCredits = !args.reduceAnimation,
+            ) {
                 swipe.titleOpacity(args.song)
             }
             // The lyrics move over for the seek bar as it widens.
@@ -109,6 +112,8 @@ private fun PosterSideStage(
             visualizer = poster.visualizerOn,
             visualizerLevels = { poster.visualizer.bands },
             visualizerTick = { poster.visualizer.tick },
+            transitionWindow = poster.autoMix.transitionWindow,
+            mixPulse = poster.autoMix.mixPulse,
         ) { PosterCovers(args, poster, front = args.onMainPane) }
     }
 }

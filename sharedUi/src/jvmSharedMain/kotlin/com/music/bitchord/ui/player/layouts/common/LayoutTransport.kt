@@ -65,6 +65,7 @@ internal class TransportMotion {
  *
  * [canAct] is false while the title on screen is not yet the current song's, when Like and More wait.
  * [likedShown] is the like state to draw, for a layout that holds the title through a song change.
+ * [announceSkips] is false while the artwork must not slide to the next song, as when a mix blends the two.
  */
 internal class LayoutTransport(
     private val args: LayoutPlayerArgs,
@@ -74,6 +75,7 @@ internal class LayoutTransport(
     private val scope: CoroutineScope,
     private val canAct: () -> Boolean,
     private val likedShown: @Composable () -> Boolean,
+    private val announceSkips: Boolean,
 ) {
     val canRotate: Boolean get() = args.canRotate
 
@@ -137,7 +139,7 @@ internal class LayoutTransport(
             nudge.animateTo(-4.5f * direction, spring(dampingRatio = 0.5f, stiffness = 900f))
             nudge.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 460f))
         }
-        swipe.expectTrack(target, direction)
+        if (announceSkips) swipe.expectTrack(target, direction)
     }
 
     @Composable
@@ -215,6 +217,7 @@ internal fun rememberLayoutTransport(
     swipe: LayoutTrackSwipe,
     canAct: () -> Boolean = { true },
     likedShown: @Composable () -> Boolean = { args.liked },
+    announceSkips: Boolean = true,
 ): LayoutTransport {
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
@@ -228,7 +231,7 @@ internal fun rememberLayoutTransport(
         }
         wasLiked = args.liked
     }
-    return LayoutTransport(args, swipe, motion, haptics, scope, canAct, likedShown)
+    return LayoutTransport(args, swipe, motion, haptics, scope, canAct, likedShown, announceSkips)
 }
 
 private val LocalPlaybackPillWidth = compositionLocalOf { 52.dp }

@@ -134,6 +134,7 @@ internal class DockCoverRotation {
 /**
  * The cover flying between the mini player and the layout's artwork. [look] gives it the layout's shape,
  * turn and opacity on each frame; [mask] is drawn over the result, for a shape an outline can't make.
+ * [allowAutoMix] lets it blend two covers while they are being mixed.
  */
 @Composable
 internal fun LayoutDockCover(
@@ -143,6 +144,7 @@ internal fun LayoutDockCover(
     landsAt: () -> Float = { 1f },
     leftBleed: () -> Float = { 0f },
     mask: Modifier = Modifier,
+    allowAutoMix: Boolean = false,
     look: GraphicsLayerScope.(PlayerDock) -> Unit,
 ) {
     val dock = anchor.dock
@@ -169,6 +171,7 @@ internal fun LayoutDockCover(
             .then(mask),
         placeholder = dock.miniPainterFor(trackId),
         trackId = trackId,
+        allowAutoMix = allowAutoMix,
     )
 }
 

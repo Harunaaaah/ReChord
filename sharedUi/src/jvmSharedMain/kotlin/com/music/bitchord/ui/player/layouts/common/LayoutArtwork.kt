@@ -19,12 +19,17 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import com.music.bitchord.sharedui.resources.*
 import com.music.bitchord.ui.player.ART_PX
+import com.music.bitchord.ui.player.AutoMixCover
 import com.music.bitchord.ui.player.LocalPlayerAccent
 import com.music.bitchord.ui.player.LocalPlayerDock
+import com.music.bitchord.ui.player.PlayerSettings
 import com.music.bitchord.ui.player.PreloadedCoverKeys
+import com.music.bitchord.ui.player.baseUnderCanvas
 import com.music.bitchord.ui.player.playerCoverRequest
 import org.jetbrains.compose.resources.stringResource
 
@@ -58,6 +63,47 @@ internal fun LayoutArtwork(
     modifier: Modifier,
     placeholder: Painter? = null,
     trackId: String? = null,
+    allowAutoMix: Boolean = true,
+) {
+    val skinBinding = if (allowAutoMix) LocalAutoMixSkinBinding.current else null
+    val isCurrentCover = skinBinding != null && artwork != null &&
+        (skinBinding.currentCoverModel == null || artwork === skinBinding.currentCoverModel)
+    val autoMixFrames = if (isCurrentCover) skinBinding?.frames.baseUnderCanvas(skinBinding?.canvasPair) else null
+    val stateCallback = if (isCurrentCover) skinBinding?.onArtworkState else null
+    if (autoMixFrames != null) {
+        val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+        AutoMixCover(
+            frames = autoMixFrames,
+            modifier = modifier,
+            blur = !reduceDynamicBlur,
+            fallback = { fallbackMod ->
+                LayoutArtworkStatic(
+                    artwork = artwork,
+                    modifier = fallbackMod,
+                    placeholder = placeholder,
+                    trackId = trackId,
+                    onArtworkState = stateCallback,
+                )
+            },
+        )
+        return
+    }
+    LayoutArtworkStatic(
+        artwork = artwork,
+        modifier = modifier,
+        placeholder = placeholder,
+        trackId = trackId,
+        onArtworkState = stateCallback,
+    )
+}
+
+@Composable
+private fun LayoutArtworkStatic(
+    artwork: Any?,
+    modifier: Modifier,
+    placeholder: Painter? = null,
+    trackId: String? = null,
+    onArtworkState: ((AsyncImagePainter.State) -> Unit)? = null,
 ) {
     val accent = LocalPlayerAccent.current
     val context = coil3.compose.LocalPlatformContext.current
@@ -73,7 +119,10 @@ internal fun LayoutArtwork(
                 modifier = Modifier.fillMaxSize(),
                 placeholder = placeholder,
                 contentScale = ContentScale.Crop,
+                onLoading = { state -> onArtworkState?.invoke(state) },
+                onError = { state -> onArtworkState?.invoke(state) },
                 onSuccess = { state ->
+                    onArtworkState?.invoke(state)
                     if (trackId != null) dock?.reportFullImage(trackId, state.painter)
                     val req = state.result.request
                     val dataUrl = req.data as? String

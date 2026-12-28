@@ -48,10 +48,10 @@
 
 Built on upstream **[BitChord](docs/UPSTREAM-SYNC-POLICY.md)** (YouTube Music, synced lyrics, AutoMix, Listen Together, open add-ons), ReChord adds:
 
-- **Bit-Perfect & USB DAC Audio** — Direct USB (`usbdac` v0.2.6) with PCM up to 32-bit/384 kHz, Native DSD & DoP passthrough, DAP hi-res Direct PCM, gapless rate switching, quick-access 12-band EQ, ReplayGain, and live Fidelity Score.
-- **Now Playing Skins (Phone & TV)** — **Default**, **Vinyl** (16 finishes + tonearm), **Poster** (interactive multi-line lyrics + motion artwork + rim visualizer), and **Tape deck** (reel-to-reel deck with 5 metallic finishes), plus audio-first music videos.
-- **Local Hi-Res & Downloads** — Multi-folder indexing (internal/SD/USB), AIFF/MKA/ALAC/FLAC/DSD support, `.cue` splitting, `.m3u8`/`.pls` playlists, safe atomic tag editing, and custom download templates.
-- **Lyrics & Discovery** — Distinct Lyrics Styles, Auto-translate, Auto-romanize, Swap translated lyrics, unlocked share cards & videos, per-song offset & Auto-Sync, and Familiar / Discovery Autoplay.
+- **Bit-Perfect & USB DAC Audio** — Direct USB (`usbdac` v0.2.6) with PCM up to 32-bit/384 kHz, Native DSD & DoP passthrough, LG Quad DAC / DAP hi-res Direct PCM, gapless rate switching, quick-access 12-band EQ, ReplayGain, and live Fidelity Score.
+- **Now Playing Skins (Phone & TV)** — **Default**, **Vinyl** (16 finishes + tonearm), **Poster** (interactive multi-line lyrics + motion artwork + rim visualizer), **Tape deck** (reel-to-reel deck with 5 metallic finishes), and **Speaker**, plus audio-first music videos.
+- **Local Hi-Res, Jellyfin & Downloads** — Multi-folder indexing (internal/SD/USB), **Jellyfin** personal server streaming, AIFF/MKA/ALAC/FLAC/DSD support, `.cue` splitting, multi-value genre splitting, `.m3u8`/`.pls` playlists, safe atomic tag editing, and custom download templates.
+- **Lyrics & Discovery** — Distinct Lyrics Styles, Auto-translate, Auto-romanize, Swap translated lyrics, unlocked share cards & videos, global & per-song offset, Auto-Sync, and Familiar / Discovery Autoplay.
 - **Smooth Everywhere** — Adaptive phone, tablet, **Android TV**, DAP, and car layouts with 22 liquid glass/chrome app icons and fast cold startup.
 - **Free & Open** — No ads, no paywalls, and local cross-fork backups.
 
@@ -89,7 +89,8 @@ Requires Android Studio, Android SDK, NDK 27, and JDK 17 ([CONTRIBUTING.md](CONT
 - **[BitChord](https://github.com/kushagrasinghx/BitChord)** by **[Kushagra Singh (`@kushagrasinghx`)](https://github.com/kushagrasinghx)** and [contributors](MAINTAINERS.md) *(GPL-3.0)* — **Code foundation of ReChord** (core architecture, playback, lyrics, AutoMix, Listen Together, Android TV base, and upstream releases).
 - **[Mochy Music](https://github.com/realidkroo/Mochy-Music)** by **[@realidkroo](https://github.com/realidkroo)** *(GPL-3.0)* — **Original design inspiration** for the **Vinyl (black)** and **Poster** skin concepts. ReChord keeps full credit intact.
 - **[Auris](https://github.com/OreoMuncher45/Auris)** by **[@OreoMuncher45](https://github.com/OreoMuncher45)** *(GPL-3.0)* — **Behavioral inspiration & adapted components** for the **Audio Fidelity UI & score**, **skeleton loading**, and **startup optimization**.
-- **Community Contributors** — **[@jomzxc](https://github.com/jomzxc)** (**Tape deck** skin & image optimization) and **[@OwPor](https://github.com/OwPor)** (safe atomic tag writes & playlist recovery).
+- **[usbdac](https://github.com/johnneerdael/usbdac)** by **[@johnneerdael](https://github.com/johnneerdael)** *(GPL-3.0-only; incorporating Flick Player MIT-licensed origins)* — Direct USB DAC core driver (Rust `usbdac-core` & Kotlin SDK; full license notices in [NOTICE](NOTICE)).
+- **Community Contributors** — **[@jomzxc](https://github.com/jomzxc)** (**Tape deck** skin, Speaker optimization & Wear OS packaging), **[@OwPor](https://github.com/OwPor)** (safe atomic tag writes, playlist recovery & Default layout polish), and **[@MaeSantos](https://github.com/MaeSantos)** (Global Lyrics Offset).
 - **Third-Party Components** — Full third-party copyrights and licenses live in **[NOTICE](NOTICE)**.
 
 ## Contributors
@@ -105,7 +106,7 @@ Licensed as a whole under **GNU General Public License v3.0 (GPL-3.0)** — see 
 - **Derivative Work:** Modified from [BitChord](https://github.com/kushagrasinghx/BitChord) (© BitChord / Kushagra Singh & contributors); ReChord changes © 2026 [@dabestakoh](https://github.com/dabestakoh) & contributors.
 - **Copyleft:** Free to use, study, share, and modify under GPL-3.0 while preserving credits, marking changes, and sharing Corresponding Source under GPL-3.0.
 - **No Warranty:** Provided **"as is"**, without warranty of any kind.
-- **Independence:** Not affiliated with YouTube, Google, Spotify, Apple, Qobuz, or any music service. Hosts no copyrighted media; users are responsible for local laws and service terms.
+- **Independence & Trademarks:** ReChord is an independent, unofficial client and is not affiliated with, endorsed by, or sponsored by YouTube, Google, Spotify, Apple, Qobuz, TIDAL, or any other music service. All service and product names (including Qobuz and TIDAL) are trademarks of their respective owners and are used solely to identify supported or referenced services. ReChord hosts no copyrighted media; users are responsible for local laws and each service's terms.
 
 ## Support
 

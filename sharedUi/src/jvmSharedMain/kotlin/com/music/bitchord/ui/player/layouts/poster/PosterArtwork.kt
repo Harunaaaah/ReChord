@@ -5,6 +5,9 @@
  */
 package com.music.bitchord.ui.player.layouts.poster
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -12,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -43,10 +47,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.music.bitchord.data.canvas.CanvasArtwork
-import com.music.bitchord.ui.player.CanvasArtworkPlayer
-import com.music.bitchord.ui.player.CanvasContentMode
 import com.music.bitchord.ui.player.LocalPlayerAccent
+import com.music.bitchord.ui.player.MixPulse
 import com.music.bitchord.ui.player.PlayerSettings
 import com.music.bitchord.ui.player.formatTime
 import com.music.bitchord.ui.player.layouts.common.LayoutArtwork
@@ -74,6 +76,8 @@ internal fun PosterArtwork(
     visualizer: Boolean = false,
     visualizerLevels: (() -> FloatArray)? = null,
     visualizerTick: (() -> Long)? = null,
+    transitionWindow: ClosedFloatingPointRange<Float>? = null,
+    mixPulse: MixPulse? = null,
     coverLayers: (@Composable () -> Unit)? = null,
 ) {
     val accent = LocalPlayerAccent.current
@@ -87,6 +91,16 @@ internal fun PosterArtwork(
         measurer.measure(sample, timeStyle)
     } else null
     var seeking by remember { mutableStateOf(false) }
+    val activeWindow = transitionWindow.takeIf { !seeking && durationMs > 0L }
+    var shownWindow by remember(trackKey) { mutableStateOf(activeWindow) }
+    LaunchedEffect(activeWindow) {
+        if (activeWindow != null) shownWindow = activeWindow
+    }
+    val windowAlphaState = animateFloatAsState(
+        targetValue = if (activeWindow != null) 1f else 0f,
+        animationSpec = tween(durationMillis = POSTER_WINDOW_FADE_MS, easing = FastOutSlowInEasing),
+        label = "posterTransitionWindowAlpha",
+    )
     val density = androidx.compose.ui.platform.LocalDensity.current
     val gap = with(density) { 9.dp.toPx() }
     val footer = with(density) { seekFooter.toPx() }
@@ -159,14 +173,26 @@ internal fun PosterArtwork(
             val arc = seekArc(size)
             val measure = PathMeasure().apply { setPath(arc.path, false) }
             val played = Path()
+            val marker = Path()
             onDrawBehind {
                 val amount = expanded.coerceIn(0f, 1f)
                 val progress = shown().coerceIn(0f, 1f)
                 val width = (POSTER_RIM_REST_DP + POSTER_RIM_EXPAND_DP * amount).dp.toPx()
                 drawPath(arc.path, ink.copy(alpha = 0.59f), style = Stroke(width, cap = StrokeCap.Round))
+                drawPosterTransitionWindow(
+                    measure = measure,
+                    markerPath = marker,
+                    window = shownWindow,
+                    windowAlpha = windowAlphaState.value,
+                    ink = ink,
+                    strokeWidth = width,
+                )
+                val cover = if (seeking) 0f else mixPulse?.cover ?: 0f
+                val effectiveProgress = progress + (1f - progress) * cover
+                val playedAlpha = if (seeking) 1f else mixPulse?.alpha(1f) ?: 1f
                 played.reset()
-                if (measure.getSegment(0f, measure.length * progress, played, true)) {
-                    drawPath(played, ink, style = Stroke(width, cap = StrokeCap.Round))
+                if (measure.getSegment(0f, measure.length * effectiveProgress, played, true)) {
+                    drawPath(played, ink.copy(alpha = playedAlpha), style = Stroke(width, cap = StrokeCap.Round))
                 }
                 if (endpointLabel != null && measure.length > 0f) {
                     val elapsedMs = (durationMs * progress).toLong()
@@ -193,31 +219,6 @@ internal fun PosterArtwork(
 }
 
 @Composable
-internal fun PosterCoverLayer(
-    art: Any?,
-    trackId: String?,
-    canvas: CanvasArtwork?,
-    isPlaying: Boolean,
-    showCanvas: Boolean,
-    modifier: Modifier,
-) {
-    Box(modifier) {
-        LayoutArtwork(art, Modifier.fillMaxSize(), trackId = trackId)
-        if (showCanvas && canvas != null) {
-            key(canvas.url) {
-                CanvasArtworkPlayer(
-                    canvas = canvas,
-                    isPlaying = isPlaying,
-                    contentMode = CanvasContentMode.CROP,
-                    nowPlaying = true,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
-    }
-}
-
-@Composable
 internal fun PosterArtworkSideways(
     shown: () -> Float,
     modifier: Modifier,
@@ -233,6 +234,8 @@ internal fun PosterArtworkSideways(
     visualizer: Boolean = false,
     visualizerLevels: (() -> FloatArray)? = null,
     visualizerTick: (() -> Long)? = null,
+    transitionWindow: ClosedFloatingPointRange<Float>? = null,
+    mixPulse: MixPulse? = null,
     coverLayers: @Composable () -> Unit,
 ) {
     val accent = LocalPlayerAccent.current
@@ -246,6 +249,16 @@ internal fun PosterArtworkSideways(
         measurer.measure(sample, timeStyle)
     } else null
     var seeking by remember { mutableStateOf(false) }
+    val activeWindow = transitionWindow.takeIf { !seeking && durationMs > 0L }
+    var shownWindow by remember(trackKey) { mutableStateOf(activeWindow) }
+    LaunchedEffect(activeWindow) {
+        if (activeWindow != null) shownWindow = activeWindow
+    }
+    val windowAlphaState = animateFloatAsState(
+        targetValue = if (activeWindow != null) 1f else 0f,
+        animationSpec = tween(durationMillis = POSTER_WINDOW_FADE_MS, easing = FastOutSlowInEasing),
+        label = "posterSidewaysTransitionWindowAlpha",
+    )
     val density = androidx.compose.ui.platform.LocalDensity.current
     val gap = with(density) { 9.dp.toPx() }
     val gutter = with(density) { 42.dp.toPx() }
@@ -328,14 +341,26 @@ internal fun PosterArtworkSideways(
                     val arc = seekArc(size)
                     val measure = PathMeasure().apply { setPath(arc.path, false) }
                     val played = Path()
+                    val marker = Path()
                     onDrawBehind {
                         val amount = expanded.coerceIn(0f, 1f)
                         val progress = shown().coerceIn(0f, 1f)
                         val width = (POSTER_RIM_REST_DP + POSTER_RIM_EXPAND_DP * amount).dp.toPx()
                         drawPath(arc.path, ink.copy(alpha = 0.59f), style = Stroke(width, cap = StrokeCap.Round))
+                        drawPosterTransitionWindow(
+                            measure = measure,
+                            markerPath = marker,
+                            window = shownWindow,
+                            windowAlpha = windowAlphaState.value,
+                            ink = ink,
+                            strokeWidth = width,
+                        )
+                        val cover = if (seeking) 0f else mixPulse?.cover ?: 0f
+                        val effectiveProgress = progress + (1f - progress) * cover
+                        val playedAlpha = if (seeking) 1f else mixPulse?.alpha(1f) ?: 1f
                         played.reset()
-                        if (measure.getSegment(0f, measure.length * progress, played, true)) {
-                            drawPath(played, ink, style = Stroke(width, cap = StrokeCap.Round))
+                        if (measure.getSegment(0f, measure.length * effectiveProgress, played, true)) {
+                            drawPath(played, ink.copy(alpha = playedAlpha), style = Stroke(width, cap = StrokeCap.Round))
                         }
                         if (endpointLabel != null && measure.length > 0f) {
                             val elapsedMs = (durationMs * progress).toLong()

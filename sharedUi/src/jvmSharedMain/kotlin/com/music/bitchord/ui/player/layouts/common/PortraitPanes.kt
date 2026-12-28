@@ -237,6 +237,7 @@ internal fun PortraitControls(
     caption: Song,
     stageBehind: Boolean,
     captionModifier: Modifier = Modifier,
+    blendCredits: Boolean = false,
     titleRow: @Composable () -> Unit,
 ) {
     SlidingPlayerDeck(
@@ -253,7 +254,7 @@ internal fun PortraitControls(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Box(Modifier.fillMaxWidth().then(captionModifier)) {
-                        LayoutCredits(caption, args.onOpenAlbum, args.onOpenArtist)
+                        LayoutCredits(caption, args.onOpenAlbum, args.onOpenArtist, blendCredits)
                     }
                     transport.SpreadRow()
                 }

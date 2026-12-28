@@ -130,6 +130,7 @@ private fun BoxScope.PullHandle(args: LayoutPlayerArgs, anchor: LayoutDockAnchor
                     .size(36.dp).onGloballyPositioned(anchor::reportArtwork).clip(RoundedCornerShape(PANE_COVER_CORNER))
                     .clickable(onClick = args.onDismissPane).graphicsLayer { alpha = anchor.coverAlpha() },
                 trackId = args.song.videoId,
+                allowAutoMix = false,
             )
         }
     }

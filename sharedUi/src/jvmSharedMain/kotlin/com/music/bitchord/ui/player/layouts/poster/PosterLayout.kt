@@ -41,6 +41,7 @@ import com.music.bitchord.ui.player.layouts.common.LayoutDockCover
 import com.music.bitchord.ui.player.layouts.common.LayoutFrame
 import com.music.bitchord.ui.player.layouts.common.LayoutPlayerArgs
 import com.music.bitchord.ui.player.layouts.common.LayoutTrackSwipe
+import com.music.bitchord.ui.player.layouts.common.LocalAutoMixSkinBinding
 import com.music.bitchord.ui.player.layouts.common.NeighborCovers
 import com.music.bitchord.ui.player.layouts.common.PANE_COVER_CORNER
 import com.music.bitchord.ui.player.layouts.common.PortraitMeasures
@@ -71,17 +72,22 @@ internal val LocalPosterTitleTarget = compositionLocalOf<(() -> LayoutCoordinate
 
 /** The song's cover full-bleed, cut along a curved rim that is also the seek bar. */
 @Composable
-internal fun PosterLayout(args: LayoutPlayerArgs) {
+internal fun PosterLayout(player: LayoutPlayerArgs) {
+    val autoMix = rememberPosterAutoMixState(player)
+    val args = remember(player, autoMix.mixPulse) {
+        player.copy(quality = { PosterQualityOrMixingSlot(autoMix.mixPulse, player.quality) })
+    }
     val swipe = rememberLayoutTrackSwipe(
         args.song, args.previousSong, args.nextSong,
-        animate = args.onMainPane && !args.reduceAnimation,
+        // While AutoMix blends the songs, their covers must not slide as well.
+        animate = args.onMainPane && !args.reduceAnimation && !autoMix.suppressOriginalTransition,
         lift = false,
     )
     val openSettled = rememberPlayerOpenSettled(args.dock)
     val covers = rememberNeighborCovers(args, openSettled)
     val anchor = rememberLayoutDockAnchor(args)
-    val poster = rememberPosterState(args, swipe, covers, anchor, openSettled)
-    val transport = rememberLayoutTransport(args, swipe)
+    val poster = rememberPosterState(args, swipe, covers, anchor, autoMix, openSettled)
+    val transport = rememberLayoutTransport(args, swipe, announceSkips = !autoMix.suppressOriginalTransition)
     val insets = rememberLayoutInsets()
     val measures = remember { PortraitMeasures() }
     val titleTarget = remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -108,6 +114,7 @@ internal class PosterState(
     val swipe: LayoutTrackSwipe,
     val covers: NeighborCovers,
     val anchor: LayoutDockAnchor,
+    val autoMix: PosterAutoMixState,
     val rim: PosterRimShape,
     val visualizer: PosterVisualizerLevels,
     val visualizerOn: Boolean,
@@ -133,6 +140,7 @@ private fun rememberPosterState(
     swipe: LayoutTrackSwipe,
     covers: NeighborCovers,
     anchor: LayoutDockAnchor,
+    autoMix: PosterAutoMixState,
     openSettled: Boolean,
 ): PosterState {
     val wanted by PlayerSettings.posterVisualizer.collectAsStateWithLifecycle()
@@ -142,6 +150,7 @@ private fun rememberPosterState(
         swipe = swipe,
         covers = covers,
         anchor = anchor,
+        autoMix = autoMix,
         rim = remember { PosterRimShape() },
         visualizer = rememberPosterVisualizer(visualizerOn, args.isPlaying, args.reduceAnimation),
         visualizerOn = visualizerOn,
@@ -175,19 +184,27 @@ private fun posterBackdrop(args: LayoutPlayerArgs, swipe: LayoutTrackSwipe, cove
 private fun PosterMesh(args: LayoutPlayerArgs, poster: PosterState) {
     val swipe = poster.swipe
     val song = args.song
-    // Always composed and never keyed, so one song's colours fade straight into the next one's.
-    val current = rememberArtworkMesh(args.artworkUrl, artPx = args.artPx)
+    val binding = if (args.preview) null else LocalAutoMixSkinBinding.current
+    val snapKey = binding?.ambientSnapKey
+    val mix = binding?.ambientMix
+    // Always composed, and keyed only by a mix's own jumps, so one song's colours fade straight into the next one's.
+    val current = key(snapKey) { rememberArtworkMesh(args.artworkUrl, null, args.artPx, binding?.ambientSeed) }
     var hadMesh by remember { mutableStateOf(false) }
     if (current != null) hadMesh = true
-    ArtworkMeshBackdrop(
-        current,
-        Modifier.graphicsLayer {
-            alpha = if (hadMesh) MESH_OPACITY * (1f - abs(swipe.artworkOffset(song))).coerceIn(0f, 1f) else 0f
-        },
-        fallback = Color.Transparent,
-        hasArtwork = isArtworkMeshLoading(args.artworkUrl),
-        snapImmediate = swipe.isSwipeCommittedPending(song.swipeIdentity),
-    )
+    key(snapKey) {
+        ArtworkMeshBackdrop(
+            mesh = current,
+            modifier = Modifier.graphicsLayer {
+                alpha = if (hadMesh || mix != null) MESH_OPACITY * (1f - abs(swipe.artworkOffset(song))).coerceIn(0f, 1f) else 0f
+            },
+            seam = { 0.dp },
+            fallback = Color.Transparent,
+            mix = mix,
+            currentIsOutgoing = binding?.coverEntry != null && binding.coverEntry == mix?.outgoing,
+            hasArtwork = isArtworkMeshLoading(args.artworkUrl),
+            snapImmediate = swipe.isSwipeCommittedPending(song.swipeIdentity),
+        )
+    }
     if (!poster.showsNeighbors) return
     for ((slot, track) in args.tracks()) {
         if (slot == 0) continue
@@ -206,45 +223,29 @@ private fun PosterMesh(args: LayoutPlayerArgs, poster: PosterState) {
     }
 }
 
-/** The covers in view: the song's own, and a neighbour's while a swipe brings it in. */
-@Composable
-internal fun PosterCovers(args: LayoutPlayerArgs, poster: PosterState, front: Boolean) {
-    val song = args.song
-    val tracks = remember(song, args.previousSong, args.nextSong) { args.tracks() }
-    for ((slot, track) in tracks) {
-        val current = slot == 0
-        if (!current && !poster.showsNeighbors) continue
-        key(track.swipeIdentity) {
-            PosterCoverLayer(
-                art = poster.covers.model(slot),
-                trackId = if (current) song.videoId else null,
-                canvas = args.movingCover,
-                isPlaying = args.isPlaying,
-                showCanvas = current && front && !args.preview && !args.showingVideo && !args.reduceAnimation,
-                modifier = Modifier.fillMaxSize().graphicsLayer {
-                    translationX = (slot + poster.swipe.artworkOffset(song)) * size.width
-                    if (current && front) alpha = poster.anchor.coverAlpha()
-                },
-            )
-        }
-    }
-}
-
 /** The cover flying between the mini player and the poster, its rim curving as it grows. */
 @Composable
 private fun PosterDockCover(args: LayoutPlayerArgs, poster: PosterState) {
     val toPoster = args.onMainPane
     val rim = poster.rim
-    LayoutDockCover(
-        poster.anchor, poster.covers.model(0), args.song.videoId,
-        leftBleed = { if (toPoster && args.landscape) rim.leftBleed.toFloat() else 0f },
-        mask = if (toPoster) Modifier.rimMask(poster.anchor.dock, rim, args.landscape) else Modifier,
-    ) { dock ->
-        roundDockCover(
-            dock,
-            corner = if (toPoster) 0.dp else PANE_COVER_CORNER,
-            opacity = 1f - poster.anchor.coverAlpha(),
-        )
+    val binding = LocalAutoMixSkinBinding.current?.takeIf { toPoster && !args.preview }?.copy(
+        currentCoverModel = poster.covers.model(0),
+        onArtworkState = null,
+        canvasPair = null,
+    )
+    CompositionLocalProvider(LocalAutoMixSkinBinding provides binding) {
+        LayoutDockCover(
+            poster.anchor, poster.covers.model(0), args.song.videoId,
+            leftBleed = { if (toPoster && args.landscape) rim.leftBleed.toFloat() else 0f },
+            allowAutoMix = toPoster && !args.preview,
+            mask = if (toPoster) Modifier.rimMask(poster.anchor.dock, rim, args.landscape) else Modifier,
+        ) { dock ->
+            roundDockCover(
+                dock,
+                corner = if (toPoster) 0.dp else PANE_COVER_CORNER,
+                opacity = 1f - poster.anchor.coverAlpha(),
+            )
+        }
     }
 }
 

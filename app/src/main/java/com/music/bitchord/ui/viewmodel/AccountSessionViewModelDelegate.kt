@@ -522,6 +522,7 @@ internal class AccountSessionViewModelDelegate(
         cancelLikedSync()
         OnlineLikeCoordinator.resetForListenerChange()
         PlaylistSnapshotCache.clearPendingMutations(null)
+        com.music.bitchord.data.LibrarySnapshotCache.trimMemory()
         LikeState.clear()
         playlistsLoadingState.value = false
         playlistsState.value = emptyList()

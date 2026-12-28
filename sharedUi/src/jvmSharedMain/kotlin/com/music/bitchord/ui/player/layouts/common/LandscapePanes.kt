@@ -118,11 +118,12 @@ internal fun LandscapeTitle(
     sizes: LandscapeSizes,
     caption: Song,
     captionModifier: Modifier = Modifier,
+    blendCredits: Boolean = false,
     opacity: () -> Float,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(sizes.spacing)) {
         Box(Modifier.fillMaxWidth().then(captionModifier).graphicsLayer { alpha = opacity() }) {
-            LayoutCredits(caption, args.onOpenAlbum, args.onOpenArtist)
+            LayoutCredits(caption, args.onOpenAlbum, args.onOpenArtist, blendCredits)
         }
         PlaybackOrigin(args)
     }

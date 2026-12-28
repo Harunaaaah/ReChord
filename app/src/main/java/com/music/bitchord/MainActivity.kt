@@ -2,6 +2,7 @@ package com.music.bitchord
 
 import android.app.Activity
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
@@ -130,6 +131,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        volumeControlStream = AudioManager.STREAM_MUSIC
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(
                 android.graphics.Color.TRANSPARENT,
@@ -420,7 +422,7 @@ private fun BitChordApp(
             detail = detail,
             signedIn = signedIn,
             localOnly = localOnly,
-            controlsLocked = partyState.controlsLocked,
+            controlsLocked = partyState.controlsLocked && !localOnly,
             webdavUrl = webdavUrl,
             localPlaylists = localPlaylists,
             onOpenEqualizer = { navigator.push(AppRoute.Equalizer) },
@@ -546,7 +548,7 @@ private fun BitChordApp(
                     activeDock = activeDock,
                     reducePlayerMotion = reducePlayerMotion,
                     playPauseBusy = playPauseBusy,
-                    controlsLocked = partyState.controlsLocked,
+                    controlsLocked = partyState.controlsLocked && !localOnly,
                     tabs = labels.tabs,
                     selectedBarIndex = labels.selectedBarIndex,
                     route = route,
@@ -582,7 +584,7 @@ private fun BitChordApp(
                 signedIn = signedIn,
                 localOnly = localOnly,
                 account = account,
-                autoplayEnabled = autoplayEnabledFor(partyState, autoplay),
+                autoplayEnabled = if (localOnly) autoplay else autoplayEnabledFor(partyState, autoplay),
                 queueLabel = labels.queue,
                 songMenuBody = songMenuBody,
             )

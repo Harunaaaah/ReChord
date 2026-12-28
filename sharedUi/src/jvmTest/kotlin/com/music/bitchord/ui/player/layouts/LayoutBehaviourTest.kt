@@ -55,6 +55,19 @@ class LayoutBehaviourTest {
     }
 
     @Test
+    fun onlyThePosterIsGivenTheMixToBlend() {
+        assertEquals(listOf(NowPlayingLayout.POSTER), NowPlayingLayout.entries.filter(::layoutBlendsSongs))
+    }
+
+    @Test
+    fun theAccentSlowsDownForAMixOnlyWhereTheCoversBlend() {
+        val slower = NowPlayingLayout.entries.filter { layoutAccentMs(it, mixing = true) > layoutAccentMs(it, mixing = false) }
+        assertEquals(listOf(NowPlayingLayout.DEFAULT, NowPlayingLayout.POSTER), slower)
+        assertEquals(900, layoutAccentMs(NowPlayingLayout.POSTER, mixing = true))
+        assertEquals(240, layoutAccentMs(NowPlayingLayout.POSTER, mixing = false))
+    }
+
+    @Test
     fun theArtworkSeeksOnlyWhenItMay() {
         assertNotNull(args().scrubWhen(active = true))
         assertNull("Another pane is open", args().scrubWhen(active = false))
