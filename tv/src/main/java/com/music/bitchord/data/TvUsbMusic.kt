@@ -36,13 +36,11 @@ object TvUsbMusic {
      * storage (storage permission granted, All-Files access granted, or at
      * least one readable external USB volume is mounted).
      */
-    suspend fun canScanNow(context: Context): Boolean {
+    suspend fun canScanNow(context: Context): Boolean = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
-        return LocalMediaRepository.hasStoragePermission(appContext) ||
+        LocalMediaRepository.hasStoragePermission(appContext) ||
             LocalFileOps.hasAllFilesAccess() ||
-            withContext(Dispatchers.IO) {
-                LocalStorageVolumes.readableExternalVolumes(appContext).isNotEmpty()
-            }
+            LocalStorageVolumes.readableExternalVolumes(appContext).isNotEmpty()
     }
 
     /**
@@ -52,7 +50,7 @@ object TvUsbMusic {
      * permission or a readable external USB volume is available.
      * Must be called after [AppSettings.init].
      */
-    suspend fun ensureInitialized(context: Context) {
+    suspend fun ensureInitialized(context: Context) = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
         if (AppSettings.localMusicScanMode.value == LocalMusicScanMode.NOT_CONFIGURED) {
             AppSettings.setLocalMusicScanMode(LocalMusicScanMode.ALL_FOLDERS)

@@ -33,6 +33,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,6 +87,7 @@ import com.music.bitchord.data.settings.KeepScreenOnMode
 import com.music.bitchord.data.settings.NowPlayingLayout
 import com.music.bitchord.playback.MusicOnlyPlayback
 import com.music.bitchord.playback.PlayerReads
+import com.music.bitchord.playback.autoplayEnabledFor
 import com.music.bitchord.playback.QueueScreenUndo
 import com.music.bitchord.playback.QueueShuffle
 import com.music.bitchord.playback.VersionDisplayAction
@@ -145,14 +147,19 @@ internal fun AppPortraitNowPlayingSheet(
     activeDock: PlayerDock?,
     reducePlayerMotion: Boolean,
     reduceDynamicBlur: Boolean,
-    playPauseBusy: Boolean,
     signedIn: Boolean,
     localOnly: Boolean,
     account: Account?,
-    autoplayEnabled: Boolean,
     queueLabel: String,
     songMenuBody: @Composable (Song) -> Unit,
 ) {
+    val partyState by ListenTogether.state.collectAsStateWithLifecycle()
+    val autoplay by AppSettings.autoplay.collectAsStateWithLifecycle()
+    val awaitingPartyStart by ListenTogether.awaitingStart.collectAsStateWithLifecycle()
+    val playPauseBusy by remember(player, awaitingPartyStart) {
+        derivedStateOf { player.isLoading || awaitingPartyStart }
+    }
+    val autoplayEnabled = if (localOnly) autoplay else autoplayEnabledFor(partyState, autoplay)
     val sheetDensity = LocalDensity.current
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -229,6 +236,16 @@ internal fun AppPortraitNowPlayingSheet(
         PlayerSheetWindowAppearanceEffect(sheetWindow, shell, reducePlayerMotion)
 
         val playerMenuHaze = remember { HazeState() }
+        val playerMenuOpen = shell.chromeModals.songActions != null && shell.menuFromPlayer
+        var playerMenuHazeActive by remember { mutableStateOf(playerMenuOpen) }
+        LaunchedEffect(playerMenuOpen) {
+            if (playerMenuOpen) {
+                playerMenuHazeActive = true
+            } else {
+                kotlinx.coroutines.delay(300L)
+                playerMenuHazeActive = false
+            }
+        }
         Box(
             Modifier
                 .offset { IntOffset(0, shell.playerSheetMotion.contentOffsetPx()) }
@@ -249,8 +266,9 @@ internal fun AppPortraitNowPlayingSheet(
                     shell.playerSheetMotion.laidOut = true
                 },
         ) {
+            val hazeNeeded = playerMenuOpen || playerMenuHazeActive
             Box(
-                if (reduceDynamicBlur) Modifier else Modifier.hazeSource(playerMenuHaze),
+                if (reduceDynamicBlur || !hazeNeeded) Modifier else Modifier.hazeSource(playerMenuHaze),
             ) {
                 CompositionLocalProvider(LocalPlayerDock provides activeDock) {
                     AppNowPlayingContent(

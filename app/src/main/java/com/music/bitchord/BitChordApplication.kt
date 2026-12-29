@@ -190,8 +190,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
                 ?.let { Innertube.selectChannel(it.pageId, it.dataSyncId, it.authUser) }
             CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
         }
-        AppSettings.init(this, authStore)
         com.music.bitchord.playback.audio.bitperfect.route.DeviceProfiles.init(this)
+        AppSettings.init(this, authStore)
         // Run the heaviest playback/storage I/O (AudioCache SimpleCache, Downloads
         // SQLite+JSON hydration) on dedicated background threads without blocking
         // onCreate(); early playback, offline, or worker callers synchronize on

@@ -45,6 +45,30 @@ class AppModularizationArchitectureTest {
     }
 
     @Test
+    fun wave2ModularizedFilesStayUnderLineBudgets() {
+        assertLineBudget("src/main/java/com/music/bitchord/ui/app/AppPageHost.kt", MAX_APP_PAGE_HOST_LINES)
+        assertLineBudget("src/main/java/com/music/bitchord/data/settings/AppSettings.kt", MAX_APP_SETTINGS_LINES)
+        assertLineBudget("src/main/java/com/music/bitchord/ui/screens/SettingsAudioSections.kt", MAX_SETTINGS_SECTION_LINES)
+        assertLineBudget("src/main/java/com/music/bitchord/ui/screens/SettingsGeneralSections.kt", MAX_SETTINGS_SECTION_LINES)
+        assertLineBudget("src/main/java/com/music/bitchord/ui/screens/DetailHeaders.kt", MAX_DETAIL_HEADERS_LINES)
+        assertRepoLineBudget("sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/NowPlayingScreen.kt", MAX_NOW_PLAYING_SCREEN_LINES)
+        assertRepoLineBudget("sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/PlayerLyrics.kt", MAX_PLAYER_LYRICS_LINES)
+        assertRepoLineBudget("sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/PlayerControls.kt", MAX_PLAYER_CONTROLS_LINES)
+        assertRepoLineBudget("tv/src/main/java/com/music/bitchord/ui/tv/player/TvNowPlayingParts.kt", MAX_TV_NOW_PLAYING_PARTS_LINES)
+        assertRepoLineBudget("tv/src/main/java/com/music/bitchord/ui/tv/dialogs/TvDialogs.kt", MAX_TV_DIALOGS_LINES)
+    }
+
+    @Test
+    fun settingsPrimitivesHasNoGodPrefsCollector() {
+        val file = resolveAppFile("src/main/java/com/music/bitchord/ui/screens/SettingsPrimitives.kt")
+        val content = file.readText()
+        assertFalse(
+            "SettingsPrimitives must not reintroduce rememberSettingsPrefs() god-object collecting all app settings at root.",
+            content.contains("rememberSettingsPrefs("),
+        )
+    }
+
+    @Test
     fun dexRegisterBudgetTestHasNoLegacyExceptions() {
         val testFile = resolveAppFile("src/test/java/com/music/bitchord/DexRegisterBudgetTest.kt")
         val content = testFile.readText()
@@ -62,6 +86,9 @@ class AppModularizationArchitectureTest {
             "src/main/java/com/music/bitchord/ui/app/AppShellBundles.kt",
             "src/main/java/com/music/bitchord/ui/app/AppPlaybackActions.kt",
             "src/main/java/com/music/bitchord/ui/app/AppPageHost.kt",
+            "src/main/java/com/music/bitchord/ui/app/AppRoutePages.kt",
+            "src/main/java/com/music/bitchord/ui/app/AppReleaseDetailHost.kt",
+            "src/main/java/com/music/bitchord/ui/app/AppTabPages.kt",
             "src/main/java/com/music/bitchord/ui/app/AppChromeBars.kt",
             "src/main/java/com/music/bitchord/ui/app/AppNowPlayingHost.kt",
             "src/main/java/com/music/bitchord/ui/app/AppActionMenus.kt",
@@ -69,10 +96,29 @@ class AppModularizationArchitectureTest {
             "src/main/java/com/music/bitchord/ui/screens/SettingsPrimitives.kt",
             "src/main/java/com/music/bitchord/ui/screens/SettingsChoicePages.kt",
             "src/main/java/com/music/bitchord/ui/screens/SettingsAudioSections.kt",
+            "src/main/java/com/music/bitchord/ui/screens/SettingsDownloadsSection.kt",
+            "src/main/java/com/music/bitchord/ui/screens/SettingsPlaybackSection.kt",
+            "src/main/java/com/music/bitchord/ui/screens/SettingsUsbDacSection.kt",
             "src/main/java/com/music/bitchord/ui/screens/SettingsGeneralSections.kt",
+            "src/main/java/com/music/bitchord/ui/screens/SettingsAppearanceSection.kt",
+            "src/main/java/com/music/bitchord/ui/screens/SettingsLocalAndPerfSection.kt",
+            "src/main/java/com/music/bitchord/ui/screens/SettingsDialogsHost.kt",
             "src/main/java/com/music/bitchord/ui/screens/DetailHeaders.kt",
+            "src/main/java/com/music/bitchord/ui/screens/DetailReleaseHeader.kt",
+            "src/main/java/com/music/bitchord/ui/screens/DetailArtistHeader.kt",
+            "src/main/java/com/music/bitchord/ui/screens/DetailHeaderComponents.kt",
             "src/main/java/com/music/bitchord/ui/screens/DetailRowsAndShelves.kt",
             "src/main/java/com/music/bitchord/ui/screens/DetailContentList.kt",
+            "src/main/java/com/music/bitchord/ui/MainViewModelEngagement.kt",
+            "src/main/java/com/music/bitchord/ui/MainViewModelPlaylists.kt",
+            "src/main/java/com/music/bitchord/ui/MainViewModelDetailLoader.kt",
+            "src/main/java/com/music/bitchord/data/settings/AppSettingsModels.kt",
+            "src/main/java/com/music/bitchord/data/settings/AppSettingsKeys.kt",
+            "src/main/java/com/music/bitchord/data/settings/BackupSyncPrefs.kt",
+            "src/main/java/com/music/bitchord/data/settings/AppSettingsReader.kt",
+            "src/main/java/com/music/bitchord/data/settings/AudioAndPlaybackPrefs.kt",
+            "src/main/java/com/music/bitchord/data/settings/AppearanceAndLyricsPrefs.kt",
+            "src/main/java/com/music/bitchord/data/settings/LibraryAndNetworkPrefs.kt",
             "src/main/java/com/music/bitchord/ui/viewmodel/LyricsViewModelDelegate.kt",
             "src/main/java/com/music/bitchord/ui/viewmodel/SearchViewModelDelegate.kt",
             "src/main/java/com/music/bitchord/ui/viewmodel/FeedViewModelDelegate.kt",
@@ -95,6 +141,16 @@ class AppModularizationArchitectureTest {
         )
     }
 
+    private fun assertRepoLineBudget(relativeToRepo: String, maxLines: Int) {
+        val file = resolveRepoFile(relativeToRepo)
+        val lineCount = file.readLines().size
+        assertTrue(
+            "$relativeToRepo has $lineCount lines, exceeding modularization budget of $maxLines lines. " +
+                "Extract new logic into a focused sibling file instead of growing the monolith.",
+            lineCount <= maxLines,
+        )
+    }
+
     private fun resolveAppFile(relativeToApp: String): File {
         val candidates = listOf(
             File(relativeToApp),
@@ -104,10 +160,28 @@ class AppModularizationArchitectureTest {
             ?: error("Could not locate $relativeToApp from working directory ${File(".").absolutePath}")
     }
 
+    private fun resolveRepoFile(relativeToRepo: String): File {
+        val candidates = listOf(
+            File(relativeToRepo),
+            File("../$relativeToRepo"),
+        )
+        return candidates.firstOrNull { it.isFile }
+            ?: error("Could not locate $relativeToRepo from working directory ${File(".").absolutePath}")
+    }
+
     private companion object {
-        const val MAX_MAIN_ACTIVITY_LINES = 700
-        const val MAX_SETTINGS_SHEET_LINES = 850
+        const val MAX_MAIN_ACTIVITY_LINES = 680
+        const val MAX_SETTINGS_SHEET_LINES = 830
         const val MAX_DETAIL_SCREEN_LINES = 1_700
-        const val MAX_MAIN_VIEW_MODEL_LINES = 2_900
+        const val MAX_MAIN_VIEW_MODEL_LINES = 1_500
+        const val MAX_APP_PAGE_HOST_LINES = 600
+        const val MAX_APP_SETTINGS_LINES = 1_500
+        const val MAX_SETTINGS_SECTION_LINES = 700
+        const val MAX_DETAIL_HEADERS_LINES = 750
+        const val MAX_NOW_PLAYING_SCREEN_LINES = 700
+        const val MAX_PLAYER_LYRICS_LINES = 1_150
+        const val MAX_PLAYER_CONTROLS_LINES = 400
+        const val MAX_TV_NOW_PLAYING_PARTS_LINES = 600
+        const val MAX_TV_DIALOGS_LINES = 500
     }
 }

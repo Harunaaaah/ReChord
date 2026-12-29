@@ -36,6 +36,7 @@ import com.music.bitchord.data.LocalArtwork
 import com.music.bitchord.data.LocalGroups
 import com.music.bitchord.data.LocalLibraryIndex
 import com.music.bitchord.data.OfflinePlaylist
+import com.music.bitchord.data.OfflinePlaylists
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.canvas.AppleArtistArtRepository
 import com.music.bitchord.data.canvas.keyColors
@@ -54,7 +55,9 @@ import com.music.bitchord.data.settings.LocalMusicSort
 import com.music.bitchord.data.settings.NowPlayingLayout
 import com.music.bitchord.data.settings.SongSort
 import com.music.bitchord.data.spotify.LocalPlaylist
+import com.music.bitchord.data.spotify.LocalPlaylistStore
 import com.music.bitchord.data.stats.ReplayPeriod
+import com.music.bitchord.download.Downloads
 import com.music.bitchord.playback.PlayerDeepLink
 import com.music.bitchord.playback.PlayerReads
 import com.music.bitchord.playback.QueueScreenUndo
@@ -438,17 +441,17 @@ internal fun AppShellLifecycleEffects(
     detail: DetailPage?,
     topDetail: DetailPage?,
     currentFeed: MainViewModel.Feed?,
-    updateNotice: AppUpdateChecker.UpdateInfo?,
     nowPlayingLayout: NowPlayingLayout,
-    savedDownloads: Map<String, String>,
-    savedCollections: Map<String, *>,
-    offlinePlaylists: List<OfflinePlaylist>,
-    localPlaylists: List<LocalPlaylist>,
-    webdavUrl: String,
     labels: AppShellLabels,
 ) {
     val context = LocalContext.current
     val navigator = viewModel.navigator
+    val updateNotice by viewModel.updateAvailable.collectAsStateWithLifecycle()
+    val savedDownloads by Downloads.saved.collectAsStateWithLifecycle()
+    val savedCollections by Downloads.collections.collectAsStateWithLifecycle()
+    val offlinePlaylists by OfflinePlaylists.playlists.collectAsStateWithLifecycle()
+    val localPlaylists by LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
+    val webdavUrl by AppSettings.webdavUrl.collectAsStateWithLifecycle()
 
     SideEffect { VolumeHud.suppressed = shell.showNowPlaying }
 

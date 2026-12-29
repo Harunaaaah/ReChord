@@ -105,6 +105,8 @@ import com.music.bitchord.ui.player.rememberMiniAutoMixArtwork
 import com.music.bitchord.ui.screens.sortedForDetail
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -138,9 +140,9 @@ internal fun BoxScope.AppTopChromeBar(
     currentFeed: MainViewModel.Feed?,
     refreshing: Set<MainViewModel.Feed>,
     currentPull: PullToRefreshState?,
-    updateNotice: AppUpdateChecker.UpdateInfo?,
     songSort: SongSort,
 ) {
+    val updateNotice by viewModel.updateAvailable.collectAsStateWithLifecycle()
     val artistListState = detail
         ?.takeIf { isDetailVisible && (it.type == BrowseType.ARTIST || isLocalArtistDetail) }
         ?.let { shell.detailListStates.getOrPut(it.browseId) { LazyListState() } }
@@ -726,8 +728,7 @@ internal fun BoxScope.AppBottomChromeBars(
     nowPlayingLayout: NowPlayingLayout,
     activeDock: PlayerDock?,
     reducePlayerMotion: Boolean,
-    playPauseBusy: Boolean,
-    controlsLocked: Boolean,
+    localOnly: Boolean,
     tabs: List<BottomTab>,
     selectedBarIndex: Int,
     route: AppRoute?,
@@ -735,6 +736,14 @@ internal fun BoxScope.AppBottomChromeBars(
     selectedMoodGenre: MoodGenre?,
     currentListState: LazyListState,
 ) {
+    val awaitingPartyStart by ListenTogether.awaitingStart.collectAsStateWithLifecycle()
+    val playPauseBusy by remember(player, awaitingPartyStart) {
+        derivedStateOf { player.isLoading || awaitingPartyStart }
+    }
+    val partyControlsLocked by remember {
+        ListenTogether.state.map { it.controlsLocked }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = remember { ListenTogether.state.value.controlsLocked })
+    val controlsLocked = partyControlsLocked && !localOnly
     BottomFadeScrim(
         withMiniPlayer = player.song != null,
         sideBySide = landscapeChrome(windowWidth, windowHeight),

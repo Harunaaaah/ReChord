@@ -94,43 +94,7 @@ fun TvSettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     TvChromePinned()
-    val signedIn by viewModel.signedIn.collectAsState()
-    val account by viewModel.account.collectAsState()
-
-    val automix by AppSettings.smartFadeEnabled.collectAsState()
-    val crossfade by AppSettings.crossfadeSeconds.collectAsState()
-    val autoplay by AppSettings.autoplay.collectAsState()
-    val autoplayMode by AppSettings.autoplayMode.collectAsState()
-    val filterAiMusic by AppSettings.filterAiMusic.collectAsState()
-    val skipSilence by AppSettings.skipSilence.collectAsState()
-    val eqEnabled by AppSettings.equalizerEnabled.collectAsState()
-    val spatial by AppSettings.spatialAudio.collectAsState()
-    val loudness by AppSettings.loudnessNormalization.collectAsState()
-    val replayGainMode by AppSettings.replayGainMode.collectAsState()
-    val replayGainPreamp by AppSettings.replayGainPreampDb.collectAsState()
-    val syncedLyrics by AppSettings.syncedLyrics.collectAsState()
-    val lyricsStyle by AppSettings.lyricsStyle.collectAsState()
-    val autoTranslateLyrics by AppSettings.autoTranslateLyrics.collectAsState()
-    val autoRomanizeLyrics by AppSettings.autoRomanizeLyrics.collectAsState()
-    val swapTranslatedLyrics by AppSettings.swapTranslatedLyrics.collectAsState()
-    val lyricsSources by AppSettings.lyricsSources.collectAsState()
-    val canvas by AppSettings.animatedCanvas.collectAsState()
-    val lyricsCanvas by TvSettings.tvLyricsCanvasEnabled.collectAsState()
-    val nerdStats by AppSettings.showNerdStats.collectAsState()
-    val themeId by TvSettings.tvTheme.collectAsState()
-    val playerStyle by TvSettings.tvPlayerStyle.collectAsState()
-    val playerLayout by TvSettings.tvPlayerLayout.collectAsState()
-    val explicitLyricsMode by TvSettings.tvLyricsMode.collectAsState()
-    val vinylFullDisc by TvSettings.tvVinylFullDisc.collectAsState()
-    val tapeDeckWholeReels by TvSettings.tvTapeDeckWholeReels.collectAsState()
-    val tapeDeckReelsLevel by TvSettings.tvTapeDeckReelsLevel.collectAsState()
-    val speakerFull by TvSettings.tvSpeakerFull.collectAsState()
-    val uiScale by TvSettings.tvUiScale.collectAsState()
-    val refreshRate by TvRefreshRateController.preference.collectAsState()
-    val reduceMotion by AppSettings.reduceAnimation.collectAsState()
-    val reduceTransparency by AppSettings.reduceDynamicBlur.collectAsState()
-
-    var blurb by remember { mutableStateOf(DefaultBlurb) }
+    val blurbState = remember { TvSettingsBlurbState() }
     var sheet by remember { mutableStateOf<SettingsSheet?>(null) }
     val update by AppUpdateChecker.available.collectAsState()
 
@@ -140,30 +104,13 @@ fun TvSettingsScreen(
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .padding(top = TvDimensions.ContentTop),
     ) {
-        Column(
+        TvSettingsBrandColumn(
+            blurbState = blurbState,
             modifier = Modifier
                 .weight(0.42f)
                 .fillMaxHeight()
                 .padding(horizontal = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            TvAppMark(size = 120.dp)
-            Spacer(modifier = Modifier.height(22.dp))
-            AnimatedContent(
-                targetState = blurb,
-                transitionSpec = { fadeIn().togetherWith(fadeOut()) },
-                label = "settingsBlurb",
-            ) { text ->
-                Text(
-                    text = text,
-                    style = TvType.Callout,
-                    color = TvGlass.TextSecondary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.widthIn(max = 272.dp),
-                )
-            }
-        }
+        )
 
         val settingsListState = rememberLazyListState()
         val fadeSettingsTop by remember { derivedStateOf { settingsListState.canScrollBackward } }
@@ -194,28 +141,32 @@ fun TvSettingsScreen(
         ) {
             item { TvListHeader("Account") }
             item {
+                val signedIn by viewModel.signedIn.collectAsState()
+                val account by viewModel.account.collectAsState()
                 TvListRow(
                     title = "YouTube Music",
                     value = if (signedIn) account?.name ?: "Signed In" else "Sign In",
-                    onFocused = { blurb = "Your library, playlists and recommendations come from this account." },
+                    onFocused = { blurbState.text = "Your library, playlists and recommendations come from this account." },
                     onClick = onOpenAccount,
                 )
             }
 
             item { TvListHeader("Playback") }
             item {
+                val automix by AppSettings.smartFadeEnabled.collectAsState()
                 TvListRow(
                     title = "Automix",
                     value = onOff(automix),
-                    onFocused = { blurb = "Blends one song into the next, matched to their tempo." },
+                    onFocused = { blurbState.text = "Blends one song into the next, matched to their tempo." },
                     onClick = { AppSettings.setSmartFadeEnabled(!automix) },
                 )
             }
             item {
+                val crossfade by AppSettings.crossfadeSeconds.collectAsState()
                 TvListRow(
                     title = "Crossfade",
                     value = if (crossfade > 0) "$crossfade s" else "Off",
-                    onFocused = { blurb = "Fades each song out as the next one fades in. Select to change the length." },
+                    onFocused = { blurbState.text = "Fades each song out as the next one fades in. Select to change the length." },
                     onClick = {
                         AppSettings.setCrossfadeSeconds(
                             when (crossfade) {
@@ -229,18 +180,20 @@ fun TvSettingsScreen(
                 )
             }
             item {
+                val autoplay by AppSettings.autoplay.collectAsState()
                 TvListRow(
                     title = "Autoplay",
                     value = onOff(autoplay),
-                    onFocused = { blurb = "When the queue ends, keeps playing music similar to what you were listening to." },
+                    onFocused = { blurbState.text = "When the queue ends, keeps playing music similar to what you were listening to." },
                     onClick = { AppSettings.setAutoplay(!autoplay) },
                 )
             }
             item {
+                val autoplayMode by AppSettings.autoplayMode.collectAsState()
                 TvListRow(
                     title = "Autoplay Algorithm",
                     value = if (autoplayMode == AutoplayMode.FAMILIAR) "Familiar" else "Discovery",
-                    onFocused = { blurb = "Familiar favors artists and tracks you already love. Discovery branches out to fresh similar music." },
+                    onFocused = { blurbState.text = "Familiar favors artists and tracks you already love. Discovery branches out to fresh similar music." },
                     onClick = {
                         val next = if (autoplayMode == AutoplayMode.FAMILIAR) {
                             AutoplayMode.DISCOVERY
@@ -253,58 +206,70 @@ fun TvSettingsScreen(
                 )
             }
             item {
+                val filterAiMusic by AppSettings.filterAiMusic.collectAsState()
                 TvListRow(
                     title = "Filter AI Music",
                     value = onOff(filterAiMusic),
-                    onFocused = { blurb = "Hides AI-generated YouTube songs from Home, Search, and Radio." },
+                    onFocused = { blurbState.text = "Hides AI-generated YouTube songs from Home, Search, and Radio." },
                     onClick = { AppSettings.setFilterAiMusic(!filterAiMusic) },
                 )
             }
             item {
+                val skipSilence by AppSettings.skipSilence.collectAsState()
                 TvListRow(
                     title = "Skip Silence",
                     value = onOff(skipSilence),
-                    onFocused = { blurb = "Skips over silent stretches at the start and end of songs." },
+                    onFocused = { blurbState.text = "Skips over silent stretches at the start and end of songs." },
                     onClick = { AppSettings.setSkipSilence(!skipSilence) },
                 )
             }
 
             item { TvListHeader("Sound") }
             item {
+                val eqEnabled by AppSettings.equalizerEnabled.collectAsState()
                 TvListRow(
                     title = "Equalizer",
                     value = onOff(eqEnabled),
-                    onFocused = { blurb = "Shape the sound with presets or seven bands of your own." },
+                    onFocused = { blurbState.text = "Shape the sound with presets or seven bands of your own." },
                     onClick = { sheet = SettingsSheet.Equalizer },
                 )
             }
             item {
+                val spatial by AppSettings.spatialAudio.collectAsState()
                 TvListRow(
                     title = "Spatial Audio",
                     value = onOff(spatial),
-                    onFocused = { blurb = "Expands stereo music into a wider soundstage. Automatically bypassed for Dolby Atmos." },
+                    onFocused = { blurbState.text = "Expands stereo music into a wider soundstage. Automatically bypassed for Dolby Atmos." },
                     onClick = { AppSettings.setSpatialAudio(!spatial) },
                 )
             }
             item {
+                val loudness by AppSettings.loudnessNormalization.collectAsState()
                 TvListRow(
                     title = "Sound Check",
                     value = onOff(loudness),
-                    onFocused = { blurb = "Plays every song at the same perceived loudness." },
+                    onFocused = { blurbState.text = "Plays every song at the same perceived loudness." },
                     onClick = { AppSettings.setLoudnessNormalization(!loudness) },
                 )
             }
             item {
+                val replayGainMode by AppSettings.replayGainMode.collectAsState()
+                val replayGainPreamp by AppSettings.replayGainPreampDb.collectAsState()
                 TvListRow(
                     title = "ReplayGain",
                     value = replayGainSummary(replayGainMode, replayGainPreamp),
-                    onFocused = { blurb = "Balances track or album loudness using embedded ReplayGain tags and preamp." },
+                    onFocused = { blurbState.text = "Balances track or album loudness using embedded ReplayGain tags and preamp." },
                     onClick = { sheet = SettingsSheet.ReplayGain },
                 )
             }
 
             item { TvListHeader("Now Playing") }
             item {
+                val playerLayout by TvSettings.tvPlayerLayout.collectAsState()
+                val vinylFullDisc by TvSettings.tvVinylFullDisc.collectAsState()
+                val tapeDeckWholeReels by TvSettings.tvTapeDeckWholeReels.collectAsState()
+                val tapeDeckReelsLevel by TvSettings.tvTapeDeckReelsLevel.collectAsState()
+                val speakerFull by TvSettings.tvSpeakerFull.collectAsState()
                 TvListRow(
                     title = "Player Layout",
                     value = tvPlayerLayoutSummary(
@@ -314,16 +279,18 @@ fun TvSettingsScreen(
                         tapeDeckReelsLevel,
                         speakerFull,
                     ),
-                    onFocused = { blurb = "Choose Default, Vinyl turntable, Poster artwork, Tape deck, or Speaker layout for Now Playing." },
+                    onFocused = { blurbState.text = "Choose Default, Vinyl turntable, Poster artwork, Tape deck, or Speaker layout for Now Playing." },
                     onClick = { sheet = SettingsSheet.PlayerLayout },
                 )
             }
             item {
+                val playerLayout by TvSettings.tvPlayerLayout.collectAsState()
+                val explicitLyricsMode by TvSettings.tvLyricsMode.collectAsState()
                 val effectiveLyrics = effectiveTvLyricsMode(playerLayout, explicitLyricsMode)
                 TvListRow(
                     title = "Lyrics Display",
                     value = effectiveLyrics.label,
-                    onFocused = { blurb = "Switch right-side lyrics between Normal scrolling and large Interactive lyrics on any layout." },
+                    onFocused = { blurbState.text = "Switch right-side lyrics between Normal scrolling and large Interactive lyrics on any layout." },
                     onClick = {
                         TvSettings.setTvLyricsMode(
                             if (effectiveLyrics == TvLyricsMode.NORMAL) TvLyricsMode.INTERACTIVE else TvLyricsMode.NORMAL,
@@ -332,92 +299,103 @@ fun TvSettingsScreen(
                 )
             }
             item {
+                val lyricsStyle by AppSettings.lyricsStyle.collectAsState()
                 TvListRow(
                     title = "Lyrics Style",
                     value = tvLyricsStyleLabel(lyricsStyle),
-                    onFocused = { blurb = "Choose the highlight effect for Normal scrolling lyrics: Rise & Glow, Wave, Word Lift, or Plain." },
+                    onFocused = { blurbState.text = "Choose the highlight effect for Normal scrolling lyrics: Rise & Glow, Wave, Word Lift, or Plain." },
                     onClick = { AppSettings.setLyricsStyle(nextTvLyricsStyle(lyricsStyle, 1)) },
                 )
             }
             item {
+                val autoTranslateLyrics by AppSettings.autoTranslateLyrics.collectAsState()
                 TvListRow(
                     title = "Auto-Translate Lyrics",
                     value = onOff(autoTranslateLyrics),
-                    onFocused = { blurb = "Automatically translates foreign-language lyrics when a song loads." },
+                    onFocused = { blurbState.text = "Automatically translates foreign-language lyrics when a song loads." },
                     onClick = { AppSettings.setAutoTranslateLyrics(!autoTranslateLyrics) },
                 )
             }
             item {
+                val autoRomanizeLyrics by AppSettings.autoRomanizeLyrics.collectAsState()
                 TvListRow(
                     title = "Auto-Romanize Lyrics",
                     value = onOff(autoRomanizeLyrics),
-                    onFocused = { blurb = "Automatically shows romanized pronunciation for non-Latin lyrics." },
+                    onFocused = { blurbState.text = "Automatically shows romanized pronunciation for non-Latin lyrics." },
                     onClick = { AppSettings.setAutoRomanizeLyrics(!autoRomanizeLyrics) },
                 )
             }
             item {
+                val swapTranslatedLyrics by AppSettings.swapTranslatedLyrics.collectAsState()
                 TvListRow(
                     title = "Swap Translated Lyrics",
                     value = onOff(swapTranslatedLyrics),
-                    onFocused = { blurb = "Shows translated or romanized lyrics large as the main text with the original smaller underneath." },
+                    onFocused = { blurbState.text = "Shows translated or romanized lyrics large as the main text with the original smaller underneath." },
                     onClick = { AppSettings.setSwapTranslatedLyrics(!swapTranslatedLyrics) },
                 )
             }
             item {
+                val syncedLyrics by AppSettings.syncedLyrics.collectAsState()
                 TvListRow(
                     title = "Synced Lyrics",
                     value = onOff(syncedLyrics),
-                    onFocused = { blurb = "Lyrics that follow along with the song, line by line." },
+                    onFocused = { blurbState.text = "Lyrics that follow along with the song, line by line." },
                     onClick = { AppSettings.setSyncedLyrics(!syncedLyrics) },
                 )
             }
             item {
+                val lyricsSources by AppSettings.lyricsSources.collectAsState()
                 TvListRow(
                     title = "Lyrics Sources",
                     value = "${lyricsSources.size} On",
-                    onFocused = { blurb = "Choose which lyric databases to ask, and in what order." },
+                    onFocused = { blurbState.text = "Choose which lyric databases to ask, and in what order." },
                     onClick = { sheet = SettingsSheet.LyricsSources },
                 )
             }
             item {
+                val canvas by AppSettings.animatedCanvas.collectAsState()
                 TvListRow(
                     title = "Motion Artwork",
                     value = onOff(canvas),
-                    onFocused = { blurb = "Plays a song's looping video artwork behind the player, when it has one." },
+                    onFocused = { blurbState.text = "Plays a song's looping video artwork behind the player, when it has one." },
                     onClick = { AppSettings.setAnimatedCanvas(!canvas) },
                 )
             }
             item {
+                val lyricsCanvas by TvSettings.tvLyricsCanvasEnabled.collectAsState()
                 TvListRow(
                     title = "Motion Artwork in Lyrics",
                     value = onOff(lyricsCanvas),
-                    onFocused = { blurb = "Keeps the video artwork playing behind full-screen lyrics." },
+                    onFocused = { blurbState.text = "Keeps the video artwork playing behind full-screen lyrics." },
                     onClick = { TvSettings.setTvLyricsCanvasEnabled(!lyricsCanvas) },
                 )
             }
             item {
+                val nerdStats by AppSettings.showNerdStats.collectAsState()
                 TvListRow(
                     title = "Stats for Nerds",
                     value = onOff(nerdStats),
-                    onFocused = { blurb = "Shows the codec, bitrate and sample rate of what's playing." },
+                    onFocused = { blurbState.text = "Shows the codec, bitrate and sample rate of what's playing." },
                     onClick = { AppSettings.setShowNerdStats(!nerdStats) },
                 )
             }
 
             item { TvListHeader("Display") }
             item {
+                val themeId by TvSettings.tvTheme.collectAsState()
                 TvListRow(
                     title = "Appearance",
                     value = AppThemeOption.fromId(themeId).title,
-                    onFocused = { blurb = "The background behind ReChord's pages." },
+                    onFocused = { blurbState.text = "The background behind ReChord's pages." },
                     onClick = { sheet = SettingsSheet.Theme },
                 )
             }
             item {
+                val playerStyle by TvSettings.tvPlayerStyle.collectAsState()
                 TvListRow(
                     title = "Player Background",
                     value = playerStyle.label,
-                    onFocused = { blurb = "What Now Playing shows behind the song: the artwork's colours, or AMOLED's pure black." },
+                    onFocused = { blurbState.text = "What Now Playing shows behind the song: the artwork's colours, or AMOLED's pure black." },
                     onClick = {
                         val styles = TvPlayerStyle.entries
                         TvSettings.setTvPlayerStyle(styles[(playerStyle.ordinal + 1) % styles.size])
@@ -425,10 +403,11 @@ fun TvSettingsScreen(
                 )
             }
             item {
+                val uiScale by TvSettings.tvUiScale.collectAsState()
                 TvListRow(
                     title = "Interface Size",
                     value = "${(uiScale * 100).toInt()}%",
-                    onFocused = { blurb = "Makes everything larger or smaller. Select to step through sizes." },
+                    onFocused = { blurbState.text = "Makes everything larger or smaller. Select to step through sizes." },
                     onClick = {
                         val steps = listOf(0.8f, 0.9f, 1f, 1.1f, 1.2f, 1.3f)
                         val next = steps.firstOrNull { it > uiScale + 0.01f } ?: steps.first()
@@ -437,26 +416,29 @@ fun TvSettingsScreen(
                 )
             }
             item {
+                val refreshRate by TvRefreshRateController.preference.collectAsState()
                 TvListRow(
                     title = "Refresh Rate",
                     value = refreshRate.label.substringBefore(" ("),
-                    onFocused = { blurb = "How often the screen redraws while you browse." },
+                    onFocused = { blurbState.text = "How often the screen redraws while you browse." },
                     onClick = { sheet = SettingsSheet.RefreshRate },
                 )
             }
             item {
+                val reduceMotion by AppSettings.reduceAnimation.collectAsState()
                 TvListRow(
                     title = "Reduce Motion",
                     value = onOff(reduceMotion),
-                    onFocused = { blurb = "Calms the moving background and other decorative animation." },
+                    onFocused = { blurbState.text = "Calms the moving background and other decorative animation." },
                     onClick = { AppSettings.setReduceAnimation(!reduceMotion) },
                 )
             }
             item {
+                val reduceTransparency by AppSettings.reduceDynamicBlur.collectAsState()
                 TvListRow(
                     title = "Reduce Transparency",
                     value = onOff(reduceTransparency),
-                    onFocused = { blurb = "Replaces blurred backgrounds with solid ones. Helps on slower TVs." },
+                    onFocused = { blurbState.text = "Replaces blurred backgrounds with solid ones. Helps on slower TVs." },
                     onClick = { AppSettings.setReduceDynamicBlur(!reduceTransparency) },
                 )
             }
@@ -465,7 +447,7 @@ fun TvSettingsScreen(
             item {
                 TvListRow(
                     title = "Scrobbling",
-                    onFocused = { blurb = "ListenBrainz." },
+                    onFocused = { blurbState.text = "ListenBrainz." },
                     onClick = { sheet = SettingsSheet.Scrobbling },
                 )
             }
@@ -476,7 +458,7 @@ fun TvSettingsScreen(
                     TvListRow(
                         title = "Software Update",
                         value = "${update?.version.orEmpty()} Available",
-                        onFocused = { blurb = "Download and install the new version of ReChord for TV." },
+                        onFocused = { blurbState.text = "Download and install the new version of ReChord for TV." },
                         onClick = { sheet = SettingsSheet.Update },
                     )
                 }
@@ -484,7 +466,7 @@ fun TvSettingsScreen(
             item {
                 TvListRow(
                     title = "Set Up Again",
-                    onFocused = { blurb = "Go through the first-time setup again." },
+                    onFocused = { blurbState.text = "Go through the first-time setup again." },
                     onClick = onRunSetupAgain,
                 )
             }
@@ -492,7 +474,7 @@ fun TvSettingsScreen(
                 TvListRow(
                     title = "About",
                     value = buildVersionLabel(BuildConfig.VERSION_NAME, BuildConfig.BUILD_NUMBER),
-                    onFocused = { blurb = DefaultBlurb },
+                    onFocused = { blurbState.text = DefaultBlurb },
                     onClick = { sheet = SettingsSheet.About },
                 )
             }
@@ -510,6 +492,38 @@ fun TvSettingsScreen(
         SettingsSheet.Update -> update?.let { TvUpdateDialog(update = it, onDismiss = { sheet = null }) }
         SettingsSheet.About -> TvAboutDialog(onDismiss = { sheet = null })
         null -> Unit
+    }
+}
+
+private class TvSettingsBlurbState {
+    var text by mutableStateOf(DefaultBlurb)
+}
+
+@Composable
+private fun TvSettingsBrandColumn(
+    blurbState: TvSettingsBlurbState,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        TvAppMark(size = 120.dp)
+        Spacer(modifier = Modifier.height(22.dp))
+        AnimatedContent(
+            targetState = blurbState.text,
+            transitionSpec = { fadeIn().togetherWith(fadeOut()) },
+            label = "settingsBlurb",
+        ) { text ->
+            Text(
+                text = text,
+                style = TvType.Callout,
+                color = TvGlass.TextSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 272.dp),
+            )
+        }
     }
 }
 

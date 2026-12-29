@@ -145,9 +145,6 @@ internal fun AppSongMenuBody(
     detail: DetailPage?,
     signedIn: Boolean,
     localOnly: Boolean,
-    controlsLocked: Boolean,
-    webdavUrl: String,
-    localPlaylists: List<LocalPlaylist>,
     onOpenEqualizer: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -158,6 +155,9 @@ internal fun AppSongMenuBody(
     val fromQueue = shell.menuFromQueue
     val companionVideoId by MusicVideoEngine.companionVideoId.collectAsStateWithLifecycle()
     val partyState by ListenTogether.state.collectAsStateWithLifecycle()
+    val controlsLocked = partyState.controlsLocked && !localOnly
+    val webdavUrl by AppSettings.webdavUrl.collectAsStateWithLifecycle()
+    val localPlaylists by LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
     val pinnedToOriginal by OriginalVersion.pinned.collectAsStateWithLifecycle()
     val qualityUpgradesInFlight by NerdStats.racingLossless.collectAsStateWithLifecycle()
     val stopAfterCurrent by SleepTimer.afterTrack.collectAsStateWithLifecycle()
@@ -664,9 +664,9 @@ internal fun AppPlaylistPickersHost(
     shell: AppShellState,
     viewModel: MainViewModel,
     signedIn: Boolean,
-    offlinePlaylists: List<OfflinePlaylist>,
 ) {
     val context = LocalContext.current
+    val offlinePlaylists by OfflinePlaylists.playlists.collectAsStateWithLifecycle()
     val playlists by viewModel.editablePickerPlaylists.collectAsStateWithLifecycle()
     val playlistsLoading by viewModel.playlistsLoading.collectAsStateWithLifecycle()
     val membershipKeys by PlaylistMembershipIndex.memberKeys.collectAsStateWithLifecycle()
@@ -886,10 +886,10 @@ internal fun AppBrowseActionsHost(
     controller: MediaController?,
     detail: DetailPage?,
     signedIn: Boolean,
-    localPlaylists: List<LocalPlaylist>,
     exportLocalPlaylist: (String, String, List<Song>) -> Unit,
 ) {
     Isolated {
+        val localPlaylists by LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
         shell.browseActions?.takeIf { shell.browseRenameInSheet }?.let { target ->
             ModalBottomSheet(
                 onDismissRequest = { shell.browseActions = null },

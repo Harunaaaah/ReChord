@@ -151,80 +151,105 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+import androidx.compose.runtime.Stable
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Stable
+internal data class AppPageChromeHost(
+    val shell: AppShellState,
+    val viewModel: MainViewModel,
+    val actions: AppPlaybackActions,
+    val player: PlayerReads,
+    val controller: MediaController?,
+    val windowWidth: Dp,
+    val windowHeight: Dp,
+    val appBackdrop: LayerBackdrop,
+    val reduceDynamicBlur: Boolean,
+    val glassActive: Boolean,
+    val glassSamplesBackdrop: Boolean,
+    val reducePlayerMotion: Boolean,
+    val artworkMotion: Boolean,
+    val localOnly: Boolean,
+    val listPadding: PaddingValues,
+)
+
+@Stable
+internal data class AppPageAuthAndLabels(
+    val signedIn: Boolean,
+    val account: Account?,
+    val exploreLabel: String,
+    val historyLabel: String,
+    val replayLabel: String,
+    val searchLabel: String,
+)
+
+@Stable
+internal data class AppPageDetailNav(
+    val visibleEntry: RouteEntry?,
+    val detail: DetailPage?,
+    val detailStack: List<DetailPage>,
+    val detailActiveShelf: HomeShelf?,
+    val localRootPage: DetailPage?,
+    val activeLocalPage: DetailPage?,
+    val detailSongSorts: Map<String, SongSort>,
+    val folderSortOf: (String) -> LocalMusicSort,
+    val folderViewTypeOf: (String) -> LibraryViewType,
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Stable
+internal data class AppPageLibraryActions(
+    val refreshing: Set<MainViewModel.Feed>,
+    val homePull: PullToRefreshState,
+    val explorePull: PullToRefreshState,
+    val libraryPull: PullToRefreshState,
+    val importLocalPlaylist: () -> Unit,
+    val launchMediaPermission: () -> Unit,
+)
+
+@Stable
+internal data class AppPageReplayHost(
+    val replay: ReplayState,
+    val setReplayPeriod: (ReplayPeriod) -> Unit,
+    val replayCards: List<ReplayHeroCard>,
+    val replayYearBadge: ReplayYearBadge?,
+    val replayListState: LazyListState,
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppPageHost(
-    shell: AppShellState,
-    viewModel: MainViewModel,
-    actions: AppPlaybackActions,
-    player: PlayerReads,
-    controller: MediaController?,
-    windowWidth: Dp,
-    windowHeight: Dp,
-    appBackdrop: LayerBackdrop,
-    reduceDynamicBlur: Boolean,
-    glassActive: Boolean,
-    glassSamplesBackdrop: Boolean,
-    reducePlayerMotion: Boolean,
-    artworkMotion: Boolean,
-    localOnly: Boolean,
-    signedIn: Boolean,
-    account: Account?,
-    visibleEntry: RouteEntry?,
-    detail: DetailPage?,
-    detailStack: List<DetailPage>,
-    detailActiveShelf: HomeShelf?,
-    localRootPage: DetailPage?,
-    activeLocalPage: DetailPage?,
-    refreshing: Set<MainViewModel.Feed>,
-    homePull: PullToRefreshState,
-    explorePull: PullToRefreshState,
-    libraryPull: PullToRefreshState,
-    listPadding: PaddingValues,
-    replay: ReplayState,
-    setReplayPeriod: (ReplayPeriod) -> Unit,
-    replayCards: List<ReplayHeroCard>,
-    replayYearBadge: ReplayYearBadge?,
-    replayListState: LazyListState,
-    detailSongSorts: Map<String, SongSort>,
-    folderSortOf: (String) -> LocalMusicSort,
-    folderViewTypeOf: (String) -> LibraryViewType,
-    localMusicScanMode: LocalMusicScanMode,
-    webdavUrl: String,
-    savedCollections: Map<String, *>,
-    offlinePlaylistGroups: List<com.music.bitchord.data.LocalGroup>,
-    downloadedReleases: List<SavedCollection>,
-    localPlaylistItems: List<ShelfItem>,
-    importLocalPlaylist: () -> Unit,
-    launchMediaPermission: () -> Unit,
-    topPicks: List<TopPick>?,
-    exploreLabel: String,
-    historyLabel: String,
-    replayLabel: String,
-    searchLabel: String,
+    chrome: AppPageChromeHost,
+    auth: AppPageAuthAndLabels,
+    nav: AppPageDetailNav,
+    library: AppPageLibraryActions,
+    replayHost: AppPageReplayHost,
 ) {
+    val shell = chrome.shell
+    val viewModel = chrome.viewModel
     val navigator = viewModel.navigator
-    LaunchedEffect(visibleEntry?.id, detail?.browseId, detailActiveShelf, shell.selectedTab) {
+    LaunchedEffect(nav.visibleEntry?.id, nav.detail?.browseId, nav.detailActiveShelf, shell.selectedTab) {
         GlassMotion.nav.moved()
     }
-    val stackDepth = navigator.entries.count { it.route !is AppRoute.ArtistShelf } + detailStack.size
+    val stackDepth = navigator.entries.count { it.route !is AppRoute.ArtistShelf } + nav.detailStack.size
     val target = when {
-        visibleEntry != null -> AppDestination.Route(visibleEntry, depth = stackDepth)
-        detail != null -> AppDestination.Release(detail.browseId, depth = stackDepth)
+        nav.visibleEntry != null -> AppDestination.Route(nav.visibleEntry, depth = stackDepth)
+        nav.detail != null -> AppDestination.Release(nav.detail.browseId, depth = stackDepth)
         else -> AppDestination.Tab(shell.selectedTab)
     }
     AnimatedContent(
         targetState = target,
         contentKey = { it.key },
-        transitionSpec = { pageTransitionSpec(reducePlayerMotion) },
+        transitionSpec = { pageTransitionSpec(chrome.reducePlayerMotion) },
         modifier = mainContentModifier(
             artworkScroll = shell.artworkScroll,
-            reduceDynamicBlur = reduceDynamicBlur,
+            reduceDynamicBlur = chrome.reduceDynamicBlur,
             hazeState = shell.hazeState,
-            glassActive = glassActive,
-            glassSamplesBackdrop = glassSamplesBackdrop,
-            appBackdrop = appBackdrop,
+            glassActive = chrome.glassActive,
+            glassSamplesBackdrop = chrome.glassSamplesBackdrop,
+            appBackdrop = chrome.appBackdrop,
             navBarScroll = shell.navBarScroll,
+            coveredByPlayer = { shell.showNowPlaying && shell.playerDock.openFraction() >= 0.99f },
         ),
         label = "content",
     ) { destination ->
@@ -232,9 +257,9 @@ internal fun AppPageHost(
         val pageRoute = (destination as? AppDestination.Route)?.entry?.route
         val live = when {
             destination is AppDestination.Release ->
-                detailStack.lastOrNull()?.takeIf { it.browseId == destination.browseId }
+                nav.detailStack.lastOrNull()?.takeIf { it.browseId == destination.browseId }
             (destination as? AppDestination.Tab)?.index == TAB_LOCAL ->
-                localRootPage
+                nav.localRootPage
             else -> null
         }
         val held = remember(key) { mutableStateOf(live) }
@@ -250,7 +275,7 @@ internal fun AppPageHost(
         val nonShelfRouteCount = navigator.entries.count { it.route !is AppRoute.ArtistShelf }
         val shelfEntry = matchingArtistShelfEntry(
             destination = destination.withDepthOf(target),
-            visibleEntry = navigator.visibleEntry(detailStack.size),
+            visibleEntry = navigator.visibleEntry(nav.detailStack.size),
             nonShelfRouteCount = nonShelfRouteCount,
         )
         val destinationActiveShelf = (shelfEntry?.route as? AppRoute.ArtistShelf)?.shelf
@@ -262,7 +287,7 @@ internal fun AppPageHost(
             if (shelfKey.isEmpty()) null else shell.artistShelfListStates.getOrPut(shelfKey) { LazyListState() }
         }
         PageDestinationSlot(
-            barsMotion = artworkMotion && transition.targetState == EnterExitState.Visible,
+            barsMotion = chrome.artworkMotion && transition.targetState == EnterExitState.Visible,
             destination = destination,
             pageRoute = pageRoute,
             key = key,
@@ -274,1197 +299,67 @@ internal fun AppPageHost(
                     pageRoute = pageRoute,
                     shell = shell,
                     viewModel = viewModel,
-                    actions = actions,
-                    player = player,
-                    windowWidth = windowWidth,
-                    windowHeight = windowHeight,
-                    signedIn = signedIn,
-                    account = account,
-                    refreshing = refreshing,
-                    explorePull = explorePull,
-                    listPadding = listPadding,
-                    replay = replay,
-                    setReplayPeriod = setReplayPeriod,
-                    replayListState = replayListState,
-                    historyLabel = historyLabel,
-                    replayLabel = replayLabel,
+                    actions = chrome.actions,
+                    player = chrome.player,
+                    windowWidth = chrome.windowWidth,
+                    windowHeight = chrome.windowHeight,
+                    signedIn = auth.signedIn,
+                    account = auth.account,
+                    refreshing = library.refreshing,
+                    explorePull = library.explorePull,
+                    listPadding = chrome.listPadding,
+                    replay = replayHost.replay,
+                    setReplayPeriod = replayHost.setReplayPeriod,
+                    replayListState = replayHost.replayListState,
+                    historyLabel = auth.historyLabel,
+                    replayLabel = auth.replayLabel,
                 )
                 page != null -> AppReleaseDetailPage(
                     page = page,
                     shell = shell,
                     viewModel = viewModel,
-                    actions = actions,
-                    player = player,
-                    controller = controller,
-                    windowWidth = windowWidth,
-                    windowHeight = windowHeight,
-                    signedIn = signedIn,
-                    activeLocalPage = activeLocalPage,
+                    actions = chrome.actions,
+                    player = chrome.player,
+                    controller = chrome.controller,
+                    windowWidth = chrome.windowWidth,
+                    windowHeight = chrome.windowHeight,
+                    signedIn = auth.signedIn,
+                    activeLocalPage = nav.activeLocalPage,
                     detailActiveShelf = destinationActiveShelf,
                     pageDetailListState = pageDetailListState,
                     artistShelfGridState = pageShelfGridState,
                     artistShelfListState = pageShelfListState,
-                    detailSongSorts = detailSongSorts,
-                    folderSortOf = folderSortOf,
-                    folderViewTypeOf = folderViewTypeOf,
-                    localMusicScanMode = localMusicScanMode,
-                    webdavUrl = webdavUrl,
-                    savedCollections = savedCollections,
-                    offlinePlaylistGroups = offlinePlaylistGroups,
-                    importLocalPlaylist = importLocalPlaylist,
-                    launchMediaPermission = launchMediaPermission,
-                    listPadding = listPadding,
+                    detailSongSorts = nav.detailSongSorts,
+                    folderSortOf = nav.folderSortOf,
+                    folderViewTypeOf = nav.folderViewTypeOf,
+                    importLocalPlaylist = library.importLocalPlaylist,
+                    launchMediaPermission = library.launchMediaPermission,
+                    listPadding = chrome.listPadding,
                 )
                 else -> AppTabPage(
                     tabIndex = (destination as? AppDestination.Tab)?.index ?: shell.selectedTab,
                     shell = shell,
                     viewModel = viewModel,
-                    actions = actions,
-                    player = player,
-                    windowHeight = windowHeight,
-                    localOnly = localOnly,
-                    signedIn = signedIn,
-                    account = account,
-                    refreshing = refreshing,
-                    homePull = homePull,
-                    libraryPull = libraryPull,
-                    listPadding = listPadding,
-                    topPicks = topPicks,
-                    artworkMotion = artworkMotion,
-                    replay = replay,
-                    replayCards = replayCards,
-                    replayYearBadge = replayYearBadge,
-                    downloadedReleases = downloadedReleases,
-                    localPlaylistItems = localPlaylistItems,
-                    exploreLabel = exploreLabel,
-                    searchLabel = searchLabel,
+                    actions = chrome.actions,
+                    player = chrome.player,
+                    windowHeight = chrome.windowHeight,
+                    localOnly = chrome.localOnly,
+                    signedIn = auth.signedIn,
+                    account = auth.account,
+                    refreshing = library.refreshing,
+                    homePull = library.homePull,
+                    libraryPull = library.libraryPull,
+                    listPadding = chrome.listPadding,
+                    artworkMotion = chrome.artworkMotion,
+                    replay = replayHost.replay,
+                    replayCards = replayHost.replayCards,
+                    replayYearBadge = replayHost.replayYearBadge,
+                    exploreLabel = auth.exploreLabel,
+                    searchLabel = auth.searchLabel,
                 )
             }
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AppRoutePage(
-    pageRoute: AppRoute,
-    shell: AppShellState,
-    viewModel: MainViewModel,
-    actions: AppPlaybackActions,
-    player: PlayerReads,
-    windowWidth: Dp,
-    windowHeight: Dp,
-    signedIn: Boolean,
-    account: Account?,
-    refreshing: Set<MainViewModel.Feed>,
-    explorePull: PullToRefreshState,
-    listPadding: PaddingValues,
-    replay: ReplayState,
-    setReplayPeriod: (ReplayPeriod) -> Unit,
-    replayListState: LazyListState,
-    historyLabel: String,
-    replayLabel: String,
-) {
-    when {
-        pageRoute == AppRoute.History -> {
-            val historyState by viewModel.history.collectAsStateWithLifecycle()
-            HistoryScreen(
-                state = historyState,
-                listState = shell.historyListState,
-                currentSong = player.song,
-                isPlaying = player.isPlaying,
-                onSongClick = { songs, index ->
-                    actions.playFrom(songs, index, QueueSource(historyLabel, PlaybackSourceType.HISTORY))
-                },
-                onSongLongPress = { song ->
-                    shell.menuFromHistory = true
-                    shell.openSongMenu(song)
-                },
-                onSongSwipe = actions::onSongSwipe,
-                onRetry = viewModel::loadHistory,
-                contentPadding = listPadding,
-                floatingBarsHeightPx = { railBarsPx(windowWidth, windowHeight, shell.floatingBarsHeight.intValue) },
-            )
-        }
-        pageRoute is AppRoute.LibraryShowAll -> {
-            val context = LocalContext.current
-            val libraryState by viewModel.library.collectAsStateWithLifecycle()
-            val appMode by AppSettings.appMode.collectAsStateWithLifecycle()
-            val localOnlyMode = appMode == com.music.bitchord.data.settings.AppMode.LOCAL_ONLY
-            val routeShelf = pageRoute.shelf
-            val shelf = remember(routeShelf, libraryState) {
-                val liveLibraryShelf = (libraryState as? UiState.Success)?.data?.shelves
-                    ?.firstOrNull { it.title == routeShelf.title }
-                when {
-                    liveLibraryShelf != null -> liveLibraryShelf
-                    routeShelf.title == YtMusicRepository.PLAYLISTS_SHELF && libraryState is UiState.Success ->
-                        HomeShelf(routeShelf.title, emptyList())
-                    else -> routeShelf
-                }
-            }
-            val libraryShelfSorts by AppSettings.libraryShelfSorts.collectAsStateWithLifecycle()
-            val shelfQuery = androidx.compose.runtime.saveable.rememberSaveable(shelf.title) {
-                androidx.compose.runtime.mutableStateOf("")
-            }
-            androidx.compose.runtime.LaunchedEffect(shell.detailSearching) {
-                if (!shell.detailSearching && shelfQuery.value.isNotEmpty()) shelfQuery.value = ""
-            }
-            if (shell.detailSearching) {
-                androidx.activity.compose.BackHandler { shell.detailSearching = false }
-            }
-            LibraryGridPage(
-                shelf = shelf,
-                gridState = shell.libraryShowAllGridState,
-                onItemClick = actions::onLibraryItemClick,
-                onItemLongPress = actions::onBrowseLongPress,
-                onNewPlaylist = if (shelf.title == YtMusicRepository.PLAYLISTS_SHELF) {
-                    {
-                        when {
-                            signedIn -> shell.creatingPlaylist = true
-                            localOnlyMode -> shell.creatingOfflinePlaylist = true
-                            else -> {
-                                Toast.makeText(context, R.string.sign_in_youtube_music, Toast.LENGTH_SHORT).show()
-                                shell.webSession = WebSessionMode.SIGN_IN
-                            }
-                        }
-                    }
-                } else {
-                    null
-                },
-                sortOverride = libraryShelfSorts[shelf.title.trim()],
-                searching = shell.detailSearching,
-                query = shelfQuery.value,
-                onQueryChange = { shelfQuery.value = it },
-                onCloseSearch = { shell.detailSearching = false },
-                contentPadding = listPadding,
-            )
-        }
-        pageRoute == AppRoute.Moods -> MoodGridPage(
-            gridState = shell.moodsGridState,
-            onClick = actions::playMood,
-            contentPadding = listPadding,
-        )
-        pageRoute == AppRoute.Explore -> ExploreRoutePage(
-            shell = shell,
-            viewModel = viewModel,
-            actions = actions,
-            refreshing = MainViewModel.Feed.EXPLORE in refreshing,
-            explorePull = explorePull,
-            listPadding = listPadding,
-        )
-        pageRoute == AppRoute.Radio -> RadioRoutePage(
-            viewModel = viewModel,
-            signedIn = signedIn,
-            account = account,
-            listState = shell.chromeModals.radioListState,
-            refreshing = MainViewModel.Feed.MIXES in refreshing,
-            onItemLongPress = actions::onShelfLongPress,
-            onSignIn = { shell.webSession = WebSessionMode.SIGN_IN },
-            contentPadding = listPadding,
-        )
-        pageRoute == AppRoute.Replay -> ReplayScreen(
-            state = replay,
-            holder = account?.name.orEmpty(),
-            onPeriodChange = setReplayPeriod,
-            onOpenStory = { shell.replayStory = it },
-            onPlaySong = { song ->
-                actions.playRadio(song, QueueSource(replayLabel, PlaybackSourceType.REPLAY))
-            },
-            onOpenArtist = { id, name -> actions.openByName(id, name, null, BrowseType.ARTIST) },
-            onOpenAlbum = { id, title, artist, art -> actions.openByName(id, title, artist, BrowseType.ALBUM, art) },
-            onShare = {
-                shell.replaySharePage = null
-                shell.showReplayShare = true
-            },
-            contentPadding = listPadding,
-            listState = replayListState,
-            landingPage = shell.replayLandingPage,
-        )
-        isSettingsOrIntegrationRoute(pageRoute) -> {
-            val selectedChannelName by viewModel.selectedChannelName.collectAsStateWithLifecycle()
-            SettingsAndIntegrationRoute(
-                pageRoute = pageRoute,
-                viewModel = viewModel,
-                chromeModals = shell.chromeModals,
-                player = player,
-                windowWidth = windowWidth,
-                windowHeight = windowHeight,
-                signedIn = signedIn,
-                account = account,
-                selectedChannelName = selectedChannelName,
-                activeJamInviteCode = shell.activeJamInviteCode,
-                activeJamInviteServer = shell.activeJamInviteServer,
-                onClearJamInvite = {
-                    shell.activeJamInviteCode = null
-                    shell.activeJamInviteServer = null
-                },
-                onSignIn = {
-                    viewModel.navigator.clear()
-                    shell.webSession = WebSessionMode.SIGN_IN
-                },
-                onOpenReplay = {
-                    shell.replayLandingPage = ReplayStoryPage.INTRO
-                    viewModel.navigator.push(AppRoute.Replay)
-                },
-                contentPadding = listPadding,
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ExploreRoutePage(
-    shell: AppShellState,
-    viewModel: MainViewModel,
-    actions: AppPlaybackActions,
-    refreshing: Boolean,
-    explorePull: PullToRefreshState,
-    listPadding: PaddingValues,
-) {
-    val exploreState by viewModel.explore.collectAsStateWithLifecycle()
-    val exploreReleases by viewModel.exploreReleases.collectAsStateWithLifecycle()
-    val moodGenreShelves by viewModel.moodGenreShelves.collectAsStateWithLifecycle()
-    // Straight from the view model: this page is still drawn while it fades out,
-    // when Explore is no longer on the stack of the tab on screen.
-    val selectedMoodGenre by viewModel.selectedMoodGenre.collectAsStateWithLifecycle()
-    selectedMoodGenre?.let { category ->
-        MoodGenrePlaylistsScreen(
-            title = category.title,
-            state = moodGenreShelves,
-            listState = shell.moodGenreListState,
-            onItemClick = { item ->
-                item.videoId?.let { videoId ->
-                    actions.playRadio(
-                        Song(
-                            videoId = videoId,
-                            title = item.title,
-                            artist = InnertubeParser.artistFromSubtitle(item.subtitle),
-                            thumbnailUrl = item.thumbnailUrl,
-                            isVideo = item.isVideo,
-                        ),
-                        QueueSource(category.title, PlaybackSourceType.EXPLORE, category.browseId),
-                    )
-                } ?: item.browseId?.let { browseId ->
-                    viewModel.openDetail(
-                        browseId = browseId,
-                        title = item.title,
-                        subtitle = item.subtitle,
-                        thumbnailUrl = item.thumbnailUrl,
-                    )
-                }
-            },
-            onRetry = { viewModel.openMoodGenre(category) },
-            contentPadding = listPadding,
-        )
-    } ?: ExploreScreen(
-        state = exploreState,
-        newReleases = exploreReleases,
-        onReleaseClick = { release ->
-            release.browseId?.let { viewModel.openDetail(it, release.title, release.subtitle, release.thumbnailUrl) }
-        },
-        listState = shell.exploreListState,
-        onCategoryClick = viewModel::openMoodGenre,
-        onRetry = viewModel::loadExplore,
-        refreshing = refreshing,
-        onRefresh = { viewModel.refresh(MainViewModel.Feed.EXPLORE) },
-        pullState = explorePull,
-        contentPadding = listPadding,
-    )
-}
-
-@Composable
-private fun AppReleaseDetailPage(
-    page: DetailPage,
-    shell: AppShellState,
-    viewModel: MainViewModel,
-    actions: AppPlaybackActions,
-    player: PlayerReads,
-    controller: MediaController?,
-    windowWidth: Dp,
-    windowHeight: Dp,
-    signedIn: Boolean,
-    activeLocalPage: DetailPage?,
-    detailActiveShelf: HomeShelf?,
-    pageDetailListState: LazyListState,
-    artistShelfGridState: LazyGridState?,
-    artistShelfListState: LazyListState?,
-    detailSongSorts: Map<String, SongSort>,
-    folderSortOf: (String) -> LocalMusicSort,
-    folderViewTypeOf: (String) -> LibraryViewType,
-    localMusicScanMode: LocalMusicScanMode,
-    webdavUrl: String,
-    savedCollections: Map<String, *>,
-    offlinePlaylistGroups: List<com.music.bitchord.data.LocalGroup>,
-    importLocalPlaylist: () -> Unit,
-    launchMediaPermission: () -> Unit,
-    listPadding: PaddingValues,
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val navigator = viewModel.navigator
-    val releaseLibrary by viewModel.releaseLibrary.collectAsStateWithLifecycle()
-
-    val folder = if (page.browseId.isDeviceFolder()) {
-        rememberLocalFolderConfig(
-            context = context,
-            scope = scope,
-            page = page,
-            localFolderStates = shell.localFolderStates,
-            savedCollections = savedCollections,
-            offlinePlaylistGroups = offlinePlaylistGroups,
-            localMusicScanMode = localMusicScanMode,
-            webdavUrl = webdavUrl,
-            folderSort = folderSortOf(page.browseId),
-            folderViewType = folderViewTypeOf(page.browseId),
-            viewModel = viewModel,
-            callbacks = LocalFolderHostCallbacks(
-                openBrowseMenu = shell::openBrowseMenu,
-                uploadToWebDav = actions::uploadToWebDav,
-                downloadFromCache = actions::downloadFromCache,
-                removeFromCache = actions::removeFromCache,
-                onCreateOfflinePlaylist = { shell.creatingOfflinePlaylist = true },
-                importLocalPlaylist = importLocalPlaylist,
-                onRequestAllFoldersScanPermission = {
-                    shell.pendingLocalScan = Triple(
-                        LocalMusicScanMode.ALL_FOLDERS,
-                        AppSettings.localMusicFolders.value,
-                        AppSettings.localMusicExcludedFolders.value,
-                    )
-                    launchMediaPermission()
-                },
-                onOpenFolderPicker = { shell.showLocalFolderPicker = true },
-                playSongsNext = actions::playSongsNext,
-                addSongsToQueue = actions::addSongsToQueue,
-                onOpenDownloadsPlaylistPicker = actions::openBulkPlaylistPicker,
-                onOpenOfflinePlaylistPicker = { sel -> shell.offlinePlaylistTarget = sel },
-                playFrom = { songs, idx, src -> actions.playFrom(songs, idx, src) },
-                showQueueNotice = shell::showQueueNotice,
-            ),
-        )
-    } else {
-        null
-    }
-    val withAlbum: (Song) -> Song = { song ->
-        if (page.type == BrowseType.ALBUM) {
-            song.copy(albumName = song.albumName ?: page.title)
-        } else {
-            song
-        }
-    }
-    val playDetailSongs: (List<Song>, Int) -> Unit = { songs, index ->
-        playDetailPageSongs(
-            page = page,
-            songs = songs,
-            index = index,
-            withAlbum = withAlbum,
-            viewModel = viewModel,
-            actions = actions,
-        )
-    }
-    val reordering = shell.reorderTarget?.takeIf {
-        it.playlistId.removePrefix(CUSTOM_ORDER_PLAYLIST_PREFIX) == page.browseId ||
-            it.effectiveBrowseId() == page.browseId
-    }
-    val artistAllSongsLoading by viewModel.artistAllSongsLoading.collectAsStateWithLifecycle()
-    DetailScreen(
-        page = page,
-        currentSong = player.song,
-        isPlaying = player.isPlaying,
-        listState = pageDetailListState,
-        shelfGridState = artistShelfGridState,
-        shelfListState = artistShelfListState,
-        activeShelf = detailActiveShelf,
-        onActiveShelfChange = { shelf ->
-            if (shelf != null) navigator.push(AppRoute.ArtistShelf(page.browseId, shelf))
-            else navigator.pop()
-        },
-        allArtistSongsLoading = page.browseId in artistAllSongsLoading,
-        onLoadAllArtistSongs = { viewModel.loadAllArtistSongs(page.browseId) },
-        onSongClick = { songs, index ->
-            val clicked = songs.getOrNull(index)
-            if (clicked?.videoId?.startsWith(com.music.bitchord.data.model.SPOTIFY_MISSING_PREFIX) == true &&
-                SpotifySnapshotCache.isSpotifyPlaylist(page.browseId)
-            ) {
-                shell.showQueueNotice(context.getString(R.string.retrying_match))
-                viewModel.retrySpotifyTrackMatch(page.browseId, clicked) { result ->
-                    result.fold(
-                        onSuccess = { matched ->
-                            if (matched == null) {
-                                shell.showQueueNotice(context.getString(R.string.match_retry_not_found))
-                            }
-                        },
-                        onFailure = {
-                            shell.showQueueNotice(context.getString(R.string.failed))
-                        },
-                    )
-                }
-            } else if (clicked?.isMatchPending == true && SpotifySnapshotCache.isSpotifyPlaylist(page.browseId)) {
-                if (ListenTogether.state.value.controlsLocked) {
-                    actions.refusedByHost()
-                } else {
-                    val expectedGen = ++shell.playRequestGeneration
-                    val expectedBrowseId = page.browseId
-                    viewModel.retrySpotifyTrackMatch(expectedBrowseId, clicked) { result ->
-                        if (shell.playRequestGeneration != expectedGen ||
-                            viewModel.detailStack.value.lastOrNull()?.browseId != expectedBrowseId ||
-                            ListenTogether.state.value.controlsLocked
-                        ) {
-                            return@retrySpotifyTrackMatch
-                        }
-                        result.fold(
-                            onSuccess = { matched ->
-                                if (matched != null) {
-                                    val latestSongs = (viewModel.takePlaybackContext(expectedBrowseId)?.songs as? UiState.Success)
-                                        ?.data
-                                        .orEmpty()
-                                    val matchedIndex = latestSongs.indexOfFirst { it.videoId == matched.videoId }
-                                    if (matchedIndex >= 0) {
-                                        playDetailSongs(latestSongs, matchedIndex)
-                                    } else {
-                                        playDetailSongs(listOf(matched), 0)
-                                    }
-                                } else {
-                                    shell.showQueueNotice(context.getString(R.string.match_retry_not_found))
-                                }
-                            },
-                            onFailure = {
-                                shell.showQueueNotice(context.getString(R.string.failed))
-                            },
-                        )
-                    }
-                }
-            } else {
-                playDetailSongs(songs, index)
-            }
-        },
-        onSongLongPress = { shell.openSongMenu(withAlbum(it)) },
-        onSongSwipe = { actions.onSongSwipe(withAlbum(it)) },
-        onPlay = { songs ->
-            val playableIndex = firstPlayableDetailIndex(songs, shuffle = false)
-            if (playableIndex != null) {
-                QueueShuffle.disableForNextQueue()
-                playDetailSongs(songs, playableIndex)
-            } else {
-                val pending = songs.firstOrNull { it.isMatchPending }
-                if (pending != null && SpotifySnapshotCache.isSpotifyPlaylist(page.browseId)) {
-                    if (ListenTogether.state.value.controlsLocked) {
-                        actions.refusedByHost()
-                    } else {
-                        val expectedGen = ++shell.playRequestGeneration
-                        val expectedBrowseId = page.browseId
-                        viewModel.retrySpotifyTrackMatch(expectedBrowseId, pending) { result ->
-                            if (shell.playRequestGeneration != expectedGen ||
-                                viewModel.detailStack.value.lastOrNull()?.browseId != expectedBrowseId ||
-                                ListenTogether.state.value.controlsLocked
-                            ) {
-                                return@retrySpotifyTrackMatch
-                            }
-                            result.fold(
-                                onSuccess = { matched ->
-                                    if (matched != null) {
-                                        QueueShuffle.disableForNextQueue()
-                                        val latestSongs = (viewModel.takePlaybackContext(expectedBrowseId)?.songs as? UiState.Success)
-                                            ?.data
-                                            .orEmpty()
-                                        val matchedIndex = latestSongs.indexOfFirst { it.videoId == matched.videoId }
-                                        if (matchedIndex >= 0) {
-                                            playDetailSongs(latestSongs, matchedIndex)
-                                        } else {
-                                            playDetailSongs(listOf(matched), 0)
-                                        }
-                                    } else {
-                                        shell.showQueueNotice(context.getString(R.string.match_retry_not_found))
-                                    }
-                                },
-                                onFailure = {
-                                    shell.showQueueNotice(context.getString(R.string.failed))
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        onShuffle = { songs ->
-            val playableIndex = firstPlayableDetailIndex(songs, shuffle = true)
-            if (playableIndex != null) {
-                QueueShuffle.enableForNextQueue()
-                playDetailSongs(songs, playableIndex)
-            } else {
-                val pending = songs.filter { it.isMatchPending }.randomOrNull()
-                if (pending != null && SpotifySnapshotCache.isSpotifyPlaylist(page.browseId)) {
-                    if (ListenTogether.state.value.controlsLocked) {
-                        actions.refusedByHost()
-                    } else {
-                        val expectedGen = ++shell.playRequestGeneration
-                        val expectedBrowseId = page.browseId
-                        viewModel.retrySpotifyTrackMatch(expectedBrowseId, pending) { result ->
-                            if (shell.playRequestGeneration != expectedGen ||
-                                viewModel.detailStack.value.lastOrNull()?.browseId != expectedBrowseId ||
-                                ListenTogether.state.value.controlsLocked
-                            ) {
-                                return@retrySpotifyTrackMatch
-                            }
-                            result.fold(
-                                onSuccess = { matched ->
-                                    if (matched != null) {
-                                        QueueShuffle.enableForNextQueue()
-                                        val latestSongs = (viewModel.takePlaybackContext(expectedBrowseId)?.songs as? UiState.Success)
-                                            ?.data
-                                            .orEmpty()
-                                        val matchedIndex = latestSongs.indexOfFirst { it.videoId == matched.videoId }
-                                        if (matchedIndex >= 0) {
-                                            playDetailSongs(latestSongs, matchedIndex)
-                                        } else {
-                                            playDetailSongs(listOf(matched), 0)
-                                        }
-                                    } else {
-                                        shell.showQueueNotice(context.getString(R.string.match_retry_not_found))
-                                    }
-                                },
-                                onFailure = {
-                                    shell.showQueueNotice(context.getString(R.string.failed))
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        onSectionItemClick = { item ->
-            val video = actions.shelfSong(item)?.takeIf { item.browseId == null }
-            if (video != null) {
-                actions.playRadio(video, QueueSource(page.title, PlaybackSourceType.BROWSE, page.browseId))
-            } else {
-                item.browseId?.let { id ->
-                    viewModel.openDetail(
-                        browseId = id,
-                        title = item.title,
-                        subtitle = item.subtitle,
-                        thumbnailUrl = item.thumbnailUrl,
-                        type = BrowseType.ALBUM,
-                    )
-                }
-            }
-        },
-        onSectionItemLongPress = actions::onShelfLongPress,
-        searching = shell.detailSearching && page.browseId == activeLocalPage?.browseId,
-        onSearchingChange = { shell.detailSearching = it },
-        onArtistClick = { id, name -> viewModel.openDetail(id, name, "Artist", null, BrowseType.ARTIST) },
-        onAddSuggested = { song -> viewModel.addSuggestedSong(page.browseId, song) },
-        onToggleLibrary = if (signedIn) { { viewModel.toggleLibrary(page.browseId) } } else null,
-        onToggleSubscription = when {
-            LocalGroups.isArtist(page.browseId) -> { { viewModel.toggleLocalArtistFavorite(page.browseId) } }
-            signedIn -> { { viewModel.toggleSubscription(page.browseId) } }
-            else -> null
-        },
-        releaseLibrary = releaseLibrary,
-        onLoadReleaseLibrary = viewModel::loadReleaseLibrary,
-        onToggleReleaseLibrary = if (signedIn) viewModel::toggleReleaseLibrary else null,
-        songSort = songSortForBrowseId(
-            detailSortKey(
-                browseId = page.browseId,
-                activeShelf = detailActiveShelf,
-                isLocalArtist = LocalGroups.isArtist(page.browseId),
-            ),
-            detailSongSorts,
-        ),
-        folder = folder,
-        contentPadding = listPadding,
-        floatingBarsHeightPx = { railBarsPx(windowWidth, windowHeight, shell.floatingBarsHeight.intValue) },
-        onRefreshPlaylist = if (
-            PlaylistSnapshotCache.isPlaylist(page.browseId) ||
-            SpotifySnapshotCache.isSpotifyPlaylist(page.browseId)
-        ) {
-            { viewModel.refreshPlaylist(page.browseId) }
-        } else null,
-        onOpenLocalGroup = { group ->
-            if (group.songs.isEmpty()) {
-                viewModel.openDetail(
-                    browseId = group.browseId,
-                    title = group.title,
-                    subtitle = group.subtitle,
-                    thumbnailUrl = group.thumbnailUrl,
-                    type = group.type,
-                )
-            } else {
-                viewModel.openLocalGroup(group)
-            }
-        },
-        onLocalGroupLongPress = { group ->
-            shell.openBrowseMenu(
-                BrowseTarget(
-                    browseId = group.browseId,
-                    title = group.title,
-                    subtitle = group.subtitle,
-                    thumbnailUrl = group.thumbnailUrl,
-                    type = group.type,
-                    songs = group.songs,
-                    downloadId = group.downloadId,
-                ),
-            )
-        },
-        reorder = if (reordering != null) {
-            { palette ->
-                DetailReorderContent(
-                    reordering = reordering,
-                    reorderEntries = shell.reorderEntries,
-                    reorderSaving = shell.reorderSaving,
-                    palette = palette,
-                    bottomPadding = listPadding.calculateBottomPadding(),
-                    viewModel = viewModel,
-                    onSetSaving = { shell.reorderSaving = it },
-                    onClearIfSame = { if (shell.reorderTarget == reordering) shell.reorderTarget = null },
-                    onClose = { shell.reorderTarget = null },
-                    onNotice = shell::showQueueNotice,
-                    onReordered = { browseId, ordered ->
-                        controller?.syncPlaylistQueueReorder(browseId, ordered.map { it.videoId })
-                    },
-                )
-            }
-        } else {
-            null
-        },
-    )
-}
-
-internal fun firstPlayableDetailIndex(
-    songs: List<Song>,
-    shuffle: Boolean,
-    randomIndex: (Int) -> Int = { kotlin.random.Random.nextInt(it) },
-): Int? {
-    if (songs.isEmpty()) return null
-    if (!shuffle) {
-        return songs.indexOfFirst { !it.isUnresolvedSpotify }.takeIf { it >= 0 }
-    }
-    val resolvedIndices = songs.indices.filter { !songs[it].isUnresolvedSpotify }
-    if (resolvedIndices.isEmpty()) return null
-    return resolvedIndices[randomIndex(resolvedIndices.size).coerceIn(resolvedIndices.indices)]
-}
-
-private fun playDetailPageSongs(
-    page: DetailPage,
-    songs: List<Song>,
-    index: Int,
-    withAlbum: (Song) -> Song,
-    viewModel: MainViewModel,
-    actions: AppPlaybackActions,
-) {
-    if (ListenTogether.state.value.controlsLocked) {
-        actions.refusedByHost()
-        return
-    }
-    val source = QueueSource(page.title, PlaybackSourceType.BROWSE, page.browseId)
-    val selected = songs.getOrNull(index)
-    val canUseBounded = (page.type == BrowseType.ALBUM || page.type == BrowseType.PLAYLIST) &&
-        !page.browseId.startsWith("local:") &&
-        !CastController.state.value.casting
-    val useBounded = if (canUseBounded) {
-        val pageKeys = (page.songs as? UiState.Success)?.data.orEmpty().map { it.contextEntryKey() }
-        selected?.contextEntryKey()?.let(pageKeys.toHashSet()::contains) == true &&
-            inPageOrder(songs.map { it.contextEntryKey() }, pageKeys)
-    } else {
-        false
-    }
-    val latestPage = if (useBounded) viewModel.takePlaybackContext(page.browseId) else null
-    val latestSongs = latestPage
-        ?.let { (it.songs as? UiState.Success)?.data.orEmpty() }
-        ?.let { if (page.type == BrowseType.ALBUM) it.map(withAlbum) else it }
-        ?.takeIf { it.isNotEmpty() }
-    val selectedKey = selected?.contextEntryKey()
-    val matchedLatestIndex = if (latestSongs != null && selectedKey != null) {
-        if (latestSongs.getOrNull(index)?.contextEntryKey() == selectedKey) {
-            index
-        } else {
-            latestSongs.indexOfFirst { it.contextEntryKey() == selectedKey }.takeIf { it >= 0 }
-        }
-    } else {
-        null
-    }
-    // Only bind latestSongs when the tapped song is actually found in it; otherwise
-    // keep the displayed songs list so raw index fallback never starts a different song.
-    val queue = if (latestSongs != null && matchedLatestIndex != null) {
-        latestSongs
-    } else {
-        if (page.type == BrowseType.ALBUM) songs.map(withAlbum) else songs
-    }
-    if (queue.isEmpty()) return
-    val queueIndex = matchedLatestIndex ?: index
-    actions.playFrom(
-        queue,
-        queueIndex.coerceIn(queue.indices),
-        source,
-        boundedContext = useBounded && (latestSongs == null || matchedLatestIndex != null),
-        continuationToken = latestPage?.continuation ?: page.continuation,
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AppTabPage(
-    tabIndex: Int,
-    shell: AppShellState,
-    viewModel: MainViewModel,
-    actions: AppPlaybackActions,
-    player: PlayerReads,
-    windowHeight: Dp,
-    localOnly: Boolean,
-    signedIn: Boolean,
-    account: Account?,
-    refreshing: Set<MainViewModel.Feed>,
-    homePull: PullToRefreshState,
-    libraryPull: PullToRefreshState,
-    listPadding: PaddingValues,
-    topPicks: List<TopPick>?,
-    artworkMotion: Boolean,
-    replay: ReplayState,
-    replayCards: List<ReplayHeroCard>,
-    replayYearBadge: ReplayYearBadge?,
-    downloadedReleases: List<SavedCollection>,
-    localPlaylistItems: List<ShelfItem>,
-    exploreLabel: String,
-    searchLabel: String,
-) {
-    when (tabIndex) {
-        TAB_HOME -> HomeTabContent(
-            shell = shell,
-            viewModel = viewModel,
-            actions = actions,
-            player = player,
-            windowHeight = windowHeight,
-            signedIn = signedIn,
-            account = account,
-            refreshing = MainViewModel.Feed.HOME in refreshing,
-            homePull = homePull,
-            listPadding = listPadding,
-            topPicks = topPicks,
-            artworkMotion = artworkMotion,
-            replayYearBadge = replayYearBadge,
-            exploreLabel = exploreLabel,
-        )
-        TAB_SEARCH -> SearchTabContent(
-            shell = shell,
-            viewModel = viewModel,
-            actions = actions,
-            player = player,
-            localOnly = localOnly,
-            listPadding = listPadding,
-            searchLabel = searchLabel,
-        )
-        else -> LibraryTabContent(
-            shell = shell,
-            viewModel = viewModel,
-            actions = actions,
-            localOnly = localOnly,
-            signedIn = signedIn,
-            account = account,
-            refreshing = MainViewModel.Feed.LIBRARY in refreshing,
-            libraryPull = libraryPull,
-            listPadding = listPadding,
-            replay = replay,
-            replayCards = replayCards,
-            downloadedReleases = downloadedReleases,
-            localPlaylistItems = localPlaylistItems,
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun HomeTabContent(
-    shell: AppShellState,
-    viewModel: MainViewModel,
-    actions: AppPlaybackActions,
-    player: PlayerReads,
-    windowHeight: Dp,
-    signedIn: Boolean,
-    account: Account?,
-    refreshing: Boolean,
-    homePull: PullToRefreshState,
-    listPadding: PaddingValues,
-    topPicks: List<TopPick>?,
-    artworkMotion: Boolean,
-    replayYearBadge: ReplayYearBadge?,
-    exploreLabel: String,
-) {
-    val homeState by viewModel.home.collectAsStateWithLifecycle()
-    val hideHomeVideos by AppSettings.hideHomeVideos.collectAsStateWithLifecycle()
-    val homeSections by AppSettings.homeSectionOverrides.collectAsStateWithLifecycle()
-    val visibleHomeState = remember(homeState, hideHomeVideos, homeSections) {
-        val loaded = homeState as? UiState.Success
-        if (loaded == null) {
-            homeState
-        } else {
-            val source = if (hideHomeVideos) loaded.data.withoutVideos() else loaded.data
-            UiState.Success(HomeSections.arrange(source, homeSections))
-        }
-    }
-    val homeLoadingMore by viewModel.homeLoadingMore.collectAsStateWithLifecycle()
-    val homeRecentlyPlayedLoading by viewModel.homeRecentlyPlayedLoading.collectAsStateWithLifecycle()
-    val topPicksLoading by viewModel.topPicksLoading.collectAsStateWithLifecycle()
-    val navigator = viewModel.navigator
-
-    HomeScreen(
-        state = visibleHomeState,
-        listState = shell.homeListState,
-        currentSong = player.song,
-        isPlaying = player.isPlaying,
-        title = stringResource(R.string.listen_now),
-        signedIn = signedIn,
-        onSignIn = { shell.webSession = WebSessionMode.SIGN_IN },
-        onItemClick = { item, shelfTitle ->
-            val song = actions.shelfSong(item)
-            val browseId = item.browseId
-            when {
-                song != null -> actions.playRadio(song, QueueSource(shelfTitle, PlaybackSourceType.HOME))
-                browseId != null -> viewModel.openDetail(
-                    browseId = browseId,
-                    title = item.title,
-                    subtitle = item.subtitle,
-                    thumbnailUrl = item.thumbnailUrl,
-                )
-            }
-        },
-        onItemLongPress = actions::onShelfLongPress,
-        onRetry = viewModel::loadHome,
-        refreshing = refreshing,
-        onRefresh = { viewModel.refresh(MainViewModel.Feed.HOME) },
-        pullState = homePull,
-        contentPadding = listPadding,
-        onLoadMore = viewModel::loadMoreHome,
-        loadingMore = homeLoadingMore,
-        recentlyPlayedLoading = homeRecentlyPlayedLoading && HomeSections.visible(HomeSections.RECENTS, homeSections),
-        topPicks = topPicks,
-        topPicksLoading = topPicksLoading,
-        listenerName = account?.name,
-        homeSections = homeSections,
-        featuredHeightLimit = minOf(
-            windowHeight * 0.56f,
-            (windowHeight - listPadding.calculateTopPadding() -
-                listPadding.calculateBottomPadding() - 100.dp).coerceAtLeast(140.dp),
-        ),
-        onTopPickClick = { pick, label ->
-            if (pick.kind == TopPickKind.CONTINUE_LISTENING) {
-                if (player.isPlaying) shell.showNowPlaying = true else actions.togglePlayPause()
-            } else {
-                actions.openTopPick(pick, label)
-            }
-        },
-        onMoodClick = if (HomeSections.visible(HomeSections.MOODS, homeSections)) actions::playMood else null,
-        onMoodsShowAll = { navigator.push(AppRoute.Moods) },
-        exploreTitle = exploreLabel,
-        onExploreClick = {
-            viewModel.closeMoodGenre()
-            navigator.push(AppRoute.Explore)
-            viewModel.onExploreShown()
-        },
-        radioTitle = stringResource(R.string.radio),
-        onRadioClick = {
-            navigator.push(AppRoute.Radio)
-            viewModel.onMixesShown()
-        },
-        artworkMotion = artworkMotion,
-        replayYear = replayYearBadge,
-        onTopPickLongPress = { pick ->
-            shell.featuredHeldPick = pick.takeIf {
-                pick.kind == TopPickKind.CONTINUE_LISTENING && player.song != null
-            }
-            handleTopPickLongPress(pick, player.song, shell::openSongMenu, shell::openBrowseMenu)
-        },
-    )
-}
-
-@Composable
-private fun SearchTabContent(
-    shell: AppShellState,
-    viewModel: MainViewModel,
-    actions: AppPlaybackActions,
-    player: PlayerReads,
-    localOnly: Boolean,
-    listPadding: PaddingValues,
-    searchLabel: String,
-) {
-    val context = LocalContext.current
-    val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
-    val query by viewModel.query.collectAsStateWithLifecycle()
-    val results by viewModel.results.collectAsStateWithLifecycle()
-    val filter by viewModel.filter.collectAsStateWithLifecycle()
-    val searchSource by viewModel.searchSource.collectAsStateWithLifecycle()
-    val libraryResults by viewModel.libraryResults.collectAsStateWithLifecycle()
-    val addonResults by viewModel.addonResults.collectAsStateWithLifecycle()
-    val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
-    val searchSuggestions by viewModel.suggestions.collectAsStateWithLifecycle()
-    val typeaheadResults by viewModel.typeaheadResults.collectAsStateWithLifecycle()
-    val addonHistory by viewModel.addonSearchHistory.collectAsStateWithLifecycle()
-    val searchLoadingMore by viewModel.searchLoadingMore.collectAsStateWithLifecycle()
-    val addonCeiling = AppSettings.ceilingFor(
-        wifi = AppSettings.audioQualityWifi.collectAsStateWithLifecycle().value,
-        cellular = AppSettings.audioQualityCellular.collectAsStateWithLifecycle().value,
-        metered = AppSettings.meteredConnection.collectAsStateWithLifecycle().value,
-        override = AppSettings.streamCeilingOverride.collectAsStateWithLifecycle().value,
-    )
-
-    SearchScreen(
-        query = query,
-        onQueryChange = viewModel::onQueryChange,
-        filter = filter,
-        currentSong = player.song,
-        isPlaying = player.isPlaying,
-        onFilterChange = viewModel::onFilterChange,
-        results = results,
-        loadingMore = searchLoadingMore,
-        onLoadMore = viewModel::loadMoreSearchResults,
-        listState = shell.searchListState,
-        focusRequested = shell.searchFocusRequested,
-        onFocusHandled = { shell.searchFocusRequested = false },
-        onSongClick = { songs, index ->
-            songs.getOrNull(index)?.let { song ->
-                viewModel.recordEntity(
-                    SearchHistoryEntity(
-                        id = song.videoId,
-                        title = song.title,
-                        subtitle = song.artist.ifEmpty { "" },
-                        artworkUrl = song.thumbnailUrl,
-                        entityType = EntityType.TRACK,
-                        isVideo = song.isVideo,
-                    ),
-                )
-                actions.playRadio(song, QueueSource(searchLabel, PlaybackSourceType.SEARCH))
-            }
-        },
-        onSongLongPress = shell::openSongMenu,
-        onSongSwipe = actions::onSongSwipe,
-        onTopResultPlay = { song ->
-            viewModel.recordEntity(
-                SearchHistoryEntity(
-                    id = song.videoId,
-                    title = song.title,
-                    subtitle = song.artist.ifEmpty { "" },
-                    artworkUrl = song.thumbnailUrl,
-                    entityType = EntityType.TRACK,
-                    isVideo = song.isVideo,
-                ),
-            )
-            actions.playRadio(song, QueueSource(searchLabel, PlaybackSourceType.SEARCH))
-        },
-        onTopResultPlaylist = { song ->
-            viewModel.recordEntity(
-                SearchHistoryEntity(
-                    id = song.videoId,
-                    title = song.title,
-                    subtitle = song.artist.ifEmpty { "" },
-                    artworkUrl = song.thumbnailUrl,
-                    entityType = EntityType.TRACK,
-                    isVideo = song.isVideo,
-                ),
-            )
-            when (song.resolveMutationTarget(signedIn = signedIn, localOnlyMode = localOnly)) {
-                TrackMutationTarget.OFFLINE -> shell.offlinePlaylistTarget = listOf(song)
-                TrackMutationTarget.YOUTUBE -> {
-                    viewModel.loadPlaylists()
-                    shell.playlistTarget = song
-                }
-                TrackMutationTarget.NONE -> if (!signedIn && !localOnly) {
-                    Toast.makeText(context, R.string.sign_in_youtube_music, Toast.LENGTH_SHORT).show()
-                    shell.webSession = WebSessionMode.SIGN_IN
-                }
-            }
-        },
-        onBrowseClick = { item ->
-            viewModel.recordEntity(
-                SearchHistoryEntity(
-                    id = item.browseId ?: "",
-                    title = item.title,
-                    subtitle = item.subtitle.ifBlank { "" },
-                    artworkUrl = item.thumbnailUrl,
-                    entityType = when (item.type) {
-                        BrowseType.ALBUM -> EntityType.ALBUM
-                        BrowseType.ARTIST -> EntityType.ARTIST
-                        BrowseType.PLAYLIST -> EntityType.PLAYLIST
-                        BrowseType.OTHER -> EntityType.OTHER
-                    },
-                ),
-            )
-            viewModel.openDetail(
-                browseId = item.browseId,
-                title = item.title,
-                subtitle = item.subtitle,
-                thumbnailUrl = item.thumbnailUrl,
-                type = item.type,
-            )
-        },
-        onBrowseLongPress = { item ->
-            if (item.type != BrowseType.ARTIST) {
-                shell.openBrowseMenu(
-                    BrowseTarget(
-                        browseId = item.browseId,
-                        title = item.title,
-                        subtitle = item.subtitle,
-                        thumbnailUrl = item.thumbnailUrl,
-                        type = item.type,
-                        downloadId = actions.downloadIdFor(item.browseId),
-                    ),
-                )
-            }
-        },
-        history = searchHistory,
-        suggestions = searchSuggestions,
-        typeaheadResults = typeaheadResults,
-        onSubmit = viewModel::submitSearch,
-        onSuggestionClick = viewModel::searchFor,
-        onHistoryClick = { entity ->
-            when (entity.entityType) {
-                EntityType.TRACK -> actions.playRadio(
-                    Song(
-                        videoId = entity.id,
-                        title = entity.title,
-                        artist = entity.subtitle,
-                        thumbnailUrl = entity.artworkUrl,
-                        isVideo = entity.isVideo,
-                    ),
-                    QueueSource(entity.title, PlaybackSourceType.SEARCH),
-                )
-                EntityType.ALBUM, EntityType.ARTIST, EntityType.PLAYLIST, EntityType.OTHER -> {
-                    viewModel.openDetail(
-                        browseId = entity.id,
-                        title = entity.title,
-                        subtitle = entity.subtitle,
-                        thumbnailUrl = entity.artworkUrl,
-                    )
-                }
-            }
-        },
-        onHistoryRemove = viewModel::removeSearch,
-        onHistoryClear = viewModel::clearSearchHistory,
-        onTypeaheadLongPress = shell::openSongMenu,
-        contentPadding = listPadding,
-        topPadding = topBarHeight() + 4.dp,
-        showField = false,
-        sourceSwitcher = if (localOnly) null else {
-            {
-                SegmentedControl(
-                    options = listOf(
-                        stringResource(R.string.search_source_youtube),
-                        stringResource(R.string.library),
-                        stringResource(R.string.search_source_addons),
-                    ),
-                    selectedIndex = searchSource.ordinal,
-                    onSelect = { index -> actions.onSearchSourceChange(SearchSource.entries[index]) },
-                )
-            }
-        },
-        searchElsewhere = searchElsewhere(localOnly, searchSource, actions::onSearchSourceChange),
-        searchingLibrary = localOnly || searchSource == SearchSource.LIBRARY,
-        libraryResults = libraryResults,
-        searchingAddons = !localOnly && searchSource == SearchSource.ADDONS,
-        addonResults = addonResults,
-        isBlocked = { song ->
-            val configId = SourceRegistry.parseTrackKey(song.videoId)?.first
-            !SourceRegistry.permitsForPlayback(configId, addonCeiling)
-        },
-        onBlockedSongClick = { song -> shell.chromeModals.blockedAddonSong = song },
-        addonHistory = addonHistory,
-        onAddonHistoryClick = { term ->
-            viewModel.onQueryChange(term)
-            viewModel.submitSearch()
-        },
-        onAddonHistoryRemove = viewModel::removeAddonSearch,
-        onAddonHistoryClear = viewModel::clearAddonSearchHistory,
-        onLibrarySongClick = { songs, index ->
-            if (searchSource == SearchSource.ADDONS) {
-                songs.getOrNull(index)?.let { song ->
-                    actions.playRadio(
-                        song,
-                        QueueSource(
-                            context.getString(R.string.search_source_addons),
-                            PlaybackSourceType.SEARCH,
-                            "addons:search",
-                        ),
-                    )
-                }
-            } else {
-                actions.playFrom(
-                    songs,
-                    index,
-                    QueueSource(
-                        context.getString(R.string.local_music),
-                        PlaybackSourceType.BROWSE,
-                        "local:all",
-                    ),
-                )
-            }
-        },
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LibraryTabContent(
-    shell: AppShellState,
-    viewModel: MainViewModel,
-    actions: AppPlaybackActions,
-    localOnly: Boolean,
-    signedIn: Boolean,
-    account: Account?,
-    refreshing: Boolean,
-    libraryPull: PullToRefreshState,
-    listPadding: PaddingValues,
-    replay: ReplayState,
-    replayCards: List<ReplayHeroCard>,
-    downloadedReleases: List<SavedCollection>,
-    localPlaylistItems: List<ShelfItem>,
-) {
-    val context = LocalContext.current
-    val libraryState by viewModel.library.collectAsStateWithLifecycle()
-    val favoriteLocalArtists by AppSettings.favoriteLocalArtists.collectAsStateWithLifecycle()
-    val localSongs by com.music.bitchord.data.LocalLibraryIndex.songs.collectAsStateWithLifecycle()
-    val favoriteLocalArtistItems = libraryFavoriteLocalArtistItems(favoriteLocalArtists, localSongs)
-    val navigator = viewModel.navigator
-    LibraryScreen(
-        signedIn = signedIn,
-        state = libraryState,
-        listState = shell.libraryListState,
-        onShelfItemClick = actions::onLibraryItemClick,
-        onShelfItemLongPress = actions::onBrowseLongPress,
-        onNewPlaylist = {
-            when {
-                signedIn -> shell.creatingPlaylist = true
-                localOnly -> shell.creatingOfflinePlaylist = true
-                else -> {
-                    Toast.makeText(context, R.string.sign_in_youtube_music, Toast.LENGTH_SHORT).show()
-                    shell.webSession = WebSessionMode.SIGN_IN
-                }
-            }
-        },
-        onImportSpotifyPlaylist = { shell.showSpotifyImportDialog = true },
-        onShowAll = { shelf ->
-            navigator.push(AppRoute.LibraryShowAll(shelf))
-            shell.libraryShowAllGridState.requestScrollToItem(0)
-        },
-        replay = {
-            LibraryReplayEntry(
-                cards = replayCards,
-                loading = replay.loading,
-                holder = account?.name.orEmpty(),
-                memberSince = replay.memberSince,
-                onOpenReplay = { page ->
-                    shell.replayLandingPage = page
-                    navigator.push(AppRoute.Replay)
-                },
-            )
-        },
-        onSignIn = { shell.webSession = WebSessionMode.SIGN_IN },
-        onRetry = viewModel::loadLibrary,
-        refreshing = refreshing,
-        onRefresh = { viewModel.refresh(MainViewModel.Feed.LIBRARY) },
-        pullState = libraryPull,
-        contentPadding = listPadding,
-        links = libraryLinks(localOnly = localOnly),
-        deviceItems = libraryDeviceItems(downloadedReleases) + localPlaylistItems,
-        favoriteLocalArtists = favoriteLocalArtistItems,
-        localOnly = localOnly,
-    )
 }
 
 /**
@@ -1486,431 +381,6 @@ internal fun matchingArtistShelfEntry(
     return visibleEntry.takeIf { shelfRoute.browseId == release.browseId && release.depth == expectedDepth }
 }
 
-internal fun isSettingsOrIntegrationRoute(route: AppRoute?): Boolean = when (route) {
-    AppRoute.Spotify,
-    AppRoute.Discord,
-    AppRoute.AccountScrobbling,
-    AppRoute.Sources,
-    AppRoute.Downloads,
-    AppRoute.WearOs,
-    AppRoute.DriveBackup,
-    AppRoute.DriveDevices,
-    AppRoute.ListenTogether,
-    AppRoute.Equalizer,
-    AppRoute.EqualizerPresets,
-    AppRoute.Settings,
-    is AppRoute.SettingsChoice,
-    is AppRoute.SettingsSection,
-    -> true
-    else -> false
-}
-
-@Composable
-internal fun SettingsAndIntegrationRoute(
-    pageRoute: AppRoute,
-    viewModel: MainViewModel,
-    chromeModals: AppChromeModals,
-    player: PlayerReads,
-    windowWidth: Dp,
-    windowHeight: Dp,
-    signedIn: Boolean,
-    account: Account?,
-    selectedChannelName: String?,
-    activeJamInviteCode: String?,
-    activeJamInviteServer: String?,
-    onClearJamInvite: () -> Unit,
-    onSignIn: () -> Unit,
-    onOpenReplay: () -> Unit,
-    contentPadding: PaddingValues,
-) {
-    val context = LocalContext.current
-    val navigator = viewModel.navigator
-    with(chromeModals) {
-        when (pageRoute) {
-            AppRoute.Spotify -> SpotifyLibraryScreen(
-                onOpenPlaylist = { playlist ->
-                    viewModel.openDetail(
-                        browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
-                        title = playlist.name,
-                        subtitle = playlist.owner ?: context.getString(R.string.spotify),
-                        thumbnailUrl = playlist.imageUrl,
-                        type = BrowseType.PLAYLIST,
-                    )
-                },
-                onOpenLogin = { showSpotifyLogin = true },
-                onOpenTokenSetup = { showSpotifyCanvasAuth = true },
-                contentPadding = contentPadding,
-            )
-            AppRoute.Discord -> DiscordScreen(
-                song = player.song,
-                positionMs = player.position.positionMs,
-                durationMs = player.durationMs,
-                onOpenLogin = { DiscordOAuthFlow.startLogin(context) },
-                onOpenDialog = { discordDialog = it },
-                contentPadding = contentPadding,
-            )
-            AppRoute.AccountScrobbling -> AccountAndScrobblingScreen(
-                signedIn = signedIn,
-                account = account,
-                channelName = selectedChannelName,
-                onSignIn = onSignIn,
-                onSwitchChannel = {
-                    viewModel.loadChannels()
-                    showAccountSelector = true
-                },
-                onSignOut = { viewModel.signOut() },
-                onOpenListenBrainzLogin = { showListenBrainzLogin = true },
-                onOpenDiscord = { navigator.push(AppRoute.Discord) },
-                onOpenSpotify = { navigator.push(AppRoute.Spotify) },
-                contentPadding = contentPadding,
-            )
-            AppRoute.Sources -> SourcesScreen(
-                contentPadding = contentPadding,
-                onEditSource = { editingSource = it },
-                onImportSources = { importingSources = true },
-                onChooseSourceQuality = { choosingSourceQuality = it },
-                onOpenQobuzAccount = { showQobuzAccount = true },
-                onEditWebDav = { showWebDavEditor = true },
-                onEditSmb = { showSmbEditor = true },
-                onEditJellyfin = { showJellyfinEditor = true },
-                onEditSubsonic = { showSubsonicEditor = true },
-                onConfirmJioSaavn = { confirmJioSaavn = true },
-            )
-            AppRoute.Downloads -> DownloadManagerPage(
-                onCleared = { navigator.pop() },
-                contentPadding = contentPadding,
-            )
-            AppRoute.WearOs -> WearOsScreen(contentPadding = contentPadding)
-            AppRoute.DriveBackup -> DriveBackupScreen(
-                contentPadding = contentPadding,
-                onOpenDevices = { navigator.push(AppRoute.DriveDevices) },
-                onConfirmDisconnect = { driveAlerts.disconnect = true },
-                onConfirmRemove = { driveAlerts.remove = it },
-                onRename = { driveAlerts.renaming = it },
-            )
-            AppRoute.DriveDevices -> DriveDevicesScreen(
-                contentPadding = contentPadding,
-                onConfirmRestore = { driveAlerts.restore = it },
-                onDone = { navigator.pop() },
-            )
-            AppRoute.ListenTogether -> ListenTogetherScreen(
-                signedIn = signedIn,
-                inviteCode = activeJamInviteCode,
-                inviteServer = activeJamInviteServer,
-                onInviteHandled = onClearJamInvite,
-                onSignIn = onSignIn,
-                contentPadding = contentPadding,
-                onEditServer = { editingPartyServer = true },
-            )
-            AppRoute.Equalizer -> EqualizerScreen(
-                contentPadding = contentPadding,
-                onOpenPresets = { navigator.push(AppRoute.EqualizerPresets) },
-            )
-            AppRoute.EqualizerPresets -> EqualizerPresetPage(
-                onChosen = { navigator.pop() },
-                contentPadding = contentPadding,
-            )
-            is AppRoute.SettingsChoice -> SettingsChoicePage(
-                choice = pageRoute.choice,
-                windowWidth = windowWidth,
-                windowHeight = windowHeight,
-                onChosen = { navigator.pop() },
-                contentPadding = contentPadding,
-                currentArtwork = rememberRemoteArtworkUrl(player.song),
-                onOpenChoice = { navigator.push(AppRoute.SettingsChoice(it)) },
-                onSpotifyCanvasAuth = { showSpotifyCanvasAuth = true },
-            )
-            AppRoute.Settings, is AppRoute.SettingsSection -> SettingsScreen(
-                section = (pageRoute as? AppRoute.SettingsSection)?.category,
-                onOpenSection = { navigator.push(AppRoute.SettingsSection(it)) },
-                onOpenChoice = { navigator.push(AppRoute.SettingsChoice(it)) },
-                windowWidth = windowWidth,
-                signedIn = signedIn,
-                account = account,
-                onSignIn = onSignIn,
-                onSignOut = { viewModel.signOut() },
-                onAccountScrobbling = { navigator.push(AppRoute.AccountScrobbling) },
-                onEqualizer = { navigator.push(AppRoute.Equalizer) },
-                onOpenReplay = onOpenReplay,
-                onDriveBackup = { navigator.push(AppRoute.DriveBackup) },
-                onLyricsSources = { showLyricsSources = true },
-                onTranslationLanguage = { showTranslationLanguage = true },
-                onSources = { navigator.push(AppRoute.Sources) },
-                onListenTogether = { navigator.push(AppRoute.ListenTogether) },
-                onWearOs = { navigator.push(AppRoute.WearOs) },
-                onSpotifyCanvasAuth = { showSpotifyCanvasAuth = true },
-                onAppLanguage = { navigator.push(AppRoute.SettingsChoice(SettingsChoiceKind.APP_LANGUAGE)) },
-                onEditSignatureApi = { editingSignatureApi = true },
-                onOpenAudioPipeline = { showAudioPipeline = true },
-                onConfirmJioSaavn = { confirmJioSaavn = true },
-                contentPadding = contentPadding,
-            )
-            else -> Unit
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun RadioRoutePage(
-    viewModel: MainViewModel,
-    signedIn: Boolean,
-    account: Account?,
-    listState: LazyListState,
-    refreshing: Boolean,
-    onItemLongPress: (ShelfItem) -> Unit,
-    onSignIn: () -> Unit,
-    contentPadding: PaddingValues,
-) {
-    val pullState = rememberPullToRefreshState()
-    val mixesState by viewModel.mixes.collectAsStateWithLifecycle()
-    LaunchedEffect(signedIn, account) {
-        viewModel.onMixesShown()
-    }
-    MixesScreen(
-        title = stringResource(R.string.radio),
-        state = mixesState,
-        signedIn = signedIn,
-        listState = listState,
-        onItemClick = { item ->
-            item.browseId?.let { browseId ->
-                viewModel.openDetail(
-                    browseId = browseId,
-                    title = item.title,
-                    subtitle = item.subtitle,
-                    thumbnailUrl = item.thumbnailUrl,
-                )
-            }
-        },
-        onItemLongPress = onItemLongPress,
-        onRetry = viewModel::loadMixes,
-        onSignIn = onSignIn,
-        refreshing = refreshing,
-        onRefresh = { viewModel.refresh(MainViewModel.Feed.MIXES) },
-        pullState = pullState,
-        contentPadding = contentPadding,
-    )
-}
-
-/** Returns a synthetic reorder target for Liked Music (`VLLM`) when signed in. */
-internal fun likedReorderPlaylist(
-    target: BrowseTarget,
-    signedIn: Boolean,
-    context: Context,
-): UserPlaylist? {
-    if (!signedIn || target.browseId != YtMusicRepository.LIKED_MUSIC) return null
-    return UserPlaylist(
-        playlistId = "LM",
-        title = target.title.ifBlank { context.getString(R.string.auto_liked) },
-        subtitle = target.subtitle,
-        thumbnailUrl = target.thumbnailUrl,
-    )
-}
-
-/** Builds a BrowseTarget for a Home Featured card (`RELATED_SONG` or `ARTIST_AND_SIMILAR`). */
-internal fun featuredBrowseTarget(pick: TopPick): BrowseTarget = BrowseTarget(
-    browseId = null,
-    title = pick.title,
-    subtitle = pick.artistName ?: pick.subtitle,
-    thumbnailUrl = pick.images.firstOrNull(),
-    type = BrowseType.PLAYLIST,
-    songs = pick.recommendations,
-    fromCard = true,
-    featuredPick = pick,
-)
-
-/** Builds a BrowseTarget for a Home Featured `LATEST_RELEASE` album card. */
-internal fun featuredLatestReleaseTarget(pick: TopPick): BrowseTarget = BrowseTarget(
-    browseId = pick.browseId,
-    title = pick.title,
-    subtitle = pick.artistName ?: pick.subtitle,
-    thumbnailUrl = pick.images.firstOrNull(),
-    type = BrowseType.ALBUM,
-    fromCard = true,
-    featuredPick = pick,
-)
-
-internal fun handleTopPickLongPress(
-    pick: TopPick,
-    currentSong: Song?,
-    openSongMenu: (Song) -> Unit,
-    openBrowseMenu: (BrowseTarget) -> Unit,
-) {
-    when (pick.kind) {
-        TopPickKind.CONTINUE_LISTENING -> currentSong?.let(openSongMenu)
-        TopPickKind.LATEST_RELEASE -> pick.browseId?.let {
-            openBrowseMenu(featuredLatestReleaseTarget(pick))
-        }
-        TopPickKind.RELATED_SONG,
-        TopPickKind.ARTIST_AND_SIMILAR,
-        TopPickKind.REDISCOVER_LIKED -> {
-            if (pick.recommendations.isNotEmpty()) {
-                openBrowseMenu(featuredBrowseTarget(pick))
-            }
-        }
-        else -> Unit
-    }
-}
-
-@Composable
-internal fun DetailReorderContent(
-    reordering: UserPlaylist,
-    reorderEntries: UiState<List<Song>>,
-    reorderSaving: Boolean,
-    palette: ArtworkPalette,
-    bottomPadding: Dp,
-    viewModel: MainViewModel,
-    onSetSaving: (Boolean) -> Unit,
-    onClearIfSame: () -> Unit,
-    onClose: () -> Unit,
-    onNotice: (String) -> Unit,
-    onReordered: (String, List<Song>) -> Unit = { _, _ -> },
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    ReorderPlaylistPage(
-        playlist = reordering,
-        entries = reorderEntries,
-        saving = reorderSaving,
-        palette = palette,
-        contentPadding = PaddingValues(bottom = bottomPadding),
-        onClose = onClose,
-        onResetOrder = when {
-            reordering.browseId == YtMusicRepository.LIKED_MUSIC && viewModel.hasCustomLikedOrder() -> {
-                {
-                    onSetSaving(true)
-                    viewModel.resetLikedOrder(
-                        onOrderRestored = { natural ->
-                            onReordered(YtMusicRepository.LIKED_MUSIC, natural)
-                        },
-                    ) {
-                        onSetSaving(false)
-                        onClearIfSame()
-                    }
-                }
-            }
-            viewModel.hasCustomPlaylistOrder(reordering.customOrderBrowseId()) -> {
-                {
-                    val browseId = reordering.customOrderBrowseId()
-                    onSetSaving(true)
-                    viewModel.resetCustomPlaylistOrder(
-                        browseId = browseId,
-                        onOrderRestored = { natural ->
-                            onReordered(browseId, natural)
-                        },
-                    ) {
-                        onSetSaving(false)
-                        onClearIfSame()
-                    }
-                }
-            }
-            else -> null
-        },
-        onSave = { original, reordered ->
-            val browseId = reordering.customOrderBrowseId()
-            val isLocalCustomOrder =
-                SpotifySnapshotCache.isSpotifyPlaylist(browseId) ||
-                    reordering.playlistId.startsWith(CUSTOM_ORDER_PLAYLIST_PREFIX)
-            if (OfflinePlaylists.isOfflinePlaylist(reordering.playlistId)) {
-                onSetSaving(true)
-                scope.launch {
-                    val saved = withContext(Dispatchers.Default) {
-                        OfflinePlaylists.reorder(reordering.playlistId, reordered, originalSnapshot = original)
-                    }
-                    onSetSaving(false)
-                    onNotice(context.getString(if (saved) R.string.playlist_reordered else R.string.reorder_failed))
-                    if (saved) {
-                        onReordered(browseId, reordered)
-                        onClearIfSame()
-                    }
-                }
-            } else if (LocalPlaylistStore.isImportedPlaylist(reordering.playlistId)) {
-                onSetSaving(true)
-                scope.launch {
-                    val saved = withContext(Dispatchers.Default) {
-                        LocalPlaylistStore.reorder(
-                            id = reordering.playlistId,
-                            reordered = reordered,
-                            originalSnapshot = original,
-                        )
-                    }
-                    onSetSaving(false)
-                    onNotice(context.getString(if (saved) R.string.playlist_reordered else R.string.reorder_failed))
-                    if (saved) {
-                        onReordered(browseId, reordered)
-                        onClearIfSame()
-                    }
-                }
-            } else if (isLocalCustomOrder) {
-                onSetSaving(true)
-                viewModel.saveCustomPlaylistOrder(browseId, reordered) { saved ->
-                    onSetSaving(false)
-                    onNotice(context.getString(if (saved) R.string.playlist_reordered else R.string.reorder_failed))
-                    if (saved) {
-                        onReordered(browseId, reordered)
-                        onClearIfSame()
-                    }
-                }
-            } else {
-                onSetSaving(true)
-                viewModel.reorderPlaylist(reordering, original, reordered) { saved ->
-                    onSetSaving(false)
-                    onNotice(context.getString(if (saved) R.string.playlist_reordered else R.string.reorder_failed))
-                    if (saved) {
-                        onReordered(browseId, reordered)
-                        onClearIfSame()
-                    }
-                }
-            }
-        },
-    )
-}
-
-internal const val CUSTOM_ORDER_PLAYLIST_PREFIX = "custom_order:"
-
-internal fun UserPlaylist.customOrderBrowseId(): String =
-    if (playlistId.startsWith(CUSTOM_ORDER_PLAYLIST_PREFIX)) {
-        playlistId.removePrefix(CUSTOM_ORDER_PLAYLIST_PREFIX)
-    } else {
-        effectiveBrowseId()
-    }
-
-internal fun localReorderTarget(
-    target: BrowseTarget,
-    importEditable: LocalPlaylist?,
-): Pair<UserPlaylist, List<Song>>? {
-    val offline = OfflinePlaylists.get(target.browseId)?.takeIf { it.songs.size > 1 }
-    if (offline != null) {
-        return UserPlaylist(
-            playlistId = offline.browseId,
-            title = offline.title,
-            subtitle = "",
-            thumbnailUrl = target.thumbnailUrl,
-        ) to offline.songs
-    }
-    val imported = importEditable?.takeIf { it.songs.size > 1 }
-    if (imported != null) {
-        return UserPlaylist(
-            playlistId = imported.browseId,
-            title = imported.title,
-            subtitle = "",
-            thumbnailUrl = target.thumbnailUrl,
-        ) to imported.songs
-    }
-    val browseId = target.browseId ?: return null
-    val isCustomOrderEligible = target.type == BrowseType.PLAYLIST &&
-        target.songs.size > 1 &&
-        (SpotifySnapshotCache.isSpotifyPlaylist(browseId) ||
-            PlaylistSnapshotCache.isPlaylist(browseId))
-    if (!isCustomOrderEligible) return null
-    return UserPlaylist(
-        playlistId = "$CUSTOM_ORDER_PLAYLIST_PREFIX$browseId",
-        title = target.title,
-        subtitle = target.subtitle,
-        thumbnailUrl = target.thumbnailUrl,
-    ) to target.songs
-}
-
 internal fun mainContentModifier(
     artworkScroll: NestedScrollConnection,
     reduceDynamicBlur: Boolean,
@@ -1919,6 +389,7 @@ internal fun mainContentModifier(
     glassSamplesBackdrop: Boolean,
     appBackdrop: LayerBackdrop,
     navBarScroll: NestedScrollConnection,
+    coveredByPlayer: () -> Boolean = { false },
 ): Modifier = Modifier
     .clipToBounds()
     .nestedScroll(artworkScroll)
@@ -1930,7 +401,7 @@ internal fun mainContentModifier(
                     if (glassSamplesBackdrop) {
                         Modifier.layerBackdrop(
                             backdrop = appBackdrop,
-                            frozen = GLASS_BACKDROP_FROZEN,
+                            frozen = { GLASS_BACKDROP_FROZEN() || coveredByPlayer() },
                         )
                     } else {
                         Modifier
@@ -2051,17 +522,4 @@ internal fun AnimatedContentTransitionScope<AppDestination>.pageTransitionSpec(
             targetContentZIndex = 0f,
         )
     }
-}
-
-/** Where a search that found nothing here can be tried instead; nowhere in Local only. */
-@Composable
-private fun searchElsewhere(
-    localOnly: Boolean,
-    source: SearchSource,
-    onSourceChange: (SearchSource) -> Unit,
-): SearchElsewhere? {
-    if (localOnly) return null
-    val other = if (source == SearchSource.YOUTUBE) SearchSource.LIBRARY else SearchSource.YOUTUBE
-    val name = stringResource(if (other == SearchSource.LIBRARY) R.string.library else R.string.search_source_youtube)
-    return SearchElsewhere(stringResource(R.string.search_in_source, name)) { onSourceChange(other) }
 }

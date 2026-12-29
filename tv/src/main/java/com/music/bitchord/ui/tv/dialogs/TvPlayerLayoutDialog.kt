@@ -94,51 +94,11 @@ import com.music.bitchord.ui.tv.theme.TvType
 fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
     val layout by TvSettings.tvPlayerLayout.collectAsState()
     val explicitLyricsMode by TvSettings.tvLyricsMode.collectAsState()
-    val lyricsStyle by AppSettings.lyricsStyle.collectAsState()
-    val playerStyle by TvSettings.tvPlayerStyle.collectAsState()
-    val animatedCanvas by AppSettings.animatedCanvas.collectAsState()
-    val lyricsCanvas by TvSettings.tvLyricsCanvasEnabled.collectAsState()
-    val vinylFullDisc by TvSettings.tvVinylFullDisc.collectAsState()
-    val vinylColorMode by TvSettings.tvVinylColorMode.collectAsState()
-    val vinylFinish by TvSettings.tvVinylFinish.collectAsState()
-    val posterVisualizer by TvSettings.tvPosterVisualizer.collectAsState()
-    val posterAnimatedArtwork by TvSettings.tvPosterAnimatedArtwork.collectAsState()
-    val tapeDeckWholeReels by TvSettings.tvTapeDeckWholeReels.collectAsState()
-    val tapeDeckReelsLevel by TvSettings.tvTapeDeckReelsLevel.collectAsState()
-    val tapeDeckReelFinish by TvSettings.tvTapeDeckReelFinish.collectAsState()
-    val tapeDeckColorMode by TvSettings.tvTapeDeckColorMode.collectAsState()
-    val tapeDeckTapeColor by TvSettings.tvTapeDeckTapeColor.collectAsState()
-    val tapeDeckReelCover by TvSettings.tvTapeDeckReelCover.collectAsState()
-
-    val speakerFull by TvSettings.tvSpeakerFull.collectAsState()
-    val speakerConeFinish by TvSettings.tvSpeakerConeFinish.collectAsState()
-    val speakerColorMode by TvSettings.tvSpeakerColorMode.collectAsState()
-    val speakerMoveWithMusic by TvSettings.tvSpeakerMoveWithMusic.collectAsState()
-
     val effectiveLyrics = effectiveTvLyricsMode(layout, explicitLyricsMode)
     val toggleLyricsStyle: () -> Unit = {
         TvSettings.setTvLyricsMode(
             if (effectiveLyrics == TvLyricsMode.NORMAL) TvLyricsMode.INTERACTIVE else TvLyricsMode.NORMAL,
         )
-    }
-    val stepVinylFinish: (Int) -> Unit = { delta ->
-        val entries = VinylFinish.entries
-        val nextIndex = (vinylFinish.ordinal + delta + entries.size) % entries.size
-        TvSettings.setTvVinylFinish(entries[nextIndex])
-    }
-    val stepReelFinish: (Int) -> Unit = { delta ->
-        val entries = ReelFinish.entries
-        val nextIndex = (tapeDeckReelFinish.ordinal + delta + entries.size) % entries.size
-        TvSettings.setTvTapeDeckReelFinish(entries[nextIndex])
-    }
-    val stepReelCover: (Int) -> Unit = { delta ->
-        val entries = ReelCover.entries
-        val nextIndex = (tapeDeckReelCover.ordinal + delta + entries.size) % entries.size
-        TvSettings.setTvTapeDeckReelCover(entries[nextIndex])
-    }
-    val stepConeFinish: (Int) -> Unit = { delta ->
-        val entries = SpeakerConeFinish.entries
-        TvSettings.setTvSpeakerConeFinish(entries[(speakerConeFinish.ordinal + delta + entries.size) % entries.size])
     }
 
     TvDialog(
@@ -147,82 +107,18 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
         width = 680.dp,
         onDismissRequest = onDismiss,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            LayoutPreviewCard(
-                option = NowPlayingLayout.DEFAULT,
-                label = "Default",
-                selected = layout == NowPlayingLayout.DEFAULT,
-                vinylFullDisc = vinylFullDisc,
-                tapeDeckWholeReels = tapeDeckWholeReels,
-                tapeDeckReelsLevel = tapeDeckReelsLevel,
-                speakerFull = speakerFull,
-                onClick = { TvSettings.setTvPlayerLayout(NowPlayingLayout.DEFAULT) },
-                modifier = Modifier
-                    .weight(1f)
-                    .then(if (layout == NowPlayingLayout.DEFAULT) Modifier.tvInitialFocus() else Modifier),
-            )
-            LayoutPreviewCard(
-                option = NowPlayingLayout.VINYL,
-                label = "Vinyl",
-                selected = layout == NowPlayingLayout.VINYL,
-                vinylFullDisc = vinylFullDisc,
-                tapeDeckWholeReels = tapeDeckWholeReels,
-                tapeDeckReelsLevel = tapeDeckReelsLevel,
-                speakerFull = speakerFull,
-                onClick = { TvSettings.setTvPlayerLayout(NowPlayingLayout.VINYL) },
-                modifier = Modifier
-                    .weight(1f)
-                    .then(if (layout == NowPlayingLayout.VINYL) Modifier.tvInitialFocus() else Modifier),
-            )
-            LayoutPreviewCard(
-                option = NowPlayingLayout.POSTER,
-                label = "Poster",
-                selected = layout == NowPlayingLayout.POSTER,
-                vinylFullDisc = vinylFullDisc,
-                tapeDeckWholeReels = tapeDeckWholeReels,
-                tapeDeckReelsLevel = tapeDeckReelsLevel,
-                speakerFull = speakerFull,
-                onClick = { TvSettings.setTvPlayerLayout(NowPlayingLayout.POSTER) },
-                modifier = Modifier
-                    .weight(1f)
-                    .then(if (layout == NowPlayingLayout.POSTER) Modifier.tvInitialFocus() else Modifier),
-            )
-            LayoutPreviewCard(
-                option = NowPlayingLayout.TAPE_DECK,
-                label = "Tape deck",
-                selected = layout == NowPlayingLayout.TAPE_DECK,
-                vinylFullDisc = vinylFullDisc,
-                tapeDeckWholeReels = tapeDeckWholeReels,
-                tapeDeckReelsLevel = tapeDeckReelsLevel,
-                speakerFull = speakerFull,
-                onClick = { TvSettings.setTvPlayerLayout(NowPlayingLayout.TAPE_DECK) },
-                modifier = Modifier
-                    .weight(1f)
-                    .then(if (layout == NowPlayingLayout.TAPE_DECK) Modifier.tvInitialFocus() else Modifier),
-            )
-            LayoutPreviewCard(
-                option = NowPlayingLayout.SPEAKER,
-                label = "Speaker",
-                selected = layout == NowPlayingLayout.SPEAKER,
-                vinylFullDisc = vinylFullDisc,
-                tapeDeckWholeReels = tapeDeckWholeReels,
-                tapeDeckReelsLevel = tapeDeckReelsLevel,
-                speakerFull = speakerFull,
-                onClick = { TvSettings.setTvPlayerLayout(NowPlayingLayout.SPEAKER) },
-                modifier = Modifier
-                    .weight(1f)
-                    .then(if (layout == NowPlayingLayout.SPEAKER) Modifier.tvInitialFocus() else Modifier),
-            )
-        }
+        TvPlayerLayoutPreviewStrip(layout = layout)
 
         Spacer(modifier = Modifier.height(10.dp))
 
         val listState = rememberLazyListState()
         val fadeTop by remember { derivedStateOf { listState.canScrollBackward } }
         val fadeBottom by remember { derivedStateOf { listState.canScrollForward } }
+        val tapeDeckWholeReels = if (layout == NowPlayingLayout.TAPE_DECK) {
+            TvSettings.tvTapeDeckWholeReels.collectAsState().value
+        } else {
+            false
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -263,6 +159,7 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
             }
             if (effectiveLyrics == TvLyricsMode.NORMAL) {
                 item(key = "lyrics_style") {
+                    val lyricsStyle by AppSettings.lyricsStyle.collectAsState()
                     TvListRow(
                         title = "Lyrics Style",
                         subtitle = "Press Left or Right to switch Normal lyrics animation effect.",
@@ -287,6 +184,7 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
             when (layout) {
                 NowPlayingLayout.DEFAULT -> {
                     item(key = "default_bg") {
+                        val playerStyle by TvSettings.tvPlayerStyle.collectAsState()
                         TvListRow(
                             title = "Player Background",
                             value = playerStyle.label,
@@ -301,6 +199,7 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
                         )
                     }
                     item(key = "default_motion") {
+                        val animatedCanvas by AppSettings.animatedCanvas.collectAsState()
                         TvListRow(
                             title = "Motion Artwork",
                             value = if (animatedCanvas) "On" else "Off",
@@ -308,6 +207,7 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
                         )
                     }
                     item(key = "default_lyrics_motion") {
+                        val lyricsCanvas by TvSettings.tvLyricsCanvasEnabled.collectAsState()
                         TvListRow(
                             title = "Motion Artwork in Lyrics",
                             value = if (lyricsCanvas) "On" else "Off",
@@ -318,6 +218,7 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
 
                 NowPlayingLayout.VINYL -> {
                     item(key = "vinyl_framing") {
+                        val vinylFullDisc by TvSettings.tvVinylFullDisc.collectAsState()
                         TvListRow(
                             title = "Disc Framing",
                             subtitle = "Show the full vinyl turntable or a close-up cropped disc.",
@@ -327,6 +228,7 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
                         )
                     }
                     item(key = "vinyl_color") {
+                        val vinylColorMode by TvSettings.tvVinylColorMode.collectAsState()
                         val toggleColor: () -> Unit = {
                             val next = if (vinylColorMode == VinylColorMode.ALBUM) VinylColorMode.BLACK else VinylColorMode.ALBUM
                             TvSettings.setTvVinylColorMode(next)
@@ -339,6 +241,12 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
                         )
                     }
                     item(key = "vinyl_finish") {
+                        val vinylFinish by TvSettings.tvVinylFinish.collectAsState()
+                        val stepVinylFinish: (Int) -> Unit = { delta ->
+                            val entries = VinylFinish.entries
+                            val nextIndex = (vinylFinish.ordinal + delta + entries.size) % entries.size
+                            TvSettings.setTvVinylFinish(entries[nextIndex])
+                        }
                         TvListRow(
                             title = "Vinyl Finish",
                             subtitle = "Press Left or Right to cycle through all 16 pressings.",
@@ -355,6 +263,7 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
                         )
                     }
                     item(key = "vinyl_bg") {
+                        val playerStyle by TvSettings.tvPlayerStyle.collectAsState()
                         TvListRow(
                             title = "Player Background",
                             value = playerStyle.label,
@@ -372,6 +281,7 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
 
                 NowPlayingLayout.POSTER -> {
                     item(key = "poster_canvas") {
+                        val posterAnimatedArtwork by TvSettings.tvPosterAnimatedArtwork.collectAsState()
                         TvListRow(
                             title = "Motion Artwork & Canvas",
                             subtitle = "Play animated artwork and Spotify Canvas inside the curved Poster cover.",
@@ -380,6 +290,7 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
                         )
                     }
                     item(key = "poster_visualizer") {
+                        val posterVisualizer by TvSettings.tvPosterVisualizer.collectAsState()
                         TvListRow(
                             title = "Rim Visualizer",
                             subtitle = "Audio-reactive spectrum bars along Poster's curved edge.",
@@ -388,6 +299,7 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
                         )
                     }
                     item(key = "poster_bg") {
+                        val playerStyle by TvSettings.tvPlayerStyle.collectAsState()
                         TvListRow(
                             title = "Player Background",
                             value = playerStyle.label,
@@ -415,6 +327,7 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
                     }
                     if (tapeDeckWholeReels) {
                         item(key = "tape_level") {
+                            val tapeDeckReelsLevel by TvSettings.tvTapeDeckReelsLevel.collectAsState()
                             TvListRow(
                                 title = "Reel Layout",
                                 subtitle = "Place both reels side by side or staggered vertically.",
@@ -425,6 +338,12 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
                         }
                     }
                     item(key = "tape_finish") {
+                        val tapeDeckReelFinish by TvSettings.tvTapeDeckReelFinish.collectAsState()
+                        val stepReelFinish: (Int) -> Unit = { delta ->
+                            val entries = ReelFinish.entries
+                            val nextIndex = (tapeDeckReelFinish.ordinal + delta + entries.size) % entries.size
+                            TvSettings.setTvTapeDeckReelFinish(entries[nextIndex])
+                        }
                         TvListRow(
                             title = "Reel Finish",
                             subtitle = "Press Left or Right to cycle metallic reel finishes.",
@@ -441,6 +360,7 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
                         )
                     }
                     item(key = "tape_color_mode") {
+                        val tapeDeckColorMode by TvSettings.tvTapeDeckColorMode.collectAsState()
                         val toggleColor: () -> Unit = {
                             val next = if (tapeDeckColorMode == ReelColorMode.ALBUM) ReelColorMode.NATURAL else ReelColorMode.ALBUM
                             TvSettings.setTvTapeDeckColorMode(next)
@@ -453,6 +373,12 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
                         )
                     }
                     item(key = "tape_cover") {
+                        val tapeDeckReelCover by TvSettings.tvTapeDeckReelCover.collectAsState()
+                        val stepReelCover: (Int) -> Unit = { delta ->
+                            val entries = ReelCover.entries
+                            val nextIndex = (tapeDeckReelCover.ordinal + delta + entries.size) % entries.size
+                            TvSettings.setTvTapeDeckReelCover(entries[nextIndex])
+                        }
                         TvListRow(
                             title = "Album Cover",
                             subtitle = "Choose how album art wraps on the reels.",
@@ -469,6 +395,7 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
                         )
                     }
                     item(key = "tape_color") {
+                        val tapeDeckTapeColor by TvSettings.tvTapeDeckTapeColor.collectAsState()
                         val toggleTape: () -> Unit = {
                             val next = if (tapeDeckTapeColor == TapeColor.BROWN) TapeColor.BLACK else TapeColor.BROWN
                             TvSettings.setTvTapeDeckTapeColor(next)
@@ -481,6 +408,7 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
                         )
                     }
                     item(key = "tape_bg") {
+                        val playerStyle by TvSettings.tvPlayerStyle.collectAsState()
                         TvListRow(
                             title = "Player Background",
                             value = playerStyle.label,
@@ -498,6 +426,7 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
 
                 NowPlayingLayout.SPEAKER -> {
                     item(key = "speaker_framing") {
+                        val speakerFull by TvSettings.tvSpeakerFull.collectAsState()
                         TvListRow(
                             title = "Speaker Framing",
                             subtitle = "Show the whole speaker or a close-up cropped by the screen's edge.",
@@ -507,6 +436,11 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
                         )
                     }
                     item(key = "speaker_finish") {
+                        val speakerConeFinish by TvSettings.tvSpeakerConeFinish.collectAsState()
+                        val stepConeFinish: (Int) -> Unit = { delta ->
+                            val entries = SpeakerConeFinish.entries
+                            TvSettings.setTvSpeakerConeFinish(entries[(speakerConeFinish.ordinal + delta + entries.size) % entries.size])
+                        }
                         TvListRow(
                             title = "Cone Finish",
                             subtitle = "Press Left or Right to change what the cone is made of.",
@@ -523,6 +457,7 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
                         )
                     }
                     item(key = "speaker_color") {
+                        val speakerColorMode by TvSettings.tvSpeakerColorMode.collectAsState()
                         val toggleColor: () -> Unit = {
                             val next = if (speakerColorMode == SpeakerColorMode.ALBUM) SpeakerColorMode.GRAPHITE else SpeakerColorMode.ALBUM
                             TvSettings.setTvSpeakerColorMode(next)
@@ -535,6 +470,7 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
                         )
                     }
                     item(key = "speaker_motion") {
+                        val speakerMoveWithMusic by TvSettings.tvSpeakerMoveWithMusic.collectAsState()
                         TvListRow(
                             title = "Move with the Music",
                             subtitle = "The cone follows the song's bass while it plays.",
@@ -543,6 +479,7 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
                         )
                     }
                     item(key = "speaker_bg") {
+                        val playerStyle by TvSettings.tvPlayerStyle.collectAsState()
                         TvListRow(
                             title = "Player Background",
                             value = playerStyle.label,
@@ -562,6 +499,87 @@ fun TvPlayerLayoutDialog(onDismiss: () -> Unit) {
 
         Spacer(modifier = Modifier.height(10.dp))
         TvDialogButton(text = "Done", onClick = onDismiss)
+    }
+}
+
+@Composable
+private fun TvPlayerLayoutPreviewStrip(layout: NowPlayingLayout) {
+    // Capture the initially selected layout once so toggling a skin option
+    // never re-triggers tvInitialFocus() and steals D-pad focus from the list.
+    val initialLayout = remember { layout }
+    val vinylFullDisc by TvSettings.tvVinylFullDisc.collectAsState()
+    val tapeDeckWholeReels by TvSettings.tvTapeDeckWholeReels.collectAsState()
+    val tapeDeckReelsLevel by TvSettings.tvTapeDeckReelsLevel.collectAsState()
+    val speakerFull by TvSettings.tvSpeakerFull.collectAsState()
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        LayoutPreviewCard(
+            option = NowPlayingLayout.DEFAULT,
+            label = "Default",
+            selected = layout == NowPlayingLayout.DEFAULT,
+            vinylFullDisc = vinylFullDisc,
+            tapeDeckWholeReels = tapeDeckWholeReels,
+            tapeDeckReelsLevel = tapeDeckReelsLevel,
+            speakerFull = speakerFull,
+            onClick = { TvSettings.setTvPlayerLayout(NowPlayingLayout.DEFAULT) },
+            modifier = Modifier
+                .weight(1f)
+                .then(if (initialLayout == NowPlayingLayout.DEFAULT) Modifier.tvInitialFocus() else Modifier),
+        )
+        LayoutPreviewCard(
+            option = NowPlayingLayout.VINYL,
+            label = "Vinyl",
+            selected = layout == NowPlayingLayout.VINYL,
+            vinylFullDisc = vinylFullDisc,
+            tapeDeckWholeReels = tapeDeckWholeReels,
+            tapeDeckReelsLevel = tapeDeckReelsLevel,
+            speakerFull = speakerFull,
+            onClick = { TvSettings.setTvPlayerLayout(NowPlayingLayout.VINYL) },
+            modifier = Modifier
+                .weight(1f)
+                .then(if (initialLayout == NowPlayingLayout.VINYL) Modifier.tvInitialFocus() else Modifier),
+        )
+        LayoutPreviewCard(
+            option = NowPlayingLayout.POSTER,
+            label = "Poster",
+            selected = layout == NowPlayingLayout.POSTER,
+            vinylFullDisc = vinylFullDisc,
+            tapeDeckWholeReels = tapeDeckWholeReels,
+            tapeDeckReelsLevel = tapeDeckReelsLevel,
+            speakerFull = speakerFull,
+            onClick = { TvSettings.setTvPlayerLayout(NowPlayingLayout.POSTER) },
+            modifier = Modifier
+                .weight(1f)
+                .then(if (initialLayout == NowPlayingLayout.POSTER) Modifier.tvInitialFocus() else Modifier),
+        )
+        LayoutPreviewCard(
+            option = NowPlayingLayout.TAPE_DECK,
+            label = "Tape deck",
+            selected = layout == NowPlayingLayout.TAPE_DECK,
+            vinylFullDisc = vinylFullDisc,
+            tapeDeckWholeReels = tapeDeckWholeReels,
+            tapeDeckReelsLevel = tapeDeckReelsLevel,
+            speakerFull = speakerFull,
+            onClick = { TvSettings.setTvPlayerLayout(NowPlayingLayout.TAPE_DECK) },
+            modifier = Modifier
+                .weight(1f)
+                .then(if (initialLayout == NowPlayingLayout.TAPE_DECK) Modifier.tvInitialFocus() else Modifier),
+        )
+        LayoutPreviewCard(
+            option = NowPlayingLayout.SPEAKER,
+            label = "Speaker",
+            selected = layout == NowPlayingLayout.SPEAKER,
+            vinylFullDisc = vinylFullDisc,
+            tapeDeckWholeReels = tapeDeckWholeReels,
+            tapeDeckReelsLevel = tapeDeckReelsLevel,
+            speakerFull = speakerFull,
+            onClick = { TvSettings.setTvPlayerLayout(NowPlayingLayout.SPEAKER) },
+            modifier = Modifier
+                .weight(1f)
+                .then(if (initialLayout == NowPlayingLayout.SPEAKER) Modifier.tvInitialFocus() else Modifier),
+        )
     }
 }
 

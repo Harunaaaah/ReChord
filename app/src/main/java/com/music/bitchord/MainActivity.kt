@@ -63,6 +63,11 @@ import com.music.bitchord.playback.autoplayEnabledFor
 import com.music.bitchord.playback.rememberMediaController
 import com.music.bitchord.playback.rememberPlayerReads
 import com.music.bitchord.ui.MainViewModel
+import com.music.bitchord.ui.app.AppPageAuthAndLabels
+import com.music.bitchord.ui.app.AppPageChromeHost
+import com.music.bitchord.ui.app.AppPageDetailNav
+import com.music.bitchord.ui.app.AppPageLibraryActions
+import com.music.bitchord.ui.app.AppPageReplayHost
 import com.music.bitchord.ui.app.AppBottomChromeBars
 import com.music.bitchord.ui.app.AppBrowseActionsHost
 import com.music.bitchord.ui.app.AppChromeDialogsHost
@@ -302,29 +307,14 @@ private fun BitChordApp(
     val signedInState = viewModel.signedIn.collectAsStateWithLifecycle()
     val signedIn = signedInState.value
     val account by viewModel.account.collectAsStateWithLifecycle()
-    val updateNotice by viewModel.updateAvailable.collectAsStateWithLifecycle()
     val topPicksState = viewModel.topPicks.collectAsStateWithLifecycle()
     val likeStatusesState = viewModel.likeStatuses.collectAsStateWithLifecycle()
     val offlineLikedState = OfflinePlaylists.liked.collectAsStateWithLifecycle()
-    val offlinePlaylists by OfflinePlaylists.playlists.collectAsStateWithLifecycle()
-    val offlinePlaylistGroups = remember(offlinePlaylists) { offlinePlaylists.map { it.toGroup() } }
-    val savedDownloads by Downloads.saved.collectAsStateWithLifecycle()
     val savedCollectionsState = Downloads.collections.collectAsStateWithLifecycle()
-    val savedCollections = savedCollectionsState.value
-    val downloadedReleases = remember(savedCollections, savedDownloads) { Downloads.savedReleases() }
-    val localPlaylists by LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
-    val localPlaylistItems = localPlaylistShelfItems(localPlaylists)
     val localMusicScanModeState = AppSettings.localMusicScanMode.collectAsStateWithLifecycle()
-    val webdavUrl by AppSettings.webdavUrl.collectAsStateWithLifecycle()
 
     val controller = rememberMediaController()
     val player = rememberPlayerReads(controller)
-    val partyState by ListenTogether.state.collectAsStateWithLifecycle()
-    val autoplay by AppSettings.autoplay.collectAsStateWithLifecycle()
-    val awaitingPartyStart by ListenTogether.awaitingStart.collectAsStateWithLifecycle()
-    val playPauseBusy by remember(player, awaitingPartyStart) {
-        derivedStateOf { player.isLoading || awaitingPartyStart }
-    }
 
     val importLocalPlaylist = rememberLocalPlaylistImportLauncher()
     val exportLocalPlaylist = rememberLocalPlaylistExportLauncher()
@@ -407,13 +397,7 @@ private fun BitChordApp(
         detail = detail,
         topDetail = topDetail,
         currentFeed = chrome.currentFeed,
-        updateNotice = updateNotice,
         nowPlayingLayout = nowPlayingLayout,
-        savedDownloads = savedDownloads,
-        savedCollections = savedCollections,
-        offlinePlaylists = offlinePlaylists,
-        localPlaylists = localPlaylists,
-        webdavUrl = webdavUrl,
         labels = labels,
     )
 
@@ -431,9 +415,6 @@ private fun BitChordApp(
             detail = detail,
             signedIn = signedIn,
             localOnly = localOnly,
-            controlsLocked = partyState.controlsLocked && !localOnly,
-            webdavUrl = webdavUrl,
-            localPlaylists = localPlaylists,
             onOpenEqualizer = { navigator.push(AppRoute.Equalizer) },
         )
     }
@@ -460,54 +441,57 @@ private fun BitChordApp(
         ) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 AppPageHost(
-                    shell = shell,
-                    viewModel = viewModel,
-                    actions = actions,
-                    player = player,
-                    controller = controller,
-                    windowWidth = windowWidth,
-                    windowHeight = windowHeight,
-                    appBackdrop = appBackdrop,
-                    reduceDynamicBlur = reduceDynamicBlur,
-                    glassActive = glassActive,
-                    glassSamplesBackdrop = glassActive && !reduceDynamicBlur,
-                    reducePlayerMotion = reducePlayerMotion,
-                    artworkMotion = appForeground && !shell.showNowPlaying,
-                    localOnly = localOnly,
-                    signedIn = signedIn,
-                    account = account,
-                    visibleEntry = visibleEntry,
-                    detail = detail,
-                    detailStack = detailStack,
-                    detailActiveShelf = detailActiveShelf,
-                    localRootPage = localRootPage,
-                    activeLocalPage = activeLocalPage,
-                    refreshing = chrome.refreshing,
-                    homePull = chrome.homePull,
-                    explorePull = chrome.explorePull,
-                    libraryPull = chrome.libraryPull,
-                    listPadding = listPadding,
-                    replay = replayBundle.replay,
-                    setReplayPeriod = replayBundle.setReplayPeriod,
-                    replayCards = replayBundle.replayCards,
-                    replayYearBadge = replayBundle.replayYearBadge,
-                    replayListState = chrome.replayListState,
-                    detailSongSorts = chrome.detailSongSorts,
-                    folderSortOf = chrome.folderSortOf,
-                    folderViewTypeOf = chrome.folderViewTypeOf,
-                    localMusicScanMode = localMusicScanModeState.value,
-                    webdavUrl = webdavUrl,
-                    savedCollections = savedCollections,
-                    offlinePlaylistGroups = offlinePlaylistGroups,
-                    downloadedReleases = downloadedReleases,
-                    localPlaylistItems = localPlaylistItems,
-                    importLocalPlaylist = importLocalPlaylist,
-                    launchMediaPermission = launchMediaPermission,
-                    topPicks = topPicksState.value,
-                    exploreLabel = labels.explore,
-                    historyLabel = labels.history,
-                    replayLabel = labels.replay,
-                    searchLabel = labels.search,
+                    chrome = AppPageChromeHost(
+                        shell = shell,
+                        viewModel = viewModel,
+                        actions = actions,
+                        player = player,
+                        controller = controller,
+                        windowWidth = windowWidth,
+                        windowHeight = windowHeight,
+                        appBackdrop = appBackdrop,
+                        reduceDynamicBlur = reduceDynamicBlur,
+                        glassActive = glassActive,
+                        glassSamplesBackdrop = glassActive && !reduceDynamicBlur,
+                        reducePlayerMotion = reducePlayerMotion,
+                        artworkMotion = appForeground && !shell.showNowPlaying,
+                        localOnly = localOnly,
+                        listPadding = listPadding,
+                    ),
+                    auth = AppPageAuthAndLabels(
+                        signedIn = signedIn,
+                        account = account,
+                        exploreLabel = labels.explore,
+                        historyLabel = labels.history,
+                        replayLabel = labels.replay,
+                        searchLabel = labels.search,
+                    ),
+                    nav = AppPageDetailNav(
+                        visibleEntry = visibleEntry,
+                        detail = detail,
+                        detailStack = detailStack,
+                        detailActiveShelf = detailActiveShelf,
+                        localRootPage = localRootPage,
+                        activeLocalPage = activeLocalPage,
+                        detailSongSorts = chrome.detailSongSorts,
+                        folderSortOf = chrome.folderSortOf,
+                        folderViewTypeOf = chrome.folderViewTypeOf,
+                    ),
+                    library = AppPageLibraryActions(
+                        refreshing = chrome.refreshing,
+                        homePull = chrome.homePull,
+                        explorePull = chrome.explorePull,
+                        libraryPull = chrome.libraryPull,
+                        importLocalPlaylist = importLocalPlaylist,
+                        launchMediaPermission = launchMediaPermission,
+                    ),
+                    replayHost = AppPageReplayHost(
+                        replay = replayBundle.replay,
+                        setReplayPeriod = replayBundle.setReplayPeriod,
+                        replayCards = replayBundle.replayCards,
+                        replayYearBadge = replayBundle.replayYearBadge,
+                        replayListState = chrome.replayListState,
+                    ),
                 )
 
                 AppTopChromeBar(
@@ -539,7 +523,6 @@ private fun BitChordApp(
                     currentFeed = chrome.currentFeed,
                     refreshing = chrome.refreshing,
                     currentPull = chrome.currentPull,
-                    updateNotice = updateNotice,
                     songSort = chrome.songSort,
                 )
 
@@ -555,8 +538,7 @@ private fun BitChordApp(
                     nowPlayingLayout = nowPlayingLayout,
                     activeDock = activeDock,
                     reducePlayerMotion = reducePlayerMotion,
-                    playPauseBusy = playPauseBusy,
-                    controlsLocked = partyState.controlsLocked && !localOnly,
+                    localOnly = localOnly,
                     tabs = labels.tabs,
                     selectedBarIndex = labels.selectedBarIndex,
                     route = route,
@@ -588,11 +570,9 @@ private fun BitChordApp(
                 activeDock = activeDock,
                 reducePlayerMotion = reducePlayerMotion,
                 reduceDynamicBlur = reduceDynamicBlur,
-                playPauseBusy = playPauseBusy,
                 signedIn = signedIn,
                 localOnly = localOnly,
                 account = account,
-                autoplayEnabled = if (localOnly) autoplay else autoplayEnabledFor(partyState, autoplay),
                 queueLabel = labels.queue,
                 songMenuBody = songMenuBody,
             )
@@ -617,7 +597,6 @@ private fun BitChordApp(
             shell = shell,
             viewModel = viewModel,
             signedIn = signedIn,
-            offlinePlaylists = offlinePlaylists,
         )
 
         AppBrowseActionsHost(
@@ -627,7 +606,6 @@ private fun BitChordApp(
             controller = controller,
             detail = detail,
             signedIn = signedIn,
-            localPlaylists = localPlaylists,
             exportLocalPlaylist = exportLocalPlaylist,
         )
 
@@ -644,7 +622,6 @@ private fun BitChordApp(
             viewModel = viewModel,
             controller = controller,
             onboardingComplete = onboardingComplete,
-            updateNotice = updateNotice,
             detail = detail,
             activeLocalPage = activeLocalPage,
             detailListState = chrome.detailListState,
@@ -652,7 +629,6 @@ private fun BitChordApp(
             songSort = chrome.songSort,
             folderSortOf = chrome.folderSortOf,
             folderViewTypeOf = chrome.folderViewTypeOf,
-            localMusicScanMode = localMusicScanModeState.value,
             importLocalPlaylist = importLocalPlaylist,
             launchMediaPermission = launchMediaPermission,
             playerRaised = playerRaised,

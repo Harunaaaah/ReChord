@@ -1,0 +1,883 @@
+package com.music.bitchord.ui.screens
+
+import com.music.bitchord.data.settings.AutomixStylePreset
+import com.music.bitchord.ui.icons.SfIcons
+import com.music.bitchord.wear.WatchInstaller
+import android.content.Context
+import androidx.annotation.StringRes
+import android.content.Intent
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.audiofx.AudioEffect
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.ScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.LightMode
+import com.music.bitchord.data.settings.KeepScreenOnMode
+import androidx.compose.material.icons.automirrored.rounded.Notes
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BlurOff
+import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.Brightness4
+import androidx.compose.material.icons.rounded.Cached
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.FilterAlt
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.Gradient
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.LocalOffer
+import androidx.compose.material.icons.rounded.MusicOff
+import androidx.compose.material.icons.rounded.MotionPhotosOff
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Draw
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.SignalCellularAlt
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.SurroundSound
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Usb
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.WebAssetOff
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Waves
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatDelegate
+import com.music.bitchord.data.lyrics.translationLanguageName
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import com.music.bitchord.ui.components.IosSwitch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import com.music.bitchord.data.model.HomeSections
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.positionChanged
+import kotlin.math.abs
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.SingletonImageLoader
+import coil3.compose.AsyncImage
+import com.music.bitchord.ui.components.PillSegmentedControl
+import com.music.bitchord.ui.components.isGlassSupported
+import com.music.bitchord.ui.components.languageDisplayNameRes
+import com.music.bitchord.ui.components.MessageState
+import com.music.bitchord.ui.components.SearchField
+import com.music.bitchord.ui.components.thumbnailBorder
+import com.music.bitchord.ui.performance.resolvePerformanceRefreshRate
+import com.music.bitchord.ui.performance.supportedPerformanceRefreshRates
+import com.music.bitchord.data.model.Account
+import com.music.bitchord.data.LocalMediaRepository
+import com.music.bitchord.data.NerdStats
+import com.music.bitchord.data.listentogether.ListenTogether
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.OutputPcmMode
+import com.music.bitchord.data.settings.BitPerfectMode
+import com.music.bitchord.data.settings.BuiltInDacMode
+import com.music.bitchord.data.settings.UsbBufferProfile
+import com.music.bitchord.data.settings.UsbCompatibilityMode
+import com.music.bitchord.data.settings.UsbDsdMode
+import com.music.bitchord.data.settings.WiredHiResDriver
+import com.music.bitchord.playback.AudioOutputStatus
+import com.music.bitchord.playback.AudioRouting
+import com.music.bitchord.playback.audio.AudioFidelity
+import com.music.bitchord.playback.audio.bitperfect.BitPerfectDriver
+import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
+import com.music.bitchord.playback.audio.bitperfect.DacMemory
+import com.music.bitchord.playback.audio.bitperfect.DirectUsbBlockReason
+import com.music.bitchord.playback.audio.bitperfect.DsdTransportMode
+import com.music.bitchord.playback.audio.bitperfect.usb.UsbDirectDevices
+import com.music.bitchord.playback.audio.bitperfect.usb.UsbdacDirectTransport
+import com.music.bitchord.playback.audio.bitperfect.usb.UsbdacTelemetry
+import com.music.bitchord.ui.components.BLUE_PATH_LABELS
+import com.music.bitchord.ui.components.directUsbBlockReasonText
+import com.music.bitchord.ui.components.rememberLiveAudioFidelity
+import com.music.bitchord.data.settings.AutomixPerformanceMode
+import com.music.bitchord.R
+import com.music.bitchord.data.sources.DeviceCodecs
+import com.music.bitchord.data.settings.AudioQuality
+import com.music.bitchord.data.settings.DownloadQuality
+import com.music.bitchord.data.settings.ThemeMode
+import com.music.bitchord.data.settings.AppFont
+import com.music.bitchord.data.settings.LyricsStyle
+import com.music.bitchord.data.settings.NowPlayingLayout
+import com.music.bitchord.data.settings.PlayerTheme
+import com.music.bitchord.data.stats.Backup
+import com.music.bitchord.playback.AudioCache
+import com.music.bitchord.ui.player.LyricsStyleSample
+import com.music.bitchord.ui.player.NowPlayingLayoutPicker
+import com.music.bitchord.ui.player.lyricsStyleLabel
+import com.music.bitchord.ui.player.nowPlayingLayoutLabel
+import com.music.bitchord.ui.player.VinylAppearanceEditor
+import com.music.bitchord.ui.player.fullBleedArtworkAvailable
+import com.music.bitchord.data.AppDiagnostics
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
+import java.util.Locale
+
+private class PlaybackSectionPrefs(
+    val crossfade: Int,
+    val playbackFadeMs: Int,
+    val smartFade: Boolean,
+    val automixStyle: AutomixStylePreset,
+    val skipSilence: Boolean,
+    val sleepTimerFadeOut: Boolean,
+    val dolbyAtmos: Boolean,
+    val spatialAudio: Boolean,
+    val nerdStats: Boolean,
+    val reduceAnimation: Boolean,
+    val bitPerfectMode: BitPerfectMode,
+    val wiredHiResDriver: com.music.bitchord.data.settings.WiredHiResDriver,
+    val builtInDacMode: com.music.bitchord.data.settings.BuiltInDacMode,
+    val bitPerfectStatusState: androidx.compose.runtime.State<BitPerfectOutput.Status>,
+    val bitPerfectReady: Boolean,
+    val softwareVolumeEnabled: Boolean,
+    val loudnessNormalization: Boolean,
+    val loudnessOffOnSpeaker: Boolean,
+    val playResetsShuffle: Boolean,
+    val continueNextAlbum: Boolean,
+    val outputStatusState: androidx.compose.runtime.State<AudioOutputStatus.Snapshot>,
+) {
+    val bitPerfectStatus by bitPerfectStatusState
+    val outputStatus by outputStatusState
+}
+
+@Composable
+private fun rememberPlaybackSectionPrefs(): PlaybackSectionPrefs {
+    val crossfade by AppSettings.crossfadeSeconds.collectAsStateWithLifecycle()
+    val playbackFadeMs by AppSettings.playbackFadeMs.collectAsStateWithLifecycle()
+    val smartFade by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
+    val automixStyle by AppSettings.automixStylePreset.collectAsStateWithLifecycle()
+    val skipSilence by AppSettings.skipSilence.collectAsStateWithLifecycle()
+    val sleepTimerFadeOut by AppSettings.sleepTimerFadeOut.collectAsStateWithLifecycle()
+    val dolbyAtmos by AppSettings.dolbyAtmos.collectAsStateWithLifecycle()
+    val spatialAudio by AppSettings.spatialAudio.collectAsStateWithLifecycle()
+    val nerdStats by AppSettings.showNerdStats.collectAsStateWithLifecycle()
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val bitPerfectMode by AppSettings.bitPerfectMode.collectAsStateWithLifecycle()
+    val wiredHiResDriver by AppSettings.wiredHiResDriver.collectAsStateWithLifecycle()
+    val builtInDacMode by AppSettings.builtInDacMode.collectAsStateWithLifecycle()
+    val bitPerfectStatusState = BitPerfectOutput.status.collectAsStateWithLifecycle()
+    val bitPerfectReady by BitPerfectOutput.ready.collectAsStateWithLifecycle()
+    val softwareVolumeEnabled by AppSettings.usbSoftwareVolume.collectAsStateWithLifecycle()
+    val loudnessNormalization by AppSettings.loudnessNormalization.collectAsStateWithLifecycle()
+    val loudnessOffOnSpeaker by AppSettings.loudnessOffOnSpeaker.collectAsStateWithLifecycle()
+    val playResetsShuffle by AppSettings.playResetsShuffle.collectAsStateWithLifecycle()
+    val continueNextAlbum by AppSettings.continueNextAlbum.collectAsStateWithLifecycle()
+    val outputStatusState = AudioOutputStatus.current.collectAsStateWithLifecycle()
+    return PlaybackSectionPrefs(
+        crossfade = crossfade,
+        playbackFadeMs = playbackFadeMs,
+        smartFade = smartFade,
+        automixStyle = automixStyle,
+        skipSilence = skipSilence,
+        sleepTimerFadeOut = sleepTimerFadeOut,
+        dolbyAtmos = dolbyAtmos,
+        spatialAudio = spatialAudio,
+        nerdStats = nerdStats,
+        reduceAnimation = reduceAnimation,
+        bitPerfectMode = bitPerfectMode,
+        wiredHiResDriver = wiredHiResDriver,
+        builtInDacMode = builtInDacMode,
+        bitPerfectStatusState = bitPerfectStatusState,
+        bitPerfectReady = bitPerfectReady,
+        softwareVolumeEnabled = softwareVolumeEnabled,
+        loudnessNormalization = loudnessNormalization,
+        loudnessOffOnSpeaker = loudnessOffOnSpeaker,
+        playResetsShuffle = playResetsShuffle,
+        continueNextAlbum = continueNextAlbum,
+        outputStatusState = outputStatusState,
+    )
+}
+
+@Composable
+internal fun PinnedAudioFidelityScaffold(
+    title: String,
+    scrollState: ScrollState,
+    contentPadding: PaddingValues,
+    reduceAnimation: Boolean,
+    onOpenAudioPipeline: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.(pinned: Boolean) -> Unit,
+) {
+    val layoutDirection = LocalLayoutDirection.current
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        // Pin on portrait phones and tablets (>= 460dp tall). On short landscape / DAP / Car
+        // screens (< 460dp), let the whole page scroll cleanly so floating top/bottom bars
+        // never squeeze the settings viewport.
+        val pinFidelity = maxHeight >= 460.dp
+        if (pinFidelity) {
+            val startPad = contentPadding.calculateStartPadding(layoutDirection)
+            val endPad = contentPadding.calculateEndPadding(layoutDirection)
+            val isScrolled by remember(scrollState) { derivedStateOf { scrollState.value > 0 } }
+            val dividerAlpha by animateFloatAsState(
+                targetValue = if (isScrolled) 1f else 0f,
+                animationSpec = tween(durationMillis = if (reduceAnimation) 0 else 160),
+                label = "pinnedFidelityDividerAlpha",
+            )
+            Column(Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.background)
+                        .padding(
+                            top = contentPadding.calculateTopPadding() + 4.dp,
+                            start = startPad,
+                            end = endPad,
+                        ),
+                ) {
+                    Text(
+                        text = title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(
+                            start = GROUP_INSET + 4.dp,
+                            end = GROUP_INSET,
+                            bottom = 10.dp,
+                        ),
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = GROUP_INSET)
+                            .clip(GroupShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                    ) {
+                        LiveAudioFidelitySettingsCard(
+                            reduceAnimation = reduceAnimation,
+                            onOpenPipeline = onOpenAudioPipeline,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.graphicsLayer { alpha = dividerAlpha },
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(scrollState)
+                        .padding(
+                            start = startPad,
+                            end = endPad,
+                            bottom = contentPadding.calculateBottomPadding(),
+                        ),
+                ) {
+                    content(true)
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(scrollState)
+                    .padding(contentPadding),
+            ) {
+                content(false)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun BitPerfectOutputRow(
+    blockReason: DirectUsbBlockReason?,
+) {
+    val bitPerfectMode by AppSettings.bitPerfectMode.collectAsStateWithLifecycle()
+    val bitPerfectStatus by BitPerfectOutput.status.collectAsStateWithLifecycle()
+    val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
+    val softwareVolume by com.music.bitchord.playback.audio.bitperfect.DacVolume.softwareLevel.collectAsStateWithLifecycle()
+    run {
+        val bitPerfectEnabled = bitPerfectMode != BitPerfectMode.OFF
+        SettingsRow(
+            icon = SfIcons.Usb,
+            title = stringResource(R.string.bit_perfect_output),
+            subtitle = when {
+                !bitPerfectEnabled -> stringResource(R.string.bit_perfect_off_summary)
+                blockReason != null -> directUsbBlockReasonText(blockReason)
+                softwareVolume != null && bitPerfectStatus.driver == BitPerfectDriver.USB_DIRECT.label ->
+                    stringResource(R.string.usb_volume_software_inexact)
+                bitPerfectStatus.dacOutputVerified || bitPerfectStatus.exclusiveOutputVerified ||
+                    bitPerfectStatus.androidMixerOutputVerified ->
+                    bitPerfectSubtitle(bitPerfectMode, bitPerfectStatus)
+                bitPerfectStatus.fallbackReason != null ->
+                    bitPerfectSubtitle(bitPerfectMode, bitPerfectStatus)
+                outputStatus.deviceName.isNotBlank() ->
+                    "${stringResource(R.string.bit_perfect_standard_output)} · ${outputStatus.deviceName}"
+                else -> bitPerfectSubtitle(bitPerfectMode, bitPerfectStatus)
+            },
+            trailing = {
+                IosSwitch(
+                    checked = bitPerfectEnabled,
+                    onCheckedChange = AppSettings::setBitPerfectEnabled,
+                )
+            },
+            onClick = { AppSettings.setBitPerfectEnabled(!bitPerfectEnabled) },
+        )
+    }
+}
+
+@Composable
+internal fun SettingsPlaybackSection(
+    search: SettingsSearch,
+    searching: Boolean,
+    pinFidelityHeader: Boolean,
+    onOpenChoice: (SettingsChoiceKind) -> Unit,
+    onEqualizer: () -> Unit,
+    onOpenUsbDacAudio: () -> Unit,
+    onOpenAudioPipeline: () -> Unit = {},
+) {
+    val context = LocalContext.current
+    val rawBlockReason by BitPerfectOutput.directUsbBlockReason.collectAsStateWithLifecycle()
+    val currentNerdStats by NerdStats.current.collectAsStateWithLifecycle()
+    val prefs = rememberPlaybackSectionPrefs()
+    val playingFormat by NerdStats.current.collectAsStateWithLifecycle()
+    val playingDolbyAtmos = playingFormat?.isDolbyAtmos == true
+    val dacAttached by BitPerfectOutput.dacAttached.collectAsStateWithLifecycle()
+    with(prefs) {
+        LaunchedEffect(bitPerfectMode, dolbyAtmos, wiredHiResDriver, builtInDacMode, softwareVolumeEnabled) {
+            BitPerfectOutput.refreshDacAttached(context)
+        }
+        val hasActiveTrack = currentNerdStats != null || bitPerfectStatus.active ||
+            outputStatus.actualSampleRateHz != null
+        val blockReason = BitPerfectOutput.visibleBlockReason(
+            reason = rawBlockReason,
+            bitPerfectMode = bitPerfectMode,
+            hasActiveTrack = hasActiveTrack,
+        )
+        val firstHeaderTop = if (pinFidelityHeader) 12.dp else 16.dp
+        val playbackAlias = stringResource(R.string.playback)
+
+        // Group 1: Audio Output
+        SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.playback_group_audio_output),
+            alwaysShowHeader = true,
+            headerTopPadding = firstHeaderTop,
+            searchAlias = playbackAlias,
+        ) {
+            if (!pinFidelityHeader) {
+                val fidelityTitle = stringResource(R.string.live_audio_fidelity_title)
+                row(fidelityTitle, "fidelity", "score", "pipeline", "bitperfect", "usb", "dac") {
+                    LiveAudioFidelitySettingsCard(
+                        reduceAnimation = reduceAnimation,
+                        onOpenPipeline = onOpenAudioPipeline,
+                    )
+                }
+            }
+            val bitPerfectTitle = stringResource(R.string.bit_perfect_output)
+            row(bitPerfectTitle, "usb", "dac", "exclusive", "hi-res", "bitperfect") {
+                BitPerfectOutputRow(blockReason = blockReason)
+            }
+            val usbDacAudioTitle = stringResource(R.string.usb_dac_audio)
+            row(usbDacAudioTitle, "usb", "dac", "driver", "dsd", "wired", "quad dac", "volume", "advanced") {
+                val driverSummary = when {
+                    bitPerfectMode == BitPerfectMode.USB_DIRECT -> stringResource(R.string.usb_dac_driver_direct)
+                    bitPerfectMode == BitPerfectMode.USB_ANDROID -> stringResource(R.string.usb_dac_driver_android_14)
+                    dacAttached -> outputStatus.deviceName.takeIf { it.isNotBlank() }
+                    else -> null
+                }
+                SettingsRow(
+                    icon = SfIcons.Usb,
+                    title = usbDacAudioTitle,
+                    subtitle = driverSummary?.let { "$it · ${stringResource(R.string.usb_dac_audio_subtitle)}" }
+                        ?: stringResource(R.string.usb_dac_audio_subtitle),
+                    onClick = onOpenUsbDacAudio,
+                )
+            }
+        }
+
+        // Group 2: Sound & Effects (all bypassed when Bit-Perfect is active)
+        SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.playback_group_sound_effects),
+            footer = stringResource(R.string.bit_perfect_bypassed_footer).takeIf { bitPerfectReady && !dolbyAtmos },
+            alwaysShowHeader = true,
+            searchAlias = playbackAlias,
+        ) {
+            // The system panel is not listed here as well. A device with a
+            // Dolby or Dirac panel has something BitChord cannot reproduce and
+            // keeps its row — but one level in, at the foot of the equaliser
+            // screen, rather than as a second equaliser entry alongside ours.
+            val equalizerTitle = stringResource(R.string.equalizer)
+            row(equalizerTitle, "eq", "bass", "treble") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.Tune,
+                        title = equalizerTitle,
+                        subtitle = stringResource(R.string.equalizer_subtitle),
+                        onClick = onEqualizer,
+                    )
+                }
+            }
+            var showSpeedPitchDialog by remember { mutableStateOf(false) }
+            val playbackSpeed by AppSettings.playbackSpeed.collectAsStateWithLifecycle()
+            val playbackPitch by AppSettings.playbackPitchSemitones.collectAsStateWithLifecycle()
+            val concertTuning by AppSettings.concertTuning.collectAsStateWithLifecycle()
+            val speedPitchTitle = stringResource(R.string.speed_pitch_title)
+            row(speedPitchTitle, "tempo", "speed", "pitch", "432", "432hz", "528", "528hz", "tuning") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = Icons.Rounded.Speed,
+                        title = speedPitchTitle,
+                        subtitle = stringResource(R.string.speed_pitch_subtitle),
+                        value = com.music.bitchord.playback.PlaybackTuning.formatSummary(
+                            playbackSpeed,
+                            playbackPitch,
+                            concertTuning,
+                        ),
+                        onClick = { showSpeedPitchDialog = true },
+                    )
+                }
+            }
+            if (showSpeedPitchDialog) {
+                com.music.bitchord.ui.components.SpeedPitchDialog(
+                    onDismiss = { showSpeedPitchDialog = false },
+                )
+            }
+            val spatialAudioTitle = stringResource(R.string.spatial_audio)
+            row(spatialAudioTitle, "surround", "3d") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.SurroundSound,
+                        title = spatialAudioTitle,
+                        subtitle = if (playingDolbyAtmos) {
+                            stringResource(R.string.spatial_audio_atmos_subtitle)
+                        } else {
+                            stringResource(R.string.spatial_audio_subtitle)
+                        },
+                        trailing = {
+                            IosSwitch(
+                                checked = spatialAudio,
+                                onCheckedChange = AppSettings::setSpatialAudio,
+                            )
+                        },
+                        onClick = { AppSettings.setSpatialAudio(!spatialAudio) },
+                    )
+                }
+            }
+            val loudnessTitle = stringResource(R.string.loudness_normalization)
+            row(loudnessTitle, "loudness", "volume", "normalize", "replaygain", "lufs") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.VolumeUp,
+                        title = loudnessTitle,
+                        subtitle = stringResource(R.string.loudness_normalization_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = loudnessNormalization,
+                                onCheckedChange = AppSettings::setLoudnessNormalization,
+                            )
+                        },
+                        onClick = { AppSettings.setLoudnessNormalization(!loudnessNormalization) },
+                    )
+                }
+            }
+            if (loudnessNormalization) {
+                val loudnessSpeakerTitle = stringResource(R.string.loudness_off_on_speaker)
+                row(loudnessSpeakerTitle, "loudness", "speaker", "normalize", divided = false) {
+                    BypassedByBitPerfect(bitPerfectReady) {
+                        SettingsSubRow(
+                            icon = SfIcons.VolumeOff,
+                            title = loudnessSpeakerTitle,
+                            subtitle = stringResource(R.string.loudness_off_on_speaker_subtitle),
+                            checked = loudnessOffOnSpeaker,
+                            onCheckedChange = AppSettings::setLoudnessOffOnSpeaker,
+                            titleMaxLines = 2,
+                        )
+                    }
+                }
+            }
+            val replayGainTitle = stringResource(R.string.replaygain_title)
+            row(replayGainTitle, "replaygain", "gain", "preamp", "clipping", "local", "album", "track", "volume") {
+                ReplayGainSettingsControls(bitPerfectReady = bitPerfectReady)
+            }
+        }
+
+        // Group 3: Transitions & Mixing
+        SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.playback_group_transitions),
+            alwaysShowHeader = true,
+            searchAlias = playbackAlias,
+        ) {
+            val automixTitle = stringResource(R.string.automix)
+            val artTransitionTitle = stringResource(R.string.automix_art_transition)
+            val miniArtTransitionTitle = stringResource(R.string.automix_mini_art_transition)
+            val loudnessMatchTitle = stringResource(R.string.automix_loudness_match)
+            val harmonicAwareTitle = stringResource(R.string.automix_harmonic_aware)
+            val liveBadgeTitle = stringResource(R.string.automix_live_badge)
+            val smartQueueOrderTitle = stringResource(R.string.automix_smart_queue_order)
+            val automixStyleTitle = stringResource(R.string.automix_style)
+            val automixPerformanceTitle = stringResource(R.string.automix_performance)
+            row(
+                automixTitle, "crossfade", "smart fade", "mix",
+                artTransitionTitle, miniArtTransitionTitle,
+                loudnessMatchTitle, harmonicAwareTitle,
+                liveBadgeTitle, smartQueueOrderTitle,
+                automixStyleTitle, automixPerformanceTitle,
+                "style", "preset", "smooth", "rise", "fade", "club", "cpu", "battery",
+                key = "automix",
+            ) {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.AutoAwesome,
+                        title = automixTitle,
+                        subtitle = stringResource(
+                            if (smartFade) R.string.automix_enabled_subtitle else R.string.automix_disabled_subtitle,
+                        ),
+                        value = if (smartFade) automixStyle.localizedLabel() else stringResource(R.string.off),
+                        onClick = { onOpenChoice(SettingsChoiceKind.AUTOMIX) },
+                    )
+                }
+            }
+            if (!smartFade) {
+                val crossfadeTitle = stringResource(R.string.crossfade)
+                row(crossfadeTitle, "fade", "gapless") {
+                    BypassedByBitPerfect(bitPerfectReady) {
+                        SliderRow(
+                            icon = SfIcons.Waves,
+                            title = crossfadeTitle,
+                            subtitle = stringResource(R.string.crossfade_subtitle),
+                            value = if (crossfade == 0) stringResource(R.string.off) else "${crossfade}s",
+                            sliderValue = crossfade.toFloat(),
+                            onSliderValue = { AppSettings.setCrossfadeSeconds(it.roundToInt()) },
+                            valueRange = 0f..12f,
+                            steps = 11,
+                        )
+                    }
+                }
+            }
+            val playbackFadeTitle = stringResource(R.string.playback_fade)
+            row(playbackFadeTitle, "fade", "play", "pause", "skip", "next", "previous") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SliderRow(
+                        icon = SfIcons.Waves,
+                        title = playbackFadeTitle,
+                        subtitle = stringResource(R.string.playback_fade_subtitle),
+                        value = if (playbackFadeMs == 0) stringResource(R.string.off) else "${playbackFadeMs} ms",
+                        sliderValue = (playbackFadeMs / 100).toFloat(),
+                        onSliderValue = { AppSettings.setPlaybackFadeMs(it.roundToInt() * 100) },
+                        valueRange = 0f..10f,
+                        steps = 9,
+                    )
+                }
+            }
+            val skipSilenceTitle = stringResource(R.string.skip_silence)
+            row(skipSilenceTitle, "silence") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.VolumeOff,
+                        title = skipSilenceTitle,
+                        subtitle = if (outputStatus.actualEncoding == AudioFormat.ENCODING_PCM_FLOAT) {
+                            stringResource(R.string.skip_silence_float_subtitle)
+                        } else {
+                            stringResource(R.string.skip_silence_subtitle)
+                        },
+                        trailing = {
+                            IosSwitch(
+                                checked = skipSilence,
+                                onCheckedChange = AppSettings::setSkipSilence,
+                            )
+                        },
+                        onClick = { AppSettings.setSkipSilence(!skipSilence) },
+                    )
+                }
+            }
+        }
+
+        // Group 4: Queue & Behavior
+        SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.playback_group_queue_behavior),
+            alwaysShowHeader = true,
+            searchAlias = playbackAlias,
+        ) {
+            val playResetsShuffleTitle = stringResource(R.string.play_resets_shuffle)
+            row(playResetsShuffleTitle, "shuffle", "play", "album", "playlist", "order", "reset") {
+                SettingsRow(
+                    icon = SfIcons.Tune,
+                    title = playResetsShuffleTitle,
+                    subtitle = stringResource(R.string.play_resets_shuffle_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = playResetsShuffle,
+                            onCheckedChange = AppSettings::setPlayResetsShuffle,
+                        )
+                    },
+                    onClick = { AppSettings.setPlayResetsShuffle(!playResetsShuffle) },
+                    titleMaxLines = 2,
+                )
+            }
+            val continueNextAlbumTitle = stringResource(R.string.continue_next_album)
+            row(continueNextAlbumTitle, "album", "next", "continue", "autoplay", "queue", "advance") {
+                SettingsRow(
+                    icon = SfIcons.Album,
+                    title = continueNextAlbumTitle,
+                    subtitle = stringResource(R.string.continue_next_album_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = continueNextAlbum,
+                            onCheckedChange = AppSettings::setContinueNextAlbum,
+                        )
+                    },
+                    onClick = { AppSettings.setContinueNextAlbum(!continueNextAlbum) },
+                    titleMaxLines = 2,
+                )
+            }
+            val sleepTimerFadeOutTitle = stringResource(R.string.sleep_timer_fade_out)
+            row(sleepTimerFadeOutTitle, "sleep", "timer", "fade") {
+                SettingsRow(
+                    icon = SfIcons.SleepTimer,
+                    title = sleepTimerFadeOutTitle,
+                    subtitle = stringResource(R.string.sleep_timer_fade_out_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = sleepTimerFadeOut,
+                            onCheckedChange = AppSettings::setSleepTimerFadeOut,
+                        )
+                    },
+                    onClick = { AppSettings.setSleepTimerFadeOut(!sleepTimerFadeOut) },
+                )
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun ReplayGainSettingsControls(bitPerfectReady: Boolean) {
+    val mode by AppSettings.replayGainMode.collectAsStateWithLifecycle()
+    val preampDb by AppSettings.replayGainPreampDb.collectAsStateWithLifecycle()
+    val preventClipping by AppSettings.replayGainPreventClipping.collectAsStateWithLifecycle()
+    val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
+    val activeRgGainLabel = outputStatus.loudnessGainDb
+        ?.takeIf {
+            !bitPerfectReady &&
+                mode != com.music.bitchord.data.settings.ReplayGainMode.OFF &&
+                outputStatus.loudnessKind.isReplayGain
+        }
+        ?.let { gain ->
+            stringResource(R.string.loudness_gain_db, "%+.1f".format(Locale.ROOT, gain))
+        }
+    val modes = listOf(
+        com.music.bitchord.data.settings.ReplayGainMode.OFF,
+        com.music.bitchord.data.settings.ReplayGainMode.TRACK,
+        com.music.bitchord.data.settings.ReplayGainMode.ALBUM,
+        com.music.bitchord.data.settings.ReplayGainMode.SMART,
+    )
+    val labels = listOf(
+        stringResource(R.string.replaygain_mode_off),
+        stringResource(R.string.replaygain_mode_track),
+        stringResource(R.string.replaygain_mode_album),
+        stringResource(R.string.replaygain_mode_smart),
+    )
+    BypassedByBitPerfect(bitPerfectReady) {
+        Column(Modifier.fillMaxWidth()) {
+            SettingsRow(
+                icon = SfIcons.GraphicEq,
+                title = stringResource(R.string.replaygain_title),
+                subtitle = stringResource(R.string.replaygain_subtitle),
+                trailing = activeRgGainLabel?.let { label ->
+                    {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                },
+            )
+            SegmentedControl(
+                options = labels,
+                selectedIndex = modes.indexOf(mode).coerceAtLeast(0),
+                onSelect = { AppSettings.setReplayGainMode(modes[it]) },
+                modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET, bottom = 14.dp),
+            )
+            if (mode != com.music.bitchord.data.settings.ReplayGainMode.OFF) {
+                val formattedPreamp = if (preampDb >= 0f) {
+                    String.format(java.util.Locale.US, "+%.1f dB", preampDb)
+                } else {
+                    String.format(java.util.Locale.US, "%.1f dB", preampDb)
+                }
+                SliderRow(
+                    icon = SfIcons.Tune,
+                    title = stringResource(R.string.replaygain_preamp),
+                    subtitle = stringResource(R.string.replaygain_preamp_subtitle),
+                    value = formattedPreamp,
+                    sliderValue = preampDb,
+                    onSliderValue = AppSettings::setReplayGainPreampDb,
+                    valueRange = -6f..6f,
+                    steps = 23,
+                )
+                SettingsSubRow(
+                    icon = SfIcons.VolumeUp,
+                    title = stringResource(R.string.replaygain_prevent_clipping),
+                    subtitle = stringResource(R.string.replaygain_prevent_clipping_subtitle),
+                    checked = preventClipping,
+                    onCheckedChange = AppSettings::setReplayGainPreventClipping,
+                    titleMaxLines = 2,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Hands the device's own effect panel this app's audio session.
+ *
+ * Shared with [EqualizerScreen], which offers the same escape hatch a second
+ * time next to the equaliser it might be an alternative to.
+ */
+internal fun openEqualizer(context: Context, sessionId: Int) {
+    val intent = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
+        putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sessionId)
+        putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
+        putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+    }
+    runCatching { context.startActivity(intent) }.onFailure {
+        Toast.makeText(context, context.getString(R.string.no_equalizer), Toast.LENGTH_SHORT).show()
+    }
+}

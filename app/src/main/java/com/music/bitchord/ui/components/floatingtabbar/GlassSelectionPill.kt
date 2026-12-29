@@ -560,7 +560,7 @@ internal fun GlassSelectionPill(
                 val alpha = motion.material * rimOf(motion.glassPresence)
                 if (alpha > 0f) PILL_SHADOW.copy(alpha = alpha) else null
             },
-            frozen = { GlassMotion.scroll.frozen() },
+            frozen = { GlassMotion.nav.frozen() || GlassMotion.scroll.frozen() },
         ),
     )
 }

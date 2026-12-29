@@ -296,7 +296,6 @@ internal fun AppChromeDialogsHost(
     viewModel: MainViewModel,
     controller: MediaController?,
     onboardingComplete: Boolean,
-    updateNotice: AppUpdateChecker.UpdateInfo?,
     detail: DetailPage?,
     activeLocalPage: DetailPage?,
     detailListState: LazyListState,
@@ -304,11 +303,12 @@ internal fun AppChromeDialogsHost(
     songSort: SongSort,
     folderSortOf: (String) -> LocalMusicSort,
     folderViewTypeOf: (String) -> LibraryViewType,
-    localMusicScanMode: LocalMusicScanMode,
     importLocalPlaylist: () -> Unit,
     launchMediaPermission: () -> Unit,
     playerRaised: Boolean,
 ) {
+    val updateNotice by viewModel.updateAvailable.collectAsStateWithLifecycle()
+    val localMusicScanMode by AppSettings.localMusicScanMode.collectAsStateWithLifecycle()
     AppUpdateAndSortDialogs(
         shell = shell,
         viewModel = viewModel,

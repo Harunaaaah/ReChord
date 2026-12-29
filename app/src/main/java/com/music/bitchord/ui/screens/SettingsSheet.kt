@@ -262,26 +262,12 @@ fun SettingsScreen(
     onConfirmJioSaavn: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val prefs = rememberSettingsPrefs()
-    with(prefs) {
+    val appMode by AppSettings.appMode.collectAsStateWithLifecycle()
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val liquidGlassSupported = isGlassSupported()
-    val playingDolbyAtmos = playingFormat?.isDolbyAtmos == true
     val localOnly = appMode == com.music.bitchord.data.settings.AppMode.LOCAL_ONLY
     var showLocalFolderPicker by remember { mutableStateOf(false) }
     var confirmClearLocalLibrary by remember { mutableStateOf(false) }
-    val currentDisplay = LocalView.current.display
-    val supportedRefreshRates = remember(currentDisplay) {
-        currentDisplay.supportedPerformanceRefreshRates()
-    }
-    val selectedPerformanceRefreshRate = remember(currentDisplay, performanceRefreshRate) {
-        currentDisplay.resolvePerformanceRefreshRate(performanceRefreshRate)
-    }
-
-    LaunchedEffect(selectedPerformanceRefreshRate, performanceRefreshRate) {
-        if (selectedPerformanceRefreshRate != performanceRefreshRate) {
-            AppSettings.setPerformanceRefreshRate(selectedPerformanceRefreshRate)
-        }
-    }
 
     // Filters the rows below — see [SettingsSearch]. Blank shows everything,
     // exactly as if the field weren't there.
@@ -299,12 +285,13 @@ fun SettingsScreen(
     var resetLocalHistoryChecked by remember { mutableStateOf(false) }
     var confirmClearSongCache by remember { mutableStateOf(false) }
     var confirmResetDacSettings by remember { mutableStateOf(false) }
-    val dacAttached by BitPerfectOutput.dacAttached.collectAsStateWithLifecycle()
-    val leadInChoice by BitPerfectOutput.leadInChoice.collectAsStateWithLifecycle()
-    val reconnectOnRateChange by BitPerfectOutput.reconnectOnRateChange.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { BitPerfectOutput.refreshDacAttached(context) }
     // An unplug closes the question for good: it must not come back with the next DAC.
-    LaunchedEffect(dacAttached) { if (!dacAttached) confirmResetDacSettings = false }
+    LaunchedEffect(Unit) {
+        BitPerfectOutput.dacAttached.collect { attached ->
+            if (!attached) confirmResetDacSettings = false
+        }
+    }
     var showPerformanceWarning by remember { mutableStateOf(false) }
     var showPerformanceConfirmation by remember { mutableStateOf(false) }
     val backupScope = rememberCoroutineScope()
@@ -468,11 +455,9 @@ fun SettingsScreen(
                     )
                 }
                 if (!localOnly) {
-                    // Sits with the account rather than with Playback: a party is up to
-                    // five signed-in people, and being signed in is the whole of what
-                    // the row needs before it will do anything.
                     val listenTogetherTitle = stringResource(R.string.listen_together)
                     row(listenTogetherTitle, "jam", "party", "sync", "friends") {
+                        val party by ListenTogether.state.collectAsStateWithLifecycle()
                         SettingsRow(
                             icon = SfIcons.Groups,
                             title = listenTogetherTitle,
@@ -486,114 +471,13 @@ fun SettingsScreen(
                 }
             }
 
-            // The row that used to sit at the top of this group was called
-            // "Lossless / HQ Audio" and toggled `SourceRegistry.setModuleEnabled` —
-            // it switched the *module source* on and off, not lossless. Sources
-            // above lists that as the module's own row now. Lossless itself is no
-            // longer a setting at all — see
-            // [SourceResolver.requestForNow][com.music.bitchord.data.sources.SourceResolver.requestForNow].
-            SearchableSettingsGroup(
-                search,
-                header = stringResource(if (localOnly) R.string.source else R.string.audio_quality),
-            ) {
-                val sourceTitle = stringResource(R.string.source)
-                val sourceSubtitle = if (localOnly) {
-                    "${stringResource(R.string.webdav)} · ${stringResource(R.string.smb)} · ${stringResource(R.string.jellyfin)} · ${stringResource(R.string.subsonic)}"
-                } else {
-                    stringResource(R.string.sources_subtitle)
-                }
-                row(
-                    sourceTitle,
-                    sourceSubtitle,
-                    "webdav",
-                    "smb",
-                    "jellyfin", "subsonic", "navidrome",
-                    if (localOnly) null else "addon",
-                    if (localOnly) null else "lossless",
-                    key = "source",
-                ) {
-                    SettingsRow(
-                        icon = SfIcons.Extension,
-                        title = sourceTitle,
-                        subtitle = sourceSubtitle,
-                        onClick = onSources,
-                    )
-                }
-                // One line on purpose: it qualifies the row above rather than
-                // being a setting of its own, so it reads as part of Sources.
-                if (!localOnly) {
-                val directSourceTitle = stringResource(R.string.direct_source_stream)
-                // Drawn like the animated-cover cellular line: no icon, no divider.
-                row(directSourceTitle, "addon", "direct", "prefetch", "read-ahead", divided = false) {
-                    // Off for the length of a party: holding every fetch until a
-                    // track is about to play would leave this phone behind the
-                    // others at each sync — see [DirectSourceGate.isActive].
-                    SettingsSubRow(
-                        icon = SfIcons.Cloud,
-                        title = directSourceTitle,
-                        checked = directSourceStream && !party.inParty,
-                        onCheckedChange = AppSettings::setDirectSourceStream,
-                        subtitle = stringResource(R.string.direct_source_stream_in_party).takeIf { party.inParty },
-                        enabled = !party.inParty,
-                    )
-                }
-                row("Seamless Quality Upgrade", "quality", "upgrade", "crossfade", "gapless", divided = false) {
-                    SettingsSubRow(
-                        icon = SfIcons.Upgrade,
-                        title = "Seamless Quality Upgrade",
-                        checked = seamlessQualityUpgrade,
-                        onCheckedChange = AppSettings::setSeamlessQualityUpgrade,
-                        subtitle = "Keep music playing while a better addon stream is prepared. Exclusive DAC output stays Bit-Perfect.",
-                    )
-                }
-                val onWifiTitle = stringResource(R.string.on_wifi)
-                row(onWifiTitle, "wi-fi", "streaming quality") {
-                    SettingsRow(
-                        icon = SfIcons.Wifi,
-                        title = onWifiTitle,
-                        badge = stringResource(R.string.in_use).takeIf { metered == false },
-                        value = wifiQuality.settingsLocalizedLabel(),
-                        onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_WIFI) },
-                    )
-                }
-                val onMobileDataTitle = stringResource(R.string.on_mobile_data)
-                row(onMobileDataTitle, "cellular", "streaming quality") {
-                    SettingsRow(
-                        icon = SfIcons.SignalCellularAlt,
-                        title = onMobileDataTitle,
-                        badge = stringResource(R.string.in_use).takeIf { metered == true },
-                        value = cellularQuality.settingsLocalizedLabel(),
-                        onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_CELLULAR) },
-                    )
-                }
-                // Sits with the quality ceilings rather than with Playback: it
-                // decides which version of a track gets fetched, the same question
-                // the two rows above answer, and not how one is played back.
-                //
-                // Greyed rather than hidden where the device can't decode E-AC-3.
-                // A missing row reads as a feature the app doesn't have; a disabled
-                // one with a reason under it is the difference between "BitChord
-                // has no Atmos" and "this phone has no Dolby decoder", and only the
-                // second is true. The stored preference is left untouched either
-                // way — see [AppSettings.dolbyAtmos].
-                val dolbyAtmosTitle = stringResource(R.string.dolby_atmos)
-                row(dolbyAtmosTitle, "dolby", "atmos", "surround", "e-ac-3", "usb", "bitperfect", "addon", divided = false) {
-                    SettingsRow(
-                        iconPainter = painterResource(R.drawable.ic_dolby_atmos),
-                        title = dolbyAtmosTitle,
-                        subtitle = stringResource(R.string.dolby_atmos_subtitle),
-                        trailing = {
-                            IosSwitch(
-                                checked = dolbyAtmos,
-                                onCheckedChange = AppSettings::setDolbyAtmos,
-                            )
-                        },
-                        onClick = { AppSettings.setDolbyAtmos(!dolbyAtmos) },
-                    )
-                }
-                JioSaavnSearchRow(onConfirmJioSaavn = onConfirmJioSaavn)
-                }
-            }
+            SettingsMainAudioQualityGroup(
+                search = search,
+                localOnly = localOnly,
+                onSources = onSources,
+                onOpenChoice = onOpenChoice,
+                onConfirmJioSaavn = onConfirmJioSaavn,
+            )
 
             // The categories, each a page of its own — until there is a query,
             // when their rows answer here instead (below).
@@ -614,7 +498,6 @@ fun SettingsScreen(
 
         if (shows(SettingsCategory.DOWNLOADS)) {
             SettingsDownloadsSection(
-                prefs = prefs,
                 search = search,
                 onOpenChoice = onOpenChoice,
             )
@@ -622,11 +505,8 @@ fun SettingsScreen(
 
         if (shows(SettingsCategory.PLAYBACK)) {
             SettingsPlaybackSection(
-                prefs = prefs,
                 search = search,
                 searching = searching,
-                playingDolbyAtmos = playingDolbyAtmos,
-                dacAttached = dacAttached,
                 pinFidelityHeader = pinnedFidelity,
                 onOpenChoice = onOpenChoice,
                 onEqualizer = onEqualizer,
@@ -637,11 +517,7 @@ fun SettingsScreen(
 
         if (shows(SettingsCategory.USB_DAC_AUDIO)) {
             SettingsUsbDacAudioSection(
-                prefs = prefs,
                 search = search,
-                dacAttached = dacAttached,
-                leadInChoice = leadInChoice,
-                reconnectOnRateChange = reconnectOnRateChange,
                 pinFidelityHeader = pinnedFidelity,
                 onRequestResetDacSettings = { confirmResetDacSettings = true },
                 onOpenAudioPipeline = onOpenAudioPipeline,
@@ -650,14 +526,12 @@ fun SettingsScreen(
 
         if (shows(SettingsCategory.CONTENT_PREFERENCES)) {
             SettingsContentPreferencesSection(
-                prefs = prefs,
                 search = search,
             )
         }
 
         if (shows(SettingsCategory.APPEARANCE)) {
             SettingsAppearanceSection(
-                prefs = prefs,
                 search = search,
                 searching = searching,
                 localOnly = localOnly,
@@ -672,17 +546,13 @@ fun SettingsScreen(
 
         if (shows(SettingsCategory.PERFORMANCE)) {
             SettingsPerformanceSection(
-                prefs = prefs,
                 search = search,
-                supportedRefreshRates = supportedRefreshRates,
-                selectedPerformanceRefreshRate = selectedPerformanceRefreshRate,
                 onRequestPerformanceWarning = { showPerformanceWarning = true },
             )
         }
 
         if (shows(SettingsCategory.LOCAL_MUSIC)) {
             SettingsLocalMusicSection(
-                prefs = prefs,
                 search = search,
                 onOpenLocalFolderPicker = { showLocalFolderPicker = true },
                 onRequestClearLocalLibrary = { confirmClearLocalLibrary = true },
@@ -690,6 +560,8 @@ fun SettingsScreen(
         }
 
         if (shows(SettingsCategory.STORAGE)) {
+            val cacheLimitBytes by AppSettings.audioCacheLimitBytes.collectAsStateWithLifecycle()
+            val showCacheFolder by AppSettings.showCacheFolder.collectAsStateWithLifecycle()
             StorageSettingsSection(
                 search = search,
                 localOnly = localOnly,
@@ -709,7 +581,6 @@ fun SettingsScreen(
 
         if (shows(SettingsCategory.YOUR_DATA)) {
             SettingsYourDataSection(
-                prefs = prefs,
                 search = search,
                 exportStatus = exportStatus,
                 importStatus = importStatus,
@@ -731,7 +602,6 @@ fun SettingsScreen(
 
         if (shows(SettingsCategory.MISCELLANEOUS)) {
             SettingsMiscSection(
-                prefs = prefs,
                 search = search,
                 localOnly = localOnly,
                 onOpenChoice = onOpenChoice,
@@ -786,8 +656,6 @@ fun SettingsScreen(
     }
 
     SettingsDialogsHost(
-        prefs = prefs,
-        dacAttached = dacAttached,
         showLocalFolderPicker = showLocalFolderPicker,
         onDismissLocalFolderPicker = { showLocalFolderPicker = false },
         confirmClearLocalLibrary = confirmClearLocalLibrary,
@@ -812,6 +680,109 @@ fun SettingsScreen(
         showListenBrainzTokenDialog = showListenBrainzTokenDialog,
         onDismissListenBrainzTokenDialog = { showListenBrainzTokenDialog = false },
     )
+}
+
+@Composable
+private fun SettingsMainAudioQualityGroup(
+    search: SettingsSearch,
+    localOnly: Boolean,
+    onSources: () -> Unit,
+    onOpenChoice: (SettingsChoiceKind) -> Unit,
+    onConfirmJioSaavn: () -> Unit,
+) {
+    SearchableSettingsGroup(
+        search,
+        header = stringResource(if (localOnly) R.string.source else R.string.audio_quality),
+    ) {
+        val sourceTitle = stringResource(R.string.source)
+        val sourceSubtitle = if (localOnly) {
+            "${stringResource(R.string.webdav)} · ${stringResource(R.string.smb)} · ${stringResource(R.string.jellyfin)} · ${stringResource(R.string.subsonic)}"
+        } else {
+            stringResource(R.string.sources_subtitle)
+        }
+        row(
+            sourceTitle,
+            sourceSubtitle,
+            "webdav",
+            "smb",
+            "jellyfin", "subsonic", "navidrome",
+            if (localOnly) null else "addon",
+            if (localOnly) null else "lossless",
+            key = "source",
+        ) {
+            SettingsRow(
+                icon = SfIcons.Extension,
+                title = sourceTitle,
+                subtitle = sourceSubtitle,
+                onClick = onSources,
+            )
+        }
+        if (!localOnly) {
+            val directSourceTitle = stringResource(R.string.direct_source_stream)
+            row(directSourceTitle, "addon", "direct", "prefetch", "read-ahead", divided = false) {
+                val party by ListenTogether.state.collectAsStateWithLifecycle()
+                val directSourceStream by AppSettings.directSourceStream.collectAsStateWithLifecycle()
+                SettingsSubRow(
+                    icon = SfIcons.Cloud,
+                    title = directSourceTitle,
+                    checked = directSourceStream && !party.inParty,
+                    onCheckedChange = AppSettings::setDirectSourceStream,
+                    subtitle = stringResource(R.string.direct_source_stream_in_party).takeIf { party.inParty },
+                    enabled = !party.inParty,
+                )
+            }
+            row("Seamless Quality Upgrade", "quality", "upgrade", "crossfade", "gapless", divided = false) {
+                val seamlessQualityUpgrade by AppSettings.seamlessQualityUpgrade.collectAsStateWithLifecycle()
+                SettingsSubRow(
+                    icon = SfIcons.Upgrade,
+                    title = "Seamless Quality Upgrade",
+                    checked = seamlessQualityUpgrade,
+                    onCheckedChange = AppSettings::setSeamlessQualityUpgrade,
+                    subtitle = "Keep music playing while a better addon stream is prepared. Exclusive DAC output stays Bit-Perfect.",
+                )
+            }
+            val onWifiTitle = stringResource(R.string.on_wifi)
+            row(onWifiTitle, "wi-fi", "streaming quality") {
+                val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
+                val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
+                SettingsRow(
+                    icon = SfIcons.Wifi,
+                    title = onWifiTitle,
+                    badge = stringResource(R.string.in_use).takeIf { metered == false },
+                    value = wifiQuality.settingsLocalizedLabel(),
+                    onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_WIFI) },
+                )
+            }
+            val onMobileDataTitle = stringResource(R.string.on_mobile_data)
+            row(onMobileDataTitle, "cellular", "streaming quality") {
+                val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
+                val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
+                SettingsRow(
+                    icon = SfIcons.SignalCellularAlt,
+                    title = onMobileDataTitle,
+                    badge = stringResource(R.string.in_use).takeIf { metered == true },
+                    value = cellularQuality.settingsLocalizedLabel(),
+                    onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_CELLULAR) },
+                )
+            }
+            val dolbyAtmosTitle = stringResource(R.string.dolby_atmos)
+            row(dolbyAtmosTitle, "dolby", "atmos", "surround", "e-ac-3", "usb", "bitperfect", "addon", divided = false) {
+                val dolbyAtmos by AppSettings.dolbyAtmos.collectAsStateWithLifecycle()
+                SettingsRow(
+                    iconPainter = painterResource(R.drawable.ic_dolby_atmos),
+                    title = dolbyAtmosTitle,
+                    subtitle = stringResource(R.string.dolby_atmos_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = dolbyAtmos,
+                            onCheckedChange = AppSettings::setDolbyAtmos,
+                        )
+                    },
+                    onClick = { AppSettings.setDolbyAtmos(!dolbyAtmos) },
+                )
+            }
+            JioSaavnSearchRow(onConfirmJioSaavn = onConfirmJioSaavn)
+        }
     }
 }
 

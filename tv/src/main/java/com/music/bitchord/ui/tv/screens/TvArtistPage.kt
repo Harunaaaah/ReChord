@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,11 +53,13 @@ import com.music.bitchord.data.canvas.AppleArtistArtRepository
 import com.music.bitchord.data.canvas.appleCatalogue
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.DetailPage
+import com.music.bitchord.ui.tv.theme.LocalTvColors
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.tv.components.ProvideTvComfortScrolling
 import com.music.bitchord.ui.tv.components.TvActivityIndicator
 import com.music.bitchord.ui.tv.components.TvArtwork
@@ -277,22 +280,40 @@ private fun TvArtistHero(
             .height(height),
     ) {
         if (!heroUrl.isNullOrBlank()) {
+            val reduceBlur by AppSettings.reduceDynamicBlur.collectAsState()
+            val canvasBg = LocalTvColors.current.background
             AsyncImage(
                 model = heroUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 alignment = Alignment.TopCenter,
-                // Faded out to transparent rather than to a colour, so the photo
-                // melts into whatever canvas is behind it with no seam. The
-                // photo doesn't change, so the layer is drawn once and reused.
+                // Faded out to transparent rather than to a colour when GPU
+                // offscreen layers are allowed; when Reduce Transparency is on,
+                // draw a lightweight canvas-matched foot scrim without an FBO.
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(HeroSide)
-                        drawRect(HeroFoot, blendMode = BlendMode.DstIn)
-                    },
+                    .then(
+                        if (reduceBlur) {
+                            Modifier.drawWithContent {
+                                drawContent()
+                                drawRect(HeroSide)
+                                drawRect(
+                                    Brush.verticalGradient(
+                                        0.45f to Color.Transparent,
+                                        1f to canvasBg,
+                                    ),
+                                )
+                            }
+                        } else {
+                            Modifier
+                                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                                .drawWithContent {
+                                    drawContent()
+                                    drawRect(HeroSide)
+                                    drawRect(HeroFoot, blendMode = BlendMode.DstIn)
+                                }
+                        },
+                    ),
             )
         }
         Column(
