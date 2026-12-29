@@ -6,8 +6,8 @@ import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.remote.EmbeddedArt
 import com.music.bitchord.data.smb.SmbConfig
-import com.music.bitchord.data.tags.AudioTagCodecRegistry
 import com.music.bitchord.data.webdav.WebDavConfig
+import com.music.bitchord.rust.ReChordNative
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,9 +48,9 @@ class AudioFileFormatsAndAlacTest {
             assertFalse("Expected unplayable .$ext excluded", AudioFileFormats.isAudioFileName("track.$ext"))
         }
 
-        assertTrue(AudioTagCodecRegistry.supportsExtension("aifc"))
-        assertTrue(AudioTagCodecRegistry.supportsExtension("mka"))
-        assertTrue(AudioTagCodecRegistry.supportsExtension("alac"))
+        assertTrue(ReChordNative.supportsWriteExtension("aifc"))
+        assertTrue(ReChordNative.supportsWriteExtension("mka"))
+        assertTrue(ReChordNative.supportsWriteExtension("alac"))
     }
 
     @Test

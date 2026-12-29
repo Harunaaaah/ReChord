@@ -617,7 +617,7 @@ object LocalMediaRepository {
         } else {
             runCatching {
                 context.contentResolver.openFileDescriptor(Uri.parse(item.uri), "r")?.use { pfd ->
-                    FastAudioTagReader.readFileDescriptor(pfd.fileDescriptor, ext, item.sizeBytes)
+                    FastAudioTagReader.readParcelFileDescriptor(pfd, ext, item.sizeBytes)
                 }
             }.getOrNull() ?: runCatching {
                 context.contentResolver.openInputStream(Uri.parse(item.uri))?.use { stream ->
@@ -1547,7 +1547,7 @@ object LocalMediaRepository {
         val parsedUri = runCatching { Uri.parse(uriStr) }.getOrNull() ?: return null
         return runCatching {
             context.contentResolver.openFileDescriptor(parsedUri, "r")?.use { pfd ->
-                FastAudioTagReader.readFileDescriptor(pfd.fileDescriptor, ext)
+                FastAudioTagReader.readParcelFileDescriptor(pfd, ext)
             }
         }.getOrNull() ?: runCatching {
             context.contentResolver.openInputStream(parsedUri)?.use { stream ->
@@ -1797,7 +1797,7 @@ object LocalMediaRepository {
         val fastTags = if (ext.isNotEmpty()) {
             runCatching {
                 context.contentResolver.openFileDescriptor(Uri.parse(uriStr), "r")?.use { pfd ->
-                    FastAudioTagReader.readFileDescriptor(pfd.fileDescriptor, ext)
+                    FastAudioTagReader.readParcelFileDescriptor(pfd, ext)
                 }
             }.getOrNull() ?: runCatching {
                 context.contentResolver.openInputStream(Uri.parse(uriStr))?.use { stream ->

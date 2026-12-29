@@ -1,5 +1,6 @@
 package com.music.bitchord.download
 
+import com.music.bitchord.rust.ReChordNative
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
@@ -91,7 +92,7 @@ class ManifestFileTest {
 
         val top = Mp4Boxes.boxes(bytes).map { it.type }
         assertEquals(listOf("ftyp", "moov", "moof", "mdat", "moof", "mdat"), top)
-        val indexed = Mp4Sidx.ensure(bytes)
+        val indexed = ReChordNative.ensureMp4Sidx(bytes)!!
         assertNotSame(bytes, indexed)
         assertEquals(listOf("ftyp", "moov", "sidx", "moof", "mdat", "moof", "mdat"), Mp4Boxes.boxes(indexed).map { it.type })
     }

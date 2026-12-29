@@ -7,8 +7,12 @@ import com.music.bitchord.data.settings.LocalMusicSort
 import com.music.bitchord.data.settings.SongSort
 import com.music.bitchord.data.sortedForAlbum
 import com.music.bitchord.data.sortedForLibrary
+import com.music.bitchord.data.tags.CoverArtSpec
+import com.music.bitchord.data.tags.EditableTags
+import com.music.bitchord.data.tags.ExtraTagPayload
+import com.music.bitchord.data.tags.toFfi
 import com.music.bitchord.data.useTrackTags
-import com.music.bitchord.download.Mp4Tagger
+import com.music.bitchord.rust.ReChordNative
 import com.music.bitchord.ui.screens.sortedForDetail
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -140,45 +144,47 @@ class LocalTrackNumberSortTest {
             box("moov", box("mvhd", ByteArray(32))) +
             box("mdat", byteArrayOf(1, 2, 3, 4))
 
-        // First tag with cover + lyrics + track 1, then simulate an old duplicate-udta edit,
-        // then apply replaceTags setting track 5, disc 2, albumArtist, genre, year.
-        val withOldTags = Mp4Tagger.replaceTags(
-            bytes = Mp4Tagger.tag(
-                bytes = baseMp4,
-                title = "Old Title",
-                artist = "Old Artist",
-                album = "Album",
-                lyrics = "[00:01.00]Hello",
-                cover = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte()),
-                coverIsPng = false,
-            ),
-            title = "Old Title",
-            artist = "Old Artist",
-            album = "Album",
-            trackNumber = 1,
-            discNumber = 1,
-        )
-        // Simulate legacy duplicate udta from older builds
-        val doubleUdta = Mp4Tagger.tag(
-            bytes = withOldTags,
-            title = "Stale Duplicate",
-            artist = "Old Artist",
-            album = "Album",
-            lyrics = null,
-            cover = null,
-            coverIsPng = false,
-        )
-        val updated = Mp4Tagger.replaceTags(
+        // First tag with cover + lyrics + track 1, then inject a synthetic duplicate stale `udta`
+        // (matching legacy builds) and verify full replace clears the duplicate and updates in place.
+        val withOldTags = ReChordNative.rewriteTagsBytes(
+            bytes = baseMp4,
+            extHint = "m4a",
+            tags = EditableTags("Old Title", "Old Artist", "Album", "", 1, 1, "", "").toFfi(),
+            extras = ExtraTagPayload(
+                plainLyrics = "[00:01.00]Hello",
+                coverArt = CoverArtSpec(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte()), "image/jpeg", isPng = false),
+                replaceCover = true,
+            ).toFfi(),
+        )!!
+        val staleData = box("data", byteArrayOf(0, 0, 0, 1, 0, 0, 0, 0) + "Stale Duplicate".toByteArray(Charsets.UTF_8))
+        val staleUdta = box("udta", box("meta", ByteArray(4) + box("ilst", box("©nam", staleData))))
+        val moovStart = String(withOldTags, Charsets.ISO_8859_1).indexOf("moov") - 4
+        val oldMoovSize = ((withOldTags[moovStart].toInt() and 0xFF) shl 24) or
+            ((withOldTags[moovStart + 1].toInt() and 0xFF) shl 16) or
+            ((withOldTags[moovStart + 2].toInt() and 0xFF) shl 8) or
+            (withOldTags[moovStart + 3].toInt() and 0xFF)
+        val moovEnd = moovStart + oldMoovSize
+        val doubleUdta = withOldTags.copyOfRange(0, moovEnd) + staleUdta + withOldTags.copyOfRange(moovEnd, withOldTags.size)
+        val newMoovSize = oldMoovSize + staleUdta.size
+        doubleUdta[moovStart] = ((newMoovSize ushr 24) and 0xFF).toByte()
+        doubleUdta[moovStart + 1] = ((newMoovSize ushr 16) and 0xFF).toByte()
+        doubleUdta[moovStart + 2] = ((newMoovSize ushr 8) and 0xFF).toByte()
+        doubleUdta[moovStart + 3] = (newMoovSize and 0xFF).toByte()
+
+        val updated = ReChordNative.rewriteTagsBytes(
             bytes = doubleUdta,
-            title = "Track Five",
-            artist = "Paramore",
-            album = "Brand New Eyes",
-            albumArtist = "Paramore",
-            trackNumber = 5,
-            discNumber = 2,
-            genre = "Rock",
-            year = "2009",
-        )
+            extHint = "m4a",
+            tags = EditableTags(
+                title = "Track Five",
+                artist = "Paramore",
+                album = "Brand New Eyes",
+                albumArtist = "Paramore",
+                trackNumber = 5,
+                discNumber = 2,
+                genre = "Rock",
+                year = "2009",
+            ).toFfi(),
+        )!!
 
         val tmp = File.createTempFile("mp4-tag-test-", ".m4a")
         try {
@@ -223,12 +229,10 @@ class LocalTrackNumberSortTest {
     @Test
     fun `Mp4Tagger replaceTagsOrNull returns null when moov box is missing`() {
         val malformed = byteArrayOf(0, 0, 0, 12, 'f'.code.toByte(), 't'.code.toByte(), 'y'.code.toByte(), 'p'.code.toByte(), 0, 0, 0, 0)
-        val result = Mp4Tagger.replaceTagsOrNull(
+        val result = ReChordNative.rewriteTagsBytes(
             bytes = malformed,
-            title = "Track Five",
-            artist = "Artist",
-            album = "Album",
-            trackNumber = 5,
+            extHint = "m4a",
+            tags = EditableTags("Track Five", "Artist", "Album", "", 5, null, "", "").toFfi(),
         )
         assertEquals(null, result)
     }

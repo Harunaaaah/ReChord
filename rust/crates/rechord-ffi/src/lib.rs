@@ -12,7 +12,7 @@ use rechord_store::{
     TrackSortOrder,
 };
 use rechord_tags::playlist::{ParsedPlaylist, PlaylistEntry};
-use rechord_tags::{EditableTags, FastTags};
+use rechord_tags::{CoverArtSpec, EditableTags, ExtraTagPayload, FastTags};
 use thiserror::Error;
 
 uniffi::setup_scaffolding!();
@@ -154,6 +154,38 @@ pub struct FfiEditableTags {
     pub disc_number: Option<i32>,
     pub genre: String,
     pub year: String,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiCoverArtSpec {
+    pub bytes: Vec<u8>,
+    pub mime_type: String,
+    pub is_png: bool,
+    pub width: i32,
+    pub height: i32,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiExtraTagPayload {
+    pub plain_lyrics: Option<String>,
+    pub word_lyrics: Option<String>,
+    pub cover_art: Option<FfiCoverArtSpec>,
+    pub replace_cover: bool,
+    pub ensure_sidx: bool,
+    pub preserve_blank_tags: bool,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiMqaInfo {
+    pub is_mqa: bool,
+    pub original_sample_rate_hz: Option<i32>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiRva2Result {
+    pub ident: String,
+    pub gain_db: f32,
+    pub peak: Option<f32>,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -681,6 +713,111 @@ pub fn read_audio_tags(path: String) -> Result<FfiFastTags, ReChordFfiError> {
 }
 
 #[uniffi::export]
+pub fn read_audio_tags_from_bytes(
+    bytes: Vec<u8>,
+    ext: String,
+    file_size: i64,
+) -> Option<FfiFastTags> {
+    rechord_tags::read_tags_from_bytes(&bytes, &ext, file_size).map(Into::into)
+}
+
+#[uniffi::export]
+pub fn read_audio_tags_from_fd(fd: i32, ext: String, file_size: i64) -> Option<FfiFastTags> {
+    rechord_tags::read_tags_from_fd(fd, &ext, file_size).map(Into::into)
+}
+
+#[uniffi::export]
+pub fn read_id3v2_tags_from_bytes(bytes: Vec<u8>, max_bytes: i32) -> Option<FfiFastTags> {
+    let mut cursor = std::io::Cursor::new(bytes);
+    rechord_tags::id3::read_id3v2_stream(&mut cursor, max_bytes.max(0) as usize).map(Into::into)
+}
+
+#[uniffi::export]
+pub fn read_embedded_picture_from_path(path: String, max_bytes: i32) -> Option<Vec<u8>> {
+    rechord_tags::read_embedded_picture_from_path(path, max_bytes.max(0) as usize)
+}
+
+#[uniffi::export]
+pub fn read_embedded_picture_from_bytes(
+    bytes: Vec<u8>,
+    ext: String,
+    max_bytes: i32,
+) -> Option<Vec<u8>> {
+    rechord_tags::read_embedded_picture_from_bytes(&bytes, &ext, max_bytes.max(0) as usize)
+}
+
+#[uniffi::export]
+pub fn supports_tag_write_extension(ext: Option<String>) -> bool {
+    rechord_tags::supports_write_extension(ext.as_deref())
+}
+
+fn to_editable(t: FfiEditableTags) -> EditableTags {
+    EditableTags {
+        title: t.title,
+        artist: t.artist,
+        album: t.album,
+        album_artist: t.album_artist,
+        track_number: t.track_number,
+        disc_number: t.disc_number,
+        genre: t.genre,
+        year: t.year,
+    }
+}
+
+fn to_extra_payload(e: FfiExtraTagPayload) -> ExtraTagPayload {
+    ExtraTagPayload {
+        plain_lyrics: e.plain_lyrics,
+        word_lyrics: e.word_lyrics,
+        cover_art: e.cover_art.map(|c| CoverArtSpec {
+            bytes: c.bytes,
+            mime_type: c.mime_type,
+            is_png: c.is_png,
+            width: c.width,
+            height: c.height,
+        }),
+        replace_cover: e.replace_cover,
+        ensure_sidx: e.ensure_sidx,
+        preserve_blank_tags: e.preserve_blank_tags,
+    }
+}
+
+#[uniffi::export]
+pub fn rewrite_audio_tags_streaming(
+    input_path: String,
+    output_path: String,
+    ext_hint: Option<String>,
+    tags: Option<FfiEditableTags>,
+    extras: FfiExtraTagPayload,
+) -> bool {
+    let editable = tags.map(to_editable);
+    let extra = to_extra_payload(extras);
+    rechord_tags::rewrite_audio_tags_streaming(
+        Path::new(&input_path),
+        Path::new(&output_path),
+        ext_hint.as_deref(),
+        editable.as_ref(),
+        &extra,
+    )
+}
+
+#[uniffi::export]
+pub fn rewrite_audio_tags_bytes(
+    bytes: Vec<u8>,
+    ext_hint: String,
+    tags: Option<FfiEditableTags>,
+    extras: FfiExtraTagPayload,
+) -> Option<Vec<u8>> {
+    let editable = tags.map(to_editable);
+    let extra = to_extra_payload(extras);
+    rechord_tags::rewrite_audio_tags_bytes(&bytes, &ext_hint, editable.as_ref(), &extra)
+}
+
+#[uniffi::export]
+pub fn ensure_mp4_sidx_bytes(bytes: Vec<u8>) -> Option<Vec<u8>> {
+    rechord_tags::mp4::ensure_sidx_bytes(&bytes)
+}
+
+#[uniffi::export]
 pub fn write_audio_tags(
     path: String,
     tags: FfiEditableTags,
@@ -688,16 +825,7 @@ pub fn write_audio_tags(
     cover_mime: Option<String>,
     replace_cover: bool,
 ) -> Result<(), ReChordFfiError> {
-    let editable = EditableTags {
-        title: tags.title,
-        artist: tags.artist,
-        album: tags.album,
-        album_artist: tags.album_artist,
-        track_number: tags.track_number,
-        disc_number: tags.disc_number,
-        genre: tags.genre,
-        year: tags.year,
-    };
+    let editable = to_editable(tags);
     rechord_tags::write_tags_to_path(
         path,
         &editable,
@@ -706,6 +834,94 @@ pub fn write_audio_tags(
         replace_cover,
     )?;
     Ok(())
+}
+
+#[uniffi::export]
+pub fn parse_mqa_tags(comments: HashMap<String, String>) -> FfiMqaInfo {
+    let (is_mqa, original_sample_rate_hz) = rechord_tags::util::parse_mqa_info(&comments);
+    FfiMqaInfo {
+        is_mqa,
+        original_sample_rate_hz,
+    }
+}
+
+#[uniffi::export]
+pub fn join_unique_tag_values(existing: Option<String>, addition: String) -> String {
+    rechord_tags::util::join_unique_tag_value(existing.as_deref(), &addition)
+}
+
+#[uniffi::export]
+pub fn parse_vorbis_comment_bytes(data: Vec<u8>) -> HashMap<String, String> {
+    rechord_tags::flac::parse_vorbis_comment_map(&data)
+}
+
+#[uniffi::export]
+pub fn parse_vorbis_year_map(comments: HashMap<String, String>) -> Option<i32> {
+    rechord_tags::util::parse_vorbis_year(&comments)
+}
+
+#[uniffi::export]
+pub fn parse_vorbis_release_date_map(comments: HashMap<String, String>) -> Option<String> {
+    rechord_tags::util::parse_vorbis_release_date(&comments)
+}
+
+#[uniffi::export]
+pub fn resolve_id3_release_date_value(
+    year: Option<i32>,
+    primary_date: Option<String>,
+    fallback_date: Option<String>,
+    tdat_raw: Option<String>,
+) -> Option<String> {
+    rechord_tags::util::resolve_id3_release_date(
+        year,
+        primary_date.as_deref(),
+        fallback_date.as_deref(),
+        tdat_raw.as_deref(),
+    )
+}
+
+#[uniffi::export]
+pub fn clean_id3_genre_value(raw: Option<String>, allow_bare_numeric: bool) -> Option<String> {
+    rechord_tags::util::clean_id3_genre(raw.as_deref(), allow_bare_numeric)
+}
+
+#[uniffi::export]
+pub fn id3v1_genre_name_value(index: i32) -> Option<String> {
+    rechord_tags::util::id3v1_genre_name(index).map(ToString::to_string)
+}
+
+#[uniffi::export]
+pub fn parse_replay_gain_db_value(raw: Option<String>) -> Option<f32> {
+    rechord_tags::util::parse_replay_gain_db(raw.as_deref())
+}
+
+#[uniffi::export]
+pub fn parse_replay_gain_peak_value(raw: Option<String>) -> Option<f32> {
+    rechord_tags::util::parse_replay_gain_peak(raw.as_deref())
+}
+
+#[uniffi::export]
+pub fn decode_id3_rva2_bytes(data: Vec<u8>) -> Option<FfiRva2Result> {
+    rechord_tags::util::decode_id3_rva2(&data).map(|(ident, gain_db, peak)| FfiRva2Result {
+        ident,
+        gain_db,
+        peak,
+    })
+}
+
+#[uniffi::export]
+pub fn parse_extended80_bytes(data: Vec<u8>) -> f64 {
+    rechord_tags::util::parse_extended80(&data)
+}
+
+#[uniffi::export]
+pub fn parse_tag_number(raw: Option<String>) -> Option<i32> {
+    rechord_tags::util::parse_number(raw.as_deref())
+}
+
+#[uniffi::export]
+pub fn compute_ogg_crc32(data: Vec<u8>) -> i32 {
+    rechord_tags::util::ogg_crc32(&data) as i32
 }
 
 #[uniffi::export]

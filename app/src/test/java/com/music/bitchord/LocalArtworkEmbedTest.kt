@@ -7,7 +7,11 @@ import com.music.bitchord.data.LocalTagWriter
 import com.music.bitchord.data.NormalizedJpeg
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.LocalTagOverride
-import com.music.bitchord.download.Mp4Tagger
+import com.music.bitchord.data.tags.CoverArtSpec
+import com.music.bitchord.data.tags.EditableTags
+import com.music.bitchord.data.tags.ExtraTagPayload
+import com.music.bitchord.data.tags.toFfi
+import com.music.bitchord.rust.ReChordNative
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -109,18 +113,27 @@ class LocalArtworkEmbedTest {
     fun mp4ReplaceCover_updatesCovrInPlacePreservesTextAtomsAndPatchesStco() {
         val mdatPayload = byteArrayOf(0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88.toByte())
         val baseMp4 = buildMinimalMp4(mdatPayload)
-        val taggedInitial = Mp4Tagger.tag(
+        val taggedInitial = ReChordNative.rewriteTagsBytes(
             bytes = baseMp4,
-            title = "Keep Title",
-            artist = "Keep Artist",
-            album = "Keep Album",
-            lyrics = null,
-            cover = ByteArray(16) { 0xAA.toByte() },
-            coverIsPng = false,
-        )
+            extHint = "m4a",
+            tags = EditableTags("Keep Title", "Keep Artist", "Keep Album", "", null, null, "", "").toFfi(),
+            extras = ExtraTagPayload(
+                coverArt = CoverArtSpec(ByteArray(16) { 0xAA.toByte() }, "image/jpeg", isPng = false),
+                replaceCover = true,
+                preserveBlankTags = true,
+            ).toFfi(),
+        )!!
 
         val biggerCover = ByteArray(48) { 0xBB.toByte() }
-        val replacedLarger = Mp4Tagger.replaceCover(taggedInitial, biggerCover, coverIsPng = false)
+        val replacedLarger = ReChordNative.rewriteTagsBytes(
+            bytes = taggedInitial,
+            extHint = "m4a",
+            tags = null,
+            extras = ExtraTagPayload(
+                coverArt = CoverArtSpec(biggerCover, "image/jpeg", isPng = false),
+                replaceCover = true,
+            ).toFfi(),
+        )!!
         assertTrue(String(replacedLarger, Charsets.ISO_8859_1).contains("Keep Title"))
         assertTrue(String(replacedLarger, Charsets.ISO_8859_1).contains("Keep Artist"))
         assertEquals(1, countOccurrences(replacedLarger, "covr".toByteArray(Charsets.ISO_8859_1)))
@@ -129,7 +142,15 @@ class LocalArtworkEmbedTest {
         assertArrayEquals(mdatPayload, replacedLarger.copyOfRange(stcoAfterGrow, stcoAfterGrow + mdatPayload.size))
 
         val smallerCover = ByteArray(8) { 0xCC.toByte() }
-        val replacedSmaller = Mp4Tagger.replaceCover(replacedLarger, smallerCover, coverIsPng = false)
+        val replacedSmaller = ReChordNative.rewriteTagsBytes(
+            bytes = replacedLarger,
+            extHint = "m4a",
+            tags = null,
+            extras = ExtraTagPayload(
+                coverArt = CoverArtSpec(smallerCover, "image/jpeg", isPng = false),
+                replaceCover = true,
+            ).toFfi(),
+        )!!
         assertEquals(1, countOccurrences(replacedSmaller, "covr".toByteArray(Charsets.ISO_8859_1)))
         val stcoAfterShrink = readFirstStcoOffset(replacedSmaller)
         assertArrayEquals(mdatPayload, replacedSmaller.copyOfRange(stcoAfterShrink, stcoAfterShrink + mdatPayload.size))

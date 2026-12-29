@@ -11,9 +11,8 @@ import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.tags.CoverArtSpec
 import com.music.bitchord.data.tags.EditableTags
 import com.music.bitchord.data.tags.ExtraTagPayload
-import com.music.bitchord.data.tags.FlacTagCodec
-import com.music.bitchord.data.tags.MatroskaTagCodec
-import com.music.bitchord.data.tags.Mp4StreamingTagCodec
+import com.music.bitchord.data.tags.toFfi
+import com.music.bitchord.rust.ReChordNative
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.ByteArrayOutputStream
@@ -258,67 +257,48 @@ object MediaTagger {
         val plain = lyrics?.plain
         val words = lyrics?.enhanced
 
-        // Stream all supported download formats through the shared data/tags/* codecs
+        // Stream all supported download formats through Rust `rechord-tags`
         // so large ALAC/M4A, FLAC, and WebM files never load full audio payloads into RAM.
         if (tagStreaming(context, uri, track, extension, plain, words, artwork, albumArtist)) {
             return
         }
 
-        // Fallback for uncommon layouts the streaming codecs intentionally decline (e.g. an
+        // Fallback for uncommon layouts strict streaming intentionally declines (e.g. an
         // unknown-size live-remux WebM Cluster), strictly capped by maxInMemoryTagBytes().
         val original = readAll(context, uri) ?: return
+        val tags = EditableTags(
+            title = track.title,
+            artist = track.artist,
+            album = track.albumName.orEmpty(),
+            albumArtist = albumArtist.orEmpty(),
+            trackNumber = track.trackNumber,
+            discNumber = track.localDiscNumber,
+            genre = track.localGenre.orEmpty(),
+            year = track.localYear?.toString().orEmpty(),
+        )
+        val coverSpec = artwork?.takeIf { it.bytes.isNotEmpty() }?.let {
+            CoverArtSpec(bytes = it.bytes, mimeType = it.mime)
+        }
+        val extras = ExtraTagPayload(
+            plainLyrics = plain,
+            wordLyrics = words,
+            coverArt = coverSpec,
+            replaceCover = coverSpec != null,
+            ensureSidx = extension == "m4a",
+            preserveBlankTags = true,
+        )
         val tagged = runCatching {
-            when (extension) {
-                // Indexed first: a fragmented file saved without a `sidx`
-                // plays but cannot seek. Returns [original] when it has
-                // nothing to add, so the identity check below still holds.
-                "m4a" -> Mp4Tagger.tag(
-                    Mp4Sidx.ensure(original),
-                    track.title,
-                    track.artist,
-                    track.albumName,
-                    plain,
-                    artwork?.bytes,
-                    coverIsPng = false,
-                    wordLyrics = words,
-                    albumArtist = albumArtist,
-                )
-                "flac" -> FlacTagger.tag(
-                    original,
-                    track.title,
-                    track.artist,
-                    track.albumName,
-                    plain,
-                    artwork?.bytes,
-                    artwork?.mime ?: "image/jpeg",
-                    wordLyrics = words,
-                    albumArtist = albumArtist,
-                )
-                else -> WebmTagger.tag(
-                    original,
-                    track.title,
-                    track.artist,
-                    track.albumName,
-                    plain,
-                    artwork?.bytes,
-                    artwork?.mime ?: "image/jpeg",
-                    wordLyrics = words,
-                    albumArtist = albumArtist,
-                )
-            }
+            ReChordNative.rewriteTagsBytes(
+                bytes = original,
+                extHint = extension,
+                tags = tags.toFfi(),
+                extras = extras.toFfi(),
+            )
         }.onFailure {
-            // Named, because the two things that land here are the two things
-            // the user actually notices going missing. An OutOfMemoryError on a
-            // large lossless file is the common one and reads as a track that
-            // simply saved without its cover or its words.
             Log.w(TAG, "could not build tags for ${track.videoId} (${original.size}B $extension): $it")
         }.getOrNull() ?: return
 
-        // Every tagger hands back the same array reference when there was
-        // nothing safe to do — cheaper than a byte comparison, and exact
-        // where it matters: it means "don't touch the file that just finished
-        // downloading" rather than "these bytes happen to be equal".
-        if (tagged === original) return
+        if (tagged.contentEquals(original)) return
         writeAll(context, uri, tagged)
     }
 
@@ -377,12 +357,13 @@ object MediaTagger {
                 } ?: return false
                 staged
             }
-            val ok = when (extension) {
-                "m4a" -> Mp4StreamingTagCodec.rewriteWithExtras(inputFile, tempOutput, tags, extras)
-                "flac" -> FlacTagCodec.rewriteWithExtras(inputFile, tempOutput, tags, extras)
-                "webm" -> MatroskaTagCodec.rewriteWithExtras(inputFile, tempOutput, tags, extras)
-                else -> false
-            }
+            val ok = ReChordNative.rewriteTagsStreaming(
+                inputPath = inputFile.absolutePath,
+                outputPath = tempOutput.absolutePath,
+                extHint = extension,
+                tags = tags.toFfi(),
+                extras = extras.toFfi(),
+            )
             if (!ok || !tempOutput.isFile || tempOutput.length() <= 0L) {
                 tempOutput.delete()
                 return false

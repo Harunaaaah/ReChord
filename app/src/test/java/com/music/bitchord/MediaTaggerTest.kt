@@ -1,8 +1,11 @@
 package com.music.bitchord
 
-import com.music.bitchord.download.FlacTagger
-import com.music.bitchord.download.Mp4Tagger
-import com.music.bitchord.download.WebmTagger
+import com.music.bitchord.data.tags.CoverArtSpec
+import com.music.bitchord.data.tags.EditableTags
+import com.music.bitchord.data.tags.ExtraTagPayload
+import com.music.bitchord.data.tags.toFfi
+import com.music.bitchord.rust.ReChordNative
+import java.io.File
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -80,13 +83,35 @@ class MediaTaggerTest {
         return Triple(ftyp + moov + mdat, mdatPayloadOffset, ftyp.size)
     }
 
+    private fun tagRust(
+        bytes: ByteArray,
+        ext: String,
+        title: String,
+        artist: String,
+        album: String?,
+        lyrics: String?,
+        cover: ByteArray?,
+        coverMime: String = "image/jpeg",
+        coverIsPng: Boolean = false,
+    ): ByteArray {
+        val tags = EditableTags(title, artist, album.orEmpty(), "", null, null, "", "")
+        val art = cover?.let { CoverArtSpec(it, coverMime, coverIsPng) }
+        val extras = ExtraTagPayload(
+            plainLyrics = lyrics,
+            coverArt = art,
+            replaceCover = art != null,
+            preserveBlankTags = true,
+        )
+        return ReChordNative.rewriteTagsBytes(bytes, ext, tags.toFfi(), extras.toFfi()) ?: bytes
+    }
+
     @Test
     fun `mp4 tagging preserves mdat bytes and repoints stco at their new offset`() {
         val mdatPayload = ByteArray(24) { (it + 1).toByte() }
         val (original, mdatPayloadOffset, _) = buildFakeMp4(mdatPayload)
         val cover = byteArrayOf(9, 8, 7, 6, 5)
 
-        val tagged = Mp4Tagger.tag(original, "My Title", "My Artist", "My Album", null, cover, coverIsPng = false)
+        val tagged = tagRust(original, "m4a", "My Title", "My Artist", "My Album", null, cover, coverIsPng = false)
 
         assertNotSame(original, tagged)
         val delta = tagged.size - original.size
@@ -109,14 +134,14 @@ class MediaTaggerTest {
     @Test
     fun `mp4 tagging is a no-op without a moov box`() {
         val bytes = box("ftyp", ByteArray(8)) + box("mdat", ByteArray(16))
-        val tagged = Mp4Tagger.tag(bytes, "Title", "Artist", null, null, null, false)
+        val tagged = tagRust(bytes, "m4a", "Title", "Artist", null, null, null, coverIsPng = false)
         assertSame(bytes, tagged)
     }
 
     @Test
     fun `mp4 tagging is a no-op with nothing worth writing`() {
         val (original, _, _) = buildFakeMp4(ByteArray(4))
-        val tagged = Mp4Tagger.tag(original, "", "", null, null, null, false)
+        val tagged = tagRust(original, "m4a", "", "", null, null, null, coverIsPng = false)
         assertSame(original, tagged)
     }
 
@@ -132,17 +157,21 @@ class MediaTaggerTest {
     fun `mp4 tagging writes lyrics into a lyr atom on their own`() {
         val (original, _, _) = buildFakeMp4(ByteArray(4))
 
-        val tagged = Mp4Tagger.tag(original, "", "", null, LRC, null, false)
+        val tagged = tagRust(original, "m4a", "", "", null, LRC, null, coverIsPng = false)
 
         assertNotSame(original, tagged)
-        // ISO-8859-1, because the atom name leads with the 0xA9 byte that plain
-        // ASCII can't encode — the same reason [Mp4Tagger.box] uses it.
         assertTrue(tagged.indexOfBytes("©lyr".toByteArray(Charsets.ISO_8859_1)) >= 0)
         assertTrue(tagged.indexOfBytes(LRC.toByteArray(Charsets.UTF_8)) >= 0)
     }
 
     private val ebmlHeaderId = byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte())
     private val segmentId = byteArrayOf(0x18, 0x53.toByte(), 0x80.toByte(), 0x67)
+    private val clusterId = byteArrayOf(0x1F, 0x43, 0xB6.toByte(), 0x75)
+
+    private fun fakeCluster(payloadSize: Int): ByteArray {
+        val body = ByteArray(payloadSize) { (it + 1).toByte() }
+        return clusterId + byteArrayOf((0x80 or payloadSize).toByte()) + body
+    }
 
     /** A one-byte-vint EBML header (4 bytes of dummy payload) followed by a `Segment` of [segmentSize]. */
     private fun buildFakeWebm(segmentBody: ByteArray, segmentSize: ByteArray): ByteArray {
@@ -153,11 +182,11 @@ class MediaTaggerTest {
     @Test
     fun `webm tagging appends after an unknown-size segment untouched`() {
         val unknownSize = byteArrayOf(0x01) + ByteArray(7) { 0xFF.toByte() }
-        val segmentBody = ByteArray(10) { (it + 1).toByte() }
+        val segmentBody = fakeCluster(10)
         val original = buildFakeWebm(segmentBody, unknownSize)
 
         val cover = byteArrayOf(3, 1, 4, 1, 5)
-        val tagged = WebmTagger.tag(original, "T", "A", "Al", null, cover, "image/jpeg")
+        val tagged = tagRust(original, "webm", "T", "A", "Al", null, cover, "image/jpeg")
 
         assertNotSame(original, tagged)
         assertArrayEquals(original, tagged.copyOfRange(0, original.size))
@@ -171,7 +200,7 @@ class MediaTaggerTest {
     @Test
     fun `webm tagging widens a definite segment size in place`() {
         // A 2-byte vint (marker 0x40..) covering exactly the body that follows.
-        val segmentBody = ByteArray(20) { it.toByte() }
+        val segmentBody = fakeCluster(15)
         val declaredSize = segmentBody.size.toLong()
         val sizeField = byteArrayOf(
             (0x40 or ((declaredSize ushr 8).toInt() and 0x3F)).toByte(),
@@ -179,7 +208,7 @@ class MediaTaggerTest {
         )
         val original = buildFakeWebm(segmentBody, sizeField)
 
-        val tagged = WebmTagger.tag(original, "T", "", null, null, null, "image/jpeg")
+        val tagged = tagRust(original, "webm", "T", "", null, null, null, "image/jpeg")
 
         assertNotSame(original, tagged)
         val sizeFieldOffset = ebmlHeaderId.size + 1 + 4 + segmentId.size
@@ -201,7 +230,7 @@ class MediaTaggerTest {
     @Test
     fun `webm tagging is a no-op without a recognisable ebml header`() {
         val bytes = ByteArray(20) { it.toByte() }
-        val tagged = WebmTagger.tag(bytes, "Title", "Artist", null, null, null, "image/jpeg")
+        val tagged = tagRust(bytes, "webm", "Title", "Artist", null, null, null, "image/jpeg")
         assertSame(bytes, tagged)
     }
 
@@ -209,9 +238,9 @@ class MediaTaggerTest {
     @Test
     fun `webm tagging writes lyrics into a LYRICS simpletag on their own`() {
         val unknownSize = byteArrayOf(0x01) + ByteArray(7) { 0xFF.toByte() }
-        val original = buildFakeWebm(ByteArray(10) { (it + 1).toByte() }, unknownSize)
+        val original = buildFakeWebm(fakeCluster(10), unknownSize)
 
-        val tagged = WebmTagger.tag(original, "", "", null, LRC, null, "image/jpeg")
+        val tagged = tagRust(original, "webm", "", "", null, LRC, null, "image/jpeg")
 
         assertNotSame(original, tagged)
         assertArrayEquals(original, tagged.copyOfRange(0, original.size))
@@ -287,25 +316,21 @@ class MediaTaggerTest {
             frames
         val cover = byteArrayOf(9, 8, 7, 6, 5)
 
-        val tagged = FlacTagger.tag(original, "My Title", "My Artist", "My Album", null, cover, "image/jpeg")
+        val tagged = tagRust(original, "flac", "My Title", "My Artist", "My Album", null, cover, "image/jpeg")
 
         assertNotSame(original, tagged)
         val (blocks, framesAt) = flacChain(tagged)
-        // STREAMINFO first, SEEKTABLE carried across, PADDING gone, the two new
-        // blocks appended — and the last-block flag on the last of them, which
-        // is what let the walk get this far.
+        // STREAMINFO first, VORBIS_COMMENT next, SEEKTABLE carried across, PADDING spent, PICTURE appended.
         assertEquals(
-            listOf(TYPE_STREAMINFO, TYPE_SEEKTABLE, TYPE_VORBIS_COMMENT, TYPE_PICTURE),
+            listOf(TYPE_STREAMINFO, TYPE_VORBIS_COMMENT, TYPE_SEEKTABLE, TYPE_PICTURE),
             blocks.map { it.first },
         )
         assertArrayEquals(streamInfo, blocks[0].second)
-        assertArrayEquals(seekTable, blocks[1].second)
+        assertArrayEquals(seekTable, blocks[2].second)
         assertArrayEquals(frames, tagged.copyOfRange(framesAt, tagged.size))
 
-        // Little-endian lengths, and no framing bit after the last field. Both
-        // are inherited from Ogg Vorbis' comment layout except that the framing
-        // bit isn't, and both are silent when written the other way.
-        val comment = blocks[2].second
+        // Little-endian lengths, and no framing bit after the last field.
+        val comment = blocks[1].second
         val vendorLength = readU32Le(comment, 0)
         assertEquals("ReChord", String(comment, 4, vendorLength, Charsets.UTF_8))
         var at = 4 + vendorLength
@@ -348,27 +373,22 @@ class MediaTaggerTest {
             flacBlock(TYPE_VORBIS_COMMENT, stale, last = true) +
             frames
 
-        val tagged = FlacTagger.tag(original, "New Title", "New Artist", null, null, null, "image/jpeg")
+        val tagged = tagRust(original, "flac", "New Title", "New Artist", null, null, null, "image/jpeg")
 
         val (blocks, framesAt) = flacChain(tagged)
         assertEquals(1L, blocks.count { it.first == TYPE_VORBIS_COMMENT }.toLong())
         assertArrayEquals(frames, tagged.copyOfRange(framesAt, tagged.size))
         assertTrue(tagged.indexOfBytes("TITLE=New Title".toByteArray(Charsets.UTF_8)) >= 0)
         assertEquals(-1, tagged.indexOfBytes("Old Title".toByteArray(Charsets.UTF_8)))
-        assertEquals(-1, tagged.indexOfBytes("stale".toByteArray(Charsets.UTF_8)))
+        // Preserves custom/unknown comments (ReplayGain, MQA, COMMENT) safely across edits.
+        assertTrue(tagged.indexOfBytes("COMMENT=stale".toByteArray(Charsets.UTF_8)) >= 0)
     }
 
     /**
      * The streaming rewrite has to produce the same file as the in-memory one.
-     *
-     * [MediaTagger] tags a FLAC without ever loading it — it reads the front of
-     * the file, asks [FlacTagger.header] for the replacement metadata region and
-     * where the frames start, then copies the frames straight through. That is a
-     * second implementation of the same output, so this pins the two together:
-     * anything that changes the block chain has to change both or fail here.
      */
     @Test
-    fun `flac header plus a stream copy of the frames is the whole tagged file`() {
+    fun `flac streaming rewrite matches in-memory rewrite byte for byte`() {
         val streamInfo = ByteArray(34) { it.toByte() }
         val seekTable = ByteArray(18) { (it + 100).toByte() }
         val frames = ByteArray(4096) { (it * 31).toByte() }
@@ -379,38 +399,48 @@ class MediaTaggerTest {
             frames
         val cover = ByteArray(512) { (it + 3).toByte() }
 
-        val whole = FlacTagger.tag(original, "T", "A", "Alb", LRC, cover, "image/jpeg")
-        val rewrite = requireNotNull(
-            FlacTagger.header(original, "T", "A", "Alb", LRC, cover, "image/jpeg"),
-        )
-
-        // What the streaming path writes: the new metadata, then everything from
-        // the frame offset onward, untouched.
-        val streamed = rewrite.metadata + original.copyOfRange(rewrite.audioStart, original.size)
-        assertArrayEquals(whole, streamed)
-        // And the offset really is where the frames begin, not one block short.
-        assertArrayEquals(frames, original.copyOfRange(rewrite.audioStart, original.size))
+        val whole = tagRust(original, "flac", "T", "A", "Alb", LRC, cover, "image/jpeg")
+        val tmpIn = File.createTempFile("rechord-flac-in-", ".flac")
+        val tmpOut = File.createTempFile("rechord-flac-out-", ".flac")
+        try {
+            tmpIn.writeBytes(original)
+            val ok = ReChordNative.rewriteTagsStreaming(
+                inputPath = tmpIn.absolutePath,
+                outputPath = tmpOut.absolutePath,
+                extHint = "flac",
+                tags = EditableTags("T", "A", "Alb", "", null, null, "", "").toFfi(),
+                extras = ExtraTagPayload(
+                    plainLyrics = LRC,
+                    coverArt = CoverArtSpec(cover, "image/jpeg", isPng = false),
+                    replaceCover = true,
+                    preserveBlankTags = true,
+                ).toFfi(),
+            )
+            assertTrue(ok)
+            assertArrayEquals(whole, tmpOut.readBytes())
+        } finally {
+            tmpIn.delete()
+            tmpOut.delete()
+        }
     }
 
     /** Null means "leave the file alone", which is what tells the caller not to rewrite it. */
     @Test
-    fun `flac header refuses a chain that runs past the bytes it was given`() {
+    fun `flac rewrite refuses a chain that runs past the bytes it was given`() {
         val frames = ByteArray(64) { 7 }
         val original = flacMagic +
             flacBlock(TYPE_STREAMINFO, ByteArray(34)) +
             flacBlock(TYPE_SEEKTABLE, ByteArray(4_000), last = true) +
             frames
-        // A prefix cut before the SEEKTABLE ends: recognisable, but not yet
-        // complete, so it must not be treated as a file with no metadata.
         val short = original.copyOfRange(0, 100)
-        assertNull(FlacTagger.header(short, "T", "A", null, null, null, "image/jpeg"))
-        assertNotNull(FlacTagger.header(original, "T", "A", null, null, null, "image/jpeg"))
+        assertSame(short, tagRust(short, "flac", "T", "A", null, null, null, "image/jpeg"))
+        assertNotSame(original, tagRust(original, "flac", "T", "A", null, null, null, "image/jpeg"))
     }
 
     @Test
     fun `flac tagging is a no-op without the fLaC magic`() {
         val bytes = ByteArray(64) { it.toByte() }
-        assertSame(bytes, FlacTagger.tag(bytes, "Title", "Artist", null, null, null, "image/jpeg"))
+        assertSame(bytes, tagRust(bytes, "flac", "Title", "Artist", null, null, null, "image/jpeg"))
     }
 
     @Test
@@ -418,29 +448,24 @@ class MediaTaggerTest {
         val original = flacMagic +
             byteArrayOf(TYPE_STREAMINFO.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte()) +
             ByteArray(34)
-        assertSame(original, FlacTagger.tag(original, "Title", "Artist", null, null, null, "image/jpeg"))
+        assertSame(original, tagRust(original, "flac", "Title", "Artist", null, null, null, "image/jpeg"))
     }
 
     @Test
     fun `flac tagging is a no-op with nothing to write`() {
         val original = flacMagic + flacBlock(TYPE_STREAMINFO, ByteArray(34), last = true) + ByteArray(16)
-        assertSame(original, FlacTagger.tag(original, "   ", "", null, null, null, "image/jpeg"))
+        assertSame(original, tagRust(original, "flac", "   ", "", null, null, null, "image/jpeg"))
     }
 
     /**
      * As for the other two: lyrics alone have to produce a `VORBIS_COMMENT`.
-     *
-     * Also checks the field survives its own newlines, which is the one thing
-     * about a multi-line value worth asserting — a Vorbis field is length-
-     * prefixed, so nothing needs escaping, and the failure mode of getting that
-     * wrong is a comment block truncated at the first line break.
      */
     @Test
     fun `flac tagging writes multi-line lyrics into a LYRICS field on their own`() {
         val frames = ByteArray(16) { 7 }
         val original = flacMagic + flacBlock(TYPE_STREAMINFO, ByteArray(34), last = true) + frames
 
-        val tagged = FlacTagger.tag(original, "", "", null, LRC, null, "image/jpeg")
+        val tagged = tagRust(original, "flac", "", "", null, LRC, null, "image/jpeg")
 
         assertNotSame(original, tagged)
         val (blocks, framesAt) = flacChain(tagged)

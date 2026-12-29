@@ -10,6 +10,7 @@ import android.provider.MediaStore
 import com.music.bitchord.data.DebugLog as Log
 import com.music.bitchord.data.LocalFileOps
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.rust.ReChordNative
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -99,15 +100,6 @@ internal object LocalTagStorage {
         }
 
         val inputFile = tmpIn ?: directFile!!
-        val codec = AudioTagCodecRegistry.resolve(inputFile, extHint)
-        if (codec == null) {
-            tmpIn?.let { runCatching { it.delete() } }
-            return CommitResult.Failed(
-                reason = TagWriteFailureReason.UNSUPPORTED_LAYOUT,
-                message = "Unsupported audio container for tag editing",
-                canOfferAllFilesSettings = false,
-            )
-        }
 
         // Prefer staging in the target folder for atomic same-FS rename when direct file write is allowed.
         val sameDirTmp = if (canDirectFile && directFile?.parentFile?.canWrite() == true) {
@@ -119,13 +111,15 @@ internal object LocalTagStorage {
 
         try {
             val rewritten = runCatching {
-                if (extras != null) {
-                    codec.rewriteWithExtras(inputFile, tmpOut, tags, extras)
-                } else {
-                    tags != null && codec.rewrite(inputFile, tmpOut, tags)
-                }
+                ReChordNative.rewriteTagsStreaming(
+                    inputPath = inputFile.absolutePath,
+                    outputPath = tmpOut.absolutePath,
+                    extHint = extHint ?: inputFile.extension,
+                    tags = tags?.toFfi(),
+                    extras = (extras ?: ExtraTagPayload()).toFfi(),
+                )
             }
-                .onFailure { Log.w(TAG, "tag codec ${codec.name} failed for ${song.title}: ${it.message}") }
+                .onFailure { Log.w(TAG, "Rust tag rewrite failed for ${song.title}: ${it.message}") }
                 .getOrDefault(false)
             val inputLen = inputFile.length()
             val outLen = tmpOut.length()
@@ -134,10 +128,10 @@ internal object LocalTagStorage {
             val suspiciousShrink = inputLen > TagCodecLimits.MAX_METADATA_BYTES.toLong() &&
                 outLen < inputLen - TagCodecLimits.MAX_METADATA_BYTES.toLong()
             if (!rewritten || !tmpOut.exists() || outLen <= 0L || suspiciousShrink) {
-                Log.w(TAG, "tag codec ${codec.name} rejected layout for ${song.localPath ?: song.localUri} (in=$inputLen out=$outLen)")
+                Log.w(TAG, "Rust tag rewrite rejected layout for ${song.localPath ?: song.localUri} (in=$inputLen out=$outLen)")
                 return CommitResult.Failed(
                     reason = TagWriteFailureReason.UNSUPPORTED_LAYOUT,
-                    message = "Container layout cannot be rewritten safely (${codec.name})",
+                    message = "Container layout cannot be rewritten safely",
                     canOfferAllFilesSettings = false,
                 )
             }

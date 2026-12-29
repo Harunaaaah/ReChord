@@ -2409,7 +2409,7 @@ object Downloads {
             } else {
                 runCatching {
                     context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
-                        FastAudioTagReader.readFileDescriptor(pfd.fileDescriptor, ext)
+                        FastAudioTagReader.readParcelFileDescriptor(pfd, ext)
                     }
                 }.getOrNull() ?: runCatching {
                     context.contentResolver.openInputStream(uri)?.use { stream ->

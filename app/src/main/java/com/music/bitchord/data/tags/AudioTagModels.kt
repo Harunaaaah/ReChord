@@ -2,7 +2,9 @@ package com.music.bitchord.data.tags
 
 import android.content.IntentSender
 import com.music.bitchord.data.model.Song
-import java.io.File
+import uniffi.rechord_core.FfiCoverArtSpec
+import uniffi.rechord_core.FfiEditableTags
+import uniffi.rechord_core.FfiExtraTagPayload
 
 /** Editable metadata fields supported uniformly across all taggable audio formats. */
 data class EditableTags(
@@ -21,12 +23,14 @@ data class CoverArtSpec(
     val bytes: ByteArray,
     val mimeType: String = "image/jpeg",
     val isPng: Boolean = mimeType.equals("image/png", ignoreCase = true),
+    val width: Int = 0,
+    val height: Int = 0,
 )
 
 /**
  * Optional streaming metadata payload beyond basic [EditableTags] (lyrics, cover art,
  * and fragmented MP4 seek index generation) so downloads, tag edits, and artwork edits
- * share one streaming codec path.
+ * share one Rust streaming codec path.
  */
 data class ExtraTagPayload(
     val plainLyrics: String? = null,
@@ -57,26 +61,36 @@ sealed class TagSaveResult {
     ) : TagSaveResult()
 }
 
-/**
- * Streaming, pure-Kotlin container tag rewriter.
- *
- * Implementations MUST stream audio payloads with bounded memory (never loading multi-hundred-MB
- * lossless audio into RAM) and return `false` without corrupting [outputFile] if the container
- * layout is unrecognized or exceeds safe format limits.
- */
-internal interface AudioTagCodec {
-    val name: String
-    fun rewrite(inputFile: File, outputFile: File, tags: EditableTags): Boolean
-    fun rewriteWithExtras(
-        inputFile: File,
-        outputFile: File,
-        tags: EditableTags?,
-        extras: ExtraTagPayload,
-    ): Boolean = false
-}
-
 internal object TagCodecLimits {
     /** Ceiling for metadata regions read into memory (e.g. FLAC blocks, ID3v2, MP4 moov, Ogg comments). */
     const val MAX_METADATA_BYTES: Int = 24 * 1024 * 1024
     const val COPY_BUFFER_BYTES: Int = 64 * 1024
 }
+
+internal fun EditableTags.toFfi(): FfiEditableTags = FfiEditableTags(
+    title = title,
+    artist = artist,
+    album = album,
+    albumArtist = albumArtist,
+    trackNumber = trackNumber,
+    discNumber = discNumber,
+    genre = genre,
+    year = year,
+)
+
+internal fun CoverArtSpec.toFfi(): FfiCoverArtSpec = FfiCoverArtSpec(
+    bytes = bytes,
+    mimeType = mimeType,
+    isPng = isPng,
+    width = width,
+    height = height,
+)
+
+internal fun ExtraTagPayload.toFfi(): FfiExtraTagPayload = FfiExtraTagPayload(
+    plainLyrics = plainLyrics,
+    wordLyrics = wordLyrics,
+    coverArt = coverArt?.toFfi(),
+    replaceCover = replaceCover,
+    ensureSidx = ensureSidx,
+    preserveBlankTags = preserveBlankTags,
+)

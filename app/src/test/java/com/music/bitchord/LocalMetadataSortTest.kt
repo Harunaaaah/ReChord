@@ -281,13 +281,27 @@ class LocalMetadataSortTest {
 
     @Test
     fun `readOgg extracts Vorbis and Opus sample rates and ORIGINALDATE year`() {
-        val vorbis = ByteArrayOutputStream().apply {
-            write("OggS".toByteArray(Charsets.ISO_8859_1))
-            write(ByteArray(24))
+        fun oggPage(payload: ByteArray, bos: Boolean, seq: Int): ByteArray =
+            ByteArrayOutputStream().apply {
+                write("OggS".toByteArray(Charsets.ISO_8859_1))
+                write(0) // version
+                write(if (bos) 0x02 else 0x00)
+                write(ByteArray(8)) // granule
+                write(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(1).array())
+                write(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(seq).array())
+                write(ByteArray(4)) // crc placeholder
+                write(1) // 1 segment
+                write(payload.size)
+                write(payload)
+            }.toByteArray()
+
+        val vorbisId = ByteArrayOutputStream().apply {
             write(byteArrayOf(0x01) + "vorbis".toByteArray(Charsets.ISO_8859_1))
             write(ByteArray(4)) // version
             write(2) // channels
             write(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(44_100).array())
+        }.toByteArray()
+        val vorbisComments = ByteArrayOutputStream().apply {
             write(byteArrayOf(0x03) + "vorbis".toByteArray(Charsets.ISO_8859_1))
             val vendor = "test".toByteArray(Charsets.UTF_8)
             write(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(vendor.size).array())
@@ -299,6 +313,7 @@ class LocalMetadataSortTest {
                 write(b)
             }
         }.toByteArray()
+        val vorbis = oggPage(vorbisId, bos = true, seq = 0) + oggPage(vorbisComments, bos = false, seq = 1)
         val vorbisTags = FastAudioTagReader.readStream(ByteArrayInputStream(vorbis), "ogg")
         assertNotNull(vorbisTags)
         assertEquals(44_100, vorbisTags!!.sampleRateHz)
@@ -306,14 +321,13 @@ class LocalMetadataSortTest {
         assertEquals("Jazz", vorbisTags.genre)
         assertEquals(1959, vorbisTags.year)
 
-        val opus = ByteArrayOutputStream().apply {
-            write("OggS".toByteArray(Charsets.ISO_8859_1))
-            write(ByteArray(24))
+        val opusHead = ByteArrayOutputStream().apply {
             write("OpusHead".toByteArray(Charsets.ISO_8859_1))
             write(1) // version
             write(2) // channels
             write(ByteArray(8))
         }.toByteArray()
+        val opus = oggPage(opusHead, bos = true, seq = 0)
         val opusTags = FastAudioTagReader.readStream(ByteArrayInputStream(opus), "opus")
         assertNotNull(opusTags)
         assertEquals(48_000, opusTags!!.sampleRateHz)

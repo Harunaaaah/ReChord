@@ -287,7 +287,7 @@ internal class NerdStatsPublisher(
                             !localPath.isNullOrBlank() -> FastAudioTagReader.readFile(java.io.File(localPath))
                             uri.scheme == "file" -> uri.path?.let { FastAudioTagReader.readFile(java.io.File(it)) }
                             uri.scheme == "content" -> context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
-                                FastAudioTagReader.readFileDescriptor(pfd.fileDescriptor, "flac")
+                                FastAudioTagReader.readParcelFileDescriptor(pfd, "flac")
                             }
                             else -> null
                         }

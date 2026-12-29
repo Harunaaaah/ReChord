@@ -4,10 +4,11 @@ import com.music.bitchord.data.FastAudioTagReader
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.OfflinePlaylists
 import com.music.bitchord.data.model.Song
-import com.music.bitchord.data.tags.AudioTagCodecRegistry
+import com.music.bitchord.data.tags.CoverArtSpec
 import com.music.bitchord.data.tags.EditableTags
-import com.music.bitchord.data.tags.OggTagCodec
-import com.music.bitchord.data.tags.TagIo
+import com.music.bitchord.data.tags.ExtraTagPayload
+import com.music.bitchord.data.tags.toFfi
+import com.music.bitchord.rust.ReChordNative
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
@@ -35,9 +36,15 @@ class AudioTagCodecsRoundTripTest {
 
     private fun rewriteAndRead(input: File, extHint: String? = null, tags: EditableTags = sampleTags): Pair<File, FastAudioTagReader.FastTags> {
         val output = File(input.parentFile, "out.${input.extension}")
-        val codec = AudioTagCodecRegistry.resolve(input, extHint)
-        assertNotNull("Expected codec for ${input.name}", codec)
-        assertTrue("Codec ${codec!!.name} failed for ${input.name}", codec.rewrite(input, output, tags))
+        assertTrue(
+            "Rust tag writer failed for ${input.name}",
+            ReChordNative.rewriteTagsStreaming(
+                inputPath = input.absolutePath,
+                outputPath = output.absolutePath,
+                extHint = extHint ?: input.extension,
+                tags = tags.toFfi(),
+            ),
+        )
         val parsed = FastAudioTagReader.readFile(output)
         assertNotNull("FastAudioTagReader failed to read ${output.name}", parsed)
         return output to parsed!!
@@ -188,7 +195,7 @@ class AudioTagCodecsRoundTripTest {
             this[0] = 0x01
             "vorbis".toByteArray(Charsets.US_ASCII).copyInto(this, 1)
             this[11] = 2
-            TagIo.writeLe32Bytes(this, 12, 44_100)
+            writeLe32Bytes(this, 12, 44_100)
         }
         val vorbisComment = byteArrayOf(0x03) + "vorbis".toByteArray(Charsets.US_ASCII) +
             encodeVorbisComment("libvorbis", listOf("REPLAYGAIN_TRACK_GAIN" to "-3.5 dB")) + byteArrayOf(0x01)
@@ -211,28 +218,30 @@ class AudioTagCodecsRoundTripTest {
         val fakeJpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 1, 2, 3, 4)
         val withCover = File(dir, "track_cover.ogg")
         assertTrue(
-            com.music.bitchord.data.tags.OggTagCodec.rewriteWithExtras(
-                inputFile = outVorbis,
-                outputFile = withCover,
+            ReChordNative.rewriteTagsStreaming(
+                inputPath = outVorbis.absolutePath,
+                outputPath = withCover.absolutePath,
+                extHint = "ogg",
                 tags = null,
-                extras = com.music.bitchord.data.tags.ExtraTagPayload(
-                    coverArt = com.music.bitchord.data.tags.CoverArtSpec(fakeJpeg, "image/jpeg", isPng = false),
+                extras = ExtraTagPayload(
+                    coverArt = CoverArtSpec(fakeJpeg, "image/jpeg", isPng = false),
                     replaceCover = true,
-                ),
+                ).toFfi(),
             ),
         )
         assertTrue(String(withCover.readBytes(), Charsets.ISO_8859_1).contains("METADATA_BLOCK_PICTURE="))
 
         val clearedCover = File(dir, "track_no_cover.ogg")
         assertTrue(
-            com.music.bitchord.data.tags.OggTagCodec.rewriteWithExtras(
-                inputFile = withCover,
-                outputFile = clearedCover,
+            ReChordNative.rewriteTagsStreaming(
+                inputPath = withCover.absolutePath,
+                outputPath = clearedCover.absolutePath,
+                extHint = "ogg",
                 tags = null,
-                extras = com.music.bitchord.data.tags.ExtraTagPayload(
+                extras = ExtraTagPayload(
                     coverArt = null,
                     replaceCover = true,
-                ),
+                ).toFfi(),
             ),
         )
         assertTrue(!String(clearedCover.readBytes(), Charsets.ISO_8859_1).contains("METADATA_BLOCK_PICTURE="))
@@ -246,18 +255,18 @@ class AudioTagCodecsRoundTripTest {
         // WAV
         val fmt = ByteArray(16).apply {
             this[0] = 1; this[2] = 2 // PCM stereo
-            TagIo.writeLe32Bytes(this, 4, 48_000)
-            TagIo.writeLe32Bytes(this, 8, 48_000 * 6) // 24-bit stereo byteRate
+            writeLe32Bytes(this, 4, 48_000)
+            writeLe32Bytes(this, 8, 48_000 * 6) // 24-bit stereo byteRate
             this[14] = 24
         }
         val wavBody = ByteArrayOutputStream().apply {
             write("WAVE".toByteArray())
-            write("fmt ".toByteArray()); TagIo.writeLe32(this, fmt.size); write(fmt)
-            write("data".toByteArray()); TagIo.writeLe32(this, pcm.size); write(pcm)
+            write("fmt ".toByteArray()); writeLe32(this, fmt.size); write(fmt)
+            write("data".toByteArray()); writeLe32(this, pcm.size); write(pcm)
         }.toByteArray()
         val wavFile = File(dir, "hi_res.wav").apply {
             val out = ByteArrayOutputStream()
-            out.write("RIFF".toByteArray()); TagIo.writeLe32(out, wavBody.size); out.write(wavBody)
+            out.write("RIFF".toByteArray()); writeLe32(out, wavBody.size); out.write(wavBody)
             writeBytes(out.toByteArray())
         }
         val (outWav, parsedWav) = rewriteAndRead(wavFile)
@@ -269,7 +278,7 @@ class AudioTagCodecsRoundTripTest {
         // AIFF
         val comm = ByteArray(18).apply {
             this[1] = 2 // 2ch
-            TagIo.writeBe32Bytes(this, 2, 44_100) // 1s frames
+            writeBe32Bytes(this, 2, 44_100) // 1s frames
             this[7] = 16 // 16-bit
             // 44100.0 in 80-bit IEEE extended: 0x400E, 0xAC44, 0,0,0,0,0,0
             this[8] = 0x40; this[9] = 0x0E; this[10] = 0xAC.toByte(); this[11] = 0x44
@@ -277,12 +286,12 @@ class AudioTagCodecsRoundTripTest {
         val ssnd = ByteArray(8) + pcm
         val aiffBody = ByteArrayOutputStream().apply {
             write("AIFF".toByteArray())
-            write("COMM".toByteArray()); TagIo.writeBe32(this, comm.size); write(comm)
-            write("SSND".toByteArray()); TagIo.writeBe32(this, ssnd.size); write(ssnd)
+            write("COMM".toByteArray()); writeBe32(this, comm.size); write(comm)
+            write("SSND".toByteArray()); writeBe32(this, ssnd.size); write(ssnd)
         }.toByteArray()
         val aiffFile = File(dir, "studio.aiff").apply {
             val out = ByteArrayOutputStream()
-            out.write("FORM".toByteArray()); TagIo.writeBe32(out, aiffBody.size); out.write(aiffBody)
+            out.write("FORM".toByteArray()); writeBe32(out, aiffBody.size); out.write(aiffBody)
             writeBytes(out.toByteArray())
         }
         val (outAiff, parsedAiff) = rewriteAndRead(aiffFile)
@@ -300,21 +309,21 @@ class AudioTagCodecsRoundTripTest {
         // DSF
         val dsdHdr = ByteArray(28).apply {
             "DSD ".toByteArray().copyInto(this, 0)
-            TagIo.writeLe64Bytes(this, 4, 28L)
-            TagIo.writeLe64Bytes(this, 12, (28 + 52 + 12 + dsdAudio.size).toLong())
-            TagIo.writeLe64Bytes(this, 20, 0L)
+            writeLe64Bytes(this, 4, 28L)
+            writeLe64Bytes(this, 12, (28 + 52 + 12 + dsdAudio.size).toLong())
+            writeLe64Bytes(this, 20, 0L)
         }
         val fmtChunk = ByteArray(52).apply {
             "fmt ".toByteArray().copyInto(this, 0)
-            TagIo.writeLe64Bytes(this, 4, 52L)
-            TagIo.writeLe32Bytes(this, 24, 2)
-            TagIo.writeLe32Bytes(this, 28, 2_822_400)
-            TagIo.writeLe32Bytes(this, 32, 1)
-            TagIo.writeLe64Bytes(this, 36, 2_822_400L)
+            writeLe64Bytes(this, 4, 52L)
+            writeLe32Bytes(this, 24, 2)
+            writeLe32Bytes(this, 28, 2_822_400)
+            writeLe32Bytes(this, 32, 1)
+            writeLe64Bytes(this, 36, 2_822_400L)
         }
         val dataChunk = ByteArrayOutputStream().apply {
             write("data".toByteArray())
-            val sz = ByteArray(8); TagIo.writeLe64Bytes(sz, 0, (12 + dsdAudio.size).toLong()); write(sz)
+            val sz = ByteArray(8); writeLe64Bytes(sz, 0, (12 + dsdAudio.size).toLong()); write(sz)
             write(dsdAudio)
         }.toByteArray()
         val dsfFile = File(dir, "sacd.dsf").apply { writeBytes(dsdHdr + fmtChunk + dataChunk) }
@@ -322,25 +331,25 @@ class AudioTagCodecsRoundTripTest {
         assertMatchesSample(parsedDsf)
         assertEquals(2_822_400, parsedDsf.sampleRateHz)
         val outDsfBytes = outDsf.readBytes()
-        assertEquals(outDsfBytes.size.toLong(), TagIo.le64(outDsfBytes, 12))
-        assertEquals((28 + 52 + 12 + dsdAudio.size).toLong(), TagIo.le64(outDsfBytes, 20))
+        assertEquals(outDsfBytes.size.toLong(), le64(outDsfBytes, 12))
+        assertEquals((28 + 52 + 12 + dsdAudio.size).toLong(), le64(outDsfBytes, 20))
         assertTrue(indexOfBytes(outDsfBytes, dsdAudio) >= 0)
 
         // DFF
         val propPayload = ByteArrayOutputStream().apply {
             write("SND ".toByteArray())
-            write("FS  ".toByteArray()); TagIo.writeBe64(this, 4L); TagIo.writeBe32(this, 2_822_400)
-            write("CHNL".toByteArray()); TagIo.writeBe64(this, 2L); write(0); write(2)
+            write("FS  ".toByteArray()); writeBe64(this, 4L); writeBe32(this, 2_822_400)
+            write("CHNL".toByteArray()); writeBe64(this, 2L); write(0); write(2)
         }.toByteArray()
         val dffInner = ByteArrayOutputStream().apply {
             write("DSD ".toByteArray())
-            write("FVER".toByteArray()); TagIo.writeBe64(this, 4L); TagIo.writeBe32(this, 0x01050000)
-            write("PROP".toByteArray()); TagIo.writeBe64(this, propPayload.size.toLong()); write(propPayload)
-            write("DSD ".toByteArray()); TagIo.writeBe64(this, dsdAudio.size.toLong()); write(dsdAudio)
+            write("FVER".toByteArray()); writeBe64(this, 4L); writeBe32(this, 0x01050000)
+            write("PROP".toByteArray()); writeBe64(this, propPayload.size.toLong()); write(propPayload)
+            write("DSD ".toByteArray()); writeBe64(this, dsdAudio.size.toLong()); write(dsdAudio)
         }.toByteArray()
         val dffFile = File(dir, "sacd.dff").apply {
             val out = ByteArrayOutputStream()
-            out.write("FRM8".toByteArray()); TagIo.writeBe64(out, dffInner.size.toLong()); out.write(dffInner)
+            out.write("FRM8".toByteArray()); writeBe64(out, dffInner.size.toLong()); out.write(dffInner)
             writeBytes(out.toByteArray())
         }
         val (outDff, parsedDff) = rewriteAndRead(dffFile)
@@ -446,32 +455,32 @@ class AudioTagCodecsRoundTripTest {
         // 1. WAV with crashed-recorder RIFF size = 0 MUST fail closed (never drop fmt/data!)
         val badWav = File(dir, "bad_size.wav").apply {
             val out = ByteArrayOutputStream()
-            out.write("RIFF".toByteArray()); TagIo.writeLe32(out, 0); out.write("WAVE".toByteArray())
-            out.write("data".toByteArray()); TagIo.writeLe32(out, pcm.size); out.write(pcm)
+            out.write("RIFF".toByteArray()); writeLe32(out, 0); out.write("WAVE".toByteArray())
+            out.write("data".toByteArray()); writeLe32(out, pcm.size); out.write(pcm)
             writeBytes(out.toByteArray())
         }
         val badWavOut = File(dir, "bad_size_out.wav")
-        assertTrue(!AudioTagCodecRegistry.resolve(badWav)!!.rewrite(badWav, badWavOut, sampleTags))
+        assertTrue(!ReChordNative.rewriteTagsStreaming(badWav.absolutePath, badWavOut.absolutePath, "wav", sampleTags.toFfi()))
 
         // 2. WAV preserves unknown LIST/INFO subchunks (ICMT / ISFT) across tag edits
         val icmt = "Keep this comment\u0000".toByteArray(Charsets.UTF_8)
         val infoPayload = ByteArrayOutputStream().apply {
             write("INFO".toByteArray())
-            write("ICMT".toByteArray()); TagIo.writeLe32(this, icmt.size); write(icmt)
+            write("ICMT".toByteArray()); writeLe32(this, icmt.size); write(icmt)
             if ((icmt.size and 1) != 0) write(0)
         }.toByteArray()
         val fmt = ByteArray(16).apply {
-            this[0] = 1; this[2] = 2; TagIo.writeLe32Bytes(this, 4, 44_100); TagIo.writeLe32Bytes(this, 8, 176_400); this[14] = 16
+            this[0] = 1; this[2] = 2; writeLe32Bytes(this, 4, 44_100); writeLe32Bytes(this, 8, 176_400); this[14] = 16
         }
         val wavBody = ByteArrayOutputStream().apply {
             write("WAVE".toByteArray())
-            write("fmt ".toByteArray()); TagIo.writeLe32(this, fmt.size); write(fmt)
-            write("LIST".toByteArray()); TagIo.writeLe32(this, infoPayload.size); write(infoPayload)
-            write("data".toByteArray()); TagIo.writeLe32(this, pcm.size); write(pcm)
+            write("fmt ".toByteArray()); writeLe32(this, fmt.size); write(fmt)
+            write("LIST".toByteArray()); writeLe32(this, infoPayload.size); write(infoPayload)
+            write("data".toByteArray()); writeLe32(this, pcm.size); write(pcm)
         }.toByteArray()
         val wavWithComment = File(dir, "comment.wav").apply {
             val out = ByteArrayOutputStream()
-            out.write("RIFF".toByteArray()); TagIo.writeLe32(out, wavBody.size); out.write(wavBody)
+            out.write("RIFF".toByteArray()); writeLe32(out, wavBody.size); out.write(wavBody)
             writeBytes(out.toByteArray())
         }
         val (wavOut, parsedWav) = rewriteAndRead(wavWithComment)
@@ -481,20 +490,20 @@ class AudioTagCodecsRoundTripTest {
         // 3. AIFF with truncated FORM size MUST fail closed
         val badAiff = File(dir, "bad.aiff").apply {
             val out = ByteArrayOutputStream()
-            out.write("FORM".toByteArray()); TagIo.writeBe32(out, 4); out.write("AIFF".toByteArray())
-            out.write("SSND".toByteArray()); TagIo.writeBe32(out, pcm.size); out.write(pcm)
+            out.write("FORM".toByteArray()); writeBe32(out, 4); out.write("AIFF".toByteArray())
+            out.write("SSND".toByteArray()); writeBe32(out, pcm.size); out.write(pcm)
             writeBytes(out.toByteArray())
         }
-        assertTrue(!AudioTagCodecRegistry.resolve(badAiff)!!.rewrite(badAiff, File(dir, "bad_out.aiff"), sampleTags))
+        assertTrue(!ReChordNative.rewriteTagsStreaming(badAiff.absolutePath, File(dir, "bad_out.aiff").absolutePath, "aiff", sampleTags.toFfi()))
 
         // 4. DFF with truncated FRM8 size MUST fail closed
         val badDff = File(dir, "bad.dff").apply {
             val out = ByteArrayOutputStream()
-            out.write("FRM8".toByteArray()); TagIo.writeBe64(out, 4L); out.write("DSD ".toByteArray())
-            out.write("DSD ".toByteArray()); TagIo.writeBe64(out, pcm.size.toLong()); out.write(pcm)
+            out.write("FRM8".toByteArray()); writeBe64(out, 4L); out.write("DSD ".toByteArray())
+            out.write("DSD ".toByteArray()); writeBe64(out, pcm.size.toLong()); out.write(pcm)
             writeBytes(out.toByteArray())
         }
-        assertTrue(!AudioTagCodecRegistry.resolve(badDff)!!.rewrite(badDff, File(dir, "bad_out.dff"), sampleTags))
+        assertTrue(!ReChordNative.rewriteTagsStreaming(badDff.absolutePath, File(dir, "bad_out.dff").absolutePath, "dff", sampleTags.toFfi()))
 
         // 5. Ogg with corrupt trailing bytes when comment page count changes MUST fail closed
         val opusHead = ByteArray(19).apply { "OpusHead".toByteArray().copyInto(this, 0); this[8] = 1; this[9] = 2 }
@@ -504,28 +513,29 @@ class AudioTagCodecsRoundTripTest {
             writeBytes(buildOggPage(0x02, 0L, 1, 0, opusHead) + buildOggPage(0x00, 0L, 1, 1, opusTags) + "GARBAGE_BYTES".toByteArray())
         }
         assertTrue(
-            !AudioTagCodecRegistry.resolve(corruptOgg)!!.rewrite(
-                corruptOgg,
-                File(dir, "corrupt_out.opus"),
-                sampleTags.copy(title = bigTitle),
+            !ReChordNative.rewriteTagsStreaming(
+                corruptOgg.absolutePath,
+                File(dir, "corrupt_out.opus").absolutePath,
+                "opus",
+                sampleTags.copy(title = bigTitle).toFfi(),
             ),
         )
 
         // 6. Corrupt APEv2 trailer (invalid version / oversized tag) MUST fail closed
         val badApeFooter = ByteArray(32).apply {
             "APETAGEX".toByteArray().copyInto(this, 0)
-            TagIo.writeLe32Bytes(this, 8, 9999) // invalid version
-            TagIo.writeLe32Bytes(this, 12, 32)
+            writeLe32Bytes(this, 8, 9999) // invalid version
+            writeLe32Bytes(this, 12, 32)
         }
         val badWv = File(dir, "bad_ape.wv").apply { writeBytes("wvpk".toByteArray() + ByteArray(64) + badApeFooter) }
-        assertTrue(!AudioTagCodecRegistry.resolve(badWv)!!.rewrite(badWv, File(dir, "bad_ape_out.wv"), sampleTags))
+        assertTrue(!ReChordNative.rewriteTagsStreaming(badWv.absolutePath, File(dir, "bad_ape_out.wv").absolutePath, "wv", sampleTags.toFfi()))
 
         // 7. Matroska with unknown-size Cluster MUST fail closed (reader/writer symmetry)
         val ebml = ebmlElem(byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte()), ByteArray(8))
         val unknownSeg = byteArrayOf(0x18, 0x53.toByte(), 0x80.toByte(), 0x67, 0xFF.toByte())
         val unknownCluster = byteArrayOf(0x1F, 0x43, 0xB6.toByte(), 0x75, 0xFF.toByte()) + ByteArray(64)
         val unknownWebm = File(dir, "live.webm").apply { writeBytes(ebml + unknownSeg + unknownCluster) }
-        assertTrue(!AudioTagCodecRegistry.resolve(unknownWebm)!!.rewrite(unknownWebm, File(dir, "live_out.webm"), sampleTags))
+        assertTrue(!ReChordNative.rewriteTagsStreaming(unknownWebm.absolutePath, File(dir, "live_out.webm").absolutePath, "webm", sampleTags.toFfi()))
     }
 
     @Test
@@ -589,9 +599,45 @@ class AudioTagCodecsRoundTripTest {
 
     // ── Synthetic fixture builders ────────────────────────────────────────
 
+    private fun be32(b: ByteArray, o: Int): Int =
+        ((b[o].toInt() and 0xFF) shl 24) or ((b[o + 1].toInt() and 0xFF) shl 16) or
+            ((b[o + 2].toInt() and 0xFF) shl 8) or (b[o + 3].toInt() and 0xFF)
+
+    private fun le64(b: ByteArray, o: Int): Long {
+        var v = 0L
+        for (i in 7 downTo 0) v = (v shl 8) or (b[o + i].toLong() and 0xFF)
+        return v
+    }
+
+    private fun writeLe32(out: ByteArrayOutputStream, v: Int) {
+        out.write(v and 0xFF); out.write((v ushr 8) and 0xFF); out.write((v ushr 16) and 0xFF); out.write((v ushr 24) and 0xFF)
+    }
+
+    private fun writeBe32(out: ByteArrayOutputStream, v: Int) {
+        out.write((v ushr 24) and 0xFF); out.write((v ushr 16) and 0xFF); out.write((v ushr 8) and 0xFF); out.write(v and 0xFF)
+    }
+
+    private fun writeBe64(out: ByteArrayOutputStream, v: Long) {
+        for (i in 7 downTo 0) out.write(((v ushr (i * 8)) and 0xFF).toInt())
+    }
+
+    private fun writeLe32Bytes(b: ByteArray, o: Int, v: Int) {
+        b[o] = (v and 0xFF).toByte(); b[o + 1] = ((v ushr 8) and 0xFF).toByte()
+        b[o + 2] = ((v ushr 16) and 0xFF).toByte(); b[o + 3] = ((v ushr 24) and 0xFF).toByte()
+    }
+
+    private fun writeLe64Bytes(b: ByteArray, o: Int, v: Long) {
+        for (i in 0..7) b[o + i] = ((v ushr (i * 8)) and 0xFF).toByte()
+    }
+
+    private fun writeBe32Bytes(b: ByteArray, o: Int, v: Int) {
+        b[o] = ((v ushr 24) and 0xFF).toByte(); b[o + 1] = ((v ushr 16) and 0xFF).toByte()
+        b[o + 2] = ((v ushr 8) and 0xFF).toByte(); b[o + 3] = (v and 0xFF).toByte()
+    }
+
     private fun mp4Box(type: String, payload: ByteArray): ByteArray {
         val out = ByteArray(8 + payload.size)
-        TagIo.writeBe32Bytes(out, 0, out.size)
+        writeBe32Bytes(out, 0, out.size)
         type.toByteArray(Charsets.ISO_8859_1).copyInto(out, 4)
         payload.copyInto(out, 8)
         return out
@@ -599,8 +645,8 @@ class AudioTagCodecsRoundTripTest {
 
     private fun mp4Stco(offset: Int): ByteArray {
         val payload = ByteArray(12)
-        TagIo.writeBe32Bytes(payload, 4, 1)
-        TagIo.writeBe32Bytes(payload, 8, offset)
+        writeBe32Bytes(payload, 4, 1)
+        writeBe32Bytes(payload, 8, offset)
         return mp4Box("stco", payload)
     }
 
@@ -608,17 +654,17 @@ class AudioTagCodecsRoundTripTest {
         val needle = "stco".toByteArray(Charsets.ISO_8859_1)
         val idx = indexOfBytes(bytes, needle)
         assertTrue("stco not found", idx >= 4)
-        return TagIo.be32(bytes, idx + 4 + 8)
+        return be32(bytes, idx + 4 + 8)
     }
 
     private fun encodeVorbisComment(vendor: String, pairs: List<Pair<String, String>>): ByteArray {
         val out = ByteArrayOutputStream()
         val v = vendor.toByteArray(Charsets.UTF_8)
-        TagIo.writeLe32(out, v.size); out.write(v)
-        TagIo.writeLe32(out, pairs.size)
+        writeLe32(out, v.size); out.write(v)
+        writeLe32(out, pairs.size)
         for ((k, value) in pairs) {
             val e = "$k=$value".toByteArray(Charsets.UTF_8)
-            TagIo.writeLe32(out, e.size); out.write(e)
+            writeLe32(out, e.size); out.write(e)
         }
         return out.toByteArray()
     }
@@ -640,13 +686,13 @@ class AudioTagCodecsRoundTripTest {
         val raw = ByteArray(27 + segBytes.size + payBytes.size)
         "OggS".toByteArray().copyInto(raw, 0)
         raw[5] = type.toByte()
-        TagIo.writeLe64Bytes(raw, 6, granule)
-        TagIo.writeLe32Bytes(raw, 14, serial)
-        TagIo.writeLe32Bytes(raw, 18, seq)
+        writeLe64Bytes(raw, 6, granule)
+        writeLe32Bytes(raw, 14, serial)
+        writeLe32Bytes(raw, 18, seq)
         raw[26] = segBytes.size.toByte()
         segBytes.copyInto(raw, 27)
         payBytes.copyInto(raw, 27 + segBytes.size)
-        TagIo.writeLe32Bytes(raw, 22, OggTagCodec.oggCrc32(raw))
+        writeLe32Bytes(raw, 22, ReChordNative.oggCrc32(raw))
         return raw
     }
 

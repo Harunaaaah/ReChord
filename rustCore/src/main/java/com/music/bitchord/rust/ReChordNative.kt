@@ -3,28 +3,55 @@ package com.music.bitchord.rust
 import java.io.File
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
+import uniffi.rechord_core.FfiCoverArtSpec
 import uniffi.rechord_core.FfiDirectoryScanResult
 import uniffi.rechord_core.FfiDuplicateCandidate
 import uniffi.rechord_core.FfiDuplicateGroup
 import uniffi.rechord_core.FfiEditableTags
+import uniffi.rechord_core.FfiExtraTagPayload
 import uniffi.rechord_core.FfiFastTags
 import uniffi.rechord_core.FfiFileRevision
 import uniffi.rechord_core.FfiMigrationReport
+import uniffi.rechord_core.FfiMqaInfo
 import uniffi.rechord_core.FfiParsedPlaylist
+import uniffi.rechord_core.FfiRva2Result
 import uniffi.rechord_core.StoreHandle
+import uniffi.rechord_core.cleanId3GenreValue
+import uniffi.rechord_core.computeOggCrc32
 import uniffi.rechord_core.coreVersion
+import uniffi.rechord_core.decodeId3Rva2Bytes
+import uniffi.rechord_core.ensureMp4SidxBytes
 import uniffi.rechord_core.findDuplicateTracks
 import uniffi.rechord_core.formatDuplicateSpecsLabel
+import uniffi.rechord_core.id3v1GenreNameValue
 import uniffi.rechord_core.isHiResAudio
+import uniffi.rechord_core.joinUniqueTagValues
+import uniffi.rechord_core.parseExtended80Bytes
+import uniffi.rechord_core.parseMqaTags
 import uniffi.rechord_core.parsePlaylistContent
 import uniffi.rechord_core.parseReleaseDate
+import uniffi.rechord_core.parseReplayGainDbValue
+import uniffi.rechord_core.parseReplayGainPeakValue
+import uniffi.rechord_core.parseTagNumber
+import uniffi.rechord_core.parseVorbisCommentBytes
+import uniffi.rechord_core.parseVorbisReleaseDateMap
+import uniffi.rechord_core.parseVorbisYearMap
 import uniffi.rechord_core.parseYear
 import uniffi.rechord_core.rankDuplicateCandidates
 import uniffi.rechord_core.readAudioTags
+import uniffi.rechord_core.readAudioTagsFromBytes
+import uniffi.rechord_core.readAudioTagsFromFd
+import uniffi.rechord_core.readEmbeddedPictureFromBytes
+import uniffi.rechord_core.readEmbeddedPictureFromPath
+import uniffi.rechord_core.readId3v2TagsFromBytes
 import uniffi.rechord_core.repairSwappedUtf16Ascii
+import uniffi.rechord_core.resolveId3ReleaseDateValue
+import uniffi.rechord_core.rewriteAudioTagsBytes
+import uniffi.rechord_core.rewriteAudioTagsStreaming
 import uniffi.rechord_core.scanDirectoryAudioFiles
 import uniffi.rechord_core.splitArtists
 import uniffi.rechord_core.splitGenres
+import uniffi.rechord_core.supportsTagWriteExtension
 import uniffi.rechord_core.writeAudioTags
 
 /**
@@ -110,8 +137,79 @@ object ReChordNative {
         runCatching { store.trimMemory() }
     }
 
-    fun readTags(path: String): FfiFastTags? =
-        if (isAvailable) runCatching { readAudioTags(path) }.getOrNull() else null
+    // ── Binary Audio Tag Reading ──────────────────────────────────────────
+
+    fun readTags(path: String): FfiFastTags? {
+        requireLoaded()
+        return runCatching { readAudioTags(path) }.getOrNull()
+    }
+
+    fun readTagsFromBytes(bytes: ByteArray, ext: String, fileSize: Long = -1L): FfiFastTags? {
+        requireLoaded()
+        return readAudioTagsFromBytes(bytes, ext, fileSize)
+    }
+
+    fun readTagsFromFd(fd: Int, ext: String, fileSize: Long = -1L): FfiFastTags? {
+        requireLoaded()
+        return readAudioTagsFromFd(fd, ext, fileSize)
+    }
+
+    fun readId3v2FromBytes(bytes: ByteArray, maxBytes: Int): FfiFastTags? {
+        requireLoaded()
+        return readId3v2TagsFromBytes(bytes, maxBytes)
+    }
+
+    fun readEmbeddedPicture(path: String, maxBytes: Int): ByteArray? {
+        requireLoaded()
+        return readEmbeddedPictureFromPath(path, maxBytes)
+    }
+
+    fun readEmbeddedPictureBytes(bytes: ByteArray, ext: String, maxBytes: Int): ByteArray? {
+        requireLoaded()
+        return readEmbeddedPictureFromBytes(bytes, ext, maxBytes)
+    }
+
+    // ── Binary Audio Tag Writing ──────────────────────────────────────────
+
+    fun supportsWriteExtension(ext: String?): Boolean {
+        requireLoaded()
+        return supportsTagWriteExtension(ext)
+    }
+
+    fun rewriteTagsStreaming(
+        inputPath: String,
+        outputPath: String,
+        extHint: String?,
+        tags: FfiEditableTags?,
+        extras: FfiExtraTagPayload = emptyExtraPayload(),
+    ): Boolean {
+        requireLoaded()
+        return rewriteAudioTagsStreaming(inputPath, outputPath, extHint, tags, extras)
+    }
+
+    fun rewriteTagsBytes(
+        bytes: ByteArray,
+        extHint: String,
+        tags: FfiEditableTags?,
+        extras: FfiExtraTagPayload = emptyExtraPayload(),
+    ): ByteArray? {
+        requireLoaded()
+        return rewriteAudioTagsBytes(bytes, extHint, tags, extras)
+    }
+
+    fun ensureMp4Sidx(bytes: ByteArray): ByteArray? {
+        requireLoaded()
+        return ensureMp4SidxBytes(bytes)
+    }
+
+    fun emptyExtraPayload(): FfiExtraTagPayload = FfiExtraTagPayload(
+        plainLyrics = null,
+        wordLyrics = null,
+        coverArt = null,
+        replaceCover = false,
+        ensureSidx = false,
+        preserveBlankTags = false,
+    )
 
     fun writeTags(
         path: String,
@@ -126,6 +224,85 @@ object ReChordNative {
             true
         }.getOrDefault(false)
     }
+
+    // ── Tag Metadata Helpers ──────────────────────────────────────────────
+
+    fun parseMqa(comments: Map<String, String>): FfiMqaInfo {
+        requireLoaded()
+        return parseMqaTags(comments)
+    }
+
+    fun joinUniqueTags(existing: String?, addition: String): String {
+        requireLoaded()
+        return joinUniqueTagValues(existing, addition)
+    }
+
+    fun parseVorbisComment(data: ByteArray): Map<String, String> {
+        requireLoaded()
+        return parseVorbisCommentBytes(data)
+    }
+
+    fun parseVorbisYear(comments: Map<String, String>): Int? {
+        requireLoaded()
+        return parseVorbisYearMap(comments)
+    }
+
+    fun parseVorbisReleaseDate(comments: Map<String, String>): String? {
+        requireLoaded()
+        return parseVorbisReleaseDateMap(comments)
+    }
+
+    fun resolveId3ReleaseDate(
+        year: Int?,
+        primaryDate: String?,
+        fallbackDate: String?,
+        tdatRaw: String?,
+    ): String? {
+        requireLoaded()
+        return resolveId3ReleaseDateValue(year, primaryDate, fallbackDate, tdatRaw)
+    }
+
+    fun cleanId3Genre(raw: String?, allowBareNumeric: Boolean = true): String? {
+        requireLoaded()
+        return cleanId3GenreValue(raw, allowBareNumeric)
+    }
+
+    fun id3v1GenreName(index: Int): String? {
+        requireLoaded()
+        return id3v1GenreNameValue(index)
+    }
+
+    fun parseReplayGainDb(raw: String?): Float? {
+        requireLoaded()
+        return parseReplayGainDbValue(raw)
+    }
+
+    fun parseReplayGainPeak(raw: String?): Float? {
+        requireLoaded()
+        return parseReplayGainPeakValue(raw)
+    }
+
+    fun decodeId3Rva2(data: ByteArray): FfiRva2Result? {
+        requireLoaded()
+        return decodeId3Rva2Bytes(data)
+    }
+
+    fun parseExtended80(data: ByteArray): Double {
+        requireLoaded()
+        return parseExtended80Bytes(data)
+    }
+
+    fun parseNumber(raw: String?): Int? {
+        requireLoaded()
+        return parseTagNumber(raw)
+    }
+
+    fun oggCrc32(data: ByteArray): Int {
+        requireLoaded()
+        return computeOggCrc32(data)
+    }
+
+    // ── Playlists, Splitters, Duplicates, Scanner ─────────────────────────
 
     fun parsePlaylist(content: String, fileName: String? = null): FfiParsedPlaylist {
         requireLoaded()

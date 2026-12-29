@@ -6,9 +6,11 @@ import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.lyrics.LyricWord
 import com.music.bitchord.data.lyrics.toEnhancedLrc
 import com.music.bitchord.data.lyrics.toLrc
-import com.music.bitchord.download.FlacTagger
-import com.music.bitchord.download.Mp4Tagger
-import com.music.bitchord.download.WebmTagger
+import com.music.bitchord.data.tags.CoverArtSpec
+import com.music.bitchord.data.tags.EditableTags
+import com.music.bitchord.data.tags.ExtraTagPayload
+import com.music.bitchord.data.tags.toFfi
+import com.music.bitchord.rust.ReChordNative
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -87,45 +89,46 @@ class EmbeddedLyricsTest {
         assertFalse(EmbeddedLyrics.isSynced(EmbeddedLyrics.linesOf("first line\nsecond line")!!))
     }
 
+    private fun tagBytes(
+        bytes: ByteArray,
+        ext: String,
+        title: String,
+        artist: String,
+        album: String?,
+        lyrics: String?,
+        cover: ByteArray?,
+        coverIsPng: Boolean = false,
+        wordLyrics: String? = null,
+    ): ByteArray {
+        val tags = EditableTags(title, artist, album.orEmpty(), "", null, null, "", "")
+        val art = cover?.let { CoverArtSpec(it, if (coverIsPng) "image/png" else "image/jpeg", coverIsPng) }
+        val extras = ExtraTagPayload(
+            plainLyrics = lyrics,
+            wordLyrics = wordLyrics,
+            coverArt = art,
+            replaceCover = art != null,
+            preserveBlankTags = true,
+        )
+        return requireNotNull(ReChordNative.rewriteTagsBytes(bytes, ext, tags.toFfi(), extras.toFfi())) {
+            "Expected Rust tag write to succeed for $ext"
+        }
+    }
+
     @Test
     fun `an m4a written by the tagger reads back`() {
-        val tagged = Mp4Tagger.tag(
-            bytes = minimalMp4(),
-            title = "t",
-            artist = "a",
-            album = null,
-            lyrics = lrc,
-            cover = null,
-            coverIsPng = false,
-        )
+        val tagged = tagBytes(minimalMp4(), "m4a", "t", "a", null, lrc, null)
         assertEquals(lrc, EmbeddedLyrics.fromBytes(tagged))
     }
 
     @Test
     fun `a flac written by the tagger reads back`() {
-        val tagged = FlacTagger.tag(
-            bytes = minimalFlac(),
-            title = "t",
-            artist = "a",
-            album = null,
-            lyrics = lrc,
-            cover = null,
-            coverMime = "image/jpeg",
-        )
+        val tagged = tagBytes(minimalFlac(), "flac", "t", "a", null, lrc, null)
         assertEquals(lrc, EmbeddedLyrics.fromBytes(tagged))
     }
 
     @Test
     fun `a webm written by the tagger reads back`() {
-        val tagged = WebmTagger.tag(
-            bytes = minimalWebm(),
-            title = "t",
-            artist = "a",
-            album = null,
-            lyrics = lrc,
-            cover = null,
-            coverMime = "image/jpeg",
-        )
+        val tagged = tagBytes(minimalWebm(), "webm", "t", "a", null, lrc, null)
         assertEquals(lrc, EmbeddedLyrics.fromBytes(tagged))
     }
 
@@ -136,15 +139,7 @@ class EmbeddedLyricsTest {
      */
     @Test
     fun `a cover alongside the lyrics is not mistaken for them`() {
-        val tagged = Mp4Tagger.tag(
-            bytes = minimalMp4(),
-            title = "t",
-            artist = "a",
-            album = null,
-            lyrics = lrc,
-            cover = ByteArray(64) { 0x7F },
-            coverIsPng = false,
-        )
+        val tagged = tagBytes(minimalMp4(), "m4a", "t", "a", null, lrc, ByteArray(64) { 0x7F })
         assertEquals(lrc, EmbeddedLyrics.fromBytes(tagged))
     }
 
@@ -169,9 +164,9 @@ class EmbeddedLyricsTest {
         val enhanced = words.toEnhancedLrc()
 
         val written = listOf(
-            Mp4Tagger.tag(minimalMp4(), "t", "a", null, plain, null, false, enhanced),
-            FlacTagger.tag(minimalFlac(), "t", "a", null, plain, null, "image/jpeg", enhanced),
-            WebmTagger.tag(minimalWebm(), "t", "a", null, plain, null, "image/jpeg", enhanced),
+            tagBytes(minimalMp4(), "m4a", "t", "a", null, plain, null, wordLyrics = enhanced),
+            tagBytes(minimalFlac(), "flac", "t", "a", null, plain, null, wordLyrics = enhanced),
+            tagBytes(minimalWebm(), "webm", "t", "a", null, plain, null, wordLyrics = enhanced),
         )
         for (bytes in written) {
             // The word-timed field wins over the plain one sitting beside it.
@@ -206,15 +201,7 @@ class EmbeddedLyricsTest {
 
     @Test
     fun `a file with no lyrics at all reads back as nothing`() {
-        val tagged = Mp4Tagger.tag(
-            bytes = minimalMp4(),
-            title = "t",
-            artist = "a",
-            album = null,
-            lyrics = null,
-            cover = null,
-            coverIsPng = false,
-        )
+        val tagged = tagBytes(minimalMp4(), "m4a", "t", "a", null, null, null)
         assertNull(EmbeddedLyrics.fromBytes(tagged))
     }
 
@@ -298,11 +285,11 @@ class EmbeddedLyricsTest {
             byteArrayOf(0xFF.toByte())
     }
 
-    /** An EBML header and a Segment whose declared size covers the rest of the file. */
+    /** An EBML header and a Segment whose declared size covers a minimal Cluster. */
     private fun minimalWebm(): ByteArray {
         val header = byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte()) +
             byteArrayOf(0x84.toByte()) + ByteArray(4)
-        val body = ByteArray(8)
+        val body = byteArrayOf(0x1F, 0x43, 0xB6.toByte(), 0x75, 0x83.toByte(), 0xE7.toByte(), 0x81.toByte(), 0x00)
         val segment = byteArrayOf(0x18, 0x53, 0x80.toByte(), 0x67) +
             // An 8-byte length so there is room to grow it when tags are appended.
             byteArrayOf(0x01, 0, 0, 0, 0, 0, 0, body.size.toByte()) + body

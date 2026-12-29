@@ -1,8 +1,9 @@
 package com.music.bitchord.download
 
+import com.music.bitchord.rust.ReChordNative
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotSame
-import org.junit.Assert.assertSame
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 
@@ -42,8 +43,9 @@ class Mp4SidxTest {
     @Test
     fun `adds a sidx whose references cover every fragment`() {
         val input = fragmentedFile(fragments = 3, samplesEach = 4, sampleTicks = 1536)
-        val output = Mp4Sidx.ensure(input)
-        assertNotSame(input, output)
+        val output = ReChordNative.ensureMp4Sidx(input)
+        assertNotNull(output)
+        output!!
 
         val sidxAt = indexOf(output, "sidx") - 4
         val size = u32At(output, sidxAt).toInt()
@@ -65,14 +67,14 @@ class Mp4SidxTest {
 
     @Test
     fun `leaves an already indexed file alone`() {
-        val once = Mp4Sidx.ensure(fragmentedFile(2, 4, 1536))
-        assertSame(once, Mp4Sidx.ensure(once))
+        val once = ReChordNative.ensureMp4Sidx(fragmentedFile(2, 4, 1536))!!
+        assertNull(ReChordNative.ensureMp4Sidx(once))
     }
 
     @Test
     fun `leaves a progressive file alone`() {
         val progressive = box("ftyp", "iso6".toByteArray(), u32(0)) + box("moov", box("trak"))
-        assertSame(progressive, Mp4Sidx.ensure(progressive))
+        assertNull(ReChordNative.ensureMp4Sidx(progressive))
     }
 
     private fun u32At(b: ByteArray, at: Int): Long =

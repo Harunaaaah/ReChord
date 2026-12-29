@@ -6,12 +6,9 @@ import com.music.bitchord.data.remote.EmbeddedArt
 import com.music.bitchord.data.tags.CoverArtSpec
 import com.music.bitchord.data.tags.EditableTags
 import com.music.bitchord.data.tags.ExtraTagPayload
-import com.music.bitchord.data.tags.FlacTagCodec
-import com.music.bitchord.data.tags.MatroskaTagCodec
-import com.music.bitchord.data.tags.Mp4StreamingTagCodec
+import com.music.bitchord.data.tags.toFfi
 import com.music.bitchord.download.Mp4Boxes
-import com.music.bitchord.download.Mp4Sidx
-import com.music.bitchord.download.WebmTagger
+import com.music.bitchord.rust.ReChordNative
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.RandomAccessFile
@@ -181,16 +178,17 @@ class StreamingTagAndLyricsTest {
         input.writeBytes(buildMp4(ByteArray(9 * 1024 * 1024) { 0x11 }, trailingMoov = true))
 
         val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 1, 2, 3, 4)
-        val ok = Mp4StreamingTagCodec.rewriteWithExtras(
-            inputFile = input,
-            outputFile = output,
-            tags = EditableTags("Song", "Artist", "Album", "Album Artist", 3, 1, "Rock", "2024"),
+        val ok = ReChordNative.rewriteTagsStreaming(
+            inputPath = input.absolutePath,
+            outputPath = output.absolutePath,
+            extHint = "m4a",
+            tags = EditableTags("Song", "Artist", "Album", "Album Artist", 3, 1, "Rock", "2024").toFfi(),
             extras = ExtraTagPayload(
                 plainLyrics = "[00:01.00]Plain line",
                 wordLyrics = "[00:01.00]<00:01.00>Word line",
                 coverArt = CoverArtSpec(jpeg, "image/jpeg", isPng = false),
                 replaceCover = true,
-            ),
+            ).toFfi(),
         )
         assertTrue(ok)
 
@@ -203,7 +201,15 @@ class StreamingTagAndLyricsTest {
 
         // Replace cover streaming preserves lyrics while removing cover.
         val stripped = tempFolder.newFile("trailing-nocover.m4a")
-        assertTrue(Mp4StreamingTagCodec.replaceCoverStreaming(output, stripped, null))
+        assertTrue(
+            ReChordNative.rewriteTagsStreaming(
+                inputPath = output.absolutePath,
+                outputPath = stripped.absolutePath,
+                extHint = "m4a",
+                tags = null,
+                extras = ExtraTagPayload(coverArt = null, replaceCover = true).toFfi(),
+            ),
+        )
         assertNull(withFileReader(stripped) { EmbeddedArt.extract(it) })
         assertEquals("[00:01.00]<00:01.00>Word line", withFileReader(stripped) { EmbeddedLyrics.fromReader(it) })
     }
@@ -215,16 +221,17 @@ class StreamingTagAndLyricsTest {
         input.writeBytes(buildWebm(9 * 1024 * 1024))
 
         val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xDB.toByte(), 5, 6, 7, 8)
-        val ok = MatroskaTagCodec.rewriteWithExtras(
-            inputFile = input,
-            outputFile = output,
-            tags = EditableTags("WebM Song", "WebM Artist", "WebM Album", "", null, null, "", ""),
+        val ok = ReChordNative.rewriteTagsStreaming(
+            inputPath = input.absolutePath,
+            outputPath = output.absolutePath,
+            extHint = "webm",
+            tags = EditableTags("WebM Song", "WebM Artist", "WebM Album", "", null, null, "", "").toFfi(),
             extras = ExtraTagPayload(
                 plainLyrics = "[00:02.00]Plain webm",
                 wordLyrics = "[00:02.00]<00:02.00>Word webm",
                 coverArt = CoverArtSpec(jpeg, "image/jpeg"),
                 replaceCover = true,
-            ),
+            ).toFfi(),
         )
         assertTrue(ok)
 
@@ -240,15 +247,16 @@ class StreamingTagAndLyricsTest {
         input.writeBytes(buildMinimalFlac(audio))
 
         val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 9, 8, 7)
-        val ok = FlacTagCodec.rewriteWithExtras(
-            inputFile = input,
-            outputFile = output,
-            tags = EditableTags("Flac Title", "Flac Artist", "Flac Album", "", 1, null, "Jazz", "2023"),
+        val ok = ReChordNative.rewriteTagsStreaming(
+            inputPath = input.absolutePath,
+            outputPath = output.absolutePath,
+            extHint = "flac",
+            tags = EditableTags("Flac Title", "Flac Artist", "Flac Album", "", 1, null, "Jazz", "2023").toFfi(),
             extras = ExtraTagPayload(
                 plainLyrics = "[00:03.00]Flac plain",
                 coverArt = CoverArtSpec(jpeg, "image/jpeg"),
                 replaceCover = true,
-            ),
+            ).toFfi(),
         )
         assertTrue(ok)
 
@@ -312,33 +320,35 @@ class StreamingTagAndLyricsTest {
         }
 
         val fmp4Bytes = ftyp + moov + buildFragment(0, 4) + buildFragment(4096, 4)
-        val expectedWithSidx = Mp4Sidx.ensure(fmp4Bytes)
+        val expectedWithSidx = ReChordNative.ensureMp4Sidx(fmp4Bytes)!!
         val expectedSidxBox = Mp4Boxes.boxes(expectedWithSidx).firstOrNull { it.type == "sidx" }
-        assertNotNull("Baseline Mp4Sidx.ensure should produce sidx", expectedSidxBox)
+        assertNotNull("Baseline ensureMp4Sidx should produce sidx", expectedSidxBox)
 
         // First seed a provider year tag ("2020") into the fMP4.
         val seeded = tempFolder.newFile("fmp4-seeded.m4a")
         val rawFile = tempFolder.newFile("fmp4-raw.m4a").apply { writeBytes(fmp4Bytes) }
         assertTrue(
-            Mp4StreamingTagCodec.rewrite(
-                rawFile,
-                seeded,
-                EditableTags("Old", "OldArt", "OldAlb", "", 7, null, "Rock", "2020"),
+            ReChordNative.rewriteTagsStreaming(
+                inputPath = rawFile.absolutePath,
+                outputPath = seeded.absolutePath,
+                extHint = "m4a",
+                tags = EditableTags("Old", "OldArt", "OldAlb", "", 7, null, "Rock", "2020").toFfi(),
             ),
         )
 
         // Now run streaming download tagging with blank year/genre/trackNumber and preserveBlankTags=true + ensureSidx=true.
         val tagged = tempFolder.newFile("fmp4-tagged.m4a")
         assertTrue(
-            Mp4StreamingTagCodec.rewriteWithExtras(
-                inputFile = seeded,
-                outputFile = tagged,
-                tags = EditableTags("New Title", "New Artist", "New Album", "", null, null, "", ""),
+            ReChordNative.rewriteTagsStreaming(
+                inputPath = seeded.absolutePath,
+                outputPath = tagged.absolutePath,
+                extHint = "m4a",
+                tags = EditableTags("New Title", "New Artist", "New Album", "", null, null, "", "").toFfi(),
                 extras = ExtraTagPayload(
                     plainLyrics = "[00:05.00]Atmos line",
                     ensureSidx = true,
                     preserveBlankTags = true,
-                ),
+                ).toFfi(),
             ),
         )
 
@@ -361,9 +371,16 @@ class StreamingTagAndLyricsTest {
     fun `embedded lyrics reads unknown-size WebM Cluster tail tags and handles 0-segment Ogg pages`() {
         // Unknown-size WebM Cluster (all-ones VINT size) with trailing Tags appended by WebmTagger.
         val ebml = ebmlElem(byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte()), byteArrayOf(0x42, 0x86.toByte(), 0x81.toByte(), 0x01))
-        val unknownCluster = byteArrayOf(0x1F, 0x43, 0xB6.toByte(), 0x75, 0xFF.toByte()) + ByteArray(64) { 0x55 }
+        val clusterBody = ebmlElem(byteArrayOf(0xE7.toByte()), byteArrayOf(0x00)) +
+            ebmlElem(byteArrayOf(0xA3.toByte()), ByteArray(32) { 0x55 })
+        val unknownCluster = byteArrayOf(0x1F, 0x43, 0xB6.toByte(), 0x75, 0xFF.toByte()) + clusterBody
         val unknownSeg = byteArrayOf(0x18, 0x53, 0x80.toByte(), 0x67, 0xFF.toByte()) + unknownCluster
-        val liveWebm = WebmTagger.tag(ebml + unknownSeg, "Live", "Art", null, "[00:01.00]Live tail", null, "image/jpeg")
+        val liveWebm = ReChordNative.rewriteTagsBytes(
+            bytes = ebml + unknownSeg,
+            extHint = "webm",
+            tags = EditableTags("Live", "Art", "", "", null, null, "", "").toFfi(),
+            extras = ExtraTagPayload(plainLyrics = "[00:01.00]Live tail", preserveBlankTags = true).toFfi(),
+        )!!
         val liveFile = tempFolder.newFile("live.webm").apply { writeBytes(liveWebm) }
         assertEquals("[00:01.00]Live tail", withFileReader(liveFile) { EmbeddedLyrics.fromReader(it) })
 

@@ -6,20 +6,14 @@ import android.net.Uri
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.LocalTagOverride
-import com.music.bitchord.data.tags.AudioTagCodecRegistry
 import com.music.bitchord.data.tags.CoverArtSpec
 import com.music.bitchord.data.tags.ExtraTagPayload
-import com.music.bitchord.data.tags.FlacTagCodec
-import com.music.bitchord.data.tags.Id3TagCodec
 import com.music.bitchord.data.tags.LocalTagStorage
-import com.music.bitchord.data.tags.Mp4StreamingTagCodec
-import com.music.bitchord.data.tags.OggTagCodec
 import com.music.bitchord.data.tags.TagSaveResult
 import com.music.bitchord.data.tags.TagWriteFailureReason
+import com.music.bitchord.data.tags.toFfi
 import com.music.bitchord.download.Downloads
-import java.io.BufferedInputStream
-import java.io.BufferedOutputStream
-import java.io.ByteArrayOutputStream
+import com.music.bitchord.rust.ReChordNative
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -87,12 +81,11 @@ object LocalTagWriter {
     }
 
     private val ARTWORK_EMBED_EXTS = setOf("flac", "mp3", "m4a", "mp4", "m4b", "alac", "ogg", "oga", "opus")
-    private const val MAX_TAG_REGION_BYTES = 24 * 1024 * 1024
 
     /** True when [song] is a standalone audio file in a container that supports embedded tag writing. */
     fun supportsDirectFileWrite(song: Song): Boolean {
         if (song.clipStartMs != null) return false
-        return AudioTagCodecRegistry.supportsExtension(songExtension(song))
+        return ReChordNative.supportsWriteExtension(songExtension(song))
     }
 
     fun songExtension(song: Song): String? =
@@ -101,7 +94,7 @@ object LocalTagWriter {
                 ?.takeIf { it.isNotBlank() && it.length <= 6 && '/' !in it }
             ?: song.localFormat?.lowercase(Locale.ROOT)?.let { fmt ->
                 val mapped = if (fmt == "alac") "m4a" else fmt
-                mapped.takeIf { AudioTagCodecRegistry.supportsExtension(it) }
+                mapped.takeIf { ReChordNative.supportsWriteExtension(it) }
             }
 
     private fun buildUpdatedSong(song: Song, tags: EditableTags): Song {
@@ -367,13 +360,23 @@ object LocalTagWriter {
         }
     }
 
-    // ── Legacy / Test Delegation Entry Points ─────────────────────────────
+    // ── Legacy / Test Delegation Entry Points (Rust-backed) ──────────────
 
-    internal fun rewriteFlacStream(input: InputStream, output: OutputStream, tags: EditableTags): Boolean =
-        FlacTagCodec.rewriteStream(input, output, tags)
+    internal fun rewriteFlacStream(input: InputStream, output: OutputStream, tags: EditableTags): Boolean {
+        val bytes = input.readBytes()
+        val rewritten = ReChordNative.rewriteTagsBytes(bytes, "flac", tags.toFfi()) ?: return false
+        output.write(rewritten)
+        output.flush()
+        return true
+    }
 
-    internal fun rewriteMp3Stream(input: InputStream, output: OutputStream, tags: EditableTags): Boolean =
-        Id3TagCodec.rewriteStream(input, output, tags)
+    internal fun rewriteMp3Stream(input: InputStream, output: OutputStream, tags: EditableTags): Boolean {
+        val bytes = input.readBytes()
+        val rewritten = ReChordNative.rewriteTagsBytes(bytes, "mp3", tags.toFfi()) ?: return false
+        output.write(rewritten)
+        output.flush()
+        return true
+    }
 
     // ── Artwork-only batch embedding & app-only fallback ──────────────────
 
@@ -618,52 +621,20 @@ object LocalTagWriter {
     }
 
     private fun writeArtworkFile(file: File, ext: String, jpeg: NormalizedJpeg?): Boolean {
-        if (ext == "m4a" || ext == "mp4" || ext == "m4b" || ext == "alac") {
-            val tmp = File(file.parentFile ?: return false, ".${file.name}.rechord.tmp")
-            val cover = jpeg?.let { CoverArtSpec(bytes = it.bytes, mimeType = "image/jpeg", isPng = false) }
-            return try {
-                val ok = Mp4StreamingTagCodec.replaceCoverStreaming(file, tmp, cover)
-                if (!ok) {
-                    tmp.delete()
-                    return false
-                }
-                replaceAtomically(tmp, file)
-            } catch (_: Exception) {
-                runCatching { tmp.delete() }
-                false
-            }
+        val parent = file.parentFile ?: return false
+        val tmp = File(parent, ".${file.name}.rechord.tmp")
+        val cover = jpeg?.let {
+            CoverArtSpec(bytes = it.bytes, mimeType = "image/jpeg", isPng = false, width = it.width, height = it.height)
         }
-        if (ext == "ogg" || ext == "oga" || ext == "opus") {
-            val tmp = File(file.parentFile ?: return false, ".${file.name}.rechord.tmp")
-            val cover = jpeg?.let { CoverArtSpec(bytes = it.bytes, mimeType = "image/jpeg", isPng = false) }
-            return try {
-                val ok = OggTagCodec.rewriteWithExtras(
-                    inputFile = file,
-                    outputFile = tmp,
-                    tags = null,
-                    extras = ExtraTagPayload(coverArt = cover, replaceCover = true),
-                )
-                if (!ok) {
-                    tmp.delete()
-                    return false
-                }
-                replaceAtomically(tmp, file)
-            } catch (_: Exception) {
-                runCatching { tmp.delete() }
-                false
-            }
-        }
-        val tmp = File(file.parentFile ?: return false, ".${file.name}.rechord.tmp")
+        val extras = ExtraTagPayload(coverArt = cover, replaceCover = true)
         return try {
-            val ok = BufferedInputStream(FileInputStream(file), 64 * 1024).use { input ->
-                BufferedOutputStream(FileOutputStream(tmp), 64 * 1024).use { output ->
-                    when (ext) {
-                        "flac" -> rewriteFlacArtworkOnly(input, output, jpeg)
-                        "mp3" -> rewriteMp3ArtworkOnly(input, output, jpeg)
-                        else -> false
-                    }
-                }
-            }
+            val ok = ReChordNative.rewriteTagsStreaming(
+                inputPath = file.absolutePath,
+                outputPath = tmp.absolutePath,
+                extHint = ext,
+                tags = null,
+                extras = extras.toFfi(),
+            )
             if (!ok) {
                 tmp.delete()
                 return false
@@ -687,24 +658,17 @@ object LocalTagWriter {
             context.contentResolver.openInputStream(uri)?.use { input ->
                 FileOutputStream(tmpIn).use { output -> input.copyTo(output) }
             } ?: return null
-            val ok = when (ext) {
-                "flac" -> FileInputStream(tmpIn).use { i -> FileOutputStream(tmpOut).use { o -> rewriteFlacArtworkOnly(i, o, jpeg) } }
-                "mp3" -> FileInputStream(tmpIn).use { i -> FileOutputStream(tmpOut).use { o -> rewriteMp3ArtworkOnly(i, o, jpeg) } }
-                "m4a", "mp4", "m4b", "alac" -> {
-                    val cover = jpeg?.let { CoverArtSpec(bytes = it.bytes, mimeType = "image/jpeg", isPng = false) }
-                    Mp4StreamingTagCodec.replaceCoverStreaming(tmpIn, tmpOut, cover)
-                }
-                "ogg", "oga", "opus" -> {
-                    val cover = jpeg?.let { CoverArtSpec(bytes = it.bytes, mimeType = "image/jpeg", isPng = false) }
-                    OggTagCodec.rewriteWithExtras(
-                        inputFile = tmpIn,
-                        outputFile = tmpOut,
-                        tags = null,
-                        extras = ExtraTagPayload(coverArt = cover, replaceCover = true),
-                    )
-                }
-                else -> false
+            val cover = jpeg?.let {
+                CoverArtSpec(bytes = it.bytes, mimeType = "image/jpeg", isPng = false, width = it.width, height = it.height)
             }
+            val extras = ExtraTagPayload(coverArt = cover, replaceCover = true)
+            val ok = ReChordNative.rewriteTagsStreaming(
+                inputPath = tmpIn.absolutePath,
+                outputPath = tmpOut.absolutePath,
+                extHint = ext,
+                tags = null,
+                extras = extras.toFfi(),
+            )
             if (!ok) return null
             when (val res = LocalTagStorage.writeTempToContentUri(context, uri, tmpOut, backup = tmpIn)) {
                 is LocalTagStorage.ContentWriteOutcome.Ok -> res.bytesWritten
@@ -721,59 +685,15 @@ object LocalTagWriter {
         output: OutputStream,
         jpeg: NormalizedJpeg?,
     ): Boolean {
-        val magic = readExact(input, 4) ?: return false
-        if (String(magic, Charsets.ISO_8859_1) != "fLaC") return false
-
-        val blocks = ArrayList<Pair<Int, ByteArray>>()
-        var totalBlockBytes = 0
-        while (true) {
-            val hdr = readExact(input, 4) ?: return false
-            val isLast = (hdr[0].toInt() and 0x80) != 0
-            val type = hdr[0].toInt() and 0x7F
-            val len = ((hdr[1].toInt() and 0xFF) shl 16) or
-                ((hdr[2].toInt() and 0xFF) shl 8) or
-                (hdr[3].toInt() and 0xFF)
-            totalBlockBytes += len
-            if (len < 0 || totalBlockBytes > MAX_TAG_REGION_BYTES) return false
-            val payload = readExact(input, len) ?: return false
-            if (type != 6) blocks.add(type to payload)
-            if (isLast) break
+        val bytes = input.readBytes()
+        val cover = jpeg?.let {
+            CoverArtSpec(bytes = it.bytes, mimeType = "image/jpeg", isPng = false, width = it.width, height = it.height)
         }
-
-        if (jpeg != null && jpeg.bytes.isNotEmpty()) {
-            blocks.add(6 to encodeFlacPictureBlock(jpeg))
-        }
-
-        output.write(magic)
-        for (i in blocks.indices) {
-            val (type, payload) = blocks[i]
-            val lastBit = if (i == blocks.lastIndex) 0x80 else 0
-            val len = payload.size
-            output.write(lastBit or (type and 0x7F))
-            output.write((len ushr 16) and 0xFF)
-            output.write((len ushr 8) and 0xFF)
-            output.write(len and 0xFF)
-            output.write(payload)
-        }
-        input.copyTo(output, bufferSize = 64 * 1024)
+        val extras = ExtraTagPayload(coverArt = cover, replaceCover = true)
+        val rewritten = ReChordNative.rewriteTagsBytes(bytes, "flac", null, extras.toFfi()) ?: return false
+        output.write(rewritten)
         output.flush()
         return true
-    }
-
-    private fun encodeFlacPictureBlock(jpeg: NormalizedJpeg): ByteArray {
-        val mime = "image/jpeg".toByteArray(Charsets.ISO_8859_1)
-        val out = ByteArrayOutputStream(32 + mime.size + jpeg.bytes.size)
-        writeBe32(out, 3)
-        writeBe32(out, mime.size)
-        out.write(mime)
-        writeBe32(out, 0)
-        writeBe32(out, jpeg.width)
-        writeBe32(out, jpeg.height)
-        writeBe32(out, 24)
-        writeBe32(out, 0)
-        writeBe32(out, jpeg.bytes.size)
-        out.write(jpeg.bytes)
-        return out.toByteArray()
     }
 
     internal fun rewriteMp3ArtworkOnly(
@@ -781,137 +701,15 @@ object LocalTagWriter {
         output: OutputStream,
         jpeg: NormalizedJpeg?,
     ): Boolean {
-        val preservedFrames = ArrayList<Triple<String, ByteArray, ByteArray>>()
-        val prefix = ByteArray(10)
-        val firstRead = readUpTo(input, prefix)
-        var pendingPrefix: ByteArray? = null
-        var targetMajor = 3
-
-        if (firstRead == 10 && prefix[0] == 'I'.code.toByte() && prefix[1] == 'D'.code.toByte() && prefix[2] == '3'.code.toByte()) {
-            val major = prefix[3].toInt() and 0xFF
-            val flags = prefix[5].toInt() and 0xFF
-            if ((flags and 0x80) != 0) return false
-            if (major != 3 && major != 4) return false
-            targetMajor = major
-
-            val tagSize = ((prefix[6].toInt() and 0x7F) shl 21) or
-                ((prefix[7].toInt() and 0x7F) shl 14) or
-                ((prefix[8].toInt() and 0x7F) shl 7) or
-                (prefix[9].toInt() and 0x7F)
-            if (tagSize < 0 || tagSize > MAX_TAG_REGION_BYTES) return false
-            val tagBody = readExact(input, tagSize) ?: return false
-
-            var pos = 0
-            if ((flags and 0x40) != 0 && tagBody.size >= 4) {
-                pos = if (major == 4) {
-                    ((tagBody[0].toInt() and 0x7F) shl 21) or
-                        ((tagBody[1].toInt() and 0x7F) shl 14) or
-                        ((tagBody[2].toInt() and 0x7F) shl 7) or
-                        (tagBody[3].toInt() and 0x7F)
-                } else {
-                    4 + (((tagBody[0].toInt() and 0xFF) shl 24) or
-                        ((tagBody[1].toInt() and 0xFF) shl 16) or
-                        ((tagBody[2].toInt() and 0xFF) shl 8) or
-                        (tagBody[3].toInt() and 0xFF))
-                }
-                if (pos < 0 || pos > tagBody.size) return false
-            }
-
-            while (pos + 10 <= tagBody.size) {
-                if (tagBody[pos] == 0.toByte()) break
-                val id = String(tagBody, pos, 4, Charsets.ISO_8859_1)
-                val frameSize = if (major == 4) {
-                    ((tagBody[pos + 4].toInt() and 0x7F) shl 21) or
-                        ((tagBody[pos + 5].toInt() and 0x7F) shl 14) or
-                        ((tagBody[pos + 6].toInt() and 0x7F) shl 7) or
-                        (tagBody[pos + 7].toInt() and 0x7F)
-                } else {
-                    ((tagBody[pos + 4].toInt() and 0xFF) shl 24) or
-                        ((tagBody[pos + 5].toInt() and 0xFF) shl 16) or
-                        ((tagBody[pos + 6].toInt() and 0xFF) shl 8) or
-                        (tagBody[pos + 7].toInt() and 0xFF)
-                }
-                val frameFlags = byteArrayOf(tagBody[pos + 8], tagBody[pos + 9])
-                pos += 10
-                if (frameSize < 0 || pos + frameSize > tagBody.size) break
-                if (frameSize == 0) continue
-                if (id != "APIC") {
-                    preservedFrames.add(Triple(id, frameFlags, tagBody.copyOfRange(pos, pos + frameSize)))
-                }
-                pos += frameSize
-            }
-            if (major == 4 && (flags and 0x10) != 0) {
-                readExact(input, 10) ?: return false
-            }
-        } else if (firstRead > 0) {
-            pendingPrefix = prefix.copyOf(firstRead)
-            if (jpeg == null || jpeg.bytes.isEmpty()) {
-                output.write(pendingPrefix)
-                input.copyTo(output, bufferSize = 64 * 1024)
-                output.flush()
-                return true
-            }
+        val bytes = input.readBytes()
+        val cover = jpeg?.let {
+            CoverArtSpec(bytes = it.bytes, mimeType = "image/jpeg", isPng = false, width = it.width, height = it.height)
         }
-
-        val framesOut = ByteArrayOutputStream()
-        fun writeFrame(id: String, frameFlags: ByteArray, payload: ByteArray) {
-            framesOut.write(id.toByteArray(Charsets.ISO_8859_1))
-            val sz = payload.size
-            if (targetMajor == 4) {
-                framesOut.write((sz ushr 21) and 0x7F)
-                framesOut.write((sz ushr 14) and 0x7F)
-                framesOut.write((sz ushr 7) and 0x7F)
-                framesOut.write(sz and 0x7F)
-            } else {
-                framesOut.write((sz ushr 24) and 0xFF)
-                framesOut.write((sz ushr 16) and 0xFF)
-                framesOut.write((sz ushr 8) and 0xFF)
-                framesOut.write(sz and 0xFF)
-            }
-            framesOut.write(frameFlags)
-            framesOut.write(payload)
-        }
-
-        for ((id, frameFlags, payload) in preservedFrames) {
-            writeFrame(id, frameFlags, payload)
-        }
-        if (jpeg != null && jpeg.bytes.isNotEmpty()) {
-            val mime = "image/jpeg".toByteArray(Charsets.ISO_8859_1)
-            val apic = ByteArrayOutputStream(mime.size + 4 + jpeg.bytes.size).apply {
-                write(0)
-                write(mime)
-                write(0)
-                write(3)
-                write(0)
-                write(jpeg.bytes)
-            }.toByteArray()
-            writeFrame("APIC", byteArrayOf(0, 0), apic)
-        }
-
-        val bodyBytes = framesOut.toByteArray()
-        val sz = bodyBytes.size
-        output.write(
-            byteArrayOf(
-                'I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(),
-                targetMajor.toByte(), 0, 0,
-                ((sz ushr 21) and 0x7F).toByte(),
-                ((sz ushr 14) and 0x7F).toByte(),
-                ((sz ushr 7) and 0x7F).toByte(),
-                (sz and 0x7F).toByte(),
-            ),
-        )
-        output.write(bodyBytes)
-        if (pendingPrefix != null) output.write(pendingPrefix)
-        input.copyTo(output, bufferSize = 64 * 1024)
+        val extras = ExtraTagPayload(coverArt = cover, replaceCover = true)
+        val rewritten = ReChordNative.rewriteTagsBytes(bytes, "mp3", null, extras.toFfi()) ?: return false
+        output.write(rewritten)
         output.flush()
         return true
-    }
-
-    private fun writeBe32(out: ByteArrayOutputStream, v: Int) {
-        out.write((v ushr 24) and 0xFF)
-        out.write((v ushr 16) and 0xFF)
-        out.write((v ushr 8) and 0xFF)
-        out.write(v and 0xFF)
     }
 
     /**
@@ -971,28 +769,6 @@ object LocalTagWriter {
                 output.fd.sync()
             }
         }
-    }
-
-    private fun readExact(stream: InputStream, count: Int): ByteArray? {
-        if (count == 0) return ByteArray(0)
-        val buf = ByteArray(count)
-        var off = 0
-        while (off < count) {
-            val n = stream.read(buf, off, count - off)
-            if (n <= 0) return null
-            off += n
-        }
-        return buf
-    }
-
-    private fun readUpTo(stream: InputStream, buf: ByteArray): Int {
-        var off = 0
-        while (off < buf.size) {
-            val n = stream.read(buf, off, buf.size - off)
-            if (n <= 0) break
-            off += n
-        }
-        return off
     }
     private const val ORPHAN_CUSTOM_ART_MIN_AGE_MS = 24L * 60L * 60L * 1000L
 
