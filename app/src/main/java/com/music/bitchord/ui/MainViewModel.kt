@@ -1792,21 +1792,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
-        searchDelegate.startPipelines()
         loadHome()
         // Explore waits for its tab (see [onExploreShown]). Stagger secondary
-        // launch loads slightly after frame 1 so Home gets uncontested CPU and
+        // launch loads after frame 1 so Home gets uncontested CPU and
         // network sockets during cold start.
         if (_signedIn.value) {
             accountDelegate.loadAccount()
         }
         viewModelScope.launch {
-            kotlinx.coroutines.delay(500)
+            kotlinx.coroutines.delay(800)
             PlaylistSnapshotCache.schedule(app)
             if (_signedIn.value) {
                 loadLibrary()
                 loadPlaylists()
             }
+        }
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(1500)
+            searchDelegate.ensurePipelinesStarted()
         }
         // Resume or roll back an account switch that died mid-flight.
         accountDelegate.recoverPendingAccountTransition()
@@ -1835,9 +1838,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 snapshot?.let(::applyBoundedContextSnapshot)
             }
         }
-        localDelegate.startObservers()
+        if (AppSettings.appMode.value == com.music.bitchord.data.settings.AppMode.LOCAL_ONLY) {
+            localDelegate.ensureObserversStarted()
+        } else {
+            viewModelScope.launch {
+                kotlinx.coroutines.delay(400)
+                localDelegate.ensureObserversStarted()
+            }
+        }
         viewModelScope.launch {
-            kotlinx.coroutines.delay(1000)
+            kotlinx.coroutines.delay(2500)
             // A leftover APK only means "Install Now" for the session that
             // downloaded it — see AppUpdateChecker.clearCache.
             AppUpdateChecker.clearCache(getApplication())

@@ -257,6 +257,7 @@ android {
         compose = true
         buildConfig = true
     }
+    experimentalProperties["android.experimental.r8.dex-startup-optimization"] = true
     testOptions {
         unitTests {
             // Unit tests run against a stub android.jar whose methods throw
@@ -287,6 +288,12 @@ kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
+}
+
+composeCompiler {
+    stabilityConfigurationFiles.add(
+        rootProject.layout.projectDirectory.file("compose-stability.conf"),
+    )
 }
 
 /*

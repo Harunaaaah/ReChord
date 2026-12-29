@@ -72,10 +72,14 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         super.onCreate()
         com.music.bitchord.playback.ArtworkContentProvider.init(this)
         com.music.bitchord.data.AppDiagnostics.install(this)
-        // Begin preference parsing before the first dependent read, as in Auris.
-        listOf("bitchord_auth", "bitchord_auth_plain", "bitchord_settings",
+        // Begin preference parsing only for stores read synchronously on the cold-start path.
+        listOf(
+            "bitchord_auth",
+            "bitchord_auth_plain",
+            "bitchord_settings",
             "bitchord_listen_together",
-            "bitchord_original_versions", "audio_cache_state").forEach {
+            "bitchord_original_versions",
+        ).forEach {
             getSharedPreferences(it, MODE_PRIVATE)
         }
         val authOpen = FutureTask { AuthStore(this) }
@@ -128,6 +132,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // The per-app language picker, which YouTube Music's `hl` follows.
         // Full tag (zh-Hant / zh-Hans preserved); Innertube maps to hl/gl.
         Innertube.appLanguage = { AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag() }
+        isConstrainedDevice = memoryBudget.constrained
         Innertube.configureParseConcurrency(memoryBudget.innertubeParsePermits)
         com.music.bitchord.data.PlaylistSnapshotCache.configureMemoryLimit(memoryBudget.playlistSnapshotCacheEntries)
         com.music.bitchord.data.spotify.SpotifySnapshotCache.configureMemoryLimit(memoryBudget.playlistSnapshotCacheEntries)
@@ -141,14 +146,15 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         } catch (e: ExecutionException) {
             throw (e.cause ?: e)
         }
-        // Opened off the main thread, alongside everything below: none of these
-        // reads a setting or the session, and between them they are the slowest
-        // opens at startup — SourceRegistry's encrypted store most of all.
+        // Opened off the main thread without blocking onCreate(): readers of
+        // SourceRegistry and CanvasCache synchronize on their StartupGate when
+        // an early playback/resolution request races cold startup.
         // Started only once [AuthStore] exists, because both encrypted stores
         // share one keystore master key and a first launch must not have two
-        // threads racing to create it. Joined before onCreate returns, so
-        // nothing that runs after startup can see any of them half open.
-        val backgroundInit = thread(name = "startup-init") {
+        // threads racing to create it.
+        SourceRegistry.markStartupScheduled()
+        CanvasCache.markStartupScheduled()
+        thread(name = "startup-init", isDaemon = true) {
             com.music.bitchord.auth.QobuzAuth.init(this)
             SourceRegistry.init(this)
             AndroidStreamHooks.initInnerTubeX(this)
@@ -160,7 +166,6 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             CanvasCache.init(this)
             com.music.bitchord.data.smb.SmbTagCache.init(this)
             com.music.bitchord.data.webdav.WebDavTagCache.init(this)
-            com.music.bitchord.data.LocalArtwork.warmAbsentCovers(this)
         }
         // Migration-safe: an old single cookie becomes the first encrypted
         // session, while newer installs restore the profile the listener chose.
@@ -187,15 +192,16 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         }
         AppSettings.init(this, authStore)
         com.music.bitchord.playback.audio.bitperfect.route.DeviceProfiles.init(this)
-        if (!AppSettings.reduceDynamicBlur.value) {
-            com.music.bitchord.ui.components.backdrop.GlassShaderWarmup.warmUp()
-        }
-        // Run playback-critical I/O (AudioCache SQLite, Downloads JSON) in
-        // parallel off the main thread while lightweight prefs/hooks initialize here.
-        val cacheInit = thread(name = "startup-cache") {
+        // Run the heaviest playback/storage I/O (AudioCache SimpleCache, Downloads
+        // SQLite+JSON hydration) on dedicated background threads without blocking
+        // onCreate(); early playback, offline, or worker callers synchronize on
+        // each store's StartupGate.
+        AudioCache.markStartupScheduled(this)
+        Downloads.markStartupScheduled()
+        thread(name = "startup-cache", isDaemon = true) {
             AudioCache.init(this)
         }
-        val recordInit = thread(name = "startup-records") {
+        thread(name = "startup-downloads", isDaemon = true) {
             com.music.bitchord.data.ReChordStoreBridge.store(this)
             Downloads.init(this)
         }
@@ -210,20 +216,20 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         SpotifyToken.init(this)
         com.music.bitchord.data.presence.AndroidPresence.install(this)
         val versionUpdated = AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)
-        // Join the 3 parallel critical workers so playback/resolution/offline
-        // queues never see half-open state.
-        recordInit.join()
         PlaylistSync.init(this)
         // Bind listening and peer directories synchronously (lightweight; month warm-up
         // runs on ListeningStats' background writer) before DriveBackup registers its
         // foreground catch-up worker so a cold-start sync never sees an uninitialized store.
         ListeningStats.init(this)
         com.music.bitchord.data.backup.DriveBackup.init(this)
-        cacheInit.join()
-        backgroundInit.join()
         // Non-critical stats, search history, version-bump image cache clear,
-        // Rust SQLite migration, and orphan cleanup run completely off the startup critical path.
+        // Rust SQLite migration, and orphan cleanup run completely off the startup critical path,
+        // ordered after the async startup stores finish initializing.
         CoroutineScope(Dispatchers.IO).launch {
+            Downloads.awaitStartupReady()
+            AudioCache.awaitStartupReady()
+            SourceRegistry.awaitStartupReady()
+            com.music.bitchord.data.LocalArtwork.warmAbsentCovers(this@BitChordApplication)
             com.music.bitchord.data.ReChordStoreBridge.initAsync(this@BitChordApplication)
             LastPlayed.migrateLegacyIfNeeded()
             SearchHistory.init(this@BitChordApplication)
@@ -415,6 +421,10 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
 
     companion object {
         lateinit var authStore: AuthStore
+            private set
+
+        @Volatile
+        internal var isConstrainedDevice: Boolean = false
             private set
 
         /**

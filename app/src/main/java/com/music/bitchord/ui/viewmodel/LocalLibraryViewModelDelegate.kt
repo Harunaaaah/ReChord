@@ -19,6 +19,7 @@ import com.music.bitchord.download.Downloads
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.ui.navigation.ReleasePages
 import com.music.bitchord.ui.screens.CACHE_FOLDER_BROWSE_ID
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -56,8 +57,16 @@ internal class LocalLibraryViewModelDelegate(
     )
     val localRootPage: StateFlow<DetailPage> = _localRootPage.asStateFlow()
 
+    private val observersStarted = AtomicBoolean(false)
+
     @OptIn(FlowPreview::class)
     fun startObservers() {
+        ensureObserversStarted()
+    }
+
+    @OptIn(FlowPreview::class)
+    fun ensureObserversStarted() {
+        if (!observersStarted.compareAndSet(false, true)) return
         scope.launch(Dispatchers.IO) {
             delay(500)
             if (AppSettings.localMusicScanMode.value != com.music.bitchord.data.settings.LocalMusicScanMode.NOT_CONFIGURED) {
@@ -372,6 +381,7 @@ internal class LocalLibraryViewModelDelegate(
     }
 
     fun refreshLocalLibraryIfConfigured() {
+        ensureObserversStarted()
         com.music.bitchord.data.LocalLibraryIndex.refreshIfConfigured(app)
     }
 
@@ -566,6 +576,7 @@ internal class LocalLibraryViewModelDelegate(
     }
 
     suspend fun downloadedCopyOf(browseId: String): List<Song> {
+        withContext(Dispatchers.IO) { Downloads.awaitStartupReady() }
         val bare = browseId.removePrefix("VL")
         val id = Downloads.collections.value.keys.firstOrNull { it.removePrefix("VL") == bare } ?: return emptyList()
         return withDownloadedPlaylistChronology(id, Downloads.getCollectionSongs(app, id))

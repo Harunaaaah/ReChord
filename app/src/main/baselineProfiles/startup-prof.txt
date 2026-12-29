@@ -1,0 +1,32 @@
+# Startup profile for R8 DEX layout optimization (primary DEX cold-start packing).
+# Keeps the cold-start Application -> Activity -> ViewModel -> Home + Rust/Auth path
+# in classes.dex so ART avoids secondary DEX faults on first launch.
+
+Lcom/music/bitchord/BitChordApplication;
+Lcom/music/bitchord/BitChordApplication$Companion;
+Lcom/music/bitchord/MainActivity;
+Lcom/music/bitchord/MainActivityKt;
+Lcom/music/bitchord/auth/AuthStore;
+Lcom/music/bitchord/auth/EncryptedPrefs;
+Lcom/music/bitchord/data/AppDiagnostics;
+Lcom/music/bitchord/data/ReChordStoreBridge;
+Lcom/music/bitchord/data/StartupGate;
+Lcom/music/bitchord/data/innertube/AndroidStreamHooks;
+Lcom/music/bitchord/data/innertube/Innertube;
+Lcom/music/bitchord/data/model/Song;
+Lcom/music/bitchord/data/model/HomeShelf;
+Lcom/music/bitchord/data/model/HomeFeed;
+Lcom/music/bitchord/data/model/ShelfItem;
+Lcom/music/bitchord/data/model/TopPick;
+Lcom/music/bitchord/data/model/UiState;
+Lcom/music/bitchord/data/settings/AppSettings;
+Lcom/music/bitchord/playback/PlaybackMemoryBudget;
+Lcom/music/bitchord/playback/PlaybackService;
+Lcom/music/bitchord/rust/ReChordNative;
+Lcom/music/bitchord/ui/MainViewModel;
+Lcom/music/bitchord/ui/app/AppShellState;
+Lcom/music/bitchord/ui/app/AppPageHostKt;
+Lcom/music/bitchord/ui/screens/HomeScreenKt;
+Lcom/music/bitchord/ui/screens/TopPicksShelfKt;
+Lcom/music/bitchord/ui/theme/ThemeKt;
+Lcom/music/bitchord/ui/viewmodel/FeedViewModelDelegate;

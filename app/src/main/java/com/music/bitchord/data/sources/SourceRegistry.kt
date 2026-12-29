@@ -6,6 +6,7 @@ import android.net.Uri
 import android.util.Log
 import com.music.bitchord.auth.EncryptedPrefs
 import com.music.bitchord.auth.QobuzAuth
+import com.music.bitchord.data.StartupGate
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.permits
@@ -125,24 +126,46 @@ object SourceRegistry {
      */
     private var instances: Map<String, MusicSource> = emptyMap()
 
+    private val startupGate = StartupGate()
+
+    internal fun markStartupScheduled() = startupGate.markScheduled()
+
+    internal fun awaitStartupReady(): Boolean = startupGate.awaitReady()
+
+    /** Returns the current source list after waiting for cold-start init if in flight. */
+    fun currentConfigs(): List<SourceConfig> {
+        startupGate.awaitReady()
+        return configs.value
+    }
+
+    internal fun markStartupReadyForTesting() = startupGate.markReady()
+
+    internal fun setStartupTimeoutForTesting(timeoutMs: Long) = startupGate.setTimeoutForTesting(timeoutMs)
+
+    internal fun resetStartupGateForTesting() = startupGate.resetForTesting()
+
     fun init(context: Context) {
-        // Same repair and degradation as AuthStore; see EncryptedPrefs.
-        prefs = EncryptedPrefs.open(context, "bitchord_sources", "bitchord_sources_plain")
+        try {
+            // Same repair and degradation as AuthStore; see EncryptedPrefs.
+            prefs = EncryptedPrefs.open(context, "bitchord_sources", "bitchord_sources_plain")
 
-        val stored = prefs.getString(KEY_SOURCES, null)?.let(::decodeStored) ?: emptyList()
-        val jioHiddenMigrationDone = prefs.getBoolean(KEY_JIOSAAVN_HIDDEN_V2, false)
-        val after = sourcesForInit(stored, forceJioSaavnOff = !jioHiddenMigrationDone)
+            val stored = prefs.getString(KEY_SOURCES, null)?.let(::decodeStored) ?: emptyList()
+            val jioHiddenMigrationDone = prefs.getBoolean(KEY_JIOSAAVN_HIDDEN_V2, false)
+            val after = sourcesForInit(stored, forceJioSaavnOff = !jioHiddenMigrationDone)
 
-        // Publish state and the migration marker in one preferences edit. If a
-        // process dies after recording the marker but before recording the
-        // disabled source, the next launch would otherwise believe the forced
-        // opt-out had already happened and silently restore the old on state.
-        publish(after, persist = false)
-        if (after != stored || !jioHiddenMigrationDone) {
-            prefs.edit()
-                .putString(KEY_SOURCES, json.encodeToString(ListSerializer(SourceConfig.serializer()), after))
-                .putBoolean(KEY_JIOSAAVN_HIDDEN_V2, true)
-                .apply()
+            // Publish state and the migration marker in one preferences edit. If a
+            // process dies after recording the marker but before recording the
+            // disabled source, the next launch would otherwise believe the forced
+            // opt-out had already happened and silently restore the old on state.
+            publish(after, persist = false)
+            if (after != stored || !jioHiddenMigrationDone) {
+                prefs.edit()
+                    .putString(KEY_SOURCES, json.encodeToString(ListSerializer(SourceConfig.serializer()), after))
+                    .putBoolean(KEY_JIOSAAVN_HIDDEN_V2, true)
+                    .apply()
+            }
+        } finally {
+            startupGate.markReady()
         }
     }
 
@@ -207,6 +230,7 @@ object SourceRegistry {
      * apply no connection-quality ceiling — see [SourceResolver.forDownload].
      */
     fun active(): List<MusicSource> {
+        startupGate.awaitReady()
         return enabledConfigs(configs.value)
             .filterNot { it.awaitsLosslessOutput }
             .sortedBy { it.kind.rank }
@@ -238,8 +262,9 @@ object SourceRegistry {
      * The second is the one that catches people out — the phone speaker and
      * ordinary Bluetooth don't count as lossless outputs.
      */
-    fun addonsLeftOutOfDownloads(): List<Pair<SourceConfig, DownloadExclusion>> =
-        enabledConfigs(configs.value)
+    fun addonsLeftOutOfDownloads(): List<Pair<SourceConfig, DownloadExclusion>> {
+        startupGate.awaitReady()
+        return enabledConfigs(configs.value)
             .filter { it.kind == SourceKind.ADDON }
             .mapNotNull { config ->
                 when {
@@ -248,6 +273,7 @@ object SourceRegistry {
                     else -> null
                 }
             }
+    }
 
     /**
      * Records what an addon's manifest said about downloads, lossless output
@@ -263,6 +289,7 @@ object SourceRegistry {
         checkValidLossless: Boolean,
         qualityOptions: List<AddonQualityOption>,
     ) {
+        if (!startupGate.awaitReady()) return
         val current = config(configId) ?: return
         if (current.allowDownloads == allowDownloads &&
             current.checkValidLossless == checkValidLossless &&
@@ -321,9 +348,15 @@ object SourceRegistry {
         return ceiling.permits(kind)
     }
 
-    fun instance(configId: String): MusicSource? = instances[configId]
+    fun instance(configId: String): MusicSource? {
+        startupGate.awaitReady()
+        return instances[configId]
+    }
 
-    fun config(configId: String): SourceConfig? = configs.value.firstOrNull { it.id == configId }
+    fun config(configId: String): SourceConfig? {
+        startupGate.awaitReady()
+        return configs.value.firstOrNull { it.id == configId }
+    }
 
     /**
      * Drops completed addon track answers for an explicit quality retry.
@@ -356,6 +389,7 @@ object SourceRegistry {
      * earlier session are dropped immediately.
      */
     fun onQobuzAuthChanged(signedIn: Boolean) {
+        if (!startupGate.awaitReady()) return
         val current = configs.value
         val updated = current.map { item ->
             if (item.kind == SourceKind.QOBUZ) {
@@ -372,12 +406,17 @@ object SourceRegistry {
 
     // ── Editing ─────────────────────────────────────────────────────────
 
-    fun add(config: SourceConfig) = publish(configs.value + config.tidied())
+    fun add(config: SourceConfig) {
+        if (!startupGate.awaitReady()) return
+        publish(configs.value + config.tidied())
+    }
 
-    fun update(config: SourceConfig) =
+    fun update(config: SourceConfig) {
+        if (!startupGate.awaitReady()) return
         config.tidied().let { tidied ->
             publish(configs.value.map { if (it.id == tidied.id) tidied else it })
         }
+    }
 
     /**
      * The config as it should be stored, rather than as it was typed.
@@ -394,6 +433,7 @@ object SourceRegistry {
         if (kind == SourceKind.ADDON) copy(baseUrl = AddonClient.normalizeBase(baseUrl)) else this
 
     fun remove(configId: String) {
+        if (!startupGate.awaitReady()) return
         val target = config(configId) ?: return
         if (target.kind in BUILT_IN_KINDS) return
         publish(configs.value.filterNot { it.id == configId })
@@ -411,6 +451,7 @@ object SourceRegistry {
      * see [SourcesScreen][com.music.bitchord.ui.screens.SourcesScreen].
      */
     fun setEnabled(configId: String, enabled: Boolean) {
+        if (!startupGate.awaitReady()) return
         if (!enabled && config(configId)?.kind == SourceKind.YOUTUBE) return
         publish(configs.value.map { if (it.id == configId) it.copy(enabled = enabled) else it })
     }
@@ -432,6 +473,7 @@ object SourceRegistry {
      * its rank is decided by its kind and is not the user's to set.
      */
     fun reorderAddons(orderedIds: List<String>) {
+        if (!startupGate.awaitReady()) return
         val addons = configs.value.filter { it.kind.isUserAdded }
         if (addons.size < 2) return
         val byId = addons.associateBy { it.id }

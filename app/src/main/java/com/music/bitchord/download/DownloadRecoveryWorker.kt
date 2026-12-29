@@ -30,6 +30,7 @@ class DownloadRecoveryWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        if (!Downloads.awaitStartupReady()) return Result.retry()
         if (!Downloads.hasPersistedJobs()) return Result.success()
         // This process is already draining (or just asked to): nothing to
         // recover, and no second foreground notification for an ordinary tap.

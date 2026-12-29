@@ -1,0 +1,29 @@
+# Startup profile for Android TV R8 DEX layout optimization (primary DEX cold-start packing).
+# Keeps the cold-start Application -> TvActivity -> ViewModel -> TvApp -> Home + Rust/Auth path
+# in classes.dex so low-RAM TV sticks avoid secondary DEX faults on first launch.
+
+Lcom/music/bitchord/BitChordApplication;
+Lcom/music/bitchord/BitChordApplication$Companion;
+Lcom/music/bitchord/TvActivity;
+Lcom/music/bitchord/auth/AuthStore;
+Lcom/music/bitchord/auth/EncryptedPrefs;
+Lcom/music/bitchord/data/AppDiagnostics;
+Lcom/music/bitchord/data/ReChordStoreBridge;
+Lcom/music/bitchord/data/StartupGate;
+Lcom/music/bitchord/data/innertube/AndroidStreamHooks;
+Lcom/music/bitchord/data/innertube/Innertube;
+Lcom/music/bitchord/data/model/Song;
+Lcom/music/bitchord/data/model/HomeShelf;
+Lcom/music/bitchord/data/model/HomeFeed;
+Lcom/music/bitchord/data/model/ShelfItem;
+Lcom/music/bitchord/data/model/TopPick;
+Lcom/music/bitchord/data/model/UiState;
+Lcom/music/bitchord/data/settings/AppSettings;
+Lcom/music/bitchord/playback/PlaybackMemoryBudget;
+Lcom/music/bitchord/playback/PlaybackService;
+Lcom/music/bitchord/rust/ReChordNative;
+Lcom/music/bitchord/ui/MainViewModel;
+Lcom/music/bitchord/ui/tv/TvAppKt;
+Lcom/music/bitchord/ui/tv/screens/TvHomeScreenKt;
+Lcom/music/bitchord/ui/tv/theme/TvThemeKt;
+Lcom/music/bitchord/ui/viewmodel/FeedViewModelDelegate;

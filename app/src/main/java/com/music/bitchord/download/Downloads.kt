@@ -18,6 +18,7 @@ import androidx.work.WorkManager
 import com.music.bitchord.data.FastAudioTagReader
 import com.music.bitchord.data.LocalLibraryIndex
 import com.music.bitchord.data.ReChordStoreBridge
+import com.music.bitchord.data.StartupGate
 import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.durationMillis
@@ -210,7 +211,40 @@ object Downloads {
 
     private enum class MigrationOutcome { USE_SQLITE, USE_PREFS, LOCK_WRITES }
 
+    private val startupGate = StartupGate()
+
+    @Volatile
+    private var initializedCleanly = false
+
+    internal fun markStartupScheduled() = startupGate.markScheduled()
+
+    internal fun awaitStartupReady(): Boolean = startupGate.awaitReady()
+
+    /** True only after [init] loaded the download store cleanly without write-locking. */
+    internal fun canReclaimOrphans(): Boolean =
+        startupGate.awaitReady() && initializedCleanly && !writesLocked
+
+    internal fun resetStartupGateForTesting() {
+        initializedCleanly = false
+        startupGate.resetForTesting()
+    }
+
+    /** True if [videoId] is recorded as a saved download, awaiting cold-start init if in flight. */
+    fun hasSavedId(videoId: String): Boolean {
+        startupGate.awaitReady()
+        return _saved.value.containsKey(videoId)
+    }
+
     fun init(context: Context) {
+        initializedCleanly = false
+        try {
+            initInternal(context)
+        } finally {
+            startupGate.markReady()
+        }
+    }
+
+    private fun initInternal(context: Context) {
         val appCtx = context.applicationContext ?: context
         appContext = appCtx
         val legacyPrefs = appCtx.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE)
@@ -320,6 +354,7 @@ object Downloads {
             scheduleRecovery(appCtx)
             Log.d(TAG, "restored ${restored.size} pending download job(s)")
         }
+        initializedCleanly = true
     }
 
     /**
@@ -374,7 +409,10 @@ object Downloads {
         return MigrationOutcome.USE_SQLITE
     }
 
-    internal fun hasPersistedJobs(): Boolean = synchronized(lock) { pendingJobs.isNotEmpty() }
+    internal fun hasPersistedJobs(): Boolean {
+        startupGate.awaitReady()
+        return synchronized(lock) { pendingJobs.isNotEmpty() }
+    }
 
     /** Set by [DownloadService] for its lifetime. */
     @Volatile
@@ -721,6 +759,7 @@ object Downloads {
         origin: DownloadOrigin?,
     ) {
         if (songs.isEmpty()) return
+        if (!startupGate.awaitReady()) return
         val uniqueSongs = LinkedHashMap<String, Song>(songs.size)
         for (song in songs) uniqueSongs.putIfAbsent(song.videoId, song)
 
@@ -936,6 +975,7 @@ object Downloads {
      * Touches the filesystem, so call it off the main thread.
      */
     suspend fun savedUri(context: Context, videoId: String): Uri? = withContext(Dispatchers.IO) {
+        startupGate.awaitReady()
         val copies = _savedCopies.value[videoId].orEmpty()
         if (copies.isNotEmpty()) {
             for (copy in copies) {
@@ -1030,6 +1070,7 @@ object Downloads {
         expectedTitle: String? = null,
         expectedArtist: String? = null,
     ): String? {
+        startupGate.awaitReady()
         val meta = _savedMetadata.value[videoId]
         val skipIdentityCheck = meta?.customTagged == true
         val titleToCheck = expectedTitle?.takeIf { it.isNotBlank() } ?: meta?.title
@@ -1105,6 +1146,7 @@ object Downloads {
         expectedArtist: String? = null,
     ): String? {
         if (isMissingLocalFile(localUri)) return null
+        startupGate.awaitReady()
         val savedMap = _saved.value
         val allCopies = _savedCopies.value
         val allMeta = _savedMetadata.value
@@ -1638,6 +1680,7 @@ object Downloads {
      * [LocalLibraryCoordinator.onDownloadsDeleted] cleanup call.
      */
     suspend fun deleteBatch(context: Context, videoIds: Collection<String>): Int = withContext(Dispatchers.IO) {
+        if (!startupGate.awaitReady()) return@withContext 0
         val targets = videoIds.filter { it.isNotBlank() }.toSet()
         if (targets.isEmpty()) return@withContext 0
         val copiesSnap = _savedCopies.value
@@ -1716,6 +1759,7 @@ object Downloads {
 
     /** Delete one copy (when [uri] is given) or all copies saved for [videoId]. */
     suspend fun delete(context: Context, videoId: String, uri: String?): Boolean = withContext(Dispatchers.IO) {
+        if (!startupGate.awaitReady()) return@withContext false
         if (uri != null) {
             val shared = isUriSharedWithOtherVideoId(videoId, uri)
             val resolvedPath = if (!shared) {
@@ -1872,6 +1916,7 @@ object Downloads {
     }
 
     fun forgetMissing(videoId: String, uri: String?) {
+        if (!startupGate.awaitReady()) return
         val target = uri ?: _saved.value[videoId] ?: return
         Log.d(TAG, "$videoId could not be opened ($target); forgetting that copy")
         forgetCopy(videoId, target)
@@ -1988,6 +2033,7 @@ object Downloads {
     }
 
     suspend fun deleteCollection(context: Context, id: String): Boolean = withContext(Dispatchers.IO) {
+        if (!startupGate.awaitReady()) return@withContext false
         if (id == com.music.bitchord.data.YtMusicRepository.LIKED_MUSIC) AppSettings.setDownloadLikedSongs(false)
         val (collectionsSnap, copiesSnap, savedSnap) = synchronized(recordLock) {
             Triple(_collections.value, _savedCopies.value, _saved.value)
@@ -2670,6 +2716,7 @@ object Downloads {
     /** Returns all downloaded songs whose files still exist on disk. */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     suspend fun getDownloadedSongs(context: Context): List<Song> = withContext(Dispatchers.IO) {
+        startupGate.awaitReady()
         val metaMap = _savedMetadata.value
         val allCopies = _savedCopies.value
         val copiesIndex = copiesIndexFor(allCopies)
@@ -2827,6 +2874,7 @@ object Downloads {
      */
     suspend fun getCollectionSongs(context: Context, collectionId: String): List<Song> =
         withContext(Dispatchers.IO) {
+            startupGate.awaitReady()
             val record = _collections.value[collectionId] ?: return@withContext emptyList()
             val metadata = _savedMetadata.value
             val saved = _saved.value
@@ -2948,7 +2996,7 @@ object Downloads {
      * startup rather than from [init], which runs on the main thread.
      */
     internal suspend fun reclaimOrphanedPackages(context: Context) = withContext(Dispatchers.IO) {
-        if (writesLocked) return@withContext
+        if (!canReclaimOrphans()) return@withContext
         runCatching { DownloadStore.reclaimOrphanedPackages(context, referencedPackageNames()) }
             .onFailure { Log.w(TAG, "could not reclaim orphaned download packages: ${it.message}") }
         runCatching { DownloadStore.reclaimStaleSafStaging(context) }
@@ -2969,7 +3017,7 @@ object Downloads {
         .toSet()
 
     internal suspend fun reclaimOrphanedArtwork(context: Context) = withContext(Dispatchers.IO) {
-        if (writesLocked) return@withContext
+        if (!canReclaimOrphans()) return@withContext
         runCatching { MediaTagger.reclaimOrphanedArtwork(context, referencedArtworkNames()) }
             .onFailure { Log.w(TAG, "could not reclaim orphaned artwork: ${it.message}") }
         Unit

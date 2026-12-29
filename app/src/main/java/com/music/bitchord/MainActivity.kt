@@ -161,6 +161,13 @@ class MainActivity : AppCompatActivity() {
             LaunchedEffect(highPerformance, performanceRefreshRate, composeView) {
                 applyPerformanceMode(highPerformance, performanceRefreshRate, composeView)
             }
+            LaunchedEffect(Unit) {
+                androidx.compose.runtime.withFrameNanos { }
+                kotlinx.coroutines.delay(350)
+                if (!AppSettings.reduceDynamicBlur.value && !BitChordApplication.isConstrainedDevice) {
+                    com.music.bitchord.ui.components.backdrop.GlassShaderWarmup.warmUp()
+                }
+            }
             val darkTheme = when (theme) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false

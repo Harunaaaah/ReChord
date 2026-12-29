@@ -408,8 +408,10 @@ class QobuzClient(
                     if (tracks.size < total) partial = true
                     break
                 }
-                val qobuzConfigId = if (QobuzAuth.isSignedIn && QobuzAuth.state.value.canStream) {
-                    SourceRegistry.configs.value.firstOrNull { it.kind == SourceKind.QOBUZ && it.enabled }?.id
+                val qobuzConfig = SourceRegistry.currentConfigs()
+                    .firstOrNull { it.kind == SourceKind.QOBUZ && it.enabled }
+                val qobuzConfigId = if (qobuzConfig != null && QobuzAuth.isSignedIn && QobuzAuth.state.value.canStream) {
+                    qobuzConfig.id
                 } else {
                     null
                 }

@@ -9,6 +9,7 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.SystemClock
 import com.music.bitchord.R
+import com.music.bitchord.data.StartupGate
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.playback.smart.AutomixAnalysisSource
 import androidx.media3.common.C
@@ -210,13 +211,20 @@ object AudioCache {
 
     private lateinit var cache: SimpleCache
     private val initLock = Any()
-    private val initLatch = java.util.concurrent.CountDownLatch(1)
+    private val startupGate = StartupGate(defaultTimeoutMs = 5_000L)
+
+    internal fun markStartupScheduled(context: Context? = null) {
+        context?.applicationContext?.let { appContext = it }
+        startupGate.markScheduled()
+    }
+
+    internal fun awaitStartupReady(): Boolean = startupGate.awaitReady()
+
+    internal fun resetStartupGateForTesting() = startupGate.resetForTesting()
 
     /** Waits briefly (bounded) if an off-main caller races cold-start cache open. */
     private fun awaitReady() {
-        if (!::cache.isInitialized) {
-            runCatching { initLatch.await(3, java.util.concurrent.TimeUnit.SECONDS) }
-        }
+        startupGate.awaitReady()
     }
 
     private lateinit var appContext: Context
@@ -272,7 +280,7 @@ object AudioCache {
                     }
                 }
             } finally {
-                initLatch.countDown()
+                startupGate.markReady()
             }
         }
     }
@@ -320,8 +328,11 @@ object AudioCache {
         analysisHeadWant.clear()
         renditionKeys.clear()
         scope.launch {
-            cache.keys.toList().forEach { runCatching { cache.removeResource(it) } }
-            _contentsChanged.value++
+            awaitReady()
+            if (::cache.isInitialized) {
+                cache.keys.toList().forEach { runCatching { cache.removeResource(it) } }
+                _contentsChanged.value++
+            }
             withContext(Dispatchers.Main) { onComplete() }
         }
     }
@@ -353,6 +364,8 @@ object AudioCache {
      *   playing offline used to delete the very songs it was playing.
      */
     fun discard(uri: Uri, keepComplete: Boolean = false) {
+        awaitReady()
+        if (!::cache.isInitialized) return
         val exact = keyFactory.buildCacheKey(DataSpec(uri))
         val about = mediaIdIn(uri)
         val family = uri.getQueryParameter("v")?.let { videoId ->
@@ -387,6 +400,8 @@ object AudioCache {
      * Runs on the caller's thread; call it off the main one.
      */
     fun discardRendition(uri: Uri) {
+        awaitReady()
+        if (!::cache.isInitialized) return
         val key = keyFactory.buildCacheKey(DataSpec(uri))
         runCatching { cache.removeResource(key) }
             .onSuccess { TrackLog.d(TAG, "discarded unused rendition $key", about = mediaIdIn(uri)) }
@@ -418,6 +433,7 @@ object AudioCache {
      *   exists cannot be the reason to refuse the one replacing it.
      */
     fun discardBadRendition(uri: Uri, key: String): Boolean {
+        awaitReady()
         if (!::cache.isInitialized) return false
         val about = mediaIdIn(uri)
         if (key == keyFactory.buildCacheKey(DataSpec(uri))) {
@@ -579,13 +595,13 @@ object AudioCache {
     }
 
     private fun isJioSaavnEnabled(): Boolean =
-        SourceRegistry.configs.value.any { it.kind == SourceKind.JIOSAAVN && it.enabled }
+        SourceRegistry.currentConfigs().any { it.kind == SourceKind.JIOSAAVN && it.enabled }
 
     private fun isQobuzEnabled(): Boolean =
-        SourceRegistry.configs.value.any { it.kind == SourceKind.QOBUZ && it.enabled && it.isComplete }
+        SourceRegistry.currentConfigs().any { it.kind == SourceKind.QOBUZ && it.enabled && it.isComplete }
 
     private fun hasEnabledAddon(): Boolean =
-        SourceRegistry.configs.value.any { it.kind == SourceKind.ADDON && it.enabled }
+        SourceRegistry.currentConfigs().any { it.kind == SourceKind.ADDON && it.enabled }
 
     private fun cachedOriginOf(key: String): Origin? = runCatching {
         cache.getContentMetadata(key).get(META_ORIGIN, null as String?)
@@ -1001,6 +1017,7 @@ object AudioCache {
      * it off the main thread.
      */
     fun holds(mediaId: String): Boolean {
+        awaitReady()
         if (!::cache.isInitialized || mediaId.isBlank()) return false
         return keysOf(mediaId).any { key -> cache.getCachedSpans(key).any { it.isCached } }
     }
@@ -1019,6 +1036,7 @@ object AudioCache {
      * @return how many entries went.
      */
     suspend fun remove(mediaId: String): Int = withContext(Dispatchers.IO) {
+        awaitReady()
         if (!::cache.isInitialized || mediaId.isBlank()) return@withContext 0
         playedIds.remove(mediaId)
         analysisHeads.remove(mediaId)
@@ -1065,6 +1083,7 @@ object AudioCache {
      * several, and a manifest cached by mistake must not become a `.flac`.
      */
     fun completeCopyOf(mediaId: String): CompleteCopy? {
+        awaitReady()
         if (!::cache.isInitialized || mediaId.isBlank()) return null
         val jioEnabled = isJioSaavnEnabled()
         return keysOf(mediaId)
@@ -1235,6 +1254,7 @@ object AudioCache {
 
     /** Called only after a lossless upgrade was proved and committed. */
     fun markSuccessfulFlacUpgrade(uri: Uri, sourceId: String?) {
+        awaitReady()
         if (!::cache.isInitialized || sourceId.isNullOrBlank() ||
             QualityUpgrade.cacheTag(uri)?.startsWith("hifi") != true) return
         val key = keyFactory.buildCacheKey(DataSpec(uri))
@@ -1279,7 +1299,7 @@ object AudioCache {
             SourceResolver.requestForNow() !is com.music.bitchord.data.sources.StreamRequest.Lossless
         ) return null
         val id = uri.getQueryParameter("v") ?: return null
-        if (OriginalVersion.isPinned(id) || id in Downloads.saved.value) return null
+        if (OriginalVersion.isPinned(id) || Downloads.hasSavedId(id)) return null
         // Last generation is the latest successful candidate, not a sibling
         // from an unrelated rendition or a failed audition.
         return keysOf(id)
@@ -1354,6 +1374,7 @@ object AudioCache {
      */
     fun playbackFactory(upstream: DataSource.Factory): DataSource.Factory = DataSource.Factory {
         awaitReady()
+        if (!::cache.isInitialized) return@Factory upstream.createDataSource()
         val cacheDs = cacheFactory(upstream).createDataSource()
         val upstreamDs = upstream.createDataSource()
         // Deliberately no upstream for a verified complete FLAC: an unexpected
@@ -1570,6 +1591,7 @@ object AudioCache {
      * Null until the cache and the player's upstream exist.
      */
     fun opusShareSource(videoId: String): Pair<DataSource.Factory, Uri>? {
+        awaitReady()
         if (!::cache.isInitialized) return null
         val upstream = upstreamFactory ?: return null
         val factory = CacheDataSource.Factory()
@@ -1632,7 +1654,7 @@ object AudioCache {
             // fetching a second copy of a file the listener deliberately saved,
             // then cache it under a key playback is never going to ask for —
             // it plays the download instead. See [Song.toMediaItem].
-            .filter { it !in Downloads.saved.value }
+            .filter { !Downloads.hasSavedId(it) }
         // With substitution possible, only the *bytes* half drops out. Read-
         // ahead builds its own spec below from an id alone and carries none of
         // the title and artist a substitution is matched on — so it resolves
@@ -1828,7 +1850,7 @@ object AudioCache {
         // a downloaded or reverted track never reads this entry at all.
         if (SourceRegistry.parseTrackKey(id) != null ||
             !id.isYouTubeVideoId() ||
-            id in Downloads.saved.value || OriginalVersion.isPinned(id) ||
+            Downloads.hasSavedId(id) || OriginalVersion.isPinned(id) ||
             StreamChoice.substitutesRefused(id)) {
             directJob = null
             directMediaId = null

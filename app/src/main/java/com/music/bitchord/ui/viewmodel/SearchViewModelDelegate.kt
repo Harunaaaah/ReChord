@@ -26,6 +26,7 @@ import com.music.bitchord.playback.DirectSourceGate
 import com.music.bitchord.playback.StreamChoice
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.SearchSource
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -147,8 +148,14 @@ internal class SearchViewModelDelegate(
 
     private val searchCache = LruCache<String, SearchCacheEntry>(MainViewModel.SEARCH_CACHE_ENTRIES)
     private var searchSession: SearchSession? = null
+    private val pipelinesStarted = AtomicBoolean(false)
 
     fun startPipelines() {
+        ensurePipelinesStarted()
+    }
+
+    fun ensurePipelinesStarted() {
+        if (!pipelinesStarted.compareAndSet(false, true)) return
         startSearchPipeline()
         startSuggestPipeline()
         startTypeaheadMediaPipeline()
@@ -275,6 +282,7 @@ internal class SearchViewModelDelegate(
     }
 
     fun searchFor(term: String) {
+        ensurePipelinesStarted()
         _query.value = term
         searchSubmitted = true
         _suggestions.value = emptyList()
@@ -291,6 +299,7 @@ internal class SearchViewModelDelegate(
     fun clearSearchHistory() = SearchHistory.clear()
 
     fun onQueryChange(newValue: String) {
+        ensurePipelinesStarted()
         _query.value = newValue
         if (newValue.isBlank()) {
             searchSubmitted = false
@@ -313,6 +322,7 @@ internal class SearchViewModelDelegate(
     }
 
     fun submitSearch() {
+        ensurePipelinesStarted()
         val q = _query.value.trim()
         if (q.isEmpty() || _searchSource.value == SearchSource.LIBRARY) return
         searchSubmitted = true
@@ -355,6 +365,7 @@ internal class SearchViewModelDelegate(
     }
 
     fun setSearchSource(source: SearchSource) {
+        ensurePipelinesStarted()
         if (_searchSource.value == source) return
         _searchSource.value = source
         _suggestions.value = emptyList()
@@ -403,6 +414,7 @@ internal class SearchViewModelDelegate(
     }
 
     fun onFilterChange(value: SearchFilter) {
+        ensurePipelinesStarted()
         if (_filter.value == value) return
         _filter.value = value
         searchSubmitted = true

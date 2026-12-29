@@ -742,6 +742,9 @@ class PlaylistSyncWorker(context: Context, params: WorkerParameters) : Coroutine
             PlaylistSync.cancel(applicationContext)
             return Result.success()
         }
+        if (!Downloads.awaitStartupReady() || !com.music.bitchord.data.sources.SourceRegistry.awaitStartupReady()) {
+            return Result.retry()
+        }
         PlaylistSync.check(
             applicationContext,
             approved = inputData.getBoolean(PlaylistSync.KEY_APPROVED, false),

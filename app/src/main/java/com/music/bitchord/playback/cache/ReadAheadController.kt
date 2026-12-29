@@ -378,7 +378,7 @@ internal class ReadAheadController(
         val item = exoPlayer.currentMediaItem ?: return
         val uri = item.localConfiguration?.uri ?: return
         if (uri.scheme != "bitchord" || uri.authority != "watch" ||
-            QualityUpgrade.cacheTag(uri) != null || item.mediaId in Downloads.saved.value ||
+            QualityUpgrade.cacheTag(uri) != null || Downloads.hasSavedId(item.mediaId) ||
             OriginalVersion.isPinned(item.mediaId) || StreamChoice.substitutesRefused(item.mediaId) ||
             AudioCache.hasReusableFlac(uri)
         ) return

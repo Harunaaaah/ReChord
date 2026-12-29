@@ -7,6 +7,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
+import com.music.bitchord.data.StartupGate
 import java.io.File
 
 /**
@@ -40,15 +41,39 @@ object CanvasCache {
      */
     private const val CACHE_LIMIT_BYTES = 150L * 1024 * 1024
 
-    private lateinit var cache: SimpleCache
+    private val initLock = Any()
+    private val startupGate = StartupGate()
+
+    @Volatile
+    private var cache: SimpleCache? = null
+
+    internal fun markStartupScheduled() = startupGate.markScheduled()
+
+    internal fun resetForTesting() {
+        synchronized(initLock) {
+            cache = null
+            startupGate.resetForTesting()
+        }
+    }
 
     /** Opened once per process, alongside [com.music.bitchord.playback.AudioCache.init]. */
     fun init(context: Context) {
-        cache = SimpleCache(
-            File(context.cacheDir, "canvas"),
-            LeastRecentlyUsedCacheEvictor(CACHE_LIMIT_BYTES),
-            StandaloneDatabaseProvider(context),
-        )
+        synchronized(initLock) {
+            if (cache != null) {
+                startupGate.markReady()
+                return
+            }
+            try {
+                val appContext = context.applicationContext ?: context
+                cache = SimpleCache(
+                    File(appContext.cacheDir, "canvas"),
+                    LeastRecentlyUsedCacheEvictor(CACHE_LIMIT_BYTES),
+                    StandaloneDatabaseProvider(appContext),
+                )
+            } finally {
+                startupGate.markReady()
+            }
+        }
     }
 
     /**
@@ -58,9 +83,17 @@ object CanvasCache {
      * plain streaming rather than surfacing as a playback error, the same
      * choice [com.music.bitchord.playback.AudioCache] makes for audio.
      */
-    fun dataSourceFactory(upstream: DataSource.Factory): DataSource.Factory =
-        CacheDataSource.Factory()
-            .setCache(cache)
-            .setUpstreamDataSourceFactory(upstream)
-            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+    fun dataSourceFactory(upstream: DataSource.Factory): DataSource.Factory = DataSource.Factory {
+        startupGate.awaitReady()
+        val activeCache = cache
+        if (activeCache != null) {
+            CacheDataSource.Factory()
+                .setCache(activeCache)
+                .setUpstreamDataSourceFactory(upstream)
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+                .createDataSource()
+        } else {
+            upstream.createDataSource()
+        }
+    }
 }

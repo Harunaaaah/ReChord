@@ -178,7 +178,7 @@ object DirectSourceGate {
     fun prepare(videoId: String, target: TrackMatcher.Target) {
         if (!isActive() || target.title.isBlank() || target.isVideo) return
         val key = PreparationKey(
-            target, SourceRegistry.configs.value.toList(),
+            target, SourceRegistry.currentConfigs().toList(),
             SourceResolver.requestForNow(), SourceResolver.upgradeSlackSec(),
         )
         val held = preparations[videoId]
@@ -251,7 +251,7 @@ object DirectSourceGate {
                 if (preparations[videoId] !== preparation) continue
                 return@withTimeoutOrNull result?.takeIf {
                     isActive() && preparation.key.request == SourceResolver.requestForNow() &&
-                        preparation.key.sources == SourceRegistry.configs.value
+                        preparation.key.sources == SourceRegistry.currentConfigs()
                 }
             }
             null

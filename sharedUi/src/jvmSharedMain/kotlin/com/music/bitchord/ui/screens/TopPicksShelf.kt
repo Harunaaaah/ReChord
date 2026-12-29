@@ -492,8 +492,8 @@ private fun CardCaption(text: CardText, eyebrowColor: Color, modifier: Modifier,
     }
 }
 
-/** The line above the title on a photo card: white, let through, as on Apple Music's phone app. */
-private val PhotoEyebrow = Color.White.copy(alpha = 0.62f)
+/** The line above the title on a photo card: crisp white tint that stays legible over bright art. */
+private val PhotoEyebrow = Color.White.copy(alpha = 0.80f)
 
 /**
  * A release's card, as Apple Music draws one: the cover whole, as a square at
@@ -523,18 +523,6 @@ private fun ReleaseArt(url: String?, modifier: Modifier, motion: CardMotionSourc
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .fillMaxHeight(0.42f),
-        )
-        // Toned down toward the caption, as Apple does, so the white text reads
-        // on any cover.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.6f to Color.Black.copy(alpha = 0.08f),
-                        1f to Color.Black.copy(alpha = 0.38f),
-                    ),
-                ),
         )
         AsyncImage(
             model = rememberBrowseArtworkRequest(url.croppedAt(HEADER_ART_PX).whenArtworkReady(), HEADER_ART_PX),
@@ -566,6 +554,20 @@ private fun ReleaseArt(url: String?, modifier: Modifier, motion: CardMotionSourc
             Modifier.fillMaxWidth().aspectRatio(1f),
             bottomFade = 0.22f,
             onCover = { covered = it },
+        )
+        // Drawn above both the blurred footer and the lower edge of the cover
+        // so white eyebrow/title text stays legible even over bright white covers.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.46f to Color.Transparent,
+                        0.68f to Color.Black.copy(alpha = 0.42f),
+                        0.85f to Color.Black.copy(alpha = 0.68f),
+                        1f to Color.Black.copy(alpha = 0.84f),
+                    ),
+                ),
         )
     }
 }
