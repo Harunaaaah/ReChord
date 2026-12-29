@@ -1366,7 +1366,7 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
             STORAGE -> SfIcons.Storage
             YOUR_DATA -> SfIcons.YourData
             MISCELLANEOUS -> SfIcons.Miscellaneous
-            DIAGNOSTICS -> SfIcons.Miscellaneous
+            DIAGNOSTICS -> SfIcons.Bug
             LANGUAGE -> SfIcons.Language
             CREDITS -> SfIcons.Groups
         }
