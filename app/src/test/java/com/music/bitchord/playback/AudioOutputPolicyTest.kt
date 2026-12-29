@@ -6,6 +6,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.music.bitchord.playback.output.AudioOutputPolicy
+import com.music.bitchord.playback.output.AudioRouting
 
 class AudioOutputPolicyTest {
     @Test

@@ -1,7 +1,7 @@
 package com.music.bitchord.ui.screens.detail
 
 import com.music.bitchord.ui.components.uniqueKeys
-import com.music.bitchord.data.normalizedReleaseDateKey
+import com.music.bitchord.data.local.normalizedReleaseDateKey
 import com.music.bitchord.ui.components.trackArtSize
 import android.os.Build
 import com.music.bitchord.R
@@ -181,17 +181,17 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material3.Surface
-import com.music.bitchord.data.LocalAlphabet
+import com.music.bitchord.data.local.LocalAlphabet
 import com.music.bitchord.data.YtMusicRepository
-import com.music.bitchord.data.LocalGroups
-import com.music.bitchord.data.OfflinePlaylists
-import com.music.bitchord.data.matchesSearch
+import com.music.bitchord.data.local.LocalGroups
+import com.music.bitchord.data.playlists.OfflinePlaylists
+import com.music.bitchord.data.local.matchesSearch
 import com.music.bitchord.data.settings.LocalMusicSort
-import com.music.bitchord.data.recentlyAddedTracks
-import com.music.bitchord.data.sortedForDetailPage
-import com.music.bitchord.data.sortedForLibrary
-import com.music.bitchord.data.sortedLocalGroups
-import com.music.bitchord.data.useTrackTags
+import com.music.bitchord.data.local.recentlyAddedTracks
+import com.music.bitchord.data.local.sortedForDetailPage
+import com.music.bitchord.data.local.sortedForLibrary
+import com.music.bitchord.data.local.sortedLocalGroups
+import com.music.bitchord.data.local.useTrackTags
 import com.music.bitchord.ui.components.CoverPlaceholder
 import com.music.bitchord.ui.components.rememberRemoteArtworkUrl
 import com.music.bitchord.ui.components.rememberRemoteGroupArtworkUrl
@@ -357,9 +357,9 @@ fun DetailScreen(
     allArtistSongsLoading: Boolean = false,
     onLoadAllArtistSongs: () -> Unit = {},
     /** Opens a nested LocalGroup (local album from artist shelf, child subfolder or breadcrumb). */
-    onOpenLocalGroup: ((com.music.bitchord.data.LocalGroup) -> Unit)? = null,
+    onOpenLocalGroup: ((com.music.bitchord.data.local.LocalGroup) -> Unit)? = null,
     /** Opens the action menu for a nested LocalGroup (child subfolder or local artist album). */
-    onLocalGroupLongPress: ((com.music.bitchord.data.LocalGroup) -> Unit)? = null,
+    onLocalGroupLongPress: ((com.music.bitchord.data.local.LocalGroup) -> Unit)? = null,
     /**
      * Set while this playlist's songs are being rearranged: drawn in place of
      * the track list, over the same page colour, and handed the page's
@@ -394,18 +394,18 @@ fun DetailScreen(
         page.browseId.startsWith(OfflinePlaylists.PREFIX)
     // For nested folder tree navigation, observe the live library index only while viewing a directory.
     val allLocalForTree = if (localDirectoryPath != null) {
-        com.music.bitchord.data.LocalLibraryIndex.songs.collectAsStateWithLifecycle().value
+        com.music.bitchord.data.local.LocalLibraryIndex.songs.collectAsStateWithLifecycle().value
     } else emptyList()
     val context = androidx.compose.ui.platform.LocalContext.current
     val externalFallbackLabel = stringResource(R.string.local_storage_external)
     val internalStorageLabel = stringResource(R.string.local_storage_internal)
     val volumeLabels by produceState(
-        initialValue = com.music.bitchord.data.LocalStorageVolumes.peekExternalDisplayLabels(),
+        initialValue = com.music.bitchord.data.local.LocalStorageVolumes.peekExternalDisplayLabels(),
         key1 = localDirectoryPath != null,
     ) {
         if (localDirectoryPath != null) {
             value = withContext(Dispatchers.IO) {
-                com.music.bitchord.data.LocalStorageVolumes.externalDisplayLabels(context)
+                com.music.bitchord.data.local.LocalStorageVolumes.externalDisplayLabels(context)
             }
         }
     }
@@ -464,7 +464,7 @@ fun DetailScreen(
             null
         } else {
             val latest = localArtistAlbums.maxWithOrNull(
-                compareBy<com.music.bitchord.data.LocalGroup>(
+                compareBy<com.music.bitchord.data.local.LocalGroup>(
                     { g -> g.songs.maxOfOrNull { it.normalizedReleaseDateKey() ?: 0 } ?: 0 },
                     { g -> g.songs.maxOfOrNull { it.localDateAddedSeconds ?: 0L } ?: 0L },
                 ),
@@ -529,8 +529,8 @@ fun DetailScreen(
     val filteredRawSongs = remember(rawSongs, hiResActive) {
         if (hiResActive) rawSongs.filter { it.sourceHiRes } else rawSongs
     }
-    val recentPlayedKeys by com.music.bitchord.data.LocalPlayHistory.recentKeys.collectAsStateWithLifecycle()
-    val localPlayCounts by com.music.bitchord.data.LocalPlayHistory.playCounts.collectAsStateWithLifecycle()
+    val recentPlayedKeys by com.music.bitchord.data.local.LocalPlayHistory.recentKeys.collectAsStateWithLifecycle()
+    val localPlayCounts by com.music.bitchord.data.local.LocalPlayHistory.playCounts.collectAsStateWithLifecycle()
     val activeTab = folder?.state?.tab
     val recent = activeTab == LocalFolderTab.RECENTLY_ADDED
     val preservePlayedOrder = activeTab == LocalFolderTab.RECENTLY_PLAYED || activeTab == LocalFolderTab.MOST_PLAYED
@@ -541,8 +541,8 @@ fun DetailScreen(
     val recentSongs = remember(filteredRawSongs, activeTab, snapshotRecentKeys, snapshotPlayCounts) {
         when (activeTab) {
             LocalFolderTab.RECENTLY_ADDED -> recentlyAddedTracks(filteredRawSongs)
-            LocalFolderTab.RECENTLY_PLAYED -> com.music.bitchord.data.LocalPlayHistory.resolveRecentlyPlayed(filteredRawSongs, snapshotRecentKeys)
-            LocalFolderTab.MOST_PLAYED -> com.music.bitchord.data.LocalPlayHistory.resolveMostPlayed(filteredRawSongs, snapshotPlayCounts, snapshotRecentKeys)
+            LocalFolderTab.RECENTLY_PLAYED -> com.music.bitchord.data.local.LocalPlayHistory.resolveRecentlyPlayed(filteredRawSongs, snapshotRecentKeys)
+            LocalFolderTab.MOST_PLAYED -> com.music.bitchord.data.local.LocalPlayHistory.resolveMostPlayed(filteredRawSongs, snapshotPlayCounts, snapshotRecentKeys)
             else -> filteredRawSongs
         }
     }
@@ -597,14 +597,14 @@ fun DetailScreen(
         }
     val scanProgress = if (folder?.onRefreshIndex != null) {
         val phases = remember {
-            com.music.bitchord.data.LocalLibraryIndex.progress
+            com.music.bitchord.data.local.LocalLibraryIndex.progress
                 .map { it.copy(processed = 0, total = 0, discovered = 0) }
                 .distinctUntilChanged()
         }
-        val initialPhase = com.music.bitchord.data.LocalLibraryIndex.progress.value
+        val initialPhase = com.music.bitchord.data.local.LocalLibraryIndex.progress.value
             .copy(processed = 0, total = 0, discovered = 0)
         phases.collectAsStateWithLifecycle(initialValue = initialPhase).value
-    } else com.music.bitchord.data.LocalLibraryIndex.ScanProgress()
+    } else com.music.bitchord.data.local.LocalLibraryIndex.ScanProgress()
     // The initial index can be large, so prepare it off-thread. Once that
     // snapshot has appeared, a menu change only sorts the same in-memory rows.
     // Identity orders (SongSort.DEFAULT with no folderSort, or Recently/Most Played)
@@ -697,7 +697,7 @@ fun DetailScreen(
     val appleArt = artistHeaderArt.appleArt
     val appleChecked = artistHeaderArt.appleChecked
     val signature = artistHeaderArt.signature
-    val negativeRev by com.music.bitchord.data.LocalArtwork.negativeCacheRevision.collectAsStateWithLifecycle()
+    val negativeRev by com.music.bitchord.data.local.LocalArtwork.negativeCacheRevision.collectAsStateWithLifecycle()
     val localArtistFallbackCover = remember(localArtistPage, rawSongs, negativeRev) {
         if (localArtistPage) LocalGroups.bestCover(rawSongs) else null
     }
@@ -876,7 +876,7 @@ fun DetailScreen(
     val (folderGroups, folderGroupsLoading) = if (folder != null && folderState != null) {
         rememberLocalFolderGroups(page.browseId, folder, folderState.tab, filteredRawSongs, effectiveQuery, scanProgress.isActive)
     } else {
-        emptyList<com.music.bitchord.data.LocalGroup>() to false
+        emptyList<com.music.bitchord.data.local.LocalGroup>() to false
     }
     BackHandler(enabled = folderState?.selecting == true) { folderState?.clear() }
 
@@ -1163,7 +1163,7 @@ fun DetailScreen(
                     searching = searching,
                     hasAlbumAbout = hasAlbumAbout,
                     hasTabsOrNote = (folder?.tabs?.size ?: 0) > 1 || hasTabNote,
-                    hasScanBanner = scanProgress.phase != com.music.bitchord.data.LocalLibraryIndex.ScanPhase.IDLE ||
+                    hasScanBanner = scanProgress.phase != com.music.bitchord.data.local.LocalLibraryIndex.ScanPhase.IDLE ||
                         scanProgress.revokedFolders.isNotEmpty(),
                     hasBackgroundStatus = folder?.onManageFolders != null,
                     hasCreatePlaylistRow = tab == LocalFolderTab.PLAYLISTS && !searching && folder?.onCreatePlaylist != null,
@@ -1296,7 +1296,7 @@ fun DetailScreen(
                         onDownloadAll = folder?.onDownload?.let { download -> { download(songs) } },
                     )
                     val listContent: @Composable () -> Unit = {
-                        val trackedOnlineIds by com.music.bitchord.data.PlaylistMembershipIndex.trackedOnlineIds.collectAsStateWithLifecycle()
+                        val trackedOnlineIds by com.music.bitchord.data.playlists.PlaylistMembershipIndex.trackedOnlineIds.collectAsStateWithLifecycle()
                         com.music.bitchord.ui.components.ProvideShimmerClock(
                             active = page.songs is UiState.Loading && page.browseId != "local:all",
                         ) {

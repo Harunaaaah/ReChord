@@ -6,6 +6,7 @@ import kotlinx.coroutines.test.TestScope
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.lang.reflect.Proxy
+import com.music.bitchord.playback.crossfade.CrossfadeController
 
 class CrossfadeListenToTest {
 

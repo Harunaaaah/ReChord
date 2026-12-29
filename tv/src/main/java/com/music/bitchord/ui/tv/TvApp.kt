@@ -184,8 +184,8 @@ fun TvApp(
     val appContext = LocalContext.current.applicationContext
     LaunchedEffect(Unit) {
         com.music.bitchord.data.TvUsbMusic.ensureInitialized(appContext)
-        com.music.bitchord.data.LocalLibraryIndex.changes(appContext).collect { change ->
-            com.music.bitchord.data.LocalLibraryIndex.refreshIfConfigured(appContext, change.reason, change.uri)
+        com.music.bitchord.data.local.LocalLibraryIndex.changes(appContext).collect { change ->
+            com.music.bitchord.data.local.LocalLibraryIndex.refreshIfConfigured(appContext, change.reason, change.uri)
         }
     }
 

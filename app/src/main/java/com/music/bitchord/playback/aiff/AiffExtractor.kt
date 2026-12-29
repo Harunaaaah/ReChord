@@ -15,7 +15,7 @@ import androidx.media3.extractor.SeekMap
 import androidx.media3.extractor.SeekPoint
 import androidx.media3.extractor.TrackOutput
 import androidx.media3.extractor.metadata.id3.Id3Decoder
-import com.music.bitchord.data.FastAudioTagReader
+import com.music.bitchord.data.local.FastAudioTagReader
 import java.io.EOFException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder

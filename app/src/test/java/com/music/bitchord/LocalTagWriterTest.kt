@@ -1,8 +1,8 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.FastAudioTagReader
-import com.music.bitchord.data.LocalLibraryIndex
-import com.music.bitchord.data.LocalTagWriter
+import com.music.bitchord.data.local.FastAudioTagReader
+import com.music.bitchord.data.local.LocalLibraryIndex
+import com.music.bitchord.data.local.LocalTagWriter
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.LocalTagOverride
 import java.io.ByteArrayInputStream

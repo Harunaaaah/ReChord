@@ -8,6 +8,7 @@ import org.junit.Test
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
+import com.music.bitchord.playback.audio.LoudnessProcessor
 
 class LoudnessProcessorTest {
 

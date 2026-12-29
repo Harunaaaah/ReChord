@@ -70,7 +70,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import com.music.bitchord.R
-import com.music.bitchord.data.LocalGroups
+import com.music.bitchord.data.local.LocalGroups
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.listentogether.ListenTogether
@@ -88,8 +88,8 @@ import com.music.bitchord.data.settings.NowPlayingLayout
 import com.music.bitchord.playback.MusicOnlyPlayback
 import com.music.bitchord.playback.PlayerReads
 import com.music.bitchord.playback.autoplayEnabledFor
-import com.music.bitchord.playback.QueueScreenUndo
-import com.music.bitchord.playback.QueueShuffle
+import com.music.bitchord.playback.queue.QueueScreenUndo
+import com.music.bitchord.playback.queue.QueueShuffle
 import com.music.bitchord.playback.VersionDisplayAction
 import com.music.bitchord.playback.clearUserQueueWithUndo
 import com.music.bitchord.playback.moveQueueEntryToUser

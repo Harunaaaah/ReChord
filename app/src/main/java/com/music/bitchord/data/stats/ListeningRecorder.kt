@@ -66,7 +66,7 @@ object ListeningRecorder {
             lastSampleAt = now
             playedThisTrack = 0L
             playCounted = false
-            com.music.bitchord.data.LocalPlayHistory.recordStart(song)
+            com.music.bitchord.data.local.LocalPlayHistory.recordStart(song)
             return
         }
         val step = (now - lastSampleAt).coerceIn(0L, MAX_STEP_MS)
@@ -84,7 +84,7 @@ object ListeningRecorder {
         if (counts) {
             playCounted = true
             TimeOfDayTasteStore.record(song)
-            com.music.bitchord.data.LocalPlayHistory.recordCountedPlay(song)
+            com.music.bitchord.data.local.LocalPlayHistory.recordCountedPlay(song)
         }
 
         ListeningStats.record(enriched(song), step, counts)

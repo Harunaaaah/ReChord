@@ -15,7 +15,7 @@ import android.provider.OpenableColumns
 import androidx.compose.runtime.Immutable
 import androidx.core.content.FileProvider
 import com.music.bitchord.BuildConfig
-import com.music.bitchord.playback.AudioRouting
+import com.music.bitchord.playback.output.AudioRouting
 import com.music.bitchord.playback.diagnostics.PlaybackTimeline
 import java.io.ByteArrayOutputStream
 import java.io.File

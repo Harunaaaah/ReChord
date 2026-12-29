@@ -43,10 +43,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.session.MediaController
 import com.music.bitchord.R
 import com.music.bitchord.auth.WebSessionMode
-import com.music.bitchord.data.LocalArtwork
-import com.music.bitchord.data.LocalGroups
-import com.music.bitchord.data.OfflinePlaylist
-import com.music.bitchord.data.OfflinePlaylists
+import com.music.bitchord.data.local.LocalArtwork
+import com.music.bitchord.data.local.LocalGroups
+import com.music.bitchord.data.playlists.OfflinePlaylist
+import com.music.bitchord.data.playlists.OfflinePlaylists
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.DetailPage
 import com.music.bitchord.data.model.ShelfItem
@@ -71,8 +71,8 @@ import com.music.bitchord.download.DownloadStore
 import com.music.bitchord.download.DownloadTarget
 import com.music.bitchord.download.Downloads
 import com.music.bitchord.download.MediaTagger
-import com.music.bitchord.playback.AudioCache
-import com.music.bitchord.playback.QualityUpgrade
+import com.music.bitchord.playback.cache.AudioCache
+import com.music.bitchord.playback.upgrade.QualityUpgrade
 import com.music.bitchord.playback.SessionTasteFeedback
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.SearchSource

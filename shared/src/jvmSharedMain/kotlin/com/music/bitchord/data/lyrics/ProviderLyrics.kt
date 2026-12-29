@@ -5,6 +5,12 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import com.music.bitchord.data.lyrics.format.EnhancedLrc
+import com.music.bitchord.data.lyrics.format.TimedRun
+import com.music.bitchord.data.lyrics.format.TtmlLyrics
+import com.music.bitchord.data.lyrics.format.withInstrumentalGaps
+import com.music.bitchord.data.lyrics.format.wordsFromRuns
+import com.music.bitchord.data.lyrics.providers.LrcLib
 
 /** Turns the wire formats used by the smaller providers into BitChord lyrics. */
 object ProviderLyrics {

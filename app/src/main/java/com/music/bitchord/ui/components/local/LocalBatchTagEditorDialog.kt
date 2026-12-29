@@ -44,7 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.R
-import com.music.bitchord.data.LocalTagWriter
+import com.music.bitchord.data.local.LocalTagWriter
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.ui.theme.AccentRed
 import kotlinx.coroutines.launch

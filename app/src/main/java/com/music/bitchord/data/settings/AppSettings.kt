@@ -13,12 +13,12 @@ import android.os.Build
 import androidx.media3.common.Player
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.auth.AuthStore
-import com.music.bitchord.data.FavoriteLocalArtist
+import com.music.bitchord.data.local.FavoriteLocalArtist
 import com.music.bitchord.data.SecureDns
 import com.music.bitchord.data.SecureDnsMode
-import com.music.bitchord.data.parseFavoriteLocalArtists
-import com.music.bitchord.data.serializeFavoriteLocalArtists
-import com.music.bitchord.data.toggleFavoriteLocalArtistList
+import com.music.bitchord.data.local.parseFavoriteLocalArtists
+import com.music.bitchord.data.local.serializeFavoriteLocalArtists
+import com.music.bitchord.data.local.toggleFavoriteLocalArtistList
 import com.music.bitchord.data.scrobbling.ScrobbleRetry
 import com.music.bitchord.data.canvas.SpotifyToken
 import com.music.bitchord.data.innertube.StreamResolver
@@ -1095,7 +1095,7 @@ object AppSettings {
         }
         moveSecretsOutOfSettings()
         com.music.bitchord.data.spotify.LocalPlaylistStore.init(context)
-        com.music.bitchord.data.OfflinePlaylists.init(
+        com.music.bitchord.data.playlists.OfflinePlaylists.init(
             context,
             likedTitle = context.getString(com.music.bitchord.R.string.auto_liked),
         )

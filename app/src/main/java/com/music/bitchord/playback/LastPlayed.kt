@@ -9,6 +9,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import uniffi.rechord_core.FfiKvWriteOp
 import uniffi.rechord_core.StoreHandle
+import com.music.bitchord.playback.queue.MAX_QUEUE_HISTORY
 
 /** The latest bounded restart snapshot; routine disk writes are ordered and coalesced. */
 object LastPlayed {

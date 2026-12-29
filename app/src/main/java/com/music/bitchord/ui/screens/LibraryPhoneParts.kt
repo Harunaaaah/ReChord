@@ -18,8 +18,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.spotify_logo
-import com.music.bitchord.data.FavoriteLocalArtist
-import com.music.bitchord.data.LocalGroups
+import com.music.bitchord.data.local.FavoriteLocalArtist
+import com.music.bitchord.data.local.LocalGroups
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings

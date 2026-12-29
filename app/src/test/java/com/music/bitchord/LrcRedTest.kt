@@ -1,7 +1,7 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.lyrics.LrcRed
-import com.music.bitchord.data.lyrics.TtmlLyrics
+import com.music.bitchord.data.lyrics.providers.LrcRed
+import com.music.bitchord.data.lyrics.format.TtmlLyrics
 import com.music.bitchord.data.lyrics.lyricsJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull

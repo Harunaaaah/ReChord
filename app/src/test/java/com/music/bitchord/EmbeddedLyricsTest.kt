@@ -1,11 +1,11 @@
 package com.music.bitchord
 
 import com.music.bitchord.data.lyrics.EmbeddedLyrics
-import com.music.bitchord.data.lyrics.LrcLib
+import com.music.bitchord.data.lyrics.providers.LrcLib
 import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.lyrics.LyricWord
-import com.music.bitchord.data.lyrics.toEnhancedLrc
-import com.music.bitchord.data.lyrics.toLrc
+import com.music.bitchord.data.lyrics.format.toEnhancedLrc
+import com.music.bitchord.data.lyrics.format.toLrc
 import com.music.bitchord.data.tags.CoverArtSpec
 import com.music.bitchord.data.tags.EditableTags
 import com.music.bitchord.data.tags.ExtraTagPayload

@@ -73,13 +73,13 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.music.bitchord.ui.graphics.rememberCompactArtworkRequest
 import com.music.bitchord.R
-import com.music.bitchord.data.LocalGenreSplitter
-import com.music.bitchord.data.LocalGroup
-import com.music.bitchord.data.LocalGroups
-import com.music.bitchord.data.matchesSearch
-import com.music.bitchord.data.LocalLibraryIndex
-import com.music.bitchord.data.LocalPlayHistory
-import com.music.bitchord.data.RECENT_LIMIT
+import com.music.bitchord.data.local.LocalGenreSplitter
+import com.music.bitchord.data.local.LocalGroup
+import com.music.bitchord.data.local.LocalGroups
+import com.music.bitchord.data.local.matchesSearch
+import com.music.bitchord.data.local.LocalLibraryIndex
+import com.music.bitchord.data.local.LocalPlayHistory
+import com.music.bitchord.data.local.RECENT_LIMIT
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.model.playingRowMatcher
@@ -127,7 +127,7 @@ internal fun computeLocalHubSearch(
     query: String,
 ): LocalHubSearchResult {
     if (query.isBlank() || (allSongs.isEmpty() && playlists.isEmpty())) return LocalHubSearchResult()
-    val term = com.music.bitchord.data.SearchTerm(query)
+    val term = com.music.bitchord.data.local.SearchTerm(query)
     val matchedSongs = allSongs.filter { it.matchesSearch(term) }
     val matchedAlbums = LocalGroups.albumsOf("local:all", allSongs, emptyList())
         .filter { term.matches(it.title) || term.matches(it.subtitle) }
@@ -560,9 +560,9 @@ private fun LocalGroupSearchRow(
 ) {
     val isArtistGroup = LocalGroups.isArtist(group.browseId)
     val isDirGroup = LocalGroups.isDirectory(group.browseId)
-    val isLikedOffline = com.music.bitchord.data.OfflinePlaylists.isLikedPage(group.browseId)
-    val hasCustomPlaylistCover = com.music.bitchord.data.OfflinePlaylists.isOfflinePlaylist(group.browseId) &&
-        com.music.bitchord.data.OfflinePlaylists.get(group.browseId)?.customCoverUrl() != null
+    val isLikedOffline = com.music.bitchord.data.playlists.OfflinePlaylists.isLikedPage(group.browseId)
+    val hasCustomPlaylistCover = com.music.bitchord.data.playlists.OfflinePlaylists.isOfflinePlaylist(group.browseId) &&
+        com.music.bitchord.data.playlists.OfflinePlaylists.get(group.browseId)?.customCoverUrl() != null
     val allowCollage = isDirGroup ||
         (group.type == com.music.bitchord.data.model.BrowseType.PLAYLIST && !isLikedOffline && !hasCustomPlaylistCover)
     val resolvedArt = rememberLocalGroupArtwork(

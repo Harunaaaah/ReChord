@@ -1,8 +1,8 @@
 package com.music.bitchord.data.discord
 
 import com.music.bitchord.data.NerdStats
-import com.music.bitchord.playback.AudioOutputStatus
-import com.music.bitchord.playback.AudioRouting
+import com.music.bitchord.playback.output.AudioOutputStatus
+import com.music.bitchord.playback.output.AudioRouting
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectDriver
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
 import java.util.Locale

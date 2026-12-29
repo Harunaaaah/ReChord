@@ -1,7 +1,7 @@
 package com.music.bitchord
 
 import android.content.SharedPreferences
-import com.music.bitchord.data.OfflinePlaylists
+import com.music.bitchord.data.playlists.OfflinePlaylists
 import com.music.bitchord.data.model.Song
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

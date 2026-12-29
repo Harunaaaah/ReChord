@@ -8,10 +8,8 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.playback.AutoplayRadio
-import com.music.bitchord.playback.BoundedContextRequests
-import com.music.bitchord.playback.BoundedQueueEditState
 import com.music.bitchord.playback.ContextRegistry
-import com.music.bitchord.playback.CrossfadeController
+import com.music.bitchord.playback.crossfade.CrossfadeController
 import com.music.bitchord.playback.PartyPersonalQueueStash
 import com.music.bitchord.playback.PartySync
 import com.music.bitchord.playback.QueueSource

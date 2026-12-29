@@ -6,7 +6,7 @@ import com.music.bitchord.data.settings.BitPerfectMode.OFF
 import com.music.bitchord.data.settings.BitPerfectMode.USB_ANDROID
 import com.music.bitchord.data.settings.BitPerfectMode.USB_DIRECT
 import com.music.bitchord.data.settings.WiredHiResDriver
-import com.music.bitchord.playback.AudioRouting.Kind
+import com.music.bitchord.playback.output.AudioRouting.Kind
 import com.music.bitchord.playback.audio.AudioPathPlanner
 import org.junit.Assert.assertEquals
 import org.junit.Test

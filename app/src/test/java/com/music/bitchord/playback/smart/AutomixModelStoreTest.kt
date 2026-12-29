@@ -1,7 +1,7 @@
 package com.music.bitchord.playback.smart
 
-import com.music.bitchord.data.EmbeddedArtDiskCache
-import com.music.bitchord.data.LocalTagWriter
+import com.music.bitchord.data.local.EmbeddedArtDiskCache
+import com.music.bitchord.data.local.LocalTagWriter
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse

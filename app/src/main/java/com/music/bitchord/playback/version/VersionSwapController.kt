@@ -1,7 +1,7 @@
 package com.music.bitchord.playback.version
 
 import android.content.Context
-import com.music.bitchord.playback.shouldDeferVersionSwap
+import com.music.bitchord.playback.session.shouldDeferVersionSwap
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
@@ -16,9 +16,9 @@ import com.music.bitchord.data.innertube.PlaybackTracker
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.playback.AudioCache
-import com.music.bitchord.playback.CrossfadeController
-import com.music.bitchord.playback.LoudnessProcessor
+import com.music.bitchord.playback.cache.AudioCache
+import com.music.bitchord.playback.crossfade.CrossfadeController
+import com.music.bitchord.playback.audio.LoudnessProcessor
 import com.music.bitchord.playback.OriginalVersion
 import com.music.bitchord.playback.PlaybackResumePolicy
 import com.music.bitchord.playback.audio.SessionDsp

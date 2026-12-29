@@ -9,10 +9,8 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.audio.AudioSink
-import com.music.bitchord.playback.AudioOutputStatus
-import com.music.bitchord.playback.EqualizerProcessor
-import com.music.bitchord.playback.SpatialAudioProcessor
-import com.music.bitchord.playback.TransitionFilterProcessor
+import com.music.bitchord.playback.output.AudioOutputStatus
+import com.music.bitchord.playback.crossfade.TransitionFilterProcessor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

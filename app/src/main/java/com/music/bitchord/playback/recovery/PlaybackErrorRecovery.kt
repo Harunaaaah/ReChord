@@ -12,12 +12,12 @@ import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.download.Downloads
-import com.music.bitchord.playback.AudioCache
+import com.music.bitchord.playback.cache.AudioCache
 import com.music.bitchord.playback.PlaybackFallback
 import com.music.bitchord.playback.PlaybackService.Companion.RECOVERY_DELAY_MS
-import com.music.bitchord.playback.QualityUpgrade
-import com.music.bitchord.playback.StreamChoice
-import com.music.bitchord.playback.StreamContainer
+import com.music.bitchord.playback.upgrade.QualityUpgrade
+import com.music.bitchord.playback.resolve.StreamChoice
+import com.music.bitchord.playback.resolve.StreamContainer
 import com.music.bitchord.playback.output.AudioErrorRecovery
 import com.music.bitchord.playback.progress.ProgressReporter
 import com.music.bitchord.playback.queue.SessionQueue

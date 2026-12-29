@@ -1,6 +1,6 @@
 package com.music.bitchord.ui.app
 
-import com.music.bitchord.data.toGroup
+import com.music.bitchord.data.playlists.toGroup
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
@@ -47,9 +47,9 @@ import androidx.media3.session.MediaController
 import com.music.bitchord.R
 import com.music.bitchord.auth.DiscordOAuthFlow
 import com.music.bitchord.auth.WebSessionMode
-import com.music.bitchord.data.LocalGroups
-import com.music.bitchord.data.OfflinePlaylists
-import com.music.bitchord.data.PlaylistSnapshotCache
+import com.music.bitchord.data.local.LocalGroups
+import com.music.bitchord.data.playlists.OfflinePlaylists
+import com.music.bitchord.data.playlists.PlaylistSnapshotCache
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.innertube.InnertubeParser
 import com.music.bitchord.data.listentogether.ListenTogether
@@ -87,7 +87,7 @@ import com.music.bitchord.download.Downloads
 import com.music.bitchord.download.SavedCollection
 import com.music.bitchord.inPageOrder
 import com.music.bitchord.playback.PlayerReads
-import com.music.bitchord.playback.QueueShuffle
+import com.music.bitchord.playback.queue.QueueShuffle
 import com.music.bitchord.playback.QueueSource
 import com.music.bitchord.playback.cast.CastController
 import com.music.bitchord.playback.contextEntryKey

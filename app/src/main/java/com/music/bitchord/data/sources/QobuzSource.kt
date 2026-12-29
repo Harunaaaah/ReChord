@@ -185,10 +185,10 @@ class QobuzSource(
 
         internal fun QobuzTrack.toSong(configId: String): Song {
             val isHiRes = hiresStreamable || hires || (maximumBitDepth ?: 0) >= 24 || (maximumSamplingRate ?: 0.0) > 48.0
-            val parsedReleaseDate = com.music.bitchord.data.FastAudioTagReader.parseReleaseDate(
+            val parsedReleaseDate = com.music.bitchord.data.local.FastAudioTagReader.parseReleaseDate(
                 releaseDateOriginal ?: album?.releaseDateOriginal,
             )
-            val parsedYear = com.music.bitchord.data.FastAudioTagReader.parseYear(parsedReleaseDate)
+            val parsedYear = com.music.bitchord.data.local.FastAudioTagReader.parseYear(parsedReleaseDate)
             return Song(
                 videoId = SourceRegistry.trackKey(configId, id.toString()),
                 title = fullTitle,

@@ -183,13 +183,13 @@ import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.performance.resolvePerformanceRefreshRate
 import com.music.bitchord.ui.performance.supportedPerformanceRefreshRates
 import com.music.bitchord.data.model.Account
-import com.music.bitchord.data.LocalMediaRepository
+import com.music.bitchord.data.local.LocalMediaRepository
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.OutputPcmMode
 import com.music.bitchord.data.settings.BitPerfectMode
-import com.music.bitchord.playback.AudioOutputStatus
+import com.music.bitchord.playback.output.AudioOutputStatus
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectDriver
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
 import com.music.bitchord.playback.audio.bitperfect.DacMemory
@@ -204,12 +204,12 @@ import com.music.bitchord.data.settings.LyricsStyle
 import com.music.bitchord.data.settings.NowPlayingLayout
 import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.data.stats.Backup
-import com.music.bitchord.playback.AudioCache
+import com.music.bitchord.playback.cache.AudioCache
 import com.music.bitchord.ui.player.lyrics.LyricsStyleSample
 import com.music.bitchord.ui.player.NowPlayingLayoutPicker
 import com.music.bitchord.ui.player.lyricsStyleLabel
 import com.music.bitchord.ui.player.nowPlayingLayoutLabel
-import com.music.bitchord.ui.player.layouts.vinyl.VinylAppearanceEditor
+import com.music.bitchord.ui.player.VinylAppearanceEditor
 import com.music.bitchord.ui.player.fullBleedArtworkAvailable
 import com.music.bitchord.data.AppDiagnostics
 import kotlinx.coroutines.Dispatchers
@@ -269,7 +269,7 @@ internal fun SettingsDialogsHost(
                     AppSettings.setLocalMusicFolders(folders)
                     AppSettings.setLocalMusicExcludedFolders(excluded)
                     AppSettings.setLocalMusicScanMode(mode)
-                    com.music.bitchord.data.LocalLibraryIndex.startScan(context, forceFull = false, restart = true)
+                    com.music.bitchord.data.local.LocalLibraryIndex.startScan(context, forceFull = false, restart = true)
                 },
                 onDismiss = { onDismissLocalFolderPicker() },
             )
@@ -290,7 +290,7 @@ internal fun SettingsDialogsHost(
                         onClick = {
                             onDismissClearLocalLibrary()
                             backupScope.launch {
-                                com.music.bitchord.data.LocalLibraryIndex.clearLibrary(context)
+                                com.music.bitchord.data.local.LocalLibraryIndex.clearLibrary(context)
                             }
                         },
                         colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
@@ -429,7 +429,7 @@ internal fun SettingsDialogsHost(
                             com.music.bitchord.data.stats.TimeOfDayTasteStore.clear(context)
                         }
                         if (includeLocal) {
-                            com.music.bitchord.data.LocalPlayHistory.clear()
+                            com.music.bitchord.data.local.LocalPlayHistory.clear()
                         }
                         onResetStatsDone(resetDoneMessage)
                     }

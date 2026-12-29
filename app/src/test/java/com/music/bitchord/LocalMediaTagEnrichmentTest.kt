@@ -1,8 +1,8 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.FastAudioTagReader
-import com.music.bitchord.data.LocalGroups
-import com.music.bitchord.data.LocalMediaRepository
+import com.music.bitchord.data.local.FastAudioTagReader
+import com.music.bitchord.data.local.LocalGroups
+import com.music.bitchord.data.local.LocalMediaRepository
 import com.music.bitchord.data.model.Song
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

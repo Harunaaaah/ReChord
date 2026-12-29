@@ -81,7 +81,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.EqualizerMode
-import com.music.bitchord.playback.AudioOutputStatus
+import com.music.bitchord.playback.output.AudioOutputStatus
 import com.music.bitchord.playback.CustomEqualizerPreset
 import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerPreset

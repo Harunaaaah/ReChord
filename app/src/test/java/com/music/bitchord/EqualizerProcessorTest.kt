@@ -4,7 +4,7 @@ import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerPreset
-import com.music.bitchord.playback.EqualizerProcessor
+import com.music.bitchord.playback.audio.EqualizerProcessor
 import com.music.bitchord.playback.PeakLimiter
 import com.music.bitchord.playback.manualCurve
 import com.music.bitchord.playback.toneCurve

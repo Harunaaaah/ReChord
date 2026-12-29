@@ -15,8 +15,8 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import com.music.bitchord.data.FastAudioTagReader
-import com.music.bitchord.data.LocalLibraryIndex
+import com.music.bitchord.data.local.FastAudioTagReader
+import com.music.bitchord.data.local.LocalLibraryIndex
 import com.music.bitchord.data.ReChordStoreBridge
 import com.music.bitchord.data.StartupGate
 import com.music.bitchord.data.innertube.StreamResolver
@@ -29,7 +29,7 @@ import com.music.bitchord.data.sources.SourceResolver
 import com.music.bitchord.data.sources.SourceStream
 import com.music.bitchord.data.sources.StreamFormat
 import com.music.bitchord.data.sources.TrackMatcher
-import com.music.bitchord.playback.AudioCache
+import com.music.bitchord.playback.cache.AudioCache
 import kotlin.coroutines.ContinuationInterceptor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -721,7 +721,7 @@ object Downloads {
                     val deleted = if (alreadyDeleted) {
                         uri in removedUris
                     } else {
-                        val resolvedPath = com.music.bitchord.data.LocalLibraryCoordinator
+                        val resolvedPath = com.music.bitchord.data.local.LocalLibraryCoordinator
                             .resolveMediaStorePath(context, uri)
                         val ok = DownloadStore.delete(context, uri.toUri())
                         if (ok) {
@@ -745,7 +745,7 @@ object Downloads {
             pruneEmptyCollections(forgetIds)
         }
         if (removedUris.isNotEmpty()) {
-            com.music.bitchord.data.LocalLibraryCoordinator.onDownloadsDeleted(context, removedUris)
+            com.music.bitchord.data.local.LocalLibraryCoordinator.onDownloadsDeleted(context, removedUris)
         }
         deletedTracks
     }
@@ -776,12 +776,12 @@ object Downloads {
         if (uri != null) {
             val shared = isUriSharedWithOtherVideoId(videoId, uri)
             val resolvedPath = if (!shared) {
-                com.music.bitchord.data.LocalLibraryCoordinator.resolveMediaStorePath(context, uri)
+                com.music.bitchord.data.local.LocalLibraryCoordinator.resolveMediaStorePath(context, uri)
             } else null
             val deleted = if (shared) true else DownloadStore.delete(context, uri.toUri())
             forgetCopy(videoId, uri, removeAcrossAllIds = !shared)
             if (deleted && !shared) {
-                com.music.bitchord.data.LocalLibraryCoordinator.onDownloadsDeleted(
+                com.music.bitchord.data.local.LocalLibraryCoordinator.onDownloadsDeleted(
                     context,
                     listOfNotNull(uri, resolvedPath),
                 )
@@ -797,7 +797,7 @@ object Downloads {
                 if (shared) {
                     any = true
                 } else {
-                    val resolvedPath = com.music.bitchord.data.LocalLibraryCoordinator.resolveMediaStorePath(context, copy.uri)
+                    val resolvedPath = com.music.bitchord.data.local.LocalLibraryCoordinator.resolveMediaStorePath(context, copy.uri)
                     if (DownloadStore.delete(context, copy.uri.toUri())) {
                         any = true
                         removedUris.add(copy.uri)
@@ -807,19 +807,19 @@ object Downloads {
             }
             forget(videoId)
             if (removedUris.isNotEmpty()) {
-                com.music.bitchord.data.LocalLibraryCoordinator.onDownloadsDeleted(context, removedUris)
+                com.music.bitchord.data.local.LocalLibraryCoordinator.onDownloadsDeleted(context, removedUris)
             }
             return@withContext any
         }
         val singleUriStr = _saved.value[videoId] ?: return@withContext false
         val shared = isUriSharedWithOtherVideoId(videoId, singleUriStr)
         val resolvedPath = if (!shared) {
-            com.music.bitchord.data.LocalLibraryCoordinator.resolveMediaStorePath(context, singleUriStr)
+            com.music.bitchord.data.local.LocalLibraryCoordinator.resolveMediaStorePath(context, singleUriStr)
         } else null
         val deleted = if (shared) true else DownloadStore.delete(context, singleUriStr.toUri())
         forget(videoId)
         if (deleted && !shared) {
-            com.music.bitchord.data.LocalLibraryCoordinator.onDownloadsDeleted(
+            com.music.bitchord.data.local.LocalLibraryCoordinator.onDownloadsDeleted(
                 context,
                 listOfNotNull(singleUriStr, resolvedPath),
             )
@@ -1082,7 +1082,7 @@ object Downloads {
                         val deleted = if (alreadyAttempted) {
                             copy.uri in removedUris
                         } else {
-                            val resolvedPath = com.music.bitchord.data.LocalLibraryCoordinator
+                            val resolvedPath = com.music.bitchord.data.local.LocalLibraryCoordinator
                                 .resolveMediaStorePath(context, copy.uri)
                             val ok = DownloadStore.delete(context, copy.uri.toUri())
                             if (ok) {
@@ -1113,7 +1113,7 @@ object Downloads {
                         val deleted = if (alreadyAttempted) {
                             primaryUri in removedUris
                         } else {
-                            val resolvedPath = com.music.bitchord.data.LocalLibraryCoordinator
+                            val resolvedPath = com.music.bitchord.data.local.LocalLibraryCoordinator
                                 .resolveMediaStorePath(context, primaryUri)
                             val ok = DownloadStore.delete(context, primaryUri.toUri())
                             if (ok) {
@@ -1171,7 +1171,7 @@ object Downloads {
         forgetCollection(id)
         if (targetVideoIds.isNotEmpty()) pruneEmptyCollections(targetVideoIds)
         if (removedUris.isNotEmpty()) {
-            com.music.bitchord.data.LocalLibraryCoordinator.onDownloadsDeleted(context, removedUris)
+            com.music.bitchord.data.local.LocalLibraryCoordinator.onDownloadsDeleted(context, removedUris)
         }
         any
     }
@@ -1454,8 +1454,8 @@ object Downloads {
                 }
             }
         }
-        val ext = com.music.bitchord.data.AudioFileFormats.extensionOf(file?.name ?: displayName)
-        val fast = if (ext in com.music.bitchord.data.AudioFileFormats.FAST_HEADER_EXTENSIONS) {
+        val ext = com.music.bitchord.data.local.AudioFileFormats.extensionOf(file?.name ?: displayName)
+        val fast = if (ext in com.music.bitchord.data.local.AudioFileFormats.FAST_HEADER_EXTENSIONS) {
             if (file != null) {
                 FastAudioTagReader.readFile(file)
             } else {
@@ -1511,9 +1511,9 @@ object Downloads {
         val (badgeSr, badgeBps) = parseDownloadFormatSpecs(downloadFormat)
         val sr = indexed?.localSampleRateHz ?: fast?.sampleRateHz ?: badgeSr
         val bps = indexed?.localBitsPerSample ?: fast?.bitsPerSample ?: badgeBps
-        val rawExt = com.music.bitchord.data.AudioFileFormats.extensionOf(filePath ?: probe?.displayName ?: mediaStoreInfo?.displayName)
+        val rawExt = com.music.bitchord.data.local.AudioFileFormats.extensionOf(filePath ?: probe?.displayName ?: mediaStoreInfo?.displayName)
         val formatToken = indexed?.localFormat
-            ?: com.music.bitchord.data.AudioFileFormats.displayFormat(rawExt, fast?.codec)
+            ?: com.music.bitchord.data.local.AudioFileFormats.displayFormat(rawExt, fast?.codec)
             ?: downloadFormat?.substringBefore('•')?.trim()?.takeIf { it.isNotEmpty() }
             ?: rawExt.takeIf { it.isNotBlank() }
         val isHiRes = indexed?.sourceHiRes == true ||

@@ -9,7 +9,6 @@ import com.music.bitchord.data.listentogether.partyQueueIndexOf
 import com.music.bitchord.data.listentogether.partyUpcomingAfter
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.playback.BoundedQueuePlanner
 import com.music.bitchord.playback.MAX_QUEUED_AUTOPLAY
 import com.music.bitchord.playback.QueueBuilder
 import com.music.bitchord.playback.autoplayEnabledFor
@@ -381,7 +380,7 @@ internal fun SessionQueue.purgeOnlineTracksForLocalOnlyMode() {
         exoPlayer.stop()
         exoPlayer.clearMediaItems()
         com.music.bitchord.playback.LastPlayed.clear()
-        com.music.bitchord.playback.BoundedContextPersistence.clearImmediately()
+        com.music.bitchord.playback.queue.BoundedContextPersistence.clearImmediately()
     } else {
         if (currentWasOnline) {
             exoPlayer.playWhenReady = false

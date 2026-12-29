@@ -3,6 +3,7 @@ package com.music.bitchord.playback
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.music.bitchord.playback.cache.CachedFlacReusePolicy
 
 class CachedFlacReusePolicyTest {
     private fun allowed(

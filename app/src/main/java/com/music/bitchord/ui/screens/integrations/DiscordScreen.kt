@@ -64,7 +64,7 @@ import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.playback.AudioOutputStatus
+import com.music.bitchord.playback.output.AudioOutputStatus
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
 import com.music.bitchord.ui.components.dialogs.ChoiceAlert
 import com.music.bitchord.ui.components.dialogs.DiscordTokenAlert

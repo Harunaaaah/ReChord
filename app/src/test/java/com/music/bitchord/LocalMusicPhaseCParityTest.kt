@@ -1,11 +1,11 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.FastAudioTagReader
-import com.music.bitchord.data.LocalArtwork
-import com.music.bitchord.data.LocalGroups
-import com.music.bitchord.data.LocalMediaRepository
-import com.music.bitchord.data.LocalSafSupport
-import com.music.bitchord.data.LocalStorageVolumes
+import com.music.bitchord.data.local.FastAudioTagReader
+import com.music.bitchord.data.local.LocalArtwork
+import com.music.bitchord.data.local.LocalGroups
+import com.music.bitchord.data.local.LocalMediaRepository
+import com.music.bitchord.data.local.LocalSafSupport
+import com.music.bitchord.data.local.LocalStorageVolumes
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.remote.RemoteArtReader
 import com.music.bitchord.data.remote.RemoteArtworkStore

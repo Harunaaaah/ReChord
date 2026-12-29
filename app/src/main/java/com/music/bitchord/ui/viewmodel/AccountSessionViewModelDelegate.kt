@@ -11,8 +11,8 @@ import com.music.bitchord.auth.adjacentProfile
 import com.music.bitchord.auth.profileId
 import com.music.bitchord.auth.sessionId
 import com.music.bitchord.data.LikeState
-import com.music.bitchord.data.OnlineLikeCoordinator
-import com.music.bitchord.data.PlaylistSnapshotCache
+import com.music.bitchord.data.playlists.OnlineLikeCoordinator
+import com.music.bitchord.data.playlists.PlaylistSnapshotCache
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.innertube.Innertube
 import com.music.bitchord.data.innertube.StreamResolver
@@ -526,7 +526,7 @@ internal class AccountSessionViewModelDelegate(
         cancelLikedSync()
         OnlineLikeCoordinator.resetForListenerChange()
         PlaylistSnapshotCache.clearPendingMutations(null)
-        com.music.bitchord.data.LibrarySnapshotCache.trimMemory()
+        com.music.bitchord.data.playlists.LibrarySnapshotCache.trimMemory()
         LikeState.clear()
         playlistsLoadingState.value = false
         playlistsState.value = emptyList()

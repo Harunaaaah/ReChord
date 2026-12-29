@@ -8,7 +8,7 @@ import android.media.AudioDeviceInfo
 import android.os.Build
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.BuiltInDacMode
-import com.music.bitchord.playback.AudioRouting
+import com.music.bitchord.playback.output.AudioRouting
 
 /** Per-device quirks as data, so a new one never becomes a branch in the planner. */
 internal data class DeviceProfile(

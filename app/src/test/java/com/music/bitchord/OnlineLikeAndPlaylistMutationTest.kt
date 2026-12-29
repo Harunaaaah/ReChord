@@ -4,9 +4,9 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import com.music.bitchord.data.LikeState
-import com.music.bitchord.data.OnlineLikeCoordinator
-import com.music.bitchord.data.PlaylistMutationCoordinator
-import com.music.bitchord.data.PlaylistSnapshotCache
+import com.music.bitchord.data.playlists.OnlineLikeCoordinator
+import com.music.bitchord.data.playlists.PlaylistMutationCoordinator
+import com.music.bitchord.data.playlists.PlaylistSnapshotCache
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.innertube.Innertube
 import com.music.bitchord.data.model.LikeStatus

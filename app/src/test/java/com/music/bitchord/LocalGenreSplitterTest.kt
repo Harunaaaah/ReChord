@@ -1,9 +1,9 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.LocalGenreSplitter
-import com.music.bitchord.data.LocalGroups
-import com.music.bitchord.data.matchesSearch
-import com.music.bitchord.data.normalizedGenre
+import com.music.bitchord.data.local.LocalGenreSplitter
+import com.music.bitchord.data.local.LocalGroups
+import com.music.bitchord.data.local.matchesSearch
+import com.music.bitchord.data.local.normalizedGenre
 import com.music.bitchord.data.model.Song
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

@@ -58,7 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.session.MediaController
 import com.music.bitchord.R
 import com.music.bitchord.data.AppUpdateChecker
-import com.music.bitchord.data.LocalAlphabet
+import com.music.bitchord.data.local.LocalAlphabet
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.listentogether.ServerConnectionState

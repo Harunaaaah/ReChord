@@ -1,6 +1,6 @@
 package com.music.bitchord.playback.queue
 
-import com.music.bitchord.data.LocalGroups
+import com.music.bitchord.data.local.LocalGroups
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song

@@ -6,7 +6,7 @@ import android.media.AudioManager
 import android.os.Build
 import android.util.AtomicFile
 import com.music.bitchord.BuildConfig
-import com.music.bitchord.playback.AudioRouting
+import com.music.bitchord.playback.output.AudioRouting
 import com.music.bitchord.playback.diagnostics.PhoneFacts
 import com.music.bitchord.playback.diagnostics.PlaybackSettingsLog
 import java.io.File

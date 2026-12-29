@@ -3,7 +3,7 @@ package com.music.bitchord
 import android.media.AudioFormat
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.sources.StreamFormat
-import com.music.bitchord.playback.AudioOutputStatus
+import com.music.bitchord.playback.output.AudioOutputStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

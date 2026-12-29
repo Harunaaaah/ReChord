@@ -7,6 +7,15 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonObject
+import com.music.bitchord.data.lyrics.format.withBackgroundVocals
+import com.music.bitchord.data.lyrics.providers.DirectCatalogLyrics
+import com.music.bitchord.data.lyrics.providers.Genius
+import com.music.bitchord.data.lyrics.providers.KuGou
+import com.music.bitchord.data.lyrics.providers.LrcLib
+import com.music.bitchord.data.lyrics.providers.LyricsPlus
+import com.music.bitchord.data.lyrics.providers.SimpMusicLyrics
+import com.music.bitchord.data.lyrics.providers.YouTubeTranscriptLyrics
+import com.music.bitchord.data.lyrics.providers.plainLyrics
 
 class LyricsProvidersTest {
     private fun json(value: String) = lyricsJson.parseToJsonElement(value) as JsonObject

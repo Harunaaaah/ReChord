@@ -11,12 +11,9 @@ import com.music.bitchord.data.sources.SourceResolver
 import com.music.bitchord.data.sources.SourceStream
 import com.music.bitchord.data.sources.StreamFormat
 import com.music.bitchord.data.sources.TrackMatcher
-import com.music.bitchord.playback.AudioCache
+import com.music.bitchord.playback.cache.AudioCache
 import com.music.bitchord.playback.DIRECT_YOUTUBE_PARAMETER
-import com.music.bitchord.playback.DirectSourceGate
-import com.music.bitchord.playback.QualityUpgrade
-import com.music.bitchord.playback.StreamChoice
-import com.music.bitchord.playback.StreamContainer
+import com.music.bitchord.playback.upgrade.QualityUpgrade
 import com.music.bitchord.playback.mediaIdIn
 import com.music.bitchord.playback.smart.AutomixAnalysisSource
 import com.music.bitchord.playback.toMediaItem

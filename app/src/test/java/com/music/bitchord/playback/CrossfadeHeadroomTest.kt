@@ -3,6 +3,7 @@ package com.music.bitchord.playback
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.music.bitchord.playback.crossfade.crossfadeHeadroom
 
 class CrossfadeHeadroomTest {
 

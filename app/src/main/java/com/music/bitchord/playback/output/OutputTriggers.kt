@@ -10,7 +10,6 @@ import android.media.AudioManager
 import androidx.core.content.ContextCompat
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.BitPerfectMode
-import com.music.bitchord.playback.AudioRouting
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
 import com.music.bitchord.playback.audio.bitperfect.ExclusiveTransport
 import com.music.bitchord.playback.audio.bitperfect.usb.UsbDirectDevices

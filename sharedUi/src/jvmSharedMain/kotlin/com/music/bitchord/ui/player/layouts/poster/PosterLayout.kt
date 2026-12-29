@@ -52,6 +52,7 @@ import com.music.bitchord.ui.player.layouts.common.rememberSliding
 import com.music.bitchord.ui.player.layouts.common.roundDockCover
 import com.music.bitchord.ui.player.layouts.common.swipeIdentity
 import com.music.bitchord.ui.player.controls.rememberPlayerOpenSettled
+import com.music.bitchord.ui.player.lyrics.LocalPosterTitleTarget
 import com.music.bitchord.ui.rememberIsForeground
 
 /** How many of its own widths the cover travels when the song changes. */
@@ -59,9 +60,6 @@ internal const val POSTER_STRIDE = 1f
 
 /** How strongly the cover's blurred colours show over the Solid theme's background. */
 private const val SOLID_COLOR_OPACITY = 0.36f
-
-/** Where the title sits on screen, for the lyrics to land on as they shrink into it. */
-internal val LocalPosterTitleTarget = compositionLocalOf<(() -> LayoutCoordinates?)?> { null }
 
 /** The song's cover full-bleed, cut along a curved rim that is also the seek bar. */
 @Composable

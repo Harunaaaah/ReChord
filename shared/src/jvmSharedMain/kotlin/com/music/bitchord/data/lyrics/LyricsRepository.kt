@@ -11,6 +11,21 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
+import com.music.bitchord.data.lyrics.format.stripVoiceAgentPrefixes
+import com.music.bitchord.data.lyrics.format.withBackgroundVocals
+import com.music.bitchord.data.lyrics.providers.BetterLyrics
+import com.music.bitchord.data.lyrics.providers.BiniLyrics
+import com.music.bitchord.data.lyrics.providers.DirectCatalogLyrics
+import com.music.bitchord.data.lyrics.providers.Genius
+import com.music.bitchord.data.lyrics.providers.KuGou
+import com.music.bitchord.data.lyrics.providers.LrcLib
+import com.music.bitchord.data.lyrics.providers.LrcRed
+import com.music.bitchord.data.lyrics.providers.LyricsPlus
+import com.music.bitchord.data.lyrics.providers.Megalobiz
+import com.music.bitchord.data.lyrics.providers.SimpMusicLyrics
+import com.music.bitchord.data.lyrics.providers.YOUTUBE_ID
+import com.music.bitchord.data.lyrics.providers.YouTubeMusicLyrics
+import com.music.bitchord.data.lyrics.providers.YouTubeTranscriptLyrics
 
 /** Concurrent catalogue lookup with recording identity and staged fallbacks. */
 object LyricsRepository {

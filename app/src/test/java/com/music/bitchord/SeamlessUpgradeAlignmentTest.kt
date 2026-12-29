@@ -1,7 +1,7 @@
 package com.music.bitchord
 
-import com.music.bitchord.playback.SeamlessUpgradeAlignment
-import com.music.bitchord.playback.nextStartLead
+import com.music.bitchord.playback.upgrade.SeamlessUpgradeAlignment
+import com.music.bitchord.playback.upgrade.nextStartLead
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse

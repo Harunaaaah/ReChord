@@ -1,6 +1,6 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.LocalMediaRepository
+import com.music.bitchord.data.local.LocalMediaRepository
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

@@ -60,7 +60,7 @@ import com.music.bitchord.playback.audio.bluetooth.BluetoothAudioTracker
 import com.music.bitchord.MainActivity
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.R
-import com.music.bitchord.data.OfflinePlaylists
+import com.music.bitchord.data.playlists.OfflinePlaylists
 import com.music.bitchord.data.canvas.CanvasRepository
 import com.music.bitchord.data.lyrics.EmbeddedLyrics
 import com.music.bitchord.data.lyrics.LyricLine
@@ -161,6 +161,8 @@ import com.music.bitchord.playback.player.TrackChangeDispatcher
 import com.music.bitchord.playback.player.TrackChangeDispatcherHost
 import com.music.bitchord.playback.session.SessionButtons
 import com.music.bitchord.playback.session.SessionButtonsHost
+import com.music.bitchord.playback.output.AudioOutputStatus
+import com.music.bitchord.playback.queue.QueueCoordinator
 
 /**
  * Everything the service books against the player it is currently on.
@@ -226,7 +228,7 @@ internal fun PlaybackService.buildPlaybackListener(): Player.Listener = object :
         if (!isPlaying) ListeningRecorder.onStopped()
 
         presence.onPlayingChanged(isPlaying, exoPlayer)
-        com.music.bitchord.data.LocalArtwork.playbackActive = isPlaying
+        com.music.bitchord.data.local.LocalArtwork.playbackActive = isPlaying
         if (isPlaying) lyrics.start() else lyrics.stop()
     }
 

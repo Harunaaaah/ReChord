@@ -7,7 +7,7 @@ import android.util.Log
 import androidx.media3.common.util.UnstableApi
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.model.Song
-import com.music.bitchord.playback.AudioCache
+import com.music.bitchord.playback.cache.AudioCache
 import com.music.bitchord.rust.ReChordDspNative
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async

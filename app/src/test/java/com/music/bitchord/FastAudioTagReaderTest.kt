@@ -1,6 +1,6 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.FastAudioTagReader
+import com.music.bitchord.data.local.FastAudioTagReader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test

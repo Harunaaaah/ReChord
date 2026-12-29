@@ -1,9 +1,9 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.LocalGroups
-import com.music.bitchord.data.LocalPlayHistory
-import com.music.bitchord.data.sortedForLibrary
-import com.music.bitchord.data.sortedLocalGroups
+import com.music.bitchord.data.local.LocalGroups
+import com.music.bitchord.data.local.LocalPlayHistory
+import com.music.bitchord.data.local.sortedForLibrary
+import com.music.bitchord.data.local.sortedLocalGroups
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.LocalMusicSort
@@ -391,7 +391,7 @@ class LocalGroupsTest {
             song("6", "T6", artist = "Mid", album = "Two"),
         )
         val groups = LocalGroups.albumsOf("local:all", tracks, emptyList())
-        val alphabet = com.music.bitchord.data.LocalAlphabet(java.util.Locale.US, ignoreThe = false)
+        val alphabet = com.music.bitchord.data.local.LocalAlphabet(java.util.Locale.US, ignoreThe = false)
         assertEquals(
             listOf("Three", "Two", "One"),
             groups.sortedLocalGroups(LocalMusicSort.TRACK_COUNT_DESC, alphabet).map { it.title },

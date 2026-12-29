@@ -1,7 +1,7 @@
 package com.music.bitchord.data.remote
 
 import android.content.Context
-import com.music.bitchord.data.FastAudioTagReader
+import com.music.bitchord.data.local.FastAudioTagReader
 import com.music.bitchord.data.ReChordStoreBridge
 import com.music.bitchord.rust.ReChordNative
 import java.io.File

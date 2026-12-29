@@ -45,7 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.session.MediaController
-import com.music.bitchord.data.OfflinePlaylists
+import com.music.bitchord.data.playlists.OfflinePlaylists
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.LikeStatus
@@ -194,12 +194,12 @@ fun TvSongActionMenuDialog(
                                 } else {
                                     val timeline = (0 until controller.mediaItemCount)
                                         .map { idx -> controller.getMediaItemAt(idx).toSong() }
-                                    val at = com.music.bitchord.playback.QueueCoordinator.findUserQueueInsertionIndex(
+                                    val at = com.music.bitchord.playback.queue.QueueCoordinator.findUserQueueInsertionIndex(
                                         timeline = timeline,
                                         currentIndex = controller.currentMediaItemIndex,
                                         isNext = true,
                                     )
-                                    val queued = with(com.music.bitchord.playback.QueueCoordinator) {
+                                    val queued = with(com.music.bitchord.playback.queue.QueueCoordinator) {
                                         song.copy(
                                             radioName = null,
                                             playbackSource = "Queue",
@@ -227,12 +227,12 @@ fun TvSongActionMenuDialog(
                                 } else {
                                     val timeline = (0 until controller.mediaItemCount)
                                         .map { idx -> controller.getMediaItemAt(idx).toSong() }
-                                    val at = com.music.bitchord.playback.QueueCoordinator.findUserQueueInsertionIndex(
+                                    val at = com.music.bitchord.playback.queue.QueueCoordinator.findUserQueueInsertionIndex(
                                         timeline = timeline,
                                         currentIndex = controller.currentMediaItemIndex,
                                         isNext = false,
                                     )
-                                    val queued = with(com.music.bitchord.playback.QueueCoordinator) {
+                                    val queued = with(com.music.bitchord.playback.queue.QueueCoordinator) {
                                         song.copy(
                                             radioName = null,
                                             playbackSource = "Queue",
@@ -372,7 +372,7 @@ private suspend fun MediaController.startStation(song: Song) {
     val related = YtMusicRepository.radio(song.videoId).getOrNull()
         ?.filterNot { it.videoId == song.videoId }
         ?: return
-    com.music.bitchord.playback.QueueShuffle.disableForNextQueue(resetsShuffle = true)
+    com.music.bitchord.playback.queue.QueueShuffle.disableForNextQueue(resetsShuffle = true)
     beginRadioQueue()
     val index = currentMediaItemIndex
     if (index >= 0 && currentMediaItem?.mediaId == song.videoId) {

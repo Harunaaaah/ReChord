@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
+import com.music.bitchord.playback.crossfade.reconcileQueue
+import com.music.bitchord.playback.queue.QueueShuffle
 
 /** Restoring the stashed personal queue would bring online tracks back into Local only mode. */
 internal fun shouldRestorePersonalQueueOnPartyLeft(localOnly: Boolean): Boolean = !localOnly

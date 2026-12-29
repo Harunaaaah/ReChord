@@ -61,15 +61,63 @@ class AppModularizationArchitectureTest {
     @Test
     fun wave3ModularizedFilesStayUnderLineBudgets() {
         assertLineBudget("src/main/java/com/music/bitchord/playback/PlaybackService.kt", MAX_PLAYBACK_SERVICE_LINES)
-        assertLineBudget("src/main/java/com/music/bitchord/playback/CrossfadeController.kt", MAX_CROSSFADE_CONTROLLER_LINES)
+        assertLineBudget("src/main/java/com/music/bitchord/playback/crossfade/CrossfadeController.kt", MAX_CROSSFADE_CONTROLLER_LINES)
         assertLineBudget("src/main/java/com/music/bitchord/playback/audio/bitperfect/BitPerfectOutput.kt", MAX_BITPERFECT_OUTPUT_LINES)
-        assertLineBudget("src/main/java/com/music/bitchord/playback/AudioCache.kt", MAX_AUDIO_CACHE_LINES)
+        assertLineBudget("src/main/java/com/music/bitchord/playback/cache/AudioCache.kt", MAX_AUDIO_CACHE_LINES)
         assertLineBudget("src/main/java/com/music/bitchord/download/Downloads.kt", MAX_DOWNLOADS_LINES)
-        assertLineBudget("src/main/java/com/music/bitchord/data/LocalGroups.kt", MAX_LOCAL_GROUPS_LINES)
-        assertLineBudget("src/main/java/com/music/bitchord/data/PlaylistSnapshotCache.kt", MAX_PLAYLIST_SNAPSHOT_CACHE_LINES)
+        assertLineBudget("src/main/java/com/music/bitchord/data/local/LocalGroups.kt", MAX_LOCAL_GROUPS_LINES)
+        assertLineBudget("src/main/java/com/music/bitchord/data/playlists/PlaylistSnapshotCache.kt", MAX_PLAYLIST_SNAPSHOT_CACHE_LINES)
         assertRepoLineBudget(
             "shared/src/commonMain/kotlin/com/music/bitchord/playback/smart/TransitionPlanner.kt",
             MAX_TRANSITION_PLANNER_LINES,
+        )
+    }
+
+    @Test
+    fun allKotlinMainFilesMatchPackageToDirectory() {
+        val roots = listOf(
+            "app/src/main/java",
+            "app/src/debug/java",
+            "rustCore/src/main/java",
+            "shared/src/commonMain/kotlin",
+            "shared/src/jvmSharedMain/kotlin",
+            "sharedUi/src/jvmSharedMain/kotlin",
+            "sharedUi/src/androidMain/kotlin",
+            "sharedUi/src/jvmMain/kotlin",
+            "tv/src/main/java",
+            "wearos/src/main/java",
+        )
+        val pkgRegex = Regex("""^\s*package\s+([A-Za-z0-9_.]+)""")
+        val importRegex = Regex("""^\s*import\s+""")
+        val mismatches = mutableListOf<String>()
+        for (relRoot in roots) {
+            val root = resolveRepoDir(relRoot)
+            root.walkTopDown()
+                .filter { it.isFile && it.extension == "kt" }
+                .forEach { file ->
+                    val pkg = file.useLines { lines ->
+                        var found: String? = null
+                        for (raw in lines) {
+                            val clean = raw.removePrefix("\uFEFF")
+                            val m = pkgRegex.find(clean)
+                            if (m != null) {
+                                found = m.groupValues[1]
+                                break
+                            }
+                            if (importRegex.containsMatchIn(clean)) break
+                        }
+                        found
+                    } ?: return@forEach
+                    val expectedDir = pkg.replace('.', '/')
+                    val actualDir = file.parentFile.relativeTo(root).invariantSeparatorsPath
+                    if (actualDir != expectedDir) {
+                        mismatches += "${file.relativeTo(root).invariantSeparatorsPath} declares package $pkg"
+                    }
+                }
+        }
+        assertTrue(
+            "Kotlin main files must keep directory == package. Mismatches:\n${mismatches.joinToString("\n")}",
+            mismatches.isEmpty(),
         )
     }
 
@@ -149,17 +197,17 @@ class AppModularizationArchitectureTest {
             "src/main/java/com/music/bitchord/ui/viewmodel/FeedViewModelDelegate.kt",
             "src/main/java/com/music/bitchord/ui/viewmodel/LocalLibraryViewModelDelegate.kt",
             "src/main/java/com/music/bitchord/ui/viewmodel/AccountSessionViewModelDelegate.kt",
-            "src/main/java/com/music/bitchord/playback/CrossfadeHost.kt",
-            "src/main/java/com/music/bitchord/playback/CrossfadePolicyHelpers.kt",
-            "src/main/java/com/music/bitchord/playback/CrossfadeAutoMixCoordinator.kt",
-            "src/main/java/com/music/bitchord/playback/CrossfadeRampEngine.kt",
-            "src/main/java/com/music/bitchord/playback/CrossfadeLoopMixBridge.kt",
-            "src/main/java/com/music/bitchord/playback/CrossfadeFilterRiders.kt",
+            "src/main/java/com/music/bitchord/playback/crossfade/CrossfadeHost.kt",
+            "src/main/java/com/music/bitchord/playback/crossfade/CrossfadePolicyHelpers.kt",
+            "src/main/java/com/music/bitchord/playback/crossfade/CrossfadeAutoMixCoordinator.kt",
+            "src/main/java/com/music/bitchord/playback/crossfade/CrossfadeRampEngine.kt",
+            "src/main/java/com/music/bitchord/playback/crossfade/CrossfadeLoopMixBridge.kt",
+            "src/main/java/com/music/bitchord/playback/crossfade/CrossfadeFilterRiders.kt",
             "src/main/java/com/music/bitchord/playback/PlaybackServiceListeners.kt",
             "src/main/java/com/music/bitchord/playback/PlaybackCrossfadeHost.kt",
             "src/main/java/com/music/bitchord/playback/PlaybackServiceSessionWiring.kt",
-            "src/main/java/com/music/bitchord/playback/AudioCachePolicy.kt",
-            "src/main/java/com/music/bitchord/playback/AudioCachePrefetch.kt",
+            "src/main/java/com/music/bitchord/playback/cache/AudioCachePolicy.kt",
+            "src/main/java/com/music/bitchord/playback/cache/AudioCachePrefetch.kt",
             "src/main/java/com/music/bitchord/playback/cache/NextTrackPrefetchPolicy.kt",
             "src/main/java/com/music/bitchord/playback/audio/bitperfect/DacCapabilityStore.kt",
             "src/main/java/com/music/bitchord/playback/audio/bitperfect/BitPerfectStateHelpers.kt",
@@ -168,8 +216,9 @@ class AppModularizationArchitectureTest {
             "src/main/java/com/music/bitchord/download/DownloadManifestStore.kt",
             "src/main/java/com/music/bitchord/download/DownloadIntegrityVerifier.kt",
             "src/main/java/com/music/bitchord/download/DownloadQueueManager.kt",
-            "src/main/java/com/music/bitchord/data/LocalGroupPaths.kt",
-            "src/main/java/com/music/bitchord/data/PlaylistSnapshotStore.kt",
+            "src/main/java/com/music/bitchord/data/local/LocalGroupPaths.kt",
+            "src/main/java/com/music/bitchord/data/playlists/PlaylistSnapshotStore.kt",
+            "src/main/java/com/music/bitchord/data/PlaylistSnapshotWorker.kt",
         )
         for (relative in expectedFiles) {
             val file = resolveAppFile(relative)
@@ -213,6 +262,15 @@ class AppModularizationArchitectureTest {
         )
         return candidates.firstOrNull { it.isFile }
             ?: error("Could not locate $relativeToRepo from working directory ${File(".").absolutePath}")
+    }
+
+    private fun resolveRepoDir(relativeToRepo: String): File {
+        val candidates = listOf(
+            File(relativeToRepo),
+            File("../$relativeToRepo"),
+        )
+        return candidates.firstOrNull { it.isDirectory }
+            ?: error("Could not locate directory $relativeToRepo from working directory ${File(".").absolutePath}")
     }
 
     private companion object {

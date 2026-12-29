@@ -7,6 +7,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import com.music.bitchord.data.lyrics.providers.lyricsBrowseEndpoint
+import com.music.bitchord.data.lyrics.providers.plainLyrics
+import com.music.bitchord.data.lyrics.providers.timedLyrics
 
 /**
  * The lyrics tab answers two different payloads depending on the client it is

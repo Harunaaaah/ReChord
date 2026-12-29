@@ -13,8 +13,8 @@ package com.music.bitchord.playback.audio
 import android.media.AudioFormat
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.TelemetryProvenance
-import com.music.bitchord.playback.AudioOutputStatus
-import com.music.bitchord.playback.AudioRouting
+import com.music.bitchord.playback.output.AudioOutputStatus
+import com.music.bitchord.playback.output.AudioRouting
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals

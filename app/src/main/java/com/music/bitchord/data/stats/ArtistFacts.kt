@@ -5,7 +5,7 @@ import android.net.Uri
 import android.util.Log
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.data.Http
-import com.music.bitchord.data.LocalLibraryIndex
+import com.music.bitchord.data.local.LocalLibraryIndex
 import com.music.bitchord.data.ReChordStoreBridge
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.SearchFilter

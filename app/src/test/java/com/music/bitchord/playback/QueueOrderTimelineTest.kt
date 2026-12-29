@@ -6,6 +6,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.music.bitchord.playback.session.QueueOrderTimeline
 
 class QueueOrderTimelineTest {
 

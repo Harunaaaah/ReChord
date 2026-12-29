@@ -32,6 +32,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import com.music.bitchord.playback.queue.BoundedContextPersistence
+import com.music.bitchord.playback.queue.QueueShuffle
 
 class InitialQueueRestoreTest {
 

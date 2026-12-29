@@ -11,10 +11,10 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import androidx.media3.session.DefaultMediaNotificationProvider
 import com.music.bitchord.data.listentogether.ListenTogether
-import com.music.bitchord.playback.CrossfadeController
+import com.music.bitchord.playback.crossfade.CrossfadeController
 import com.music.bitchord.playback.PartySync
-import com.music.bitchord.playback.QueueCoordinator
-import com.music.bitchord.playback.QueueShuffle
+import com.music.bitchord.playback.queue.QueueCoordinator
+import com.music.bitchord.playback.queue.QueueShuffle
 import com.music.bitchord.playback.audio.bitperfect.DacVolume
 import com.music.bitchord.playback.cast.CastSink
 import com.music.bitchord.playback.cast.RemoteSpeaker

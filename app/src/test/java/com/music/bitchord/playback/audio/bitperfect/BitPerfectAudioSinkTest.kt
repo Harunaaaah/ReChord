@@ -2008,7 +2008,7 @@ class BitPerfectAudioSinkTest {
                 hasWiredHiResDevice = true,
                 hasBluetoothOutput = true,
                 sdkInt = 34,
-                newestOutputKind = com.music.bitchord.playback.AudioRouting.Kind.BLUETOOTH,
+                newestOutputKind = com.music.bitchord.playback.output.AudioRouting.Kind.BLUETOOTH,
             ),
         )
         // Explicit Output Picker choice: Wired wins over USB; Bluetooth/Phone stays standard audio
@@ -2016,7 +2016,7 @@ class BitPerfectAudioSinkTest {
             com.music.bitchord.data.settings.BitPerfectMode.DAP_EXCLUSIVE,
             BitPerfectOutput.resolveEffectiveMode(
                 configuredMode = com.music.bitchord.data.settings.BitPerfectMode.USB_DIRECT,
-                selectedOutputKind = com.music.bitchord.playback.AudioRouting.Kind.WIRED,
+                selectedOutputKind = com.music.bitchord.playback.output.AudioRouting.Kind.WIRED,
                 hasUsbDirectDevice = true,
                 hasAndroidUsbDevice = true,
                 hasWiredHiResDevice = true,
@@ -2028,7 +2028,7 @@ class BitPerfectAudioSinkTest {
             com.music.bitchord.data.settings.BitPerfectMode.OFF,
             BitPerfectOutput.resolveEffectiveMode(
                 configuredMode = com.music.bitchord.data.settings.BitPerfectMode.USB_DIRECT,
-                selectedOutputKind = com.music.bitchord.playback.AudioRouting.Kind.BLUETOOTH,
+                selectedOutputKind = com.music.bitchord.playback.output.AudioRouting.Kind.BLUETOOTH,
                 hasUsbDirectDevice = true,
                 hasAndroidUsbDevice = true,
                 hasWiredHiResDevice = true,

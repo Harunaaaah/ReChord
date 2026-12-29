@@ -1,6 +1,6 @@
 package com.music.bitchord.data.subsonic
 
-import com.music.bitchord.data.FastAudioTagReader
+import com.music.bitchord.data.local.FastAudioTagReader
 import com.music.bitchord.data.model.PlaybackSourceType
 import com.music.bitchord.data.model.Song
 import java.net.URI

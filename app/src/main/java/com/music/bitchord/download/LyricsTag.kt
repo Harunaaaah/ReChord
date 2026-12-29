@@ -3,8 +3,8 @@ package com.music.bitchord.download
 import com.music.bitchord.data.DebugLog as Log
 import com.music.bitchord.data.lyrics.LyricsRepository
 import com.music.bitchord.data.lyrics.lyricsArtist
-import com.music.bitchord.data.lyrics.toEnhancedLrc
-import com.music.bitchord.data.lyrics.toLrc
+import com.music.bitchord.data.lyrics.format.toEnhancedLrc
+import com.music.bitchord.data.lyrics.format.toLrc
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.data.settings.AppSettings

@@ -1,6 +1,6 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.LocalAlphabet
+import com.music.bitchord.data.local.LocalAlphabet
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song

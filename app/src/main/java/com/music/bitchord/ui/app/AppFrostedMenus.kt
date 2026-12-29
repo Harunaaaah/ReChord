@@ -52,8 +52,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
-import com.music.bitchord.data.LocalGroups
-import com.music.bitchord.data.normalizedReleaseDateKey
+import com.music.bitchord.data.local.LocalGroups
+import com.music.bitchord.data.local.normalizedReleaseDateKey
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.playlist.isNewestFirstPlaylist

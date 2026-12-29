@@ -1,6 +1,6 @@
 package com.music.bitchord
 
-import com.music.bitchord.playback.StreamContainer
+import com.music.bitchord.playback.resolve.StreamContainer
 import com.music.bitchord.playback.recovery.ManifestSourceRequired
 import com.music.bitchord.playback.recovery.PermanentAwareLoadErrorPolicy
 import com.music.bitchord.playback.recovery.isManifestSourceRequired

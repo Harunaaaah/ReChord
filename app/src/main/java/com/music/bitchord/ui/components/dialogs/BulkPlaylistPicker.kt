@@ -10,8 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.music.bitchord.R
-import com.music.bitchord.data.OfflinePlaylists
-import com.music.bitchord.data.PlaylistMembershipIndex
+import com.music.bitchord.data.playlists.OfflinePlaylists
+import com.music.bitchord.data.playlists.PlaylistMembershipIndex
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.TrackMutationTarget
 import com.music.bitchord.data.model.UserPlaylist

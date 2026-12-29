@@ -23,7 +23,7 @@ import com.music.bitchord.data.settings.BuiltInDacMode
 import com.music.bitchord.data.settings.UsbBufferProfile
 import com.music.bitchord.data.settings.UsbCompatibilityMode
 import com.music.bitchord.data.settings.UsbDsdMode
-import com.music.bitchord.playback.AudioRouting
+import com.music.bitchord.playback.output.AudioRouting
 import com.music.bitchord.playback.audio.bitperfect.route.AndroidUsbSnapshot
 import com.music.bitchord.playback.audio.bitperfect.route.AndroidWarmup
 import com.music.bitchord.playback.audio.bitperfect.route.DeviceProfiles

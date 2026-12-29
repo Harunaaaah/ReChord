@@ -4,11 +4,11 @@ import android.content.SharedPreferences
 import com.music.bitchord.data.model.PlaybackSourceType
 import com.music.bitchord.data.model.QueueTier
 import com.music.bitchord.data.model.Song
-import com.music.bitchord.playback.BoundedQueuePlanner
+import com.music.bitchord.playback.queue.BoundedQueuePlanner
 import com.music.bitchord.playback.ContextSnapshot
 import com.music.bitchord.playback.ContinuationState
 import com.music.bitchord.playback.PartyPersonalQueueStash
-import com.music.bitchord.playback.QueueCoordinator
+import com.music.bitchord.playback.queue.QueueCoordinator
 import com.music.bitchord.playback.QueueSource
 import com.music.bitchord.playback.QueueTimeline
 import com.music.bitchord.playback.QueueWindow

@@ -10,7 +10,7 @@ import com.music.bitchord.data.sources.addon.AddonNotFound
 import com.music.bitchord.data.sources.addon.AddonStream
 import com.music.bitchord.data.sources.addon.AddonTrack
 import com.music.bitchord.data.sources.addon.AddonUnavailable
-import com.music.bitchord.playback.StreamContainer
+import com.music.bitchord.playback.resolve.StreamContainer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Collections

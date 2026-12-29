@@ -1,9 +1,9 @@
 package com.music.bitchord
 
 import com.music.bitchord.data.ArtworkSearchRepository
-import com.music.bitchord.data.LocalArtwork
-import com.music.bitchord.data.LocalLibraryIndex
-import com.music.bitchord.data.LocalTagWriter
+import com.music.bitchord.data.local.LocalArtwork
+import com.music.bitchord.data.local.LocalLibraryIndex
+import com.music.bitchord.data.local.LocalTagWriter
 import com.music.bitchord.data.NormalizedJpeg
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.LocalTagOverride

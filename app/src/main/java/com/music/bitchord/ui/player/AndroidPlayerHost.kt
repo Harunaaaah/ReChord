@@ -38,8 +38,8 @@ import com.music.bitchord.data.settings.NowPlayingLayout
 import com.music.bitchord.data.settings.VinylAppearance
 import com.music.bitchord.data.settings.LastPlayerScreen
 import com.music.bitchord.playback.MusicOnlyPlayback
-import com.music.bitchord.playback.AudioOutputStatus
-import com.music.bitchord.playback.AudioRouting
+import com.music.bitchord.playback.output.AudioOutputStatus
+import com.music.bitchord.playback.output.AudioRouting
 import com.music.bitchord.playback.AutoMixVisualFeed
 import com.music.bitchord.playback.SleepTimer
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput

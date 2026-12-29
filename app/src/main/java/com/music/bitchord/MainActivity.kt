@@ -43,8 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.music.bitchord.auth.DiscordOAuthFlow
-import com.music.bitchord.data.LocalGroups
-import com.music.bitchord.data.OfflinePlaylists
+import com.music.bitchord.data.local.LocalGroups
+import com.music.bitchord.data.playlists.OfflinePlaylists
 import com.music.bitchord.data.listentogether.JamInviteLink
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.model.BrowseType
@@ -55,7 +55,7 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.AppTelemetry
 import com.music.bitchord.data.settings.ThemeMode
 import com.music.bitchord.data.spotify.LocalPlaylistStore
-import com.music.bitchord.data.toGroup
+import com.music.bitchord.data.playlists.toGroup
 import com.music.bitchord.download.Downloads
 import com.music.bitchord.playback.MusicLink
 import com.music.bitchord.playback.PlayerDeepLink

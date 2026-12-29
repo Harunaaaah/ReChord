@@ -152,7 +152,7 @@ import com.music.bitchord.playback.PlaybackPosition
 import com.music.bitchord.sharedui.resources.*
 import com.music.bitchord.data.LocaleTags
 import com.music.bitchord.data.lyrics.CharGrowth
-import com.music.bitchord.data.lyrics.isGeniusSectionHeader
+import com.music.bitchord.data.lyrics.format.isGeniusSectionHeader
 import com.music.bitchord.data.lyrics.GrowingWord
 import com.music.bitchord.data.lyrics.LyricAlignment
 import com.music.bitchord.data.settings.LyricsStyle
@@ -179,9 +179,6 @@ import kotlinx.coroutines.launch
 import com.music.bitchord.ui.player.PlayerPlatform
 import com.music.bitchord.ui.player.PlayerSettings
 import com.music.bitchord.ui.player.controls.LocalPlayerAccent
-import com.music.bitchord.ui.player.layouts.poster.PosterExpressiveLyrics
-import com.music.bitchord.ui.player.layouts.poster.PosterExpressiveTitle
-import com.music.bitchord.ui.player.layouts.poster.posterPrepareLines
 import com.music.bitchord.ui.player.renderEffectBlurSupported
 
 /**

@@ -180,17 +180,17 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material3.Surface
-import com.music.bitchord.data.LocalAlphabet
+import com.music.bitchord.data.local.LocalAlphabet
 import com.music.bitchord.data.YtMusicRepository
-import com.music.bitchord.data.LocalGroups
-import com.music.bitchord.data.OfflinePlaylists
-import com.music.bitchord.data.matchesSearch
+import com.music.bitchord.data.local.LocalGroups
+import com.music.bitchord.data.playlists.OfflinePlaylists
+import com.music.bitchord.data.local.matchesSearch
 import com.music.bitchord.data.settings.LocalMusicSort
-import com.music.bitchord.data.recentlyAddedTracks
-import com.music.bitchord.data.sortedForDetailPage
-import com.music.bitchord.data.sortedForLibrary
-import com.music.bitchord.data.sortedLocalGroups
-import com.music.bitchord.data.useTrackTags
+import com.music.bitchord.data.local.recentlyAddedTracks
+import com.music.bitchord.data.local.sortedForDetailPage
+import com.music.bitchord.data.local.sortedForLibrary
+import com.music.bitchord.data.local.sortedLocalGroups
+import com.music.bitchord.data.local.useTrackTags
 import com.music.bitchord.ui.components.CoverPlaceholder
 import com.music.bitchord.ui.components.rememberRemoteArtworkUrl
 import com.music.bitchord.ui.components.rememberRemoteGroupArtworkUrl
@@ -349,14 +349,14 @@ internal fun LazyListScope.detailSongsContent(
     trackedOnlineIds: Set<String>,
     folder: LocalFolder?,
     folderState: LocalFolderState?,
-    folderGroups: List<com.music.bitchord.data.LocalGroup>,
+    folderGroups: List<com.music.bitchord.data.local.LocalGroup>,
     folderGroupsLoading: Boolean,
     localSongsPreparing: Boolean,
     folderTree: LocalGroups.FolderTreeNode?,
     hubCounts: LocalHubCounts,
     hubSearchResult: LocalHubSearchResult,
     localHubHidden: Set<String>,
-    scanProgress: com.music.bitchord.data.LocalLibraryIndex.ScanProgress,
+    scanProgress: com.music.bitchord.data.local.LocalLibraryIndex.ScanProgress,
     palette: ArtworkPalette,
     downloadedTint: Color?,
     currentSong: Song?,
@@ -376,8 +376,8 @@ internal fun LazyListScope.detailSongsContent(
     playFromLibrary: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
     onSongSwipe: (Song) -> Unit,
-    onOpenLocalGroup: ((com.music.bitchord.data.LocalGroup) -> Unit)?,
-    onLocalGroupLongPress: ((com.music.bitchord.data.LocalGroup) -> Unit)?,
+    onOpenLocalGroup: ((com.music.bitchord.data.local.LocalGroup) -> Unit)?,
+    onLocalGroupLongPress: ((com.music.bitchord.data.local.LocalGroup) -> Unit)?,
 ) {
             when (val state = page.songs) {
                 is UiState.Loading -> if (isLocalHub && folder != null && folderState != null) {
@@ -542,7 +542,7 @@ internal fun LazyListScope.detailSongsContent(
                                             // Pass empty songs so MainViewModel loads recursive tracks via songsOf off-thread
                                             // instead of scanning the whole library on the UI thread inside the tap handler.
                                             onOpenLocalGroup(
-                                                com.music.bitchord.data.LocalGroup(
+                                                com.music.bitchord.data.local.LocalGroup(
                                                     browseId = LocalGroups.directoryPageId(localRoot ?: "local:all", targetPath),
                                                     title = targetLabel,
                                                     subtitle = "",
@@ -676,7 +676,7 @@ internal fun LazyListScope.detailSuggestedAndSections(
     suggestedKeys: List<String>,
     displayedSections: List<HomeShelf>,
     sectionKeys: List<String>,
-    localArtistAlbumById: Map<String, com.music.bitchord.data.LocalGroup>,
+    localArtistAlbumById: Map<String, com.music.bitchord.data.local.LocalGroup>,
     palette: ArtworkPalette,
     downloadedTint: Color?,
     currentSong: Song?,
@@ -791,7 +791,7 @@ internal fun BoxScope.DetailFastScrollAndPinnedOverlays(
     listLayoutSpec: DetailListLayoutSpec,
     folder: LocalFolder?,
     folderState: LocalFolderState?,
-    folderGroups: List<com.music.bitchord.data.LocalGroup>,
+    folderGroups: List<com.music.bitchord.data.local.LocalGroup>,
     songs: List<Song>,
     queue: List<Song>,
     letterPreview: String?,

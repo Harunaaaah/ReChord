@@ -6,7 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import com.music.bitchord.data.AppleCatalogue
-import com.music.bitchord.data.PlaylistMembershipIndex
+import com.music.bitchord.data.playlists.PlaylistMembershipIndex
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.canvas.AppleArtistArtRepository
 import com.music.bitchord.data.canvas.CanvasArtwork

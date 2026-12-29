@@ -56,10 +56,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.music.bitchord.R
-import com.music.bitchord.data.LocalArtwork
-import com.music.bitchord.data.LocalGroup
-import com.music.bitchord.data.LocalGroups
-import com.music.bitchord.data.OfflinePlaylists
+import com.music.bitchord.data.local.LocalArtwork
+import com.music.bitchord.data.local.LocalGroup
+import com.music.bitchord.data.local.LocalGroups
+import com.music.bitchord.data.playlists.OfflinePlaylists
 import com.music.bitchord.data.remote.RemoteArtworkStore
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.Song

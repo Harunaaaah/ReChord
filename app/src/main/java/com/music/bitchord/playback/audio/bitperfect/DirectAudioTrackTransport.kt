@@ -17,7 +17,7 @@ import android.media.AudioTrack
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
-import com.music.bitchord.playback.AudioRouting
+import com.music.bitchord.playback.output.AudioRouting
 import java.nio.ByteBuffer
 
 /** How a Direct PCM track is steered to its device. */

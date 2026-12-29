@@ -12,7 +12,6 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.ui.player.ART_PX
 import com.music.bitchord.ui.player.controls.PlayerDock
-import com.music.bitchord.ui.player.layouts.standard.PlayerPane
 
 /**
  * Everything a Now Playing layout is given: the song, its state, what the buttons do, and the shared

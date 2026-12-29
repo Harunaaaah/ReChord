@@ -1,6 +1,6 @@
 package com.music.bitchord.data.smb
 
-import com.music.bitchord.data.FastAudioTagReader
+import com.music.bitchord.data.local.FastAudioTagReader
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.remote.RemoteArtwork
 import com.music.bitchord.data.remote.RemoteTagMetadata

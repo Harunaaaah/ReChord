@@ -1,7 +1,7 @@
 package com.music.bitchord
 
 import com.music.bitchord.data.lyrics.EmbeddedLyrics
-import com.music.bitchord.data.lyrics.WORD_LYRICS_FIELD
+import com.music.bitchord.data.lyrics.format.WORD_LYRICS_FIELD
 import com.music.bitchord.data.remote.EmbeddedArt
 import com.music.bitchord.data.tags.CoverArtSpec
 import com.music.bitchord.data.tags.EditableTags

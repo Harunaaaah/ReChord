@@ -2214,29 +2214,29 @@ class SourcesTest {
     @Test
     fun `AudioCache blocks disabled JioSaavn origin while allowing YouTube and enabled origins`() {
         assertFalse(
-            com.music.bitchord.playback.AudioCache.isAllowedCachedOrigin(
-                origin = com.music.bitchord.playback.AudioCache.Origin.JIOSAAVN,
+            com.music.bitchord.playback.cache.AudioCache.isAllowedCachedOrigin(
+                origin = com.music.bitchord.playback.cache.AudioCache.Origin.JIOSAAVN,
                 jioSaavnEnabled = false,
                 allowOther = true,
             ),
         )
         assertTrue(
-            com.music.bitchord.playback.AudioCache.isAllowedCachedOrigin(
-                origin = com.music.bitchord.playback.AudioCache.Origin.JIOSAAVN,
+            com.music.bitchord.playback.cache.AudioCache.isAllowedCachedOrigin(
+                origin = com.music.bitchord.playback.cache.AudioCache.Origin.JIOSAAVN,
                 jioSaavnEnabled = true,
                 allowOther = false,
             ),
         )
         assertTrue(
-            com.music.bitchord.playback.AudioCache.isAllowedCachedOrigin(
-                origin = com.music.bitchord.playback.AudioCache.Origin.YOUTUBE,
+            com.music.bitchord.playback.cache.AudioCache.isAllowedCachedOrigin(
+                origin = com.music.bitchord.playback.cache.AudioCache.Origin.YOUTUBE,
                 jioSaavnEnabled = false,
                 allowOther = false,
             ),
         )
         assertFalse(
-            com.music.bitchord.playback.AudioCache.isAllowedCachedOrigin(
-                origin = com.music.bitchord.playback.AudioCache.Origin.OTHER,
+            com.music.bitchord.playback.cache.AudioCache.isAllowedCachedOrigin(
+                origin = com.music.bitchord.playback.cache.AudioCache.Origin.OTHER,
                 jioSaavnEnabled = true,
                 allowOther = false,
             ),

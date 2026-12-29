@@ -2,7 +2,7 @@ package com.music.bitchord
 
 import com.music.bitchord.data.sources.SourceStream
 import com.music.bitchord.data.sources.StreamFormat
-import com.music.bitchord.playback.StreamChoice
+import com.music.bitchord.playback.resolve.StreamChoice
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull

@@ -4,10 +4,10 @@ import android.app.Application
 import android.content.Context
 import android.util.LruCache
 import com.music.bitchord.R
-import com.music.bitchord.data.LocalMediaRepository
+import com.music.bitchord.data.local.LocalMediaRepository
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.innertube.StreamResolver
-import com.music.bitchord.data.matchesSearch
+import com.music.bitchord.data.local.matchesSearch
 import com.music.bitchord.data.model.EntityType
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchHistoryEntity
@@ -22,8 +22,8 @@ import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.data.sources.SourceRegistry
 import com.music.bitchord.data.sources.SourceResolver
 import com.music.bitchord.data.sources.TrackMatcher
-import com.music.bitchord.playback.DirectSourceGate
-import com.music.bitchord.playback.StreamChoice
+import com.music.bitchord.playback.resolve.DirectSourceGate
+import com.music.bitchord.playback.resolve.StreamChoice
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.SearchSource
 import java.util.concurrent.atomic.AtomicBoolean
@@ -112,7 +112,7 @@ internal class SearchViewModelDelegate(
         when {
             term.isEmpty() -> null
             state is UiState.Success -> {
-                val searchTerm = com.music.bitchord.data.SearchTerm(term)
+                val searchTerm = com.music.bitchord.data.local.SearchTerm(term)
                 UiState.Success(state.data.filter { it.matchesSearch(searchTerm) })
             }
             else -> state
@@ -393,7 +393,7 @@ internal class SearchViewModelDelegate(
                 _librarySongs.value = UiState.Error(text(R.string.local_not_scanned_yet))
                 return@launch
             }
-            val useLegacy = com.music.bitchord.data.LocalStorageVolumes.shouldUseLegacyScan(
+            val useLegacy = com.music.bitchord.data.local.LocalStorageVolumes.shouldUseLegacyScan(
                 app,
                 AppSettings.localLegacyScanMode.value,
             )

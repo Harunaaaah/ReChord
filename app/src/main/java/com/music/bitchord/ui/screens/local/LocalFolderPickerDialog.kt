@@ -79,9 +79,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
-import com.music.bitchord.data.LocalGroups
-import com.music.bitchord.data.LocalMediaRepository
-import com.music.bitchord.data.LocalStorageVolumes
+import com.music.bitchord.data.local.LocalGroups
+import com.music.bitchord.data.local.LocalMediaRepository
+import com.music.bitchord.data.local.LocalStorageVolumes
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.LocalMusicScanMode
 import com.music.bitchord.data.settings.LocalScanFolder

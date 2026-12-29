@@ -14,6 +14,8 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
 import java.nio.ByteBuffer
+import com.music.bitchord.data.lyrics.format.withBackgroundVocals
+import com.music.bitchord.data.lyrics.providers.LrcLib
 
 /**
  * The lyrics already sitting inside a downloaded or local audio file.

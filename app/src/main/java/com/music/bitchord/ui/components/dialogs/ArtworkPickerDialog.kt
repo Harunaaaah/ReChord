@@ -85,8 +85,8 @@ import com.music.bitchord.R
 import com.music.bitchord.data.ArtworkCandidate
 import com.music.bitchord.data.ArtworkSearchRepository
 import com.music.bitchord.data.ArtworkSource
-import com.music.bitchord.data.LocalFileOps
-import com.music.bitchord.data.LocalTagWriter
+import com.music.bitchord.data.local.LocalFileOps
+import com.music.bitchord.data.local.LocalTagWriter
 import com.music.bitchord.data.NormalizedJpeg
 import com.music.bitchord.data.SquareCropSpec
 import com.music.bitchord.data.model.Song

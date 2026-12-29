@@ -2,7 +2,7 @@ package com.music.bitchord.playback.audio.bitperfect.route
 
 import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.data.settings.WiredHiResDriver
-import com.music.bitchord.playback.AudioRouting
+import com.music.bitchord.playback.output.AudioRouting
 import com.music.bitchord.playback.audio.bitperfect.UsbVolumeMode
 
 /** Everything route selection may depend on, captured before any device is claimed. */

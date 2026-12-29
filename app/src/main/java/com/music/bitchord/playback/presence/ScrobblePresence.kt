@@ -13,8 +13,8 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.data.scrobbling.ListenBrainzManager
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.playback.AudioOutputStatus
-import com.music.bitchord.playback.CrossfadeController
+import com.music.bitchord.playback.output.AudioOutputStatus
+import com.music.bitchord.playback.crossfade.CrossfadeController
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
 import com.music.bitchord.playback.toSong
 import kotlinx.coroutines.CoroutineScope

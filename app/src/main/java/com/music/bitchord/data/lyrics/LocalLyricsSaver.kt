@@ -2,7 +2,7 @@ package com.music.bitchord.data.lyrics
 
 import android.content.Context
 import android.net.Uri
-import com.music.bitchord.data.AudioFileFormats
+import com.music.bitchord.data.local.AudioFileFormats
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.data.settings.AppSettings
@@ -14,6 +14,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import com.music.bitchord.data.lyrics.format.toEnhancedLrc
+import com.music.bitchord.data.lyrics.format.toLrc
+import com.music.bitchord.data.lyrics.providers.LrcLib
 
 /**
  * Resolves and persists lyrics for local device tracks in three formats:

@@ -4,6 +4,7 @@ import com.music.bitchord.data.model.Song
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.music.bitchord.playback.upgrade.QualityUpgrade
 
 class DirectFileUpgradeSeparationTest {
 

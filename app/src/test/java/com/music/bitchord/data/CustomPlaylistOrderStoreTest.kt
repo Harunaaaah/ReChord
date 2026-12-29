@@ -5,6 +5,7 @@ import com.music.bitchord.data.model.SPOTIFY_PENDING_PREFIX
 import com.music.bitchord.data.model.Song
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.music.bitchord.data.playlists.CustomPlaylistOrderStore
 
 class CustomPlaylistOrderStoreTest {
 

@@ -5,6 +5,7 @@ import com.music.bitchord.data.model.Song
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.music.bitchord.data.playlists.OfflinePlaylists
 
 class OfflinePlaylistsRecoveryTest {
 

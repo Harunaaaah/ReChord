@@ -30,7 +30,7 @@ import android.util.Log
 import com.music.bitchord.data.AppDiagnostics
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.BitPerfectMode
-import com.music.bitchord.playback.AudioRouting
+import com.music.bitchord.playback.output.AudioRouting
 import java.lang.ref.WeakReference
 
 /**

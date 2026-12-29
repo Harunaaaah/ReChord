@@ -12,14 +12,8 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.isManualQueue
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.sources.SourceRegistry
-import com.music.bitchord.playback.AudioRouting
-import com.music.bitchord.playback.BoundedQueueEdits
-import com.music.bitchord.playback.asSessionPlayer
-import com.music.bitchord.playback.EXTRA_QUEUE_BULK_ENTRY_IDS
-import com.music.bitchord.playback.EXTRA_QUEUE_BULK_ENTRY_ID_PRESENT
-import com.music.bitchord.playback.EXTRA_QUEUE_BULK_MEDIA_IDS
-import com.music.bitchord.playback.EXTRA_QUEUE_BULK_OCCURRENCES
-import com.music.bitchord.playback.EXTRA_QUEUE_CLEAR_TIER
+import com.music.bitchord.playback.output.AudioRouting
+import com.music.bitchord.playback.session.asSessionPlayer
 import com.music.bitchord.playback.EXTRA_QUEUE_MOVE_ENTRY
 import com.music.bitchord.playback.EXTRA_QUEUE_MOVE_INDEX
 import com.music.bitchord.playback.EXTRA_QUEUE_MOVE_MEDIA
@@ -28,16 +22,10 @@ import com.music.bitchord.playback.EXTRA_QUEUE_REFRESH_ENTRY_ID
 import com.music.bitchord.playback.EXTRA_QUEUE_REFRESH_MEDIA_ID
 import com.music.bitchord.playback.EXTRA_QUEUE_REFRESH_REVISION
 import com.music.bitchord.playback.EXTRA_QUEUE_REFRESH_TIER
-import com.music.bitchord.playback.EXTRA_QUEUE_UNDO_TOKEN
-import com.music.bitchord.playback.QueueCoordinator
-import com.music.bitchord.playback.QueueScreenUndo
-import com.music.bitchord.playback.QueueShuffle
-import com.music.bitchord.playback.QueueUndoNotice
 import com.music.bitchord.playback.QueueWindow
 import com.music.bitchord.playback.QueueWindowEntry
 import com.music.bitchord.playback.SessionTasteFeedback
 import com.music.bitchord.playback.canonicalIndex
-import com.music.bitchord.playback.contextCycleId
 import com.music.bitchord.playback.moveQueueEntryToUser
 import com.music.bitchord.playback.queueEntryId
 import com.music.bitchord.playback.queueTier
@@ -292,7 +280,7 @@ internal suspend fun SessionQueue.removeQueueEntriesWithUndo(args: Bundle): Bool
         if (before.window != null) boundedContextWindow = QueueWindow.restore(before.window)
         return false
     }
-    val noUndo = args.getBoolean(com.music.bitchord.playback.EXTRA_QUEUE_NO_UNDO, false)
+    val noUndo = args.getBoolean(com.music.bitchord.playback.queue.EXTRA_QUEUE_NO_UNDO, false)
     if (noUndo) {
         queueUndoMutationSettled = null
         partySync?.onLocalIntent()

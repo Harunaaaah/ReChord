@@ -1,7 +1,6 @@
 package com.music.bitchord.playback.output
 
 import com.music.bitchord.data.settings.BitPerfectMode
-import com.music.bitchord.playback.AudioRouting
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

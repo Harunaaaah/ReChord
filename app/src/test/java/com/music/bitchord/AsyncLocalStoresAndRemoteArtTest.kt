@@ -1,10 +1,10 @@
 package com.music.bitchord
 
 import android.content.SharedPreferences
-import com.music.bitchord.data.LocalLibraryCoordinator
-import com.music.bitchord.data.LocalPlayHistory
-import com.music.bitchord.data.OfflinePlaylist
-import com.music.bitchord.data.OfflinePlaylists
+import com.music.bitchord.data.local.LocalLibraryCoordinator
+import com.music.bitchord.data.local.LocalPlayHistory
+import com.music.bitchord.data.playlists.OfflinePlaylist
+import com.music.bitchord.data.playlists.OfflinePlaylists
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.remote.RemoteArtworkStore
 import com.music.bitchord.data.spotify.LocalPlaylist

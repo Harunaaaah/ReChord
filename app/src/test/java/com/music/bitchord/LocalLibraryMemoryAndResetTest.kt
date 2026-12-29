@@ -1,7 +1,7 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.LocalArtwork
-import com.music.bitchord.data.LocalLibraryScanner
+import com.music.bitchord.data.local.LocalArtwork
+import com.music.bitchord.data.local.LocalLibraryScanner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

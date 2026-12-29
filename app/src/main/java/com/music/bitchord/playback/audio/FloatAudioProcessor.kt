@@ -32,7 +32,7 @@ interface FloatAudioProcessor {
 }
 
 /** Adapts [com.music.bitchord.playback.SpatialAudioProcessor] to [FloatAudioProcessor]. */
-fun com.music.bitchord.playback.SpatialAudioProcessor.asFloatAudioProcessor(): FloatAudioProcessor =
+fun com.music.bitchord.playback.audio.SpatialAudioProcessor.asFloatAudioProcessor(): FloatAudioProcessor =
     object : FloatAudioProcessor {
         override fun configure(sampleRate: Int, channelCount: Int) =
             this@asFloatAudioProcessor.configure(sampleRate, channelCount)
@@ -44,7 +44,7 @@ fun com.music.bitchord.playback.SpatialAudioProcessor.asFloatAudioProcessor(): F
     }
 
 /** Adapts [com.music.bitchord.playback.EqualizerProcessor] to [FloatAudioProcessor]. */
-fun com.music.bitchord.playback.EqualizerProcessor.asFloatAudioProcessor(): FloatAudioProcessor =
+fun com.music.bitchord.playback.audio.EqualizerProcessor.asFloatAudioProcessor(): FloatAudioProcessor =
     object : FloatAudioProcessor {
         override fun configure(sampleRate: Int, channelCount: Int) =
             this@asFloatAudioProcessor.configure(sampleRate, channelCount)
@@ -56,7 +56,7 @@ fun com.music.bitchord.playback.EqualizerProcessor.asFloatAudioProcessor(): Floa
     }
 
 /** Adapts [com.music.bitchord.playback.TransitionFilterProcessor] to [FloatAudioProcessor]. */
-fun com.music.bitchord.playback.TransitionFilterProcessor.asFloatAudioProcessor(): FloatAudioProcessor =
+fun com.music.bitchord.playback.crossfade.TransitionFilterProcessor.asFloatAudioProcessor(): FloatAudioProcessor =
     object : FloatAudioProcessor {
         override fun configure(sampleRate: Int, channelCount: Int) =
             this@asFloatAudioProcessor.configure(sampleRate, channelCount)

@@ -70,10 +70,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
-import com.music.bitchord.data.FastAudioTagReader
-import com.music.bitchord.data.LocalAudioMetadata
-import com.music.bitchord.data.LocalFileOps
-import com.music.bitchord.data.LocalTagWriter
+import com.music.bitchord.data.local.FastAudioTagReader
+import com.music.bitchord.data.local.LocalAudioMetadata
+import com.music.bitchord.data.local.LocalFileOps
+import com.music.bitchord.data.local.LocalTagWriter
 import com.music.bitchord.data.tags.TagSaveResult
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings

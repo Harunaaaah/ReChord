@@ -152,7 +152,7 @@ import com.music.bitchord.playback.PlaybackPosition
 import com.music.bitchord.sharedui.resources.*
 import com.music.bitchord.data.LocaleTags
 import com.music.bitchord.data.lyrics.CharGrowth
-import com.music.bitchord.data.lyrics.isGeniusSectionHeader
+import com.music.bitchord.data.lyrics.format.isGeniusSectionHeader
 import com.music.bitchord.data.lyrics.GrowingWord
 import com.music.bitchord.data.lyrics.LyricAlignment
 import com.music.bitchord.data.settings.LyricsStyle

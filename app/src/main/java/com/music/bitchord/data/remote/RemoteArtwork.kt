@@ -1,6 +1,6 @@
 package com.music.bitchord.data.remote
 
-import com.music.bitchord.data.LocalArtworkDecoration
+import com.music.bitchord.data.local.LocalArtworkDecoration
 import java.net.URLDecoder
 import java.util.Locale
 

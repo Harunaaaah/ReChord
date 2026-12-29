@@ -28,7 +28,6 @@ import com.music.bitchord.ui.player.layouts.common.swipeIdentity
 import com.music.bitchord.ui.player.layouts.layoutAccent
 import com.music.bitchord.ui.player.layouts.layoutAccentMs
 import com.music.bitchord.ui.player.layouts.layoutBlendsSongs
-import com.music.bitchord.ui.player.layouts.poster.LocalPosterTitleTarget
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.channels.Channel
 import androidx.compose.animation.core.AnimationVector1D

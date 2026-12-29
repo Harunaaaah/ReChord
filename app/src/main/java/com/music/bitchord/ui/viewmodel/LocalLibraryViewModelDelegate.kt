@@ -3,11 +3,11 @@ package com.music.bitchord.ui.viewmodel
 import android.app.Application
 import android.content.Context
 import com.music.bitchord.R
-import com.music.bitchord.data.FavoriteLocalArtist
-import com.music.bitchord.data.LocalGroup
-import com.music.bitchord.data.LocalGroups
-import com.music.bitchord.data.LocalMediaRepository
-import com.music.bitchord.data.OfflinePlaylists
+import com.music.bitchord.data.local.FavoriteLocalArtist
+import com.music.bitchord.data.local.LocalGroup
+import com.music.bitchord.data.local.LocalGroups
+import com.music.bitchord.data.local.LocalMediaRepository
+import com.music.bitchord.data.playlists.OfflinePlaylists
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.DetailPage
@@ -16,7 +16,7 @@ import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.playlist.preservePlaylistAddedOrder
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.download.Downloads
-import com.music.bitchord.playback.AudioCache
+import com.music.bitchord.playback.cache.AudioCache
 import com.music.bitchord.ui.navigation.ReleasePages
 import com.music.bitchord.ui.screens.CACHE_FOLDER_BROWSE_ID
 import java.util.concurrent.atomic.AtomicBoolean
@@ -51,7 +51,7 @@ internal class LocalLibraryViewModelDelegate(
             title = text(R.string.local_music),
             subtitle = text(R.string.audio_files_on_device),
             thumbnailUrl = null,
-            songs = UiState.Success(com.music.bitchord.data.LocalLibraryIndex.songs.value),
+            songs = UiState.Success(com.music.bitchord.data.local.LocalLibraryIndex.songs.value),
             type = BrowseType.PLAYLIST,
         ),
     )
@@ -70,7 +70,7 @@ internal class LocalLibraryViewModelDelegate(
         scope.launch(Dispatchers.IO) {
             delay(500)
             if (AppSettings.localMusicScanMode.value != com.music.bitchord.data.settings.LocalMusicScanMode.NOT_CONFIGURED) {
-                com.music.bitchord.data.LocalLibraryIndex.get(app)
+                com.music.bitchord.data.local.LocalLibraryIndex.get(app)
             }
         }
         scope.launch {
@@ -81,12 +81,12 @@ internal class LocalLibraryViewModelDelegate(
             }
         }
         scope.launch {
-            com.music.bitchord.data.LocalLibraryIndex.songs.collect { songs ->
+            com.music.bitchord.data.local.LocalLibraryIndex.songs.collect { songs ->
                 val scanMode = AppSettings.localMusicScanMode.value
                 val rootSongsState = if (
                     songs.isEmpty() &&
                     scanMode != com.music.bitchord.data.settings.LocalMusicScanMode.NOT_CONFIGURED &&
-                    !com.music.bitchord.data.LocalLibraryIndex.progress.value.isActive &&
+                    !com.music.bitchord.data.local.LocalLibraryIndex.progress.value.isActive &&
                     !LocalMediaRepository.hasStoragePermission(app)
                 ) {
                     UiState.Error(text(R.string.storage_required_read))
@@ -106,7 +106,7 @@ internal class LocalLibraryViewModelDelegate(
                                 LocalGroups.folderOf(page.browseId) == "local:all" -> {
                                     val groupSongs = LocalGroups.songsOf(page.browseId, songs, useCachedGroup = false)
                                     val nextCover = if (LocalGroups.isAlbum(page.browseId)) {
-                                        com.music.bitchord.data.LocalArtwork.albumCover(groupSongs) ?: page.thumbnailUrl
+                                        com.music.bitchord.data.local.LocalArtwork.albumCover(groupSongs) ?: page.thumbnailUrl
                                     } else {
                                         page.thumbnailUrl
                                     }
@@ -331,7 +331,7 @@ internal class LocalLibraryViewModelDelegate(
 
     fun openLocalCategory(tab: com.music.bitchord.ui.screens.local.LocalFolderTab, title: String) {
         val id = tab.categoryBrowseId()
-        val currentSongs = com.music.bitchord.data.LocalLibraryIndex.songs.value
+        val currentSongs = com.music.bitchord.data.local.LocalLibraryIndex.songs.value
         val page = DetailPage(
             browseId = id,
             title = title,
@@ -377,22 +377,22 @@ internal class LocalLibraryViewModelDelegate(
 
     fun refreshLocalLibrary() {
         if (AppSettings.localMusicScanMode.value == com.music.bitchord.data.settings.LocalMusicScanMode.NOT_CONFIGURED) return
-        com.music.bitchord.data.LocalLibraryIndex.startScan(app, forceFull = false)
+        com.music.bitchord.data.local.LocalLibraryIndex.startScan(app, forceFull = false)
     }
 
     fun refreshLocalLibraryIfConfigured() {
         ensureObserversStarted()
-        com.music.bitchord.data.LocalLibraryIndex.refreshIfConfigured(app)
+        com.music.bitchord.data.local.LocalLibraryIndex.refreshIfConfigured(app)
     }
 
     fun forceFullLocalRescan() {
         if (AppSettings.localMusicScanMode.value == com.music.bitchord.data.settings.LocalMusicScanMode.NOT_CONFIGURED) return
-        com.music.bitchord.data.LocalLibraryIndex.startScan(app, forceFull = true)
+        com.music.bitchord.data.local.LocalLibraryIndex.startScan(app, forceFull = true)
     }
 
     fun startLocalScanAll() {
         AppSettings.setLocalMusicScanMode(com.music.bitchord.data.settings.LocalMusicScanMode.ALL_FOLDERS)
-        com.music.bitchord.data.LocalLibraryIndex.startScan(app, forceFull = false, restart = true)
+        com.music.bitchord.data.local.LocalLibraryIndex.startScan(app, forceFull = false, restart = true)
     }
 
     fun startLocalScanFolders(
@@ -403,16 +403,16 @@ internal class LocalLibraryViewModelDelegate(
         AppSettings.setLocalMusicFolders(folders)
         AppSettings.setLocalMusicExcludedFolders(excluded)
         AppSettings.setLocalMusicScanMode(mode)
-        com.music.bitchord.data.LocalLibraryIndex.startScan(app, forceFull = false, restart = true)
+        com.music.bitchord.data.local.LocalLibraryIndex.startScan(app, forceFull = false, restart = true)
     }
 
     fun cancelLocalScan() {
-        com.music.bitchord.data.LocalLibraryIndex.cancelScan()
+        com.music.bitchord.data.local.LocalLibraryIndex.cancelScan()
     }
 
     fun clearLocalLibrary() {
         scope.launch {
-            com.music.bitchord.data.LocalLibraryIndex.clearLibrary(app)
+            com.music.bitchord.data.local.LocalLibraryIndex.clearLibrary(app)
             onLibrarySongsCleared()
             _localRootPage.value = _localRootPage.value.copy(songs = UiState.Success(emptyList()))
             releasePages.edit { page ->
@@ -461,12 +461,12 @@ internal class LocalLibraryViewModelDelegate(
     }
 
     suspend fun indexedOrFetchLocalMusic(context: Context): List<Song> {
-        if (com.music.bitchord.data.LocalLibraryIndex.clearing.value ||
+        if (com.music.bitchord.data.local.LocalLibraryIndex.clearing.value ||
             AppSettings.localMusicScanMode.value == com.music.bitchord.data.settings.LocalMusicScanMode.NOT_CONFIGURED
         ) {
             return emptyList()
         }
-        val live = com.music.bitchord.data.LocalLibraryIndex.songs.value
+        val live = com.music.bitchord.data.local.LocalLibraryIndex.songs.value
         if (live.isNotEmpty()) return live
         return LocalMediaRepository.getLocalMusic(context)
     }
@@ -542,14 +542,14 @@ internal class LocalLibraryViewModelDelegate(
                     UiState.Success(emptyList())
                 } else {
                     val current = indexedOrFetchLocalMusic(app)
-                    if (current.isNotEmpty() || com.music.bitchord.data.LocalLibraryIndex.progress.value.isActive) {
+                    if (current.isNotEmpty() || com.music.bitchord.data.local.LocalLibraryIndex.progress.value.isActive) {
                         UiState.Success(current)
                     } else {
                         val hasSaf = mode == com.music.bitchord.data.settings.LocalMusicScanMode.SPECIFIC_FOLDERS &&
                             AppSettings.localMusicFolders.value.any { it.isTreeUri }
-                        val hasExternalUsbOrAllFiles = com.music.bitchord.data.LocalFileOps.hasAllFilesAccess() ||
+                        val hasExternalUsbOrAllFiles = com.music.bitchord.data.local.LocalFileOps.hasAllFilesAccess() ||
                             withContext(Dispatchers.IO) {
-                                com.music.bitchord.data.LocalStorageVolumes.readableExternalVolumes(app).isNotEmpty()
+                                com.music.bitchord.data.local.LocalStorageVolumes.readableExternalVolumes(app).isNotEmpty()
                             }
                         if (LocalMediaRepository.hasStoragePermission(app) || hasSaf || hasExternalUsbOrAllFiles) {
                             UiState.Success(emptyList())

@@ -5,7 +5,7 @@ import com.hierynomus.mssmb2.SMB2MessageCommandCode
 import com.hierynomus.mssmb2.SMBApiException
 import com.hierynomus.protocol.transport.TransportException
 import com.hierynomus.smbj.common.SMBRuntimeException
-import com.music.bitchord.data.FastAudioTagReader
+import com.music.bitchord.data.local.FastAudioTagReader
 import com.music.bitchord.data.remote.RemoteArtwork
 import com.music.bitchord.data.smb.SmbAuth
 import com.music.bitchord.data.smb.SmbClient
@@ -13,7 +13,7 @@ import com.music.bitchord.data.smb.SmbConfig
 import com.music.bitchord.data.smb.SmbConnection
 import com.music.bitchord.data.smb.SmbRepository
 import com.music.bitchord.data.smb.SmbTagCache
-import com.music.bitchord.playback.SmbDataSource
+import com.music.bitchord.playback.cache.SmbDataSource
 import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

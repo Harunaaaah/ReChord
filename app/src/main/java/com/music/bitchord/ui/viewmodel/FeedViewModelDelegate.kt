@@ -5,8 +5,8 @@ import android.util.Log
 import com.music.bitchord.R
 import com.music.bitchord.data.AppleArtistPhotos
 import com.music.bitchord.data.LikeState
-import com.music.bitchord.data.OfflinePlaylists
-import com.music.bitchord.data.PlaylistSnapshotCache
+import com.music.bitchord.data.playlists.OfflinePlaylists
+import com.music.bitchord.data.playlists.PlaylistSnapshotCache
 import com.music.bitchord.data.ReChordStoreBridge
 import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.YtMusicRepository

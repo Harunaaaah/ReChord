@@ -418,7 +418,7 @@ object PlaylistSync {
                 return false
             }
             val songs = if (listener != null) {
-                com.music.bitchord.data.PlaylistSnapshotCache.reconcileSongs(
+                com.music.bitchord.data.playlists.PlaylistSnapshotCache.reconcileSongs(
                     listener = listener,
                     browseId = YtMusicRepository.LIKED_MUSIC,
                     serverSongs = page.songs,
@@ -434,7 +434,7 @@ object PlaylistSync {
                 more = { YtMusicRepository.moreSongs(it) },
             )
             val songs = if (listener != null) {
-                com.music.bitchord.data.PlaylistSnapshotCache.reconcileSongs(
+                com.music.bitchord.data.playlists.PlaylistSnapshotCache.reconcileSongs(
                     listener = listener,
                     browseId = YtMusicRepository.LIKED_MUSIC,
                     serverSongs = raw.songs,

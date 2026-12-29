@@ -12,8 +12,8 @@ package com.music.bitchord.playback.audio
 
 import android.media.AudioFormat
 import com.music.bitchord.data.settings.OutputPcmMode
-import com.music.bitchord.playback.AudioOutputPolicy
-import com.music.bitchord.playback.AudioRouting
+import com.music.bitchord.playback.output.AudioOutputPolicy
+import com.music.bitchord.playback.output.AudioRouting
 import com.music.bitchord.playback.audio.bluetooth.BluetoothTelemetry
 
 /**

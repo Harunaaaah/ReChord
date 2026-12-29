@@ -2,6 +2,8 @@ package com.music.bitchord.data.lyrics
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.music.bitchord.data.lyrics.format.EnhancedLrc
+import com.music.bitchord.data.lyrics.providers.LrcLib
 
 class VoiceAgentPrefixTest {
 

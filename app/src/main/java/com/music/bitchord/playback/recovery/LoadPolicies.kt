@@ -9,8 +9,8 @@ import androidx.media3.exoplayer.upstream.BandwidthMeter
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import com.music.bitchord.data.innertube.StreamResolver
-import com.music.bitchord.playback.QualityUpgrade
-import com.music.bitchord.playback.StreamContainer
+import com.music.bitchord.playback.upgrade.QualityUpgrade
+import com.music.bitchord.playback.resolve.StreamContainer
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
 

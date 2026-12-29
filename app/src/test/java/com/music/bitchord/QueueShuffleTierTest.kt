@@ -6,7 +6,7 @@ import com.music.bitchord.data.model.PlaybackSourceType
 import com.music.bitchord.data.model.QueueTier
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.playback.QueueShuffle
+import com.music.bitchord.playback.queue.QueueShuffle
 import com.music.bitchord.playback.canonicalIndex
 import com.music.bitchord.playback.queueEntryId
 import com.music.bitchord.playback.queueTier

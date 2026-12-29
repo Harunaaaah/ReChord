@@ -6,6 +6,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.lang.reflect.Proxy
+import com.music.bitchord.playback.queue.QueueShuffle
+import com.music.bitchord.playback.queue.StandbyQueueTransfer
 
 class StandbyQueueTransferTest {
 

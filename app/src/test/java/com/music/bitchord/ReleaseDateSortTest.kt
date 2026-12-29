@@ -1,12 +1,12 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.FastAudioTagReader
-import com.music.bitchord.data.LocalAlphabet
-import com.music.bitchord.data.LocalGroup
-import com.music.bitchord.data.normalizedReleaseDateKey
-import com.music.bitchord.data.sortedForDetailPage
-import com.music.bitchord.data.sortedForLibrary
-import com.music.bitchord.data.sortedLocalGroups
+import com.music.bitchord.data.local.FastAudioTagReader
+import com.music.bitchord.data.local.LocalAlphabet
+import com.music.bitchord.data.local.LocalGroup
+import com.music.bitchord.data.local.normalizedReleaseDateKey
+import com.music.bitchord.data.local.sortedForDetailPage
+import com.music.bitchord.data.local.sortedForLibrary
+import com.music.bitchord.data.local.sortedLocalGroups
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.LocalMusicSort

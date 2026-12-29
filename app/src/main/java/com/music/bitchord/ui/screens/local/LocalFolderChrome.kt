@@ -67,9 +67,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
-import com.music.bitchord.data.LocalLibraryIndex
-import com.music.bitchord.data.OfflinePlaylists
-import com.music.bitchord.data.PlaylistFileParser
+import com.music.bitchord.data.local.LocalLibraryIndex
+import com.music.bitchord.data.playlists.OfflinePlaylists
+import com.music.bitchord.data.playlists.PlaylistFileParser
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.chrome.GLASS_EDGE_WIDTH

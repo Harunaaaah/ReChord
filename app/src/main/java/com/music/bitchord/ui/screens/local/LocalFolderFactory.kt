@@ -9,10 +9,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
-import com.music.bitchord.data.LocalGroup
-import com.music.bitchord.data.LocalLibraryCoordinator
-import com.music.bitchord.data.LocalMediaRepository
-import com.music.bitchord.data.OfflinePlaylists
+import com.music.bitchord.data.local.LocalGroup
+import com.music.bitchord.data.local.LocalLibraryCoordinator
+import com.music.bitchord.data.local.LocalMediaRepository
+import com.music.bitchord.data.playlists.OfflinePlaylists
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.DetailPage
 import com.music.bitchord.data.model.PlaybackSourceType
@@ -28,7 +28,7 @@ import com.music.bitchord.data.subsonic.SubsonicConfig
 import com.music.bitchord.data.subsonic.SubsonicRepository
 import com.music.bitchord.data.webdav.WebDavConfig
 import com.music.bitchord.download.Downloads
-import com.music.bitchord.playback.QueueShuffle
+import com.music.bitchord.playback.queue.QueueShuffle
 import com.music.bitchord.playback.QueueSource
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.components.dialogs.BrowseTarget

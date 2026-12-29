@@ -4,8 +4,8 @@ import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.discord.discordAudioQualityLine
 import com.music.bitchord.data.discord.discordOutputDeviceLabel
 import com.music.bitchord.data.discord.discordPresenceBottomLine
-import com.music.bitchord.playback.AudioOutputStatus
-import com.music.bitchord.playback.AudioRouting
+import com.music.bitchord.playback.output.AudioOutputStatus
+import com.music.bitchord.playback.output.AudioRouting
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectDriver
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
 import com.music.bitchord.playback.audio.bluetooth.BluetoothTelemetry

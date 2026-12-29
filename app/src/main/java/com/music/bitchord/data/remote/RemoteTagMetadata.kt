@@ -1,7 +1,7 @@
 package com.music.bitchord.data.remote
 
-import com.music.bitchord.data.AudioFileFormats
-import com.music.bitchord.data.FastAudioTagReader
+import com.music.bitchord.data.local.AudioFileFormats
+import com.music.bitchord.data.local.FastAudioTagReader
 import com.music.bitchord.data.model.Song
 import java.util.Locale
 

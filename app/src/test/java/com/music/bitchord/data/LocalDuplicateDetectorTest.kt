@@ -4,6 +4,11 @@ import com.music.bitchord.data.model.Song
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.music.bitchord.data.local.LocalDuplicateDetector
+import com.music.bitchord.data.local.LocalFileOps
+import com.music.bitchord.data.local.LocalLibraryIndex
+import com.music.bitchord.data.playlists.OfflinePlaylist
+import com.music.bitchord.data.playlists.OfflinePlaylists
 
 class LocalDuplicateDetectorTest {
 

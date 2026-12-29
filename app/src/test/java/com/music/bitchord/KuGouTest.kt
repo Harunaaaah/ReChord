@@ -1,6 +1,6 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.lyrics.KuGou
+import com.music.bitchord.data.lyrics.providers.KuGou
 import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.lyrics.ProviderLyrics
 import org.junit.Assert.assertEquals

@@ -5,6 +5,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.music.bitchord.playback.session.ControllerAccess
+import com.music.bitchord.playback.session.TRANSPORT_ONLY_COMMAND_IDS
+import com.music.bitchord.playback.session.isControllerAllowed
+import com.music.bitchord.playback.session.resolveControllerAccess
 
 class MediaSessionAuthorizationTest {
 

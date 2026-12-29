@@ -441,7 +441,7 @@ class CastPlayback(
                     if (target == player.currentMediaItemIndex + 1) {
                         player.seekTo(target, 0L)
                     } else {
-                        com.music.bitchord.playback.QueueCoordinator.jumpToQueueItem(
+                        com.music.bitchord.playback.queue.QueueCoordinator.jumpToQueueItem(
                             player,
                             target,
                             play = false,

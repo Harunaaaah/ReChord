@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.ui.player.panels.AlternateVideoStage
-import com.music.bitchord.ui.player.layouts.standard.PlayerPane
 import com.music.bitchord.ui.player.playerHandleTop
 import com.music.bitchord.ui.theme.stableStatusBarInsets
 

@@ -36,7 +36,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
-import com.music.bitchord.data.OfflinePlaylists
+import com.music.bitchord.data.playlists.OfflinePlaylists
 import com.music.bitchord.data.model.AutoplayMode
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.TrackMutationTarget
@@ -138,7 +138,7 @@ fun TvNowPlayingScreen(
             TrackMutationTarget.NONE -> Unit
         }
     }
-    val shuffle by com.music.bitchord.playback.QueueShuffle.enabled.collectAsState()
+    val shuffle by com.music.bitchord.playback.queue.QueueShuffle.enabled.collectAsState()
     val autoplay by AppSettings.autoplay.collectAsState()
     val autoplayMode by AppSettings.autoplayMode.collectAsState()
     val playerStyle by TvSettings.tvPlayerStyle.collectAsState()

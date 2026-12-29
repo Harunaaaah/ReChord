@@ -1,8 +1,8 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.LocalArtwork
-import com.music.bitchord.data.LocalArtworkDecoder
-import com.music.bitchord.data.localArtworkRevisionToken
+import com.music.bitchord.data.local.LocalArtwork
+import com.music.bitchord.data.local.LocalArtworkDecoder
+import com.music.bitchord.data.local.localArtworkRevisionToken
 import java.io.FileNotFoundException
 import java.io.IOException
 import org.junit.Assert.assertEquals

@@ -1,14 +1,14 @@
 package com.music.bitchord.ui.screens
 
-import com.music.bitchord.data.LocalGroups
-import com.music.bitchord.data.sortedLocalGroups
-import com.music.bitchord.data.sortedForLibrary
+import com.music.bitchord.data.local.LocalGroups
+import com.music.bitchord.data.local.sortedLocalGroups
+import com.music.bitchord.data.local.sortedForLibrary
 import com.music.bitchord.data.settings.LocalMusicSort
-import com.music.bitchord.data.recentlyAddedTracks
+import com.music.bitchord.data.local.recentlyAddedTracks
 import com.music.bitchord.data.model.Song
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import com.music.bitchord.data.LocalAlphabet
+import com.music.bitchord.data.local.LocalAlphabet
 import java.util.Locale
 import com.music.bitchord.ui.screens.local.LocalFolderState
 import com.music.bitchord.ui.screens.local.LocalFolderTab

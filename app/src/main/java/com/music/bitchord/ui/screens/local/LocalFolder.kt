@@ -63,7 +63,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.luminance
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.music.bitchord.data.LocalLibraryIndex
+import com.music.bitchord.data.local.LocalLibraryIndex
 import com.music.bitchord.ui.components.chrome.GLASS_EDGE_COLOR
 import com.music.bitchord.ui.components.chrome.GLASS_EDGE_WIDTH
 import com.music.bitchord.ui.components.chrome.LocalLiquidGlassEnabled
@@ -97,7 +97,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
-import com.music.bitchord.data.LocalArtwork
+import com.music.bitchord.data.local.LocalArtwork
 import com.music.bitchord.ui.graphics.rememberCompactArtworkRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
@@ -106,12 +106,12 @@ import kotlinx.coroutines.withContext
 import com.music.bitchord.R
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import com.music.bitchord.data.LocalAlphabet
-import com.music.bitchord.data.LocalGroup
-import com.music.bitchord.data.LocalGroups
-import com.music.bitchord.data.LocalStorageVolumes
-import com.music.bitchord.data.OfflinePlaylists
-import com.music.bitchord.data.sortedLocalGroups
+import com.music.bitchord.data.local.LocalAlphabet
+import com.music.bitchord.data.local.LocalGroup
+import com.music.bitchord.data.local.LocalGroups
+import com.music.bitchord.data.local.LocalStorageVolumes
+import com.music.bitchord.data.playlists.OfflinePlaylists
+import com.music.bitchord.data.local.sortedLocalGroups
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.ROW_ART_PX
@@ -662,7 +662,7 @@ fun rememberLocalFolderGroups(
             cachedForTab == null -> null
             query.isBlank() -> cachedForTab
             cachedForTab.size <= 400 -> {
-                val term = com.music.bitchord.data.SearchTerm(query)
+                val term = com.music.bitchord.data.local.SearchTerm(query)
                 cachedForTab.filter { term.matches(it.title) || term.matches(it.subtitle) }
             }
             else -> null
@@ -677,14 +677,14 @@ fun rememberLocalFolderGroups(
     ) { pending ->
         if (tab == LocalFolderTab.FOLDERS && query.isNotBlank()) {
             // Search across ALL nested folders so typing a subfolder name always finds it.
-            val term = com.music.bitchord.data.SearchTerm(query)
+            val term = com.music.bitchord.data.local.SearchTerm(query)
             LocalGroups.foldersOf(groupRoot, pending.first, volumeLabels, externalFallback)
                 .filter { term.matches(it.title) || term.matches(it.subtitle) }
                 .sortedLocalGroups(sort, alphabetFor(tab))
         } else {
             val base = sortedFor(tab, pending, sort)
             if (query.isBlank()) base else {
-                val term = com.music.bitchord.data.SearchTerm(query)
+                val term = com.music.bitchord.data.local.SearchTerm(query)
                 base.filter { term.matches(it.title) || term.matches(it.subtitle) }
             }
         }
@@ -781,7 +781,7 @@ internal fun LazyListScope.localFolderItems(
             )
             if (tabNoteRes != null && !searching && songs.isNotEmpty()) {
                 Text(
-                    text = stringResource(tabNoteRes, com.music.bitchord.data.RECENT_LIMIT),
+                    text = stringResource(tabNoteRes, com.music.bitchord.data.local.RECENT_LIMIT),
                     style = MaterialTheme.typography.labelMedium,
                     color = palette.onBackgroundVariant,
                     modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 2.dp, bottom = 10.dp),
@@ -791,7 +791,7 @@ internal fun LazyListScope.localFolderItems(
     } else if (tabNoteRes != null && !searching && songs.isNotEmpty()) {
         item(key = "folder-tab-note") {
             Text(
-                text = stringResource(tabNoteRes, com.music.bitchord.data.RECENT_LIMIT),
+                text = stringResource(tabNoteRes, com.music.bitchord.data.local.RECENT_LIMIT),
                 style = MaterialTheme.typography.labelMedium,
                 color = palette.onBackgroundVariant,
                 modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 10.dp),

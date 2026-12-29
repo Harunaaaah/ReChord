@@ -8,7 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import com.music.bitchord.data.DebugLog as Log
-import com.music.bitchord.data.LocalFileOps
+import com.music.bitchord.data.local.LocalFileOps
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.rust.ReChordNative
 import java.io.File
@@ -170,7 +170,7 @@ internal object LocalTagStorage {
                                 MediaScannerConnection.scanFile(appContext, arrayOf(directFile.path), null, null)
                             }
                             val mtime = directFile?.lastModified()?.takeIf { it > 0L }
-                                ?: com.music.bitchord.data.LocalSafSupport.queryDocumentLastModified(appContext, safUri)
+                                ?: com.music.bitchord.data.local.LocalSafSupport.queryDocumentLastModified(appContext, safUri)
                                 ?: System.currentTimeMillis()
                             return CommitResult.Committed(lastModifiedMs = mtime, sizeBytes = outcome.bytesWritten)
                         }
@@ -397,7 +397,7 @@ internal object LocalTagStorage {
      * Must be called off the main thread.
      */
     fun needsAllFilesAccessForEdit(context: Context, song: Song): Boolean {
-        if (!com.music.bitchord.data.LocalTagWriter.supportsDirectFileWrite(song)) return false
+        if (!com.music.bitchord.data.local.LocalTagWriter.supportsDirectFileWrite(song)) return false
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
         if (LocalFileOps.hasAllFilesAccess()) return false
         val appContext = context.applicationContext
@@ -405,9 +405,9 @@ internal object LocalTagStorage {
         val file = song.localPath?.let(::File)
         if (file != null && isAppOwnedFile(appContext, file) && file.canWrite()) return false
         val safUri = song.localUri
-            ?.takeIf { com.music.bitchord.data.LocalSafSupport.isSafDocumentUri(it) }
+            ?.takeIf { com.music.bitchord.data.local.LocalSafSupport.isSafDocumentUri(it) }
             ?.let { runCatching { Uri.parse(it) }.getOrNull() }
-        if (safUri != null && com.music.bitchord.data.LocalSafSupport.hasWritableSafGrantFor(appContext, safUri)) {
+        if (safUri != null && com.music.bitchord.data.local.LocalSafSupport.hasWritableSafGrantFor(appContext, safUri)) {
             return false
         }
         val mediaUri = LocalFileOps.resolveMediaStoreUri(appContext, song)

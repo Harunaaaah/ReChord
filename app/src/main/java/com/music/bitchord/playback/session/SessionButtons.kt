@@ -9,8 +9,8 @@ import androidx.media3.session.MediaSession
 import com.music.bitchord.R
 import com.music.bitchord.auth.SignedIn
 import com.music.bitchord.data.LikeState
-import com.music.bitchord.data.OfflinePlaylists
-import com.music.bitchord.data.OnlineLikeCoordinator
+import com.music.bitchord.data.playlists.OfflinePlaylists
+import com.music.bitchord.data.playlists.OnlineLikeCoordinator
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.LikeStatus
@@ -19,7 +19,7 @@ import com.music.bitchord.data.model.resolveMutationTarget
 import com.music.bitchord.data.settings.AppMode
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.OriginalVersion
-import com.music.bitchord.playback.QueueShuffle
+import com.music.bitchord.playback.queue.QueueShuffle
 import com.music.bitchord.playback.beginRadioQueue
 import com.music.bitchord.playback.canStartRadioFor
 import com.music.bitchord.playback.fromAutoplay

@@ -2,10 +2,10 @@ package com.music.bitchord.playback.queue
 
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
-import com.music.bitchord.data.LocalAlphabet
-import com.music.bitchord.data.LocalGroup
-import com.music.bitchord.data.LocalGroups
-import com.music.bitchord.data.LocalLibraryIndex
+import com.music.bitchord.data.local.LocalAlphabet
+import com.music.bitchord.data.local.LocalGroup
+import com.music.bitchord.data.local.LocalGroups
+import com.music.bitchord.data.local.LocalLibraryIndex
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.listentogether.ListenTogether
@@ -14,7 +14,7 @@ import com.music.bitchord.data.model.PlaybackSourceType
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.data.sortedLocalGroups
+import com.music.bitchord.data.local.sortedLocalGroups
 import com.music.bitchord.download.Downloads
 import com.music.bitchord.playback.QueueBuilder
 import com.music.bitchord.playback.fromAutoplay

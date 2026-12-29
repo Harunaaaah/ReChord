@@ -5,7 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.Size
-import com.music.bitchord.playback.AudioRouting
+import com.music.bitchord.playback.output.AudioRouting
 import com.music.bitchord.playback.audio.LosslessOutput
 import com.music.bitchord.playback.audio.AudioFidelity
 import kotlin.math.roundToInt
@@ -81,7 +81,7 @@ import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.data.settings.UsbDsdMode
-import com.music.bitchord.playback.AudioOutputStatus
+import com.music.bitchord.playback.output.AudioOutputStatus
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
 import com.music.bitchord.playback.audio.bitperfect.DirectUsbBlockReason
 import com.music.bitchord.playback.audio.bitperfect.DsdTransportMode
@@ -1003,12 +1003,12 @@ fun AudioPipelineDialog(
                     "USB"
                 } else {
                     when (outputStatus.routeKind) {
-                        com.music.bitchord.playback.AudioRouting.Kind.USB -> "USB"
-                        com.music.bitchord.playback.AudioRouting.Kind.WIRED -> "Wired"
-                        com.music.bitchord.playback.AudioRouting.Kind.BLUETOOTH -> "Bluetooth"
-                        com.music.bitchord.playback.AudioRouting.Kind.HDMI -> "HDMI"
-                        com.music.bitchord.playback.AudioRouting.Kind.PHONE -> "Phone Speaker"
-                        com.music.bitchord.playback.AudioRouting.Kind.OTHER -> "Audio Output"
+                        com.music.bitchord.playback.output.AudioRouting.Kind.USB -> "USB"
+                        com.music.bitchord.playback.output.AudioRouting.Kind.WIRED -> "Wired"
+                        com.music.bitchord.playback.output.AudioRouting.Kind.BLUETOOTH -> "Bluetooth"
+                        com.music.bitchord.playback.output.AudioRouting.Kind.HDMI -> "HDMI"
+                        com.music.bitchord.playback.output.AudioRouting.Kind.PHONE -> "Phone Speaker"
+                        com.music.bitchord.playback.output.AudioRouting.Kind.OTHER -> "Audio Output"
                     }
                 }
                 PipelineRow(stringResource(R.string.pipeline_device_name), bitPerfect.deviceName ?: deviceName)
@@ -1109,7 +1109,7 @@ fun AudioPipelineDialog(
                     PipelineNote("Reported by Android for the connected USB device. This describes device capabilities and may differ from the active playback format.")
                 }
 
-                if (outputStatus.routeKind == com.music.bitchord.playback.AudioRouting.Kind.BLUETOOTH) {
+                if (outputStatus.routeKind == com.music.bitchord.playback.output.AudioRouting.Kind.BLUETOOTH) {
                     val bt = outputStatus.bluetoothTelemetry
                     outputStatus.bluetoothProfile?.let { PipelineRow("Bluetooth", it) }
                     if (bt != null && bt.isConnected) {

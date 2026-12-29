@@ -1,6 +1,6 @@
 package com.music.bitchord.playback.audio
 
-import com.music.bitchord.playback.AudioRouting
+import com.music.bitchord.playback.output.AudioRouting
 
 /**
  * The order in which the connected outputs arrived, so the newest one can take over.

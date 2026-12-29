@@ -12,7 +12,7 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import com.music.bitchord.R
 import com.music.bitchord.data.LikeState
-import com.music.bitchord.data.LocalMediaRepository
+import com.music.bitchord.data.local.LocalMediaRepository
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.aifilter.AiMusicFilter
 import com.music.bitchord.data.innertube.InnertubeParser
@@ -199,7 +199,7 @@ internal class AutoBrowseCatalog(
             cachedLikedPage = null
             cachedLiked = null
         }
-        val currentEpoch = com.music.bitchord.data.PlaylistSnapshotCache.mutationEpoch
+        val currentEpoch = com.music.bitchord.data.playlists.PlaylistSnapshotCache.mutationEpoch
         if (cachedLikedMutationEpoch != currentEpoch) {
             cachedLiked = null
             cachedLikedPage = null
@@ -303,7 +303,7 @@ internal class AutoBrowseCatalog(
         if (cachedPlaylistCookie != null && cachedPlaylistCookie != cookie) {
             cachedPlaylistCards = null
         }
-        val currentEpoch = com.music.bitchord.data.PlaylistSnapshotCache.mutationEpoch
+        val currentEpoch = com.music.bitchord.data.playlists.PlaylistSnapshotCache.mutationEpoch
         if (cachedPlaylistMutationEpoch != currentEpoch) {
             cachedPlaylistCards = null
         }
@@ -347,12 +347,12 @@ internal class AutoBrowseCatalog(
         cachedQuickPicks?.let { (at, songs) -> songs.isNotEmpty() && isFresh(at, QUICK_PICKS_CACHE_TTL_MS) } ?: false
 
     fun isLikedFresh(): Boolean =
-        cachedLikedMutationEpoch == com.music.bitchord.data.PlaylistSnapshotCache.mutationEpoch &&
+        cachedLikedMutationEpoch == com.music.bitchord.data.playlists.PlaylistSnapshotCache.mutationEpoch &&
             snapshotLiked().isNotEmpty() &&
             cachedLiked?.let { (at, _) -> isFresh(at, LIKED_CACHE_TTL_MS) } == true
 
     fun isPlaylistsFresh(): Boolean =
-        cachedPlaylistMutationEpoch == com.music.bitchord.data.PlaylistSnapshotCache.mutationEpoch &&
+        cachedPlaylistMutationEpoch == com.music.bitchord.data.playlists.PlaylistSnapshotCache.mutationEpoch &&
             snapshotPlaylistCards().isNotEmpty() &&
             cachedPlaylistCards?.let { (at, _) -> isFresh(at, PLAYLISTS_CACHE_TTL_MS) } == true
 

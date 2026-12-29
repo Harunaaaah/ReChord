@@ -15,8 +15,8 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import com.music.bitchord.data.FastAudioTagReader
-import com.music.bitchord.data.LocalLibraryIndex
+import com.music.bitchord.data.local.FastAudioTagReader
+import com.music.bitchord.data.local.LocalLibraryIndex
 import com.music.bitchord.data.ReChordStoreBridge
 import com.music.bitchord.data.StartupGate
 import com.music.bitchord.data.innertube.StreamResolver
@@ -29,7 +29,7 @@ import com.music.bitchord.data.sources.SourceResolver
 import com.music.bitchord.data.sources.SourceStream
 import com.music.bitchord.data.sources.StreamFormat
 import com.music.bitchord.data.sources.TrackMatcher
-import com.music.bitchord.playback.AudioCache
+import com.music.bitchord.playback.cache.AudioCache
 import kotlin.coroutines.ContinuationInterceptor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher

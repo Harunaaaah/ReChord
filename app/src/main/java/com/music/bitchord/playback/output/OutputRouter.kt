@@ -8,8 +8,6 @@ import androidx.media3.common.Format
 import androidx.media3.exoplayer.ExoPlayer
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.playback.AudioOutputStatus
-import com.music.bitchord.playback.AudioRouting
 import com.music.bitchord.playback.audio.AudioPathPlanner
 import com.music.bitchord.playback.audio.DirectAudioProbe
 import com.music.bitchord.playback.audio.OutputNegotiator

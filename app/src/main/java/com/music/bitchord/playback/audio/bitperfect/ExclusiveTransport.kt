@@ -12,7 +12,7 @@ package com.music.bitchord.playback.audio.bitperfect
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
-import com.music.bitchord.playback.AudioRouting
+import com.music.bitchord.playback.output.AudioRouting
 import com.music.bitchord.playback.audio.bitperfect.route.DeviceProfiles
 import android.os.Handler
 import android.os.Looper

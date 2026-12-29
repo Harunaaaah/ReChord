@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.music.bitchord.playback.crossfade.closeLoopRendererLater
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CrossfadeRendererCloseTest {

@@ -4,6 +4,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import com.music.bitchord.data.lyrics.format.EnhancedLrc
+import com.music.bitchord.data.lyrics.format.TtmlLyrics
+import com.music.bitchord.data.lyrics.providers.LrcLib
 
 /**
  * A community-submitted lyrics database, and the only source here whose

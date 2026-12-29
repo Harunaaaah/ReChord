@@ -1,7 +1,7 @@
 package com.music.bitchord.data.smb
 
 import android.content.Context
-import com.music.bitchord.data.FastAudioTagReader
+import com.music.bitchord.data.local.FastAudioTagReader
 import com.music.bitchord.data.remote.RemoteTagCache
 import java.io.File
 

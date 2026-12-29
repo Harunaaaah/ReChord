@@ -23,7 +23,7 @@ import com.music.bitchord.data.settings.BuiltInDacMode
 import com.music.bitchord.data.settings.UsbBufferProfile
 import com.music.bitchord.data.settings.UsbCompatibilityMode
 import com.music.bitchord.data.settings.UsbDsdMode
-import com.music.bitchord.playback.AudioRouting
+import com.music.bitchord.playback.output.AudioRouting
 import com.music.bitchord.playback.audio.bitperfect.route.AndroidUsbSnapshot
 import com.music.bitchord.playback.audio.bitperfect.route.AndroidWarmup
 import com.music.bitchord.playback.audio.bitperfect.route.DeviceProfiles
@@ -611,7 +611,7 @@ internal fun BitPerfectOutput.forContextImpl(context: Context, playerToken: Any?
         private fun waitSurroundings(): String {
             val screenOn = app.getSystemService(android.os.PowerManager::class.java)?.isInteractive
             return "screen ${if (screenOn == false) "off" else "on"}, " +
-                "network ${if (com.music.bitchord.playback.AudioCache.isOffline()) "none" else "available"}"
+                "network ${if (com.music.bitchord.playback.cache.AudioCache.isOffline()) "none" else "available"}"
         }
 
         override fun listenerActions() = focus.listenerActions

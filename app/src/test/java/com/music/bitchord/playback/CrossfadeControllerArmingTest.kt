@@ -5,6 +5,24 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.music.bitchord.playback.cache.AUTOMIX_DIRECT_PRELOAD_BYTES
+import com.music.bitchord.playback.cache.DIRECT_PRELOAD_BASE_BYTES
+import com.music.bitchord.playback.cache.directPreloadBytes
+import com.music.bitchord.playback.crossfade.ARM_LEAD_MS
+import com.music.bitchord.playback.crossfade.ARM_TIMEOUT_MARGIN_MS
+import com.music.bitchord.playback.crossfade.ARM_TIMEOUT_MS
+import com.music.bitchord.playback.crossfade.DIRECT_STREAM_ARM_LEAD_MS
+import com.music.bitchord.playback.crossfade.LATE_BUFFER_GRACE_MS
+import com.music.bitchord.playback.crossfade.MAX_ARM_RETRIES
+import com.music.bitchord.playback.crossfade.MIN_LATE_FADE_MS
+import com.music.bitchord.playback.crossfade.REMOTE_ARM_LEAD_MS
+import com.music.bitchord.playback.crossfade.SmartArmWindow
+import com.music.bitchord.playback.crossfade.armDeadlineOffsetMs
+import com.music.bitchord.playback.crossfade.armLeadMsForScheme
+import com.music.bitchord.playback.crossfade.canAttemptArm
+import com.music.bitchord.playback.crossfade.effectiveArmCueMs
+import com.music.bitchord.playback.crossfade.resolveEffectiveSmartWindow
+import com.music.bitchord.playback.crossfade.shouldTimeoutArming
 
 class CrossfadeControllerArmingTest {
 

@@ -1,6 +1,6 @@
 package com.music.bitchord
 
-import com.music.bitchord.playback.TransitionFilterProcessor
+import com.music.bitchord.playback.crossfade.TransitionFilterProcessor
 import com.music.bitchord.playback.audio.AudioBlock
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals

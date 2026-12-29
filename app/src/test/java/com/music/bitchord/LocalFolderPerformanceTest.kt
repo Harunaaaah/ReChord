@@ -1,13 +1,13 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.LocalArtwork
-import com.music.bitchord.data.LocalGroup
-import com.music.bitchord.data.LocalGroups
+import com.music.bitchord.data.local.LocalArtwork
+import com.music.bitchord.data.local.LocalGroup
+import com.music.bitchord.data.local.LocalGroups
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.SongSort
-import com.music.bitchord.data.sortedForDetailPage
-import com.music.bitchord.data.sortedForFolder
+import com.music.bitchord.data.local.sortedForDetailPage
+import com.music.bitchord.data.local.sortedForFolder
 import com.music.bitchord.ui.screens.detail.resolveDisplayedDetailTracks
 import org.junit.After
 import org.junit.Assert.assertEquals

@@ -1,7 +1,7 @@
 package com.music.bitchord.playback.player
 
 import android.content.Context
-import com.music.bitchord.playback.sleepPauseTarget
+import com.music.bitchord.playback.session.sleepPauseTarget
 import android.os.SystemClock
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
@@ -13,10 +13,10 @@ import com.music.bitchord.data.innertube.PlaybackTracker
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.model.QueueTier
 import com.music.bitchord.data.stats.ListeningRecorder
-import com.music.bitchord.playback.AudioCache
-import com.music.bitchord.playback.AudioOutputStatus
-import com.music.bitchord.playback.CrossfadeController
-import com.music.bitchord.playback.QualityUpgrade
+import com.music.bitchord.playback.cache.AudioCache
+import com.music.bitchord.playback.output.AudioOutputStatus
+import com.music.bitchord.playback.crossfade.CrossfadeController
+import com.music.bitchord.playback.upgrade.QualityUpgrade
 import com.music.bitchord.playback.SessionTasteFeedback
 import com.music.bitchord.playback.SleepTimer
 import com.music.bitchord.playback.audio.SessionDsp
@@ -31,11 +31,11 @@ import com.music.bitchord.playback.queue.saveBoundedContextSnapshot
 import com.music.bitchord.playback.queue.savePlaybackState
 import com.music.bitchord.playback.queue.scheduleBoundedContextTopUp
 import com.music.bitchord.playback.queue.syncBoundedContextCursor
-import com.music.bitchord.playback.queueHistoryTrimCount
+import com.music.bitchord.playback.queue.queueHistoryTrimCount
 import com.music.bitchord.data.model.isManualQueue
 import com.music.bitchord.playback.queueTier
 import com.music.bitchord.playback.recovery.PlaybackErrorRecovery
-import com.music.bitchord.playback.rotateExpiredHistory
+import com.music.bitchord.playback.queue.rotateExpiredHistory
 import com.music.bitchord.playback.toSong
 import com.music.bitchord.playback.upgrade.QualityUpgradeController
 import kotlinx.coroutines.CoroutineScope

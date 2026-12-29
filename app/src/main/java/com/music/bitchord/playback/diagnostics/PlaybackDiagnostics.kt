@@ -18,8 +18,8 @@ import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
 import com.music.bitchord.data.AppDiagnostics
-import com.music.bitchord.playback.AudioOutputStatus
-import com.music.bitchord.playback.AudioRouting
+import com.music.bitchord.playback.output.AudioOutputStatus
+import com.music.bitchord.playback.output.AudioRouting
 import com.music.bitchord.playback.background.BackgroundNotice
 import com.music.bitchord.playback.cast.CastController
 import com.music.bitchord.playback.audio.FallbackReason

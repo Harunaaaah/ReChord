@@ -4,8 +4,8 @@ import com.music.bitchord.data.listentogether.PartyTrack
 import com.music.bitchord.data.model.PlaybackSourceType
 import com.music.bitchord.data.model.QueueTier
 import com.music.bitchord.data.model.Song
-import com.music.bitchord.playback.QueueCoordinator
-import com.music.bitchord.playback.QueueCoordinator.asQueueEntry
+import com.music.bitchord.playback.queue.QueueCoordinator
+import com.music.bitchord.playback.queue.QueueCoordinator.asQueueEntry
 import com.music.bitchord.playback.QueueSource
 import com.music.bitchord.ui.screens.detail.matching
 import com.music.bitchord.ui.screens.detail.resolveDetailTrackPlayback

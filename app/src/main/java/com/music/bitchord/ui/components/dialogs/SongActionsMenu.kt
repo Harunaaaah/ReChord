@@ -578,14 +578,14 @@ fun SongActionsMenu(
             (song.videoId.startsWith("content://") || song.videoId.startsWith("file://"))
         val resolvedAlbumId = if (isLocalFile) {
             song.albumName?.takeIf { it.isNotBlank() }?.let { album ->
-                com.music.bitchord.data.LocalGroups.albumPageId("local:all", album)
+                com.music.bitchord.data.local.LocalGroups.albumPageId("local:all", album)
             }
         } else {
             song.albumId
         }
         val resolvedArtistId = if (isLocalFile) {
             song.artist.takeIf { it.isNotBlank() && !it.equals("Unknown Artist", ignoreCase = true) }?.let { artist ->
-                com.music.bitchord.data.LocalGroups.artistPageId("local:all", artist)
+                com.music.bitchord.data.local.LocalGroups.artistPageId("local:all", artist)
             }
         } else {
             song.artistId

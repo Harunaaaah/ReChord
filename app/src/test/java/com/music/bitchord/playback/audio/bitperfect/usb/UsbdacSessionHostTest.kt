@@ -516,7 +516,7 @@ class UsbdacSessionHostTest {
     fun audioFidelityIncludesDopHintOnlyWhenUsbDopHintEnabled() {
         val withHint = com.music.bitchord.playback.audio.AudioFidelity.assess(
             com.music.bitchord.playback.audio.AudioFidelity.Inputs(
-                routeKind = com.music.bitchord.playback.AudioRouting.Kind.USB,
+                routeKind = com.music.bitchord.playback.output.AudioRouting.Kind.USB,
                 verifiedTransportActive = true,
                 verifiedTransportExact = true,
                 dsd = true,
@@ -529,7 +529,7 @@ class UsbdacSessionHostTest {
 
         val withoutHint = com.music.bitchord.playback.audio.AudioFidelity.assess(
             com.music.bitchord.playback.audio.AudioFidelity.Inputs(
-                routeKind = com.music.bitchord.playback.AudioRouting.Kind.USB,
+                routeKind = com.music.bitchord.playback.output.AudioRouting.Kind.USB,
                 verifiedTransportActive = true,
                 verifiedTransportExact = true,
                 dsd = true,
@@ -542,7 +542,7 @@ class UsbdacSessionHostTest {
 
         val softwareVolume = com.music.bitchord.playback.audio.AudioFidelity.assess(
             com.music.bitchord.playback.audio.AudioFidelity.Inputs(
-                routeKind = com.music.bitchord.playback.AudioRouting.Kind.USB,
+                routeKind = com.music.bitchord.playback.output.AudioRouting.Kind.USB,
                 verifiedTransportActive = true,
                 verifiedTransportExact = true,
                 dsd = true,

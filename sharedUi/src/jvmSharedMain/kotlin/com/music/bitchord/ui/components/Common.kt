@@ -117,7 +117,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.border
-import com.music.bitchord.ui.components.chrome.continuous
 
 /**
  * The left and right inset every page's content sits at — the artist page's

@@ -59,11 +59,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
-import com.music.bitchord.data.FastAudioTagReader
-import com.music.bitchord.data.LocalAudioMetadata
-import com.music.bitchord.data.LocalGenreSplitter
-import com.music.bitchord.data.LocalLibraryIndex
-import com.music.bitchord.data.LocalSongSharer
+import com.music.bitchord.data.local.FastAudioTagReader
+import com.music.bitchord.data.local.LocalAudioMetadata
+import com.music.bitchord.data.local.LocalGenreSplitter
+import com.music.bitchord.data.local.LocalLibraryIndex
+import com.music.bitchord.data.local.LocalSongSharer
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.ui.icons.SfIcons
 import java.io.File
@@ -506,7 +506,7 @@ private fun loadLocalSongDetails(context: Context, song: Song): LocalSongDetails
     }
 
     val hiRes = base.isHiRes || FastAudioTagReader.isHiResAudio(ext, sr, bps, fast?.codec, fast?.isLossless)
-    val resolvedFormat = com.music.bitchord.data.AudioFileFormats.displayFormat(ext, fast?.codec)
+    val resolvedFormat = com.music.bitchord.data.local.AudioFileFormats.displayFormat(ext, fast?.codec)
     return base.copy(
         format = resolvedFormat ?: base.format ?: ext?.uppercase(Locale.ROOT),
         sampleRateHz = sr,

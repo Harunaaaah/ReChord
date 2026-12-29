@@ -1,11 +1,11 @@
 package com.music.bitchord.ui.viewmodel
 
 import android.app.Application
-import com.music.bitchord.data.CustomPlaylistOrderStore
-import com.music.bitchord.data.LikedOrderStore
-import com.music.bitchord.data.PlaylistMembershipIndex
-import com.music.bitchord.data.PlaylistMutationCoordinator
-import com.music.bitchord.data.PlaylistSnapshotCache
+import com.music.bitchord.data.playlists.CustomPlaylistOrderStore
+import com.music.bitchord.data.playlists.LikedOrderStore
+import com.music.bitchord.data.playlists.PlaylistMembershipIndex
+import com.music.bitchord.data.playlists.PlaylistMutationCoordinator
+import com.music.bitchord.data.playlists.PlaylistSnapshotCache
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.DetailPage

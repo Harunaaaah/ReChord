@@ -25,7 +25,7 @@ import com.music.bitchord.data.sources.qobuz.QobuzGeoBlockedException
 import com.music.bitchord.data.sources.qobuz.QobuzQualityTier
 import com.music.bitchord.data.sources.qobuz.QobuzRestriction
 import com.music.bitchord.data.sources.qobuz.QobuzTrack
-import com.music.bitchord.playback.AudioCache
+import com.music.bitchord.playback.cache.AudioCache
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaType

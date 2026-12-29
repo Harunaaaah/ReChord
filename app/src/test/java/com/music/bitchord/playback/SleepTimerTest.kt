@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
 import java.lang.reflect.Proxy
+import com.music.bitchord.playback.session.sleepPauseTarget
 
 class SleepTimerTest {
 

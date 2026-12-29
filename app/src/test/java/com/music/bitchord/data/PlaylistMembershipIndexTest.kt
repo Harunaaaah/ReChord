@@ -8,6 +8,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import com.music.bitchord.data.playlists.OfflinePlaylist
+import com.music.bitchord.data.playlists.OfflinePlaylists
+import com.music.bitchord.data.playlists.PlaylistMembershipIndex
 
 class PlaylistMembershipIndexTest {
 

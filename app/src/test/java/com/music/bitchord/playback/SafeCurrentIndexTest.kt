@@ -2,6 +2,7 @@ package com.music.bitchord.playback
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.music.bitchord.playback.session.safeCurrentIndex
 
 class SafeCurrentIndexTest {
 

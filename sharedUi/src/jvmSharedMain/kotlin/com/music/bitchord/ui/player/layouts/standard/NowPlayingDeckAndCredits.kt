@@ -25,10 +25,10 @@ import com.music.bitchord.ui.player.layouts.common.LayoutAutoMixHost
 import com.music.bitchord.ui.player.layouts.common.LayoutPlayerArgs
 import com.music.bitchord.ui.player.layouts.common.openLayoutOnHold
 import com.music.bitchord.ui.player.layouts.common.swipeIdentity
+import com.music.bitchord.ui.player.layouts.common.SlidingPlayerDeck
 import com.music.bitchord.ui.player.layouts.layoutAccent
 import com.music.bitchord.ui.player.layouts.layoutAccentMs
 import com.music.bitchord.ui.player.layouts.layoutBlendsSongs
-import com.music.bitchord.ui.player.layouts.poster.LocalPosterTitleTarget
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.channels.Channel
 import androidx.compose.animation.core.AnimationVector1D
@@ -246,110 +246,6 @@ import com.music.bitchord.ui.player.panels.artistCredits
  * height and was then squeezed as the deck slid up under it — the artwork
  * swelling to fill the screen and shrinking back over one 420ms trip.
  */
-@Composable
-internal fun SlidingPlayerDeck(
-    visible: Boolean,
-    reveal: Animatable<Float, AnimationVector1D>,
-    modifier: Modifier = Modifier,
-    fadeIn: () -> Boolean = { false },
-    reduced: Boolean = false,
-    blockBehindTouches: Boolean = true,
-    content: @Composable () -> Unit,
-) {
-    var mounted by remember { mutableStateOf(visible) }
-    val alpha = remember { Animatable(1f) }
-
-    LaunchedEffect(visible, reduced) {
-        if (reduced) {
-            alpha.snapTo(1f)
-            reveal.snapTo(if (visible) 1f else 0f)
-            mounted = visible
-            return@LaunchedEffect
-        }
-        if (visible) {
-            if (fadeIn() && reveal.value < 1f) {
-                alpha.snapTo(0f)
-                reveal.snapTo(1f)
-                mounted = true
-                // Slower than the slide, and linear: on FastOutSlowIn the deck
-                // was most of the way up within a few frames and read as
-                // simply being there.
-                alpha.animateTo(
-                    1f,
-                    tween(PLAYER_DECK_FADE_IN_MS, easing = LinearEasing),
-                )
-            } else {
-                // Hidden part-way through a fade: the slide starts from
-                // wherever the height is, with the pixels whole again.
-                alpha.snapTo(1f)
-                mounted = true
-                reveal.animateTo(
-                    1f,
-                    tween(
-                        SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS,
-                        easing = FastOutSlowInEasing,
-                    ),
-                )
-            }
-        } else {
-            reveal.animateTo(
-                0f,
-                tween(
-                    SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS,
-                    easing = FastOutSlowInEasing,
-                ),
-            )
-            mounted = false
-        }
-    }
-
-    if (mounted) {
-        Box(
-            modifier = modifier
-                .graphicsLayer {
-                    this.alpha = alpha.value
-                    // No buffer of its own to fade through: one would cut the
-                    // glyphs' blend off from the backdrop, and they would jump
-                    // brighter on the fade's last frame.
-                    compositingStrategy = CompositingStrategy.ModulateAlpha
-                }
-                .layout { measurable, constraints ->
-                    val placeable = measurable.measure(constraints.copy(minHeight = 0))
-                    val animatedHeight = (placeable.height * reveal.value)
-                        .roundToInt()
-                        .coerceIn(constraints.minHeight, constraints.maxHeight)
-                    layout(placeable.width, animatedHeight) {
-                        // No second translation: the weighted sibling above moves
-                        // this component's origin as its reported height changes.
-                        placeable.placeRelative(0, 0)
-                    }
-                }
-                // A hit target across the whole deck, gaps included. The queue
-                // and the lyrics are laid out full height, running on behind
-                // the deck, and Compose hands a touch nothing on top claims to
-                // whatever sits under it — so a tap in the space round the
-                // transport went straight through to a queue row hidden there
-                // and played a song five or six places down. Only observed,
-                // never consumed: the glyphs and sliders inside still take
-                // their own taps, and the player's tap and swipe handlers
-                // further up still see every gesture that starts here.
-                .then(
-                    if (blockBehindTouches) {
-                        Modifier.pointerInput(Unit) {
-                            awaitPointerEventScope {
-                                while (true) awaitPointerEvent()
-                            }
-                        }
-                    } else {
-                        Modifier
-                    },
-                ),
-        ) {
-            content()
-        }
-    }
-}
-
 /**
  * Everything [DefaultDeckCreditsSection] reads, bundled so the deck's content
  * lambda only hands over one reference.

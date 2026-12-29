@@ -3,7 +3,7 @@ package com.music.bitchord.ui.player.layouts
 import androidx.compose.ui.graphics.Color
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.NowPlayingLayout
-import com.music.bitchord.ui.player.layouts.standard.PlayerPane
+import com.music.bitchord.ui.player.layouts.common.PlayerPane
 import com.music.bitchord.ui.player.layouts.common.LayoutPlayerArgs
 import com.music.bitchord.ui.player.layouts.speaker.speakerMoves
 import com.music.bitchord.ui.player.layouts.tapedeck.reelsTurn

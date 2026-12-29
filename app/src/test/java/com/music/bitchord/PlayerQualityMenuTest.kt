@@ -1,9 +1,9 @@
 package com.music.bitchord
 
 import com.music.bitchord.data.sources.SourceStream
-import com.music.bitchord.playback.AudioCache
-import com.music.bitchord.playback.QualityUpgrade
-import com.music.bitchord.playback.StreamChoice
+import com.music.bitchord.playback.cache.AudioCache
+import com.music.bitchord.playback.upgrade.QualityUpgrade
+import com.music.bitchord.playback.resolve.StreamChoice
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

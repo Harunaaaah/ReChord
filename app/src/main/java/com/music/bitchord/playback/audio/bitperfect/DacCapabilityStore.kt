@@ -16,7 +16,7 @@ import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.data.settings.BuiltInDacMode
 import com.music.bitchord.data.settings.UsbCompatibilityMode
 import com.music.bitchord.data.settings.UsbDsdMode
-import com.music.bitchord.playback.AudioRouting
+import com.music.bitchord.playback.output.AudioRouting
 import com.music.bitchord.playback.audio.bitperfect.route.DeviceProfiles
 import com.music.bitchord.playback.audio.bitperfect.usb.ExactPcmSupport
 import com.music.bitchord.playback.audio.bitperfect.usb.HardwareVolumeFacts

@@ -234,8 +234,8 @@ object JellyfinConfig {
                 ?.takeIf { !albumPrimaryImageTag.isNullOrBlank() }
                 ?.let { imageUrl(baseUrl, it, albumPrimaryImageTag) },
             localGenre = genre?.takeIf { it.isNotBlank() },
-            localYear = year?.takeIf { it > 0 } ?: com.music.bitchord.data.FastAudioTagReader.parseYear(releaseDate),
-            releaseDate = com.music.bitchord.data.FastAudioTagReader.parseReleaseDate(releaseDate)
+            localYear = year?.takeIf { it > 0 } ?: com.music.bitchord.data.local.FastAudioTagReader.parseYear(releaseDate),
+            releaseDate = com.music.bitchord.data.local.FastAudioTagReader.parseReleaseDate(releaseDate)
                 ?: year?.takeIf { it in 1000..2999 }?.toString(),
             localSampleRateHz = sampleRateHz?.takeIf { it > 0 },
             localBitsPerSample = bitDepth?.takeIf { it > 0 },

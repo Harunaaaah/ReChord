@@ -31,9 +31,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.data.model.Song
-import com.music.bitchord.ui.player.layouts.standard.PlayerPane
 import com.music.bitchord.ui.player.controls.SleeveNerdStats
-import com.music.bitchord.ui.player.layouts.standard.landscapeFooterBottomPadding
 import com.music.bitchord.ui.theme.stableStatusBarInsets
 
 /** Sizes that depend on the shape of the landscape player. */

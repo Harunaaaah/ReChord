@@ -1,6 +1,6 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.LocalMediaRepository
+import com.music.bitchord.data.local.LocalMediaRepository
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.LocalScanFolder
 import org.junit.Assert.assertEquals
@@ -81,13 +81,13 @@ class LocalScanFolderTest {
     fun filterIgnoredHidesOnlyIgnoredSongs() {
         val s1 = com.music.bitchord.data.model.Song(videoId = "file:///a.flac", title = "A", artist = "X", thumbnailUrl = null, localUri = "file:///a.flac")
         val s2 = com.music.bitchord.data.model.Song(videoId = "file:///b.flac", title = "B", artist = "X", thumbnailUrl = null, localUri = "file:///b.flac")
-        val visible = com.music.bitchord.data.LocalLibraryIndex.filterIgnored(listOf(s1, s2), setOf("file:///a.flac"))
+        val visible = com.music.bitchord.data.local.LocalLibraryIndex.filterIgnored(listOf(s1, s2), setOf("file:///a.flac"))
         assertEquals(listOf(s2), visible)
     }
 
     @Test
     fun localAlphabetFastAsciiAndUnicodeScriptLabelsMatch() {
-        val alpha = com.music.bitchord.data.LocalAlphabet(java.util.Locale.ENGLISH, ignoreThe = true)
+        val alpha = com.music.bitchord.data.local.LocalAlphabet(java.util.Locale.ENGLISH, ignoreThe = true)
         assertEquals("B", alpha.label("The Beatles"))
         assertEquals("A", alpha.label("aespa"))
         assertEquals("#", alpha.label("'Di Na Muli"))
@@ -110,12 +110,12 @@ class LocalScanFolderTest {
         )
         val s2 = s1.copy(videoId = "2", title = "Track 2", localUri = "file:///music/2.flac", localPath = "/music/2.flac", trackNumber = 2)
         val songs = listOf(s2, s1)
-        val groups = com.music.bitchord.data.LocalGroups.getOrComputeTabGroups(songs, "test-albums") {
-            com.music.bitchord.data.LocalGroups.albumsOf("local:all", songs, emptyList())
+        val groups = com.music.bitchord.data.local.LocalGroups.getOrComputeTabGroups(songs, "test-albums") {
+            com.music.bitchord.data.local.LocalGroups.albumsOf("local:all", songs, emptyList())
         }
         assertEquals(1, groups.size)
         val browseId = groups.first().browseId
-        val lookedUp = com.music.bitchord.data.LocalGroups.songsOf(browseId, songs)
+        val lookedUp = com.music.bitchord.data.local.LocalGroups.songsOf(browseId, songs)
         assertEquals(listOf(s1, s2), lookedUp)
     }
 }

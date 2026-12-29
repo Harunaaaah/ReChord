@@ -1,6 +1,6 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.lyrics.Genius
+import com.music.bitchord.data.lyrics.providers.Genius
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

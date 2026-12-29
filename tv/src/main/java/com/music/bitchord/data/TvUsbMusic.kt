@@ -5,6 +5,10 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.LocalMusicScanMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.music.bitchord.data.local.LocalFileOps
+import com.music.bitchord.data.local.LocalLibraryIndex
+import com.music.bitchord.data.local.LocalMediaRepository
+import com.music.bitchord.data.local.LocalStorageVolumes
 
 /**
  * Android TV local & USB music integration.

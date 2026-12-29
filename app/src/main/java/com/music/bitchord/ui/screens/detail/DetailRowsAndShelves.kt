@@ -181,17 +181,17 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material3.Surface
-import com.music.bitchord.data.LocalAlphabet
+import com.music.bitchord.data.local.LocalAlphabet
 import com.music.bitchord.data.YtMusicRepository
-import com.music.bitchord.data.LocalGroups
-import com.music.bitchord.data.OfflinePlaylists
-import com.music.bitchord.data.matchesSearch
+import com.music.bitchord.data.local.LocalGroups
+import com.music.bitchord.data.playlists.OfflinePlaylists
+import com.music.bitchord.data.local.matchesSearch
 import com.music.bitchord.data.settings.LocalMusicSort
-import com.music.bitchord.data.recentlyAddedTracks
-import com.music.bitchord.data.sortedForDetailPage
-import com.music.bitchord.data.sortedForLibrary
-import com.music.bitchord.data.sortedLocalGroups
-import com.music.bitchord.data.useTrackTags
+import com.music.bitchord.data.local.recentlyAddedTracks
+import com.music.bitchord.data.local.sortedForDetailPage
+import com.music.bitchord.data.local.sortedForLibrary
+import com.music.bitchord.data.local.sortedLocalGroups
+import com.music.bitchord.data.local.useTrackTags
 import com.music.bitchord.ui.components.CoverPlaceholder
 import com.music.bitchord.ui.components.rememberRemoteArtworkUrl
 import com.music.bitchord.ui.components.rememberRemoteGroupArtworkUrl
@@ -400,7 +400,7 @@ internal fun List<Song>.sortedForDetail(
 internal fun List<Song>.matching(query: String): List<IndexedValue<Song>> {
     val all = withIndex().toList()
     if (query.isBlank()) return all
-    val term = com.music.bitchord.data.SearchTerm(query)
+    val term = com.music.bitchord.data.local.SearchTerm(query)
     return all.filter { (_, song) -> song.matchesSearch(term) }
 }
 
@@ -943,7 +943,7 @@ internal fun sortArtistShelfItems(
 internal fun filterArtistShelfItems(items: List<ShelfItem>, query: String): List<ShelfItem> {
     val tokens = query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
     if (tokens.isEmpty()) return items
-    val terms = tokens.map { com.music.bitchord.data.SearchTerm(it) }
+    val terms = tokens.map { com.music.bitchord.data.local.SearchTerm(it) }
     return items.filter { item ->
         terms.all { term -> term.matches(item.title) || term.matches(item.subtitle) }
     }
@@ -1074,7 +1074,7 @@ internal fun rememberHighResArtRequest(
     maxPx: Int = PLAYER_ART_PX,
 ): ImageRequest? {
     val context = LocalPlatformContext.current
-    val negativeRev by com.music.bitchord.data.LocalArtwork.negativeCacheRevision.collectAsStateWithLifecycle()
+    val negativeRev by com.music.bitchord.data.local.LocalArtwork.negativeCacheRevision.collectAsStateWithLifecycle()
     val effectiveRaw = remember(rawUrl, negativeRev) { rawUrl.takeIfKnownArtwork() }
     val url = effectiveRaw.artworkAt(maxPx)
     return remember(context, url, maxPx) {
@@ -1181,7 +1181,7 @@ internal fun rememberIsPlaylistSyncing(browseId: String, enabled: Boolean): Bool
     if (!enabled) return false
     val syncingFlow = remember(browseId) {
         kotlinx.coroutines.flow.combine(
-            com.music.bitchord.data.PlaylistSnapshotCache.syncingBrowseIds,
+            com.music.bitchord.data.playlists.PlaylistSnapshotCache.syncingBrowseIds,
             com.music.bitchord.data.spotify.SpotifySnapshotCache.syncingBrowseIds,
         ) { yt, sp -> browseId in yt || browseId in sp }
     }

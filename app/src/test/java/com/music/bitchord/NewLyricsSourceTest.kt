@@ -1,6 +1,6 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.lyrics.BiniLyrics
+import com.music.bitchord.data.lyrics.providers.BiniLyrics
 import com.music.bitchord.data.lyrics.Unison
 import com.music.bitchord.data.lyrics.artistForLyricsSearch
 import com.music.bitchord.data.lyrics.forLyricsSearch

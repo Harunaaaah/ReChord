@@ -51,6 +51,28 @@ import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
+import com.music.bitchord.playback.queue.ACTION_QUEUE_CLEAR_WITH_UNDO
+import com.music.bitchord.playback.queue.ACTION_QUEUE_MOVE_ITEM
+import com.music.bitchord.playback.queue.ACTION_QUEUE_REMOVE_ENTRIES_WITH_UNDO
+import com.music.bitchord.playback.queue.ACTION_QUEUE_REMOVE_WITH_UNDO
+import com.music.bitchord.playback.queue.ACTION_QUEUE_UNDO
+import com.music.bitchord.playback.queue.ACTION_SYNC_PLAYLIST_QUEUE_EDIT
+import com.music.bitchord.playback.queue.BoundedContextRequests
+import com.music.bitchord.playback.queue.EXTRA_PLAYLIST_SYNC_BROWSE_ID
+import com.music.bitchord.playback.queue.EXTRA_PLAYLIST_SYNC_KIND
+import com.music.bitchord.playback.queue.EXTRA_PLAYLIST_SYNC_ORDERED_IDS
+import com.music.bitchord.playback.queue.EXTRA_PLAYLIST_SYNC_REMOVED_SET_ID
+import com.music.bitchord.playback.queue.EXTRA_PLAYLIST_SYNC_REMOVED_VIDEO_ID
+import com.music.bitchord.playback.queue.EXTRA_QUEUE_BULK_ENTRY_IDS
+import com.music.bitchord.playback.queue.EXTRA_QUEUE_BULK_ENTRY_ID_PRESENT
+import com.music.bitchord.playback.queue.EXTRA_QUEUE_BULK_MEDIA_IDS
+import com.music.bitchord.playback.queue.EXTRA_QUEUE_BULK_OCCURRENCES
+import com.music.bitchord.playback.queue.EXTRA_QUEUE_CLEAR_TIER
+import com.music.bitchord.playback.queue.EXTRA_QUEUE_MOVE_FROM
+import com.music.bitchord.playback.queue.EXTRA_QUEUE_MOVE_TO
+import com.music.bitchord.playback.queue.EXTRA_QUEUE_NO_UNDO
+import com.music.bitchord.playback.queue.EXTRA_QUEUE_UNDO_TOKEN
+import com.music.bitchord.playback.queue.QueueShuffle
 
 private val queueSnapshotRefreshRevision = mutableLongStateOf(0L)
 private val queueTierOverrides = mutableStateMapOf<Pair<String, String>, QueueTier>()
@@ -898,7 +920,7 @@ fun MediaController.autoplaySectionStart(): Int = autoplaySectionStart(
  * several OEM MediaStore/SAF providers, whereas readable `file://` URIs seek
  * cleanly). Formats like mp3/ogg already stream cleanly through `content://`.
  */
-private val DIRECT_FILE_URI_EXTENSIONS = com.music.bitchord.data.AudioFileFormats.DIRECT_FILE_URI_EXTENSIONS
+private val DIRECT_FILE_URI_EXTENSIONS = com.music.bitchord.data.local.AudioFileFormats.DIRECT_FILE_URI_EXTENSIONS
 
 private fun resolvePlaybackUri(uriString: String, localPath: String?): String {
     if (localPath.isNullOrBlank() || !uriString.startsWith("content://")) return uriString

@@ -2,7 +2,7 @@ package com.music.bitchord
 
 import android.content.SharedPreferences
 import com.music.bitchord.data.BoundedLruCache
-import com.music.bitchord.data.EmbeddedArtDiskCache
+import com.music.bitchord.data.local.EmbeddedArtDiskCache
 import com.music.bitchord.data.settings.LibraryViewType
 import com.music.bitchord.data.settings.LocalMusicSort
 import com.music.bitchord.data.settings.LocalMusicViewPrefs

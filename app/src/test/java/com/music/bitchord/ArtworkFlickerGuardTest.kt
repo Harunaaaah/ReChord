@@ -1,12 +1,12 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.LocalArtwork
-import com.music.bitchord.data.LocalGroup
-import com.music.bitchord.data.LocalGroups
-import com.music.bitchord.data.OfflinePlaylist
+import com.music.bitchord.data.local.LocalArtwork
+import com.music.bitchord.data.local.LocalGroup
+import com.music.bitchord.data.local.LocalGroups
+import com.music.bitchord.data.playlists.OfflinePlaylist
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.Song
-import com.music.bitchord.data.toGroup
+import com.music.bitchord.data.playlists.toGroup
 import com.music.bitchord.download.DownloadedCollection
 import com.music.bitchord.ui.graphics.isKnownMissingArtwork
 import com.music.bitchord.ui.graphics.takeIfKnownArtwork

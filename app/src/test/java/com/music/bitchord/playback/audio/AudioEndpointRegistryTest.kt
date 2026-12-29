@@ -13,7 +13,7 @@ import android.media.AudioFormat
 import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.data.settings.OutputPcmMode
 import com.music.bitchord.data.settings.WiredHiResDriver
-import com.music.bitchord.playback.AudioRouting
+import com.music.bitchord.playback.output.AudioRouting
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

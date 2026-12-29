@@ -53,7 +53,7 @@ import com.music.bitchord.ui.screens.integrations.QobuzAccountDialog
 import com.music.bitchord.auth.WebSessionMode
 import com.music.bitchord.auth.YtMusicLoginScreen
 import com.music.bitchord.data.AppUpdateChecker
-import com.music.bitchord.data.LocalGroups
+import com.music.bitchord.data.local.LocalGroups
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.model.Account
 import com.music.bitchord.data.model.BrowseType

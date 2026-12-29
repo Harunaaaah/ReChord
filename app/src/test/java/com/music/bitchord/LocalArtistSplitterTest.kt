@@ -1,7 +1,7 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.LocalArtistSplitter
-import com.music.bitchord.data.LocalGroups
+import com.music.bitchord.data.local.LocalArtistSplitter
+import com.music.bitchord.data.local.LocalGroups
 import com.music.bitchord.data.model.Song
 import org.junit.Assert.assertEquals
 import org.junit.Test

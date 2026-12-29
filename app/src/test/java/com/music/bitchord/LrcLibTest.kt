@@ -1,6 +1,6 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.lyrics.LrcLib
+import com.music.bitchord.data.lyrics.providers.LrcLib
 import com.music.bitchord.data.lyrics.LyricLine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

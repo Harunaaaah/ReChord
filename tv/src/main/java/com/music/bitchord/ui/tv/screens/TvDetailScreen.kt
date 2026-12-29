@@ -100,18 +100,18 @@ fun TvDetailScreen(
     val reopen = { viewModel.openDetail(browseId, initialTitle, initialSubtitle, initialThumbnailUrl, type) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         if (browseId.startsWith("local:") && grants.values.any { it }) {
-            com.music.bitchord.data.LocalLibraryIndex.startScan(context.applicationContext, forceFull = false, silent = false)
+            com.music.bitchord.data.local.LocalLibraryIndex.startScan(context.applicationContext, forceFull = false, silent = false)
         }
         reopen()
     }
 
     LaunchedEffect(browseId) {
         if (browseId == "local:all" &&
-            com.music.bitchord.data.LocalLibraryIndex.songs.value.isEmpty() &&
-            !com.music.bitchord.data.LocalLibraryIndex.progress.value.isActive &&
+            com.music.bitchord.data.local.LocalLibraryIndex.songs.value.isEmpty() &&
+            !com.music.bitchord.data.local.LocalLibraryIndex.progress.value.isActive &&
             com.music.bitchord.data.TvUsbMusic.canScanNow(context)
         ) {
-            com.music.bitchord.data.LocalLibraryIndex.startScan(context.applicationContext, forceFull = false, silent = false)
+            com.music.bitchord.data.local.LocalLibraryIndex.startScan(context.applicationContext, forceFull = false, silent = false)
         }
         if (page == null) reopen()
     }
@@ -124,7 +124,7 @@ fun TvDetailScreen(
                 c.getMediaItemAt(idx).toSong()
             }
             val sourceTitle = page?.title?.ifBlank { initialTitle } ?: initialTitle
-            val built = com.music.bitchord.playback.QueueCoordinator.buildContextQueue(
+            val built = com.music.bitchord.playback.queue.QueueCoordinator.buildContextQueue(
                 currentTimeline = currentTimeline,
                 currentIndex = c.currentMediaItemIndex,
                 newContextSongs = songs,
@@ -136,7 +136,7 @@ fun TvDetailScreen(
                 ),
             )
             if (built.timeline.isNotEmpty()) {
-                if (enableShuffle) com.music.bitchord.playback.QueueShuffle.enableForNextQueue()
+                if (enableShuffle) com.music.bitchord.playback.queue.QueueShuffle.enableForNextQueue()
                 c.playSongs(built.timeline, built.startIndex)
             }
         }
@@ -227,7 +227,7 @@ private fun TvReleaseContent(
     val knownArtworkUrl = artworkUrl.takeIfKnownArtwork()
     val isRootLibrary = page?.browseId in setOf("local:all", "local:downloads", "local:smb", "local:webdav")
     val localBestArtwork = remember(knownArtworkUrl, isRootLibrary, songs) {
-        if (knownArtworkUrl != null || isRootLibrary) null else com.music.bitchord.data.LocalGroups.bestCover(songs)
+        if (knownArtworkUrl != null || isRootLibrary) null else com.music.bitchord.data.local.LocalGroups.bestCover(songs)
     }
     val remoteGroupArtwork = com.music.bitchord.ui.components.rememberRemoteGroupArtworkUrl(
         if (knownArtworkUrl == null && !isRootLibrary && localBestArtwork == null) songs else emptyList(),

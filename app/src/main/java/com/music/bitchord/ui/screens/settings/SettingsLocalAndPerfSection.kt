@@ -183,13 +183,13 @@ import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.performance.resolvePerformanceRefreshRate
 import com.music.bitchord.ui.performance.supportedPerformanceRefreshRates
 import com.music.bitchord.data.model.Account
-import com.music.bitchord.data.LocalMediaRepository
+import com.music.bitchord.data.local.LocalMediaRepository
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.OutputPcmMode
 import com.music.bitchord.data.settings.BitPerfectMode
-import com.music.bitchord.playback.AudioOutputStatus
+import com.music.bitchord.playback.output.AudioOutputStatus
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectDriver
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
 import com.music.bitchord.playback.audio.bitperfect.DacMemory
@@ -204,12 +204,12 @@ import com.music.bitchord.data.settings.LyricsStyle
 import com.music.bitchord.data.settings.NowPlayingLayout
 import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.data.stats.Backup
-import com.music.bitchord.playback.AudioCache
+import com.music.bitchord.playback.cache.AudioCache
 import com.music.bitchord.ui.player.lyrics.LyricsStyleSample
 import com.music.bitchord.ui.player.NowPlayingLayoutPicker
 import com.music.bitchord.ui.player.lyricsStyleLabel
 import com.music.bitchord.ui.player.nowPlayingLayoutLabel
-import com.music.bitchord.ui.player.layouts.vinyl.VinylAppearanceEditor
+import com.music.bitchord.ui.player.VinylAppearanceEditor
 import com.music.bitchord.ui.player.fullBleedArtworkAvailable
 import com.music.bitchord.data.AppDiagnostics
 import kotlinx.coroutines.Dispatchers
@@ -373,10 +373,10 @@ internal fun SettingsLocalMusicSection(
                 com.music.bitchord.data.settings.LocalLegacyScanMode.DISABLED -> stringResource(R.string.local_legacy_scan_disabled)
             }
             val detectedSummary = remember(localLegacyScanMode, internalLabel) {
-                com.music.bitchord.data.LocalStorageVolumes.readableVolumeSummary(context, internalLabel)
+                com.music.bitchord.data.local.LocalStorageVolumes.readableVolumeSummary(context, internalLabel)
             }
             val legacyActive = remember(localLegacyScanMode) {
-                com.music.bitchord.data.LocalStorageVolumes.shouldUseLegacyScan(context, localLegacyScanMode)
+                com.music.bitchord.data.local.LocalStorageVolumes.shouldUseLegacyScan(context, localLegacyScanMode)
             }
             val legacySubtitle = if (legacyActive && detectedSummary != null) {
                 stringResource(R.string.local_legacy_scan_subtitle_detected, legacyModeLabel, detectedSummary)
@@ -552,9 +552,9 @@ internal fun SettingsLocalMusicSection(
                         subtitle = stringResource(R.string.local_find_duplicates_now_subtitle),
                         onClick = {
                             backupScope.launch {
-                                val snapshot = com.music.bitchord.data.LocalLibraryIndex.get(context)
+                                val snapshot = com.music.bitchord.data.local.LocalLibraryIndex.get(context)
                                 val groups = withContext(Dispatchers.Default) {
-                                    com.music.bitchord.data.LocalDuplicateDetector.findDuplicates(
+                                    com.music.bitchord.data.local.LocalDuplicateDetector.findDuplicates(
                                         songs = snapshot,
                                         dismissedSignatures = emptySet(),
                                     )
@@ -581,7 +581,7 @@ internal fun SettingsLocalMusicSection(
                         title = fullRescanTitle,
                         subtitle = stringResource(R.string.local_refresh_index),
                         onClick = {
-                            com.music.bitchord.data.LocalLibraryIndex.startScan(context, forceFull = true)
+                            com.music.bitchord.data.local.LocalLibraryIndex.startScan(context, forceFull = true)
                         },
                     )
                 }
@@ -621,7 +621,7 @@ internal fun SettingsLocalMusicSection(
                             subtitle = stringResource(R.string.local_restore_hidden_subtitle, ignoredLocalUris.size),
                             onClick = {
                                 backupScope.launch {
-                                    com.music.bitchord.data.LocalLibraryIndex.restoreHiddenSongs(context)
+                                    com.music.bitchord.data.local.LocalLibraryIndex.restoreHiddenSongs(context)
                                     android.widget.Toast.makeText(
                                         context,
                                         R.string.local_hidden_songs_restored,
@@ -633,7 +633,7 @@ internal fun SettingsLocalMusicSection(
                     }
                 }
                 val clearLocalTitle = stringResource(R.string.local_clear_library)
-                val isClearingLocal by com.music.bitchord.data.LocalLibraryIndex.clearing.collectAsStateWithLifecycle()
+                val isClearingLocal by com.music.bitchord.data.local.LocalLibraryIndex.clearing.collectAsStateWithLifecycle()
                 row(clearLocalTitle, "clear", "reset", "local", "library") {
                     SettingsRow(
                         icon = SfIcons.DeleteSweep,

@@ -52,9 +52,9 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import com.google.android.gms.wearable.ChannelClient
 import com.music.bitchord.data.settings.AudioQuality
-import com.music.bitchord.playback.AudioCache
-import com.music.bitchord.playback.AudioRouting
-import com.music.bitchord.playback.DirectSourceGate
+import com.music.bitchord.playback.cache.AudioCache
+import com.music.bitchord.playback.output.AudioRouting
+import com.music.bitchord.playback.resolve.DirectSourceGate
 import com.music.bitchord.playback.toMediaItem
 import com.music.bitchord.playback.toSong
 import android.os.SystemClock
@@ -1148,7 +1148,7 @@ internal class WatchSpeaker(
                 if (target == player.currentMediaItemIndex + 1) {
                     player.seekTo(target, 0L)
                 } else {
-                    com.music.bitchord.playback.QueueCoordinator.jumpToQueueItem(
+                    com.music.bitchord.playback.queue.QueueCoordinator.jumpToQueueItem(
                         player,
                         target,
                         play = false,

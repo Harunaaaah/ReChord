@@ -1,6 +1,6 @@
 package com.music.bitchord.data.stats
 
-import com.music.bitchord.data.LocalPlayHistory
+import com.music.bitchord.data.local.LocalPlayHistory
 import com.music.bitchord.data.model.Song
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

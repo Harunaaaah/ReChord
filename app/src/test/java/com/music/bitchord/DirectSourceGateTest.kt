@@ -1,7 +1,7 @@
 package com.music.bitchord
 
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.playback.DirectSourceGate
+import com.music.bitchord.playback.resolve.DirectSourceGate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob

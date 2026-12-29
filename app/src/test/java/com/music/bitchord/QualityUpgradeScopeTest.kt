@@ -1,6 +1,6 @@
 package com.music.bitchord
 
-import com.music.bitchord.playback.QualityUpgrade
+import com.music.bitchord.playback.upgrade.QualityUpgrade
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

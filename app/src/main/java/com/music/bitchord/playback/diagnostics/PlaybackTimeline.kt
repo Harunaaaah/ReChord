@@ -17,7 +17,7 @@ import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
 import com.music.bitchord.data.AppDiagnostics
 import com.music.bitchord.data.DiagnosticLog
-import com.music.bitchord.playback.StableSessionPlayer
+import com.music.bitchord.playback.session.StableSessionPlayer
 import com.music.bitchord.playback.background.BackgroundNotice
 import java.io.IOException
 import java.util.Locale

@@ -1,0 +1,810 @@
+package com.music.bitchord.data.local
+
+import android.content.Context
+import android.media.MediaScannerConnection
+import android.net.Uri
+import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.LocalTagOverride
+import com.music.bitchord.data.tags.CoverArtSpec
+import com.music.bitchord.data.tags.ExtraTagPayload
+import com.music.bitchord.data.tags.LocalTagStorage
+import com.music.bitchord.data.tags.TagSaveResult
+import com.music.bitchord.data.tags.TagWriteFailureReason
+import com.music.bitchord.data.tags.toFfi
+import com.music.bitchord.download.Downloads
+import com.music.bitchord.rust.ReChordNative
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.MessageDigest
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import com.music.bitchord.data.NormalizedJpeg
+import com.music.bitchord.data.playlists.OfflinePlaylists
+
+/**
+ * Single write owner for local audio tag & artwork edits.
+ *
+ * Delegates container tag rewriting to pure-Kotlin streaming codecs in `data.tags.*`
+ * (covering FLAC, MP3, MP4/M4A/ALAC/M4B, AAC, Ogg Vorbis/Opus, WAV, AIFF, DSF, DFF,
+ * WavPack, Monkey's Audio, and WebM/MKA) and Android storage commits to [LocalTagStorage].
+ *
+ * Never silently hides a failed file write behind an app-only save: file-backed tracks either
+ * update the file on disk or report an explicit permission/error result so the UI can recover
+ * honestly. Split `.cue` tracks remain explicitly app-only to protect shared container files.
+ */
+object LocalTagWriter {
+
+    typealias EditableTags = com.music.bitchord.data.tags.EditableTags
+    typealias SaveResult = TagSaveResult
+
+    sealed class BatchArtworkResult {
+        data class Saved(
+            val updatedSongs: List<Song>,
+            val embeddedCount: Int,
+            val appOnlyCount: Int,
+        ) : BatchArtworkResult()
+        data class NeedsWritePermission(val mediaUris: List<Uri>) : BatchArtworkResult()
+        data class Error(val message: String) : BatchArtworkResult()
+    }
+
+    /**
+     * Partial tag update for batch/album editing.
+     * A `null` field means "leave each track's existing value unchanged"; a blank string clears it.
+     */
+    data class BatchTagPatch(
+        val album: String? = null,
+        val artist: String? = null,
+        val albumArtist: String? = null,
+        val genre: String? = null,
+        val year: String? = null,
+        val discNumber: Int? = null,
+        val clearDiscNumber: Boolean = false,
+    ) {
+        fun isEmpty(): Boolean =
+            album == null && artist == null && albumArtist == null &&
+                genre == null && year == null && discNumber == null && !clearDiscNumber
+    }
+
+    sealed class BatchTagResult {
+        data class Saved(
+            val updatedSongs: List<Song>,
+            val fileWriteCount: Int,
+            val appOnlyCount: Int,
+        ) : BatchTagResult()
+        data class NeedsWritePermission(val mediaUris: List<Uri>) : BatchTagResult()
+        data class NeedsSingleWritePermission(val intentSender: android.content.IntentSender) : BatchTagResult()
+        data class Error(val message: String) : BatchTagResult()
+    }
+
+    private val ARTWORK_EMBED_EXTS = setOf("flac", "mp3", "m4a", "mp4", "m4b", "alac", "ogg", "oga", "opus")
+
+    /** True when [song] is a standalone audio file in a container that supports embedded tag writing. */
+    fun supportsDirectFileWrite(song: Song): Boolean {
+        if (song.clipStartMs != null) return false
+        return ReChordNative.supportsWriteExtension(songExtension(song))
+    }
+
+    fun songExtension(song: Song): String? =
+        song.localPath?.substringAfterLast('.', "")?.lowercase(Locale.ROOT)?.takeIf { it.isNotBlank() }
+            ?: song.localUri?.substringBefore('?')?.substringAfterLast('.', "")?.lowercase(Locale.ROOT)
+                ?.takeIf { it.isNotBlank() && it.length <= 6 && '/' !in it }
+            ?: song.localFormat?.lowercase(Locale.ROOT)?.let { fmt ->
+                val mapped = if (fmt == "alac") "m4a" else fmt
+                mapped.takeIf { ReChordNative.supportsWriteExtension(it) }
+            }
+
+    private fun buildUpdatedSong(song: Song, tags: EditableTags): Song {
+        val parsedReleaseDate = FastAudioTagReader.parseReleaseDate(tags.year)
+        val parsedYear = FastAudioTagReader.parseYear(parsedReleaseDate ?: tags.year)
+        return song.copy(
+            title = tags.title.trim().ifBlank { song.title },
+            artist = tags.artist.trim().ifBlank { "Unknown Artist" },
+            albumName = tags.album.trim().ifBlank { null },
+            localAlbumArtist = tags.albumArtist.trim().ifBlank { null },
+            trackNumber = tags.trackNumber,
+            localDiscNumber = tags.discNumber,
+            localGenre = tags.genre.trim().ifBlank { null },
+            localYear = parsedYear,
+            releaseDate = parsedReleaseDate,
+        )
+    }
+
+    suspend fun saveTags(
+        context: Context,
+        song: Song,
+        tags: EditableTags,
+        afterSystemGrant: Boolean = false,
+    ): SaveResult = withContext(Dispatchers.IO) {
+        val updatedSong = buildUpdatedSong(song, tags)
+
+        // Split .cue tracks share one physical image file; never clobber sibling tracks on disk.
+        if (song.clipStartMs != null || !supportsDirectFileWrite(song)) {
+            return@withContext saveAppOnlyInternal(context, updatedSong, tags, reason = null)
+        }
+
+        val ext = songExtension(song)
+        when (val commit = LocalTagStorage.rewriteAndCommit(context, song, ext, tags, afterSystemGrant)) {
+            is LocalTagStorage.CommitResult.Committed -> {
+                val synced = updatedSong.copy(
+                    localFileSizeBytes = commit.sizeBytes.takeIf { it > 0L } ?: updatedSong.localFileSizeBytes,
+                    localDateModifiedSeconds = (commit.lastModifiedMs / 1_000L).takeIf { it > 0L }
+                        ?: updatedSong.localDateModifiedSeconds,
+                )
+                // File on disk is already updated; never let UI teardown/rotation cancel index & metadata sync.
+                withContext(NonCancellable) {
+                    val key = synced.localUri ?: synced.videoId
+                    clearTextOverridesPreservingArtwork(key, synced.videoId)
+                    LocalLibraryIndex.updateSongInPlace(
+                        context = context,
+                        updated = synced,
+                        newLastModifiedMs = commit.lastModifiedMs,
+                        newSizeBytes = commit.sizeBytes,
+                    )
+                    Downloads.updateSavedSongMetadata(synced)
+                    OfflinePlaylists.updateSongMetadata(synced)
+                }
+                TagSaveResult.SavedToFile(synced)
+            }
+            is LocalTagStorage.CommitResult.NeedsWritePermission -> {
+                TagSaveResult.NeedsWritePermission(commit.intentSender)
+            }
+            is LocalTagStorage.CommitResult.Failed -> {
+                TagSaveResult.Error(
+                    message = commit.message,
+                    reason = commit.reason,
+                    canOfferAllFilesSettings = commit.canOfferAllFilesSettings,
+                    canOfferAppOnlyFallback = true,
+                )
+            }
+        }
+    }
+
+    /** Explicit app-only save used for split `.cue` tracks or when the user chooses app-only fallback. */
+    suspend fun saveTagsAppOnly(
+        context: Context,
+        song: Song,
+        tags: EditableTags,
+        reason: TagWriteFailureReason? = null,
+    ): TagSaveResult.SavedAppOnly = withContext(Dispatchers.IO) {
+        saveAppOnlyInternal(context, buildUpdatedSong(song, tags), tags, reason)
+    }
+
+    internal fun applyBatchPatch(song: Song, patch: BatchTagPatch): EditableTags = EditableTags(
+        title = song.title,
+        artist = patch.artist ?: song.artist.takeUnless { it.equals("Unknown Artist", ignoreCase = true) }.orEmpty(),
+        album = patch.album ?: song.albumName.orEmpty(),
+        albumArtist = patch.albumArtist ?: song.localAlbumArtist.orEmpty(),
+        trackNumber = song.trackNumber,
+        discNumber = when {
+            patch.clearDiscNumber -> null
+            patch.discNumber != null -> patch.discNumber
+            else -> song.localDiscNumber
+        },
+        genre = patch.genre ?: song.localGenre.orEmpty(),
+        year = patch.year ?: song.localYear?.toString().orEmpty(),
+    )
+
+    suspend fun saveBatchTags(
+        context: Context,
+        songs: List<Song>,
+        patch: BatchTagPatch,
+        afterSystemGrant: Boolean = false,
+        appOnly: Boolean = false,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): BatchTagResult = withContext(Dispatchers.IO) {
+        if (songs.isEmpty() || patch.isEmpty()) {
+            return@withContext BatchTagResult.Saved(emptyList(), 0, 0)
+        }
+        val appContext = context.applicationContext
+
+        if (!appOnly && !afterSystemGrant &&
+            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R &&
+            !LocalFileOps.hasAllFilesAccess()
+        ) {
+            val needUris = songs.mapNotNull { song ->
+                val directSupported = supportsDirectFileWrite(song)
+                val isSaf = LocalSafSupport.isSafDocumentUri(song.localUri)
+                if (!directSupported || isSaf) null else LocalFileOps.resolveMediaStoreUri(appContext, song)
+            }.distinct()
+            if (needUris.isNotEmpty()) {
+                return@withContext BatchTagResult.NeedsWritePermission(needUris)
+            }
+        }
+
+        val updatedList = ArrayList<Song>(songs.size)
+        val modifiedByKey = HashMap<String, Long>(songs.size)
+        val sizeByKey = HashMap<String, Long>(songs.size)
+        var fileWriteCount = 0
+        var appOnlyCount = 0
+
+        for ((index, song) in songs.withIndex()) {
+            onProgress(index, songs.size)
+            val mergedTags = applyBatchPatch(song, patch)
+            val updatedSong = buildUpdatedSong(song, mergedTags)
+
+            var wroteFile = false
+            if (!appOnly && supportsDirectFileWrite(song)) {
+                val ext = songExtension(song)
+                when (val commit = LocalTagStorage.rewriteAndCommit(appContext, song, ext, mergedTags, afterSystemGrant = afterSystemGrant)) {
+                    is LocalTagStorage.CommitResult.Committed -> {
+                        wroteFile = true
+                        fileWriteCount++
+                        val synced = updatedSong.copy(
+                            localFileSizeBytes = commit.sizeBytes.takeIf { it > 0L } ?: updatedSong.localFileSizeBytes,
+                            localDateModifiedSeconds = (commit.lastModifiedMs / 1_000L).takeIf { it > 0L }
+                                ?: updatedSong.localDateModifiedSeconds,
+                        )
+                        val key = synced.localUri ?: synced.videoId
+                        clearTextOverridesPreservingArtwork(key, synced.videoId)
+                        updatedList.add(synced)
+                        if (commit.lastModifiedMs > 0L) modifiedByKey[key] = commit.lastModifiedMs
+                        if (commit.sizeBytes > 0L) sizeByKey[key] = commit.sizeBytes
+                    }
+                    is LocalTagStorage.CommitResult.NeedsWritePermission -> {
+                        if (updatedList.isNotEmpty()) {
+                            withContext(NonCancellable) {
+                                LocalLibraryIndex.updateSongsInPlace(appContext, updatedList, modifiedByKey, sizeByKey)
+                                Downloads.updateSavedSongsMetadata(updatedList, includeArtwork = false)
+                                OfflinePlaylists.updateSongsMetadata(updatedList, includeArtwork = false)
+                                LocalGroups.clearCaches()
+                            }
+                        }
+                        return@withContext BatchTagResult.NeedsSingleWritePermission(commit.intentSender)
+                    }
+                    is LocalTagStorage.CommitResult.Failed -> {
+                        // Fall back cleanly to app-only for this track (e.g. read-only file) and report accurately.
+                    }
+                }
+            }
+
+            if (!wroteFile) {
+                appOnlyCount++
+                val key = if (updatedSong.clipStartMs != null) updatedSong.videoId else (updatedSong.localUri ?: updatedSong.videoId)
+                val existing = AppSettings.localMusicTagOverrides.value[key]
+                    ?: AppSettings.localMusicTagOverrides.value[updatedSong.videoId]
+                val cleared = buildSet {
+                    if (updatedSong.albumName == null) add(LocalTagOverride.FIELD_ALBUM)
+                    if (updatedSong.localAlbumArtist == null) add(LocalTagOverride.FIELD_ALBUM_ARTIST)
+                    if (updatedSong.trackNumber == null) add(LocalTagOverride.FIELD_TRACK_NUMBER)
+                    if (updatedSong.localDiscNumber == null) add(LocalTagOverride.FIELD_DISC_NUMBER)
+                    if (updatedSong.localGenre == null) add(LocalTagOverride.FIELD_GENRE)
+                    if (updatedSong.localYear == null) add(LocalTagOverride.FIELD_YEAR)
+                }
+                val override = (existing ?: LocalTagOverride()).copy(
+                    title = updatedSong.title,
+                    artist = updatedSong.artist,
+                    albumName = updatedSong.albumName,
+                    albumArtist = updatedSong.localAlbumArtist,
+                    trackNumber = updatedSong.trackNumber,
+                    discNumber = updatedSong.localDiscNumber,
+                    genre = updatedSong.localGenre,
+                    year = updatedSong.localYear,
+                    clearedFields = cleared,
+                )
+                AppSettings.setLocalTagOverride(key, override)
+                updatedList.add(updatedSong)
+            }
+        }
+        onProgress(songs.size, songs.size)
+
+        withContext(NonCancellable) {
+            LocalLibraryIndex.updateSongsInPlace(appContext, updatedList, modifiedByKey, sizeByKey)
+            Downloads.updateSavedSongsMetadata(updatedList, includeArtwork = false)
+            OfflinePlaylists.updateSongsMetadata(updatedList, includeArtwork = false)
+            LocalGroups.clearCaches()
+        }
+
+        BatchTagResult.Saved(
+            updatedSongs = updatedList,
+            fileWriteCount = fileWriteCount,
+            appOnlyCount = appOnlyCount,
+        )
+    }
+
+    private suspend fun saveAppOnlyInternal(
+        context: Context,
+        updatedSong: Song,
+        tags: EditableTags,
+        reason: TagWriteFailureReason?,
+    ): TagSaveResult.SavedAppOnly {
+        val key = if (updatedSong.clipStartMs != null) updatedSong.videoId else (updatedSong.localUri ?: updatedSong.videoId)
+        val existing = AppSettings.localMusicTagOverrides.value[key]
+            ?: AppSettings.localMusicTagOverrides.value[updatedSong.videoId]
+        val cleared = buildSet {
+            if (updatedSong.albumName == null) add(LocalTagOverride.FIELD_ALBUM)
+            if (updatedSong.localAlbumArtist == null) add(LocalTagOverride.FIELD_ALBUM_ARTIST)
+            if (updatedSong.trackNumber == null) add(LocalTagOverride.FIELD_TRACK_NUMBER)
+            if (updatedSong.localDiscNumber == null) add(LocalTagOverride.FIELD_DISC_NUMBER)
+            if (updatedSong.localGenre == null) add(LocalTagOverride.FIELD_GENRE)
+            if (updatedSong.localYear == null) add(LocalTagOverride.FIELD_YEAR)
+        }
+        AppSettings.setLocalTagOverride(
+            key,
+            LocalTagOverride(
+                title = updatedSong.title,
+                artist = updatedSong.artist,
+                albumName = updatedSong.albumName,
+                albumArtist = updatedSong.localAlbumArtist,
+                trackNumber = tags.trackNumber,
+                discNumber = tags.discNumber,
+                genre = updatedSong.localGenre,
+                year = updatedSong.localYear,
+                customArtworkPath = existing?.customArtworkPath,
+                preferEmbeddedCover = existing?.preferEmbeddedCover == true,
+                clearedFields = cleared,
+            ),
+        )
+        LocalLibraryIndex.updateSongInPlace(context, updatedSong)
+        Downloads.updateSavedSongMetadata(updatedSong)
+        OfflinePlaylists.updateSongMetadata(updatedSong)
+        return TagSaveResult.SavedAppOnly(updatedSong, reason)
+    }
+
+    private fun clearTextOverridesPreservingArtwork(vararg keys: String) {
+        val current = AppSettings.localMusicTagOverrides.value
+        val existingArt = keys.firstNotNullOfOrNull { current[it] }
+            ?.takeIf { !it.customArtworkPath.isNullOrBlank() || it.preferEmbeddedCover }
+        AppSettings.removeLocalTagOverrides(keys.toList())
+        if (existingArt != null) {
+            AppSettings.setLocalTagOverride(
+                keys.first(),
+                LocalTagOverride(
+                    customArtworkPath = existingArt.customArtworkPath,
+                    preferEmbeddedCover = existingArt.preferEmbeddedCover,
+                ),
+            )
+        }
+    }
+
+    // ── Legacy / Test Delegation Entry Points (Rust-backed) ──────────────
+
+    internal fun rewriteFlacStream(input: InputStream, output: OutputStream, tags: EditableTags): Boolean {
+        val bytes = input.readBytes()
+        val rewritten = ReChordNative.rewriteTagsBytes(bytes, "flac", tags.toFfi()) ?: return false
+        output.write(rewritten)
+        output.flush()
+        return true
+    }
+
+    internal fun rewriteMp3Stream(input: InputStream, output: OutputStream, tags: EditableTags): Boolean {
+        val bytes = input.readBytes()
+        val rewritten = ReChordNative.rewriteTagsBytes(bytes, "mp3", tags.toFfi()) ?: return false
+        output.write(rewritten)
+        output.flush()
+        return true
+    }
+
+    // ── Artwork-only batch embedding & app-only fallback ──────────────────
+
+    fun hasCustomArtworkOverride(song: Song): Boolean {
+        val overrides = AppSettings.localMusicTagOverrides.value
+        val key = if (song.clipStartMs != null) song.videoId else (song.localUri ?: song.videoId)
+        val ov = overrides[key] ?: overrides[song.videoId] ?: return false
+        return !ov.customArtworkPath.isNullOrBlank()
+    }
+
+    suspend fun clearCustomArtworkOverrides(
+        context: Context,
+        songs: List<Song>,
+    ): BatchArtworkResult = withContext(Dispatchers.IO) {
+        if (songs.isEmpty()) return@withContext BatchArtworkResult.Saved(emptyList(), 0, 0)
+        val appContext = context.applicationContext
+        val updatedList = ArrayList<Song>(songs.size)
+        val staleUrls = HashSet<String>()
+        for (song in songs) {
+            song.thumbnailUrl?.let(staleUrls::add)
+            song.localAlbumArtwork?.let(staleUrls::add)
+            val key = if (song.clipStartMs != null) song.videoId else (song.localUri ?: song.videoId)
+            val existing = AppSettings.localMusicTagOverrides.value[key]
+                ?: AppSettings.localMusicTagOverrides.value[song.videoId]
+            val oldCustomPath = existing?.customArtworkPath
+            val merged = (existing ?: LocalTagOverride()).copy(customArtworkPath = null)
+            if (isEmptyOverride(merged)) {
+                AppSettings.removeLocalTagOverrides(listOf(key, song.videoId))
+            } else {
+                AppSettings.setLocalTagOverride(key, merged)
+            }
+            deleteCustomFileIfUnused(oldCustomPath, excludeKey = key)
+            val file = song.localPath?.let(::File)?.takeIf { it.exists() && it.isFile }
+            val decorated = decorateAfterArtworkChange(
+                song = song,
+                modifiedMs = file?.lastModified()?.takeIf { it > 0L } ?: System.currentTimeMillis(),
+                sizeBytes = file?.length() ?: (song.localFileSizeBytes ?: 0L),
+                preferEmbedded = merged.preferEmbeddedCover,
+            )
+            decorated.thumbnailUrl?.let(staleUrls::add)
+            decorated.localAlbumArtwork?.let(staleUrls::add)
+            updatedList.add(decorated)
+        }
+        withContext(NonCancellable) {
+            LocalArtwork.invalidateCoversFor(appContext, staleUrls)
+            LocalLibraryIndex.updateSongsInPlace(appContext, updatedList)
+            Downloads.updateSavedSongsMetadata(updatedList, includeArtwork = true)
+            OfflinePlaylists.updateSongsMetadata(updatedList, includeArtwork = true)
+            LocalGroups.clearCaches()
+        }
+        BatchArtworkResult.Saved(updatedSongs = updatedList, embeddedCount = 0, appOnlyCount = updatedList.size)
+    }
+
+    suspend fun saveArtworkBatch(
+        context: Context,
+        songs: List<Song>,
+        jpeg: NormalizedJpeg,
+        afterSystemGrant: Boolean = false,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): BatchArtworkResult = withContext(Dispatchers.IO) {
+        if (songs.isEmpty()) return@withContext BatchArtworkResult.Saved(emptyList(), 0, 0)
+        val appContext = context.applicationContext
+
+        if (!afterSystemGrant && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R &&
+            !LocalFileOps.hasAllFilesAccess()
+        ) {
+            val needUris = songs.mapNotNull { song ->
+                val ext = songExtension(song)
+                val directSupported = song.clipStartMs == null && ext in ARTWORK_EMBED_EXTS
+                val isSaf = LocalSafSupport.isSafDocumentUri(song.localUri)
+                if (!directSupported || isSaf) null else LocalFileOps.resolveMediaStoreUri(appContext, song)
+            }.distinct()
+            if (needUris.isNotEmpty()) {
+                return@withContext BatchArtworkResult.NeedsWritePermission(needUris)
+            }
+        }
+
+        val updatedList = ArrayList<Song>(songs.size)
+        val modifiedByKey = HashMap<String, Long>(songs.size)
+        val sizeByKey = HashMap<String, Long>(songs.size)
+        val scanPaths = ArrayList<String>()
+        val staleUrls = HashSet<String>()
+        var embeddedCount = 0
+        var appOnlyCount = 0
+
+        var sharedCustomPath: String? = null
+        fun ensureCustomArtFile(): String? {
+            sharedCustomPath?.let { return it }
+            val dir = File(appContext.filesDir, "custom_art").apply { mkdirs() }
+            val digest = MessageDigest.getInstance("SHA-256").digest(jpeg.bytes)
+                .take(12).joinToString("") { "%02x".format(it) }
+            val out = File(dir, "art_${digest}_${System.currentTimeMillis()}.jpg")
+            return runCatching {
+                out.writeBytes(jpeg.bytes)
+                out.absolutePath.also { sharedCustomPath = it }
+            }.getOrNull()
+        }
+
+        for ((index, song) in songs.withIndex()) {
+            onProgress(index, songs.size)
+            song.thumbnailUrl?.let(staleUrls::add)
+            song.localAlbumArtwork?.let(staleUrls::add)
+
+            val ext = songExtension(song)
+            val file = song.localPath?.let(::File)?.takeIf { it.exists() && it.isFile }
+            val directSupported = song.clipStartMs == null && ext in ARTWORK_EMBED_EXTS
+            val key = if (song.clipStartMs != null) song.videoId else (song.localUri ?: song.videoId)
+            val existingOverride = AppSettings.localMusicTagOverrides.value[key]
+                ?: AppSettings.localMusicTagOverrides.value[song.videoId]
+
+            var embedded = false
+            var newModMs = System.currentTimeMillis()
+            var newSizeBytes = file?.length() ?: (song.localFileSizeBytes ?: 0L)
+
+            if (directSupported && ext != null) {
+                val canDirectFileWrite = file != null && file.canWrite() && LocalFileOps.hasAllFilesAccess()
+                if (canDirectFileWrite && file != null) {
+                    embedded = runCatching { writeArtworkFile(file, ext, jpeg) }.getOrDefault(false)
+                    if (embedded) {
+                        newModMs = file.lastModified().takeIf { it > 0L } ?: System.currentTimeMillis()
+                        newSizeBytes = file.length()
+                        scanPaths.add(file.path)
+                    }
+                }
+                if (!embedded) {
+                    val safUri = song.localUri
+                        ?.takeIf { LocalSafSupport.isSafDocumentUri(it) }
+                        ?.let { runCatching { Uri.parse(it) }.getOrNull() }
+                    val targetUri = safUri ?: LocalFileOps.resolveMediaStoreUri(appContext, song)
+                    if (targetUri != null) {
+                        val writtenSize = runCatching {
+                            writeArtworkViaContentUri(appContext, targetUri, ext, jpeg)
+                        }.getOrNull()
+                        if (writtenSize != null && writtenSize > 0L) {
+                            embedded = true
+                            newModMs = file?.lastModified()?.takeIf { it > 0L }
+                                ?: safUri?.let { LocalSafSupport.queryDocumentLastModified(appContext, it) }
+                                ?: System.currentTimeMillis()
+                            newSizeBytes = writtenSize
+                            file?.path?.let(scanPaths::add)
+                        }
+                    }
+                }
+            }
+
+            if (embedded) {
+                embeddedCount++
+                val mergedOverride = (existingOverride ?: LocalTagOverride()).copy(
+                    customArtworkPath = null,
+                    preferEmbeddedCover = true,
+                )
+                AppSettings.setLocalTagOverride(key, mergedOverride)
+                deleteCustomFileIfUnused(existingOverride?.customArtworkPath, excludeKey = key)
+                val decorated = decorateAfterArtworkChange(
+                    song = song,
+                    modifiedMs = newModMs,
+                    sizeBytes = newSizeBytes,
+                    preferEmbedded = true,
+                )
+                decorated.thumbnailUrl?.let(staleUrls::add)
+                decorated.localAlbumArtwork?.let(staleUrls::add)
+                updatedList.add(decorated)
+                modifiedByKey[key] = newModMs
+                sizeByKey[key] = newSizeBytes
+            } else {
+                val customPath = ensureCustomArtFile()
+                    ?: return@withContext BatchArtworkResult.Error("Could not save custom artwork")
+                appOnlyCount++
+                val mergedOverride = (existingOverride ?: LocalTagOverride()).copy(
+                    customArtworkPath = customPath,
+                    preferEmbeddedCover = false,
+                )
+                AppSettings.setLocalTagOverride(key, mergedOverride)
+                if (existingOverride?.customArtworkPath != customPath) {
+                    deleteCustomFileIfUnused(existingOverride?.customArtworkPath, excludeKey = key)
+                }
+                val fileUrl = "file://$customPath"
+                val updated = song.copy(thumbnailUrl = fileUrl, localAlbumArtwork = fileUrl)
+                updated.thumbnailUrl?.let(staleUrls::add)
+                updated.localAlbumArtwork?.let(staleUrls::add)
+                updatedList.add(updated)
+            }
+        }
+        onProgress(songs.size, songs.size)
+
+        if (scanPaths.isNotEmpty()) {
+            MediaScannerConnection.scanFile(appContext, scanPaths.toTypedArray(), null, null)
+        }
+        withContext(NonCancellable) {
+            LocalArtwork.invalidateCoversFor(appContext, staleUrls)
+            LocalLibraryIndex.updateSongsInPlace(appContext, updatedList, modifiedByKey, sizeByKey)
+            Downloads.updateSavedSongsMetadata(updatedList, includeArtwork = true)
+            OfflinePlaylists.updateSongsMetadata(updatedList, includeArtwork = true)
+            LocalGroups.clearCaches()
+        }
+
+        BatchArtworkResult.Saved(
+            updatedSongs = updatedList,
+            embeddedCount = embeddedCount,
+            appOnlyCount = appOnlyCount,
+        )
+    }
+
+    private fun decorateAfterArtworkChange(
+        song: Song,
+        modifiedMs: Long,
+        sizeBytes: Long,
+        preferEmbedded: Boolean,
+    ): Song {
+        val folder = song.localPath?.let { File(it).parentFile }
+        val posixSidecars = folder?.let(LocalArtwork::scanDirectoryCovers).orEmpty()
+        val sidecars = if (posixSidecars.isNotEmpty() || !LocalSafSupport.isSafDocumentUri(song.localUri)) {
+            posixSidecars
+        } else {
+            LocalSafSupport.extractExistingSidecarCovers(song)
+        }
+        val decorated = LocalArtwork.decorateOne(
+            song = song,
+            sidecars = sidecars,
+            mediaRevision = LocalArtwork.FileRevisionToken(modifiedMs, sizeBytes),
+        )
+        return if (preferEmbedded && decorated.localAlbumArtwork != null) {
+            decorated.copy(localAlbumArtwork = LocalArtwork.promoteEmbeddedCover(decorated.localAlbumArtwork!!))
+        } else {
+            decorated
+        }
+    }
+
+    private fun isEmptyOverride(ov: LocalTagOverride): Boolean =
+        ov.title == null && ov.artist == null && ov.albumName == null && ov.albumArtist == null &&
+            ov.trackNumber == null && ov.discNumber == null && ov.genre == null && ov.year == null &&
+            ov.customArtworkPath == null && !ov.preferEmbeddedCover && ov.clearedFields.isEmpty()
+
+    private fun deleteCustomFileIfUnused(path: String?, excludeKey: String) {
+        if (path.isNullOrBlank()) return
+        val stillReferenced = AppSettings.localMusicTagOverrides.value.any { (k, ov) ->
+            k != excludeKey && ov.customArtworkPath == path
+        }
+        if (!stillReferenced) {
+            runCatching { File(path).delete() }
+        }
+    }
+
+    private fun writeArtworkFile(file: File, ext: String, jpeg: NormalizedJpeg?): Boolean {
+        val parent = file.parentFile ?: return false
+        val tmp = File(parent, ".${file.name}.rechord.tmp")
+        val cover = jpeg?.let {
+            CoverArtSpec(bytes = it.bytes, mimeType = "image/jpeg", isPng = false, width = it.width, height = it.height)
+        }
+        val extras = ExtraTagPayload(coverArt = cover, replaceCover = true)
+        return try {
+            val ok = ReChordNative.rewriteTagsStreaming(
+                inputPath = file.absolutePath,
+                outputPath = tmp.absolutePath,
+                extHint = ext,
+                tags = null,
+                extras = extras.toFfi(),
+            )
+            if (!ok) {
+                tmp.delete()
+                return false
+            }
+            replaceAtomically(tmp, file)
+        } catch (_: Exception) {
+            runCatching { tmp.delete() }
+            false
+        }
+    }
+
+    private fun writeArtworkViaContentUri(
+        context: Context,
+        uri: Uri,
+        ext: String,
+        jpeg: NormalizedJpeg?,
+    ): Long? {
+        val tmpIn = File.createTempFile("rechord-art-in-", ".$ext", context.cacheDir)
+        val tmpOut = File.createTempFile("rechord-art-out-", ".$ext", context.cacheDir)
+        return try {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(tmpIn).use { output -> input.copyTo(output) }
+            } ?: return null
+            val cover = jpeg?.let {
+                CoverArtSpec(bytes = it.bytes, mimeType = "image/jpeg", isPng = false, width = it.width, height = it.height)
+            }
+            val extras = ExtraTagPayload(coverArt = cover, replaceCover = true)
+            val ok = ReChordNative.rewriteTagsStreaming(
+                inputPath = tmpIn.absolutePath,
+                outputPath = tmpOut.absolutePath,
+                extHint = ext,
+                tags = null,
+                extras = extras.toFfi(),
+            )
+            if (!ok) return null
+            when (val res = LocalTagStorage.writeTempToContentUri(context, uri, tmpOut, backup = tmpIn)) {
+                is LocalTagStorage.ContentWriteOutcome.Ok -> res.bytesWritten
+                else -> null
+            }
+        } finally {
+            runCatching { tmpIn.delete() }
+            runCatching { tmpOut.delete() }
+        }
+    }
+
+    internal fun rewriteFlacArtworkOnly(
+        input: InputStream,
+        output: OutputStream,
+        jpeg: NormalizedJpeg?,
+    ): Boolean {
+        val bytes = input.readBytes()
+        val cover = jpeg?.let {
+            CoverArtSpec(bytes = it.bytes, mimeType = "image/jpeg", isPng = false, width = it.width, height = it.height)
+        }
+        val extras = ExtraTagPayload(coverArt = cover, replaceCover = true)
+        val rewritten = ReChordNative.rewriteTagsBytes(bytes, "flac", null, extras.toFfi()) ?: return false
+        output.write(rewritten)
+        output.flush()
+        return true
+    }
+
+    internal fun rewriteMp3ArtworkOnly(
+        input: InputStream,
+        output: OutputStream,
+        jpeg: NormalizedJpeg?,
+    ): Boolean {
+        val bytes = input.readBytes()
+        val cover = jpeg?.let {
+            CoverArtSpec(bytes = it.bytes, mimeType = "image/jpeg", isPng = false, width = it.width, height = it.height)
+        }
+        val extras = ExtraTagPayload(coverArt = cover, replaceCover = true)
+        val rewritten = ReChordNative.rewriteTagsBytes(bytes, "mp3", null, extras.toFfi()) ?: return false
+        output.write(rewritten)
+        output.flush()
+        return true
+    }
+
+    /**
+     * Puts [tmp] in [target]'s place without ever leaving [target] half-written.
+     *
+     * A same-directory rename is atomic. Where that fails — SD cards and Android
+     * FUSE file systems can refuse it — the bytes are copied to a second
+     * `.part` file in the same directory and flushed. That complete copy is
+     * renamed over the target; if the storage refuses that rename too, the
+     * complete copy is written through to the target as a last resort. An
+     * interrupted last write leaves the `.part` file in place, so the new
+     * bytes are never the copy that is lost.
+     */
+    internal fun replaceAtomically(
+        tmp: File,
+        target: File,
+        rename: (File, File) -> Boolean = { from, to -> from.renameTo(to) },
+        copy: (File, File) -> Unit = { from, to -> copyAndSync(from, to) },
+    ): Boolean {
+        if (rename(tmp, target)) return true
+        val parent = target.parentFile ?: run {
+            runCatching { tmp.delete() }
+            return false
+        }
+        val staged = File(parent, ".${target.name}.rechord.part")
+        val stagedOk = try {
+            copy(tmp, staged)
+            true
+        } catch (_: Exception) {
+            runCatching { staged.delete() }
+            runCatching { tmp.delete() }
+            false
+        }
+        if (!stagedOk) return false
+
+        if (rename(staged, target)) {
+            runCatching { tmp.delete() }
+            return true
+        }
+
+        return try {
+            copy(staged, target)
+            runCatching { staged.delete() }
+            runCatching { tmp.delete() }
+            true
+        } catch (_: Exception) {
+            // Keep the complete staged copy: the target write may have been cut off.
+            runCatching { tmp.delete() }
+            false
+        }
+    }
+
+    private fun copyAndSync(source: File, target: File) {
+        FileInputStream(source).use { input ->
+            FileOutputStream(target, false).use { output ->
+                input.copyTo(output, 64 * 1024)
+                output.fd.sync()
+            }
+        }
+    }
+    private const val ORPHAN_CUSTOM_ART_MIN_AGE_MS = 24L * 60L * 60L * 1000L
+
+    /**
+     * Deletes superseded `art_<sha256>_<ts>.jpg` custom cover files older than
+     * 24 hours that are no longer referenced by any song's tag override. Never
+     * touches `playlist_*.jpg` files owned by [OfflinePlaylists].
+     */
+    fun reclaimOrphanedCustomArt(
+        context: Context,
+        nowMs: Long = System.currentTimeMillis(),
+    ) {
+        val referenced = AppSettings.localMusicTagOverrides.value.values
+            .mapNotNullTo(HashSet()) { it.customArtworkPath }
+        reclaimOrphanedCustomArtInDir(
+            dir = File(context.filesDir, "custom_art"),
+            referencedPaths = referenced,
+            nowMs = nowMs,
+        )
+    }
+
+    internal fun reclaimOrphanedCustomArtInDir(
+        dir: File,
+        referencedPaths: Set<String>,
+        nowMs: Long = System.currentTimeMillis(),
+        minAgeMs: Long = ORPHAN_CUSTOM_ART_MIN_AGE_MS,
+    ) {
+        val files = dir.listFiles() ?: return
+        for (file in files) {
+            if (!file.isFile) continue
+            if (!file.name.startsWith("art_") || !file.name.endsWith(".jpg")) continue
+            if (nowMs - file.lastModified() <= minAgeMs) continue
+            if (file.absolutePath in referencedPaths) continue
+            file.delete()
+        }
+    }
+}

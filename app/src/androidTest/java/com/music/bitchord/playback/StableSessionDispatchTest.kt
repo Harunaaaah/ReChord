@@ -13,6 +13,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import com.music.bitchord.playback.session.StableSessionPlayer
 
 /**
  * The facade must hand each transport command to the matching method of the

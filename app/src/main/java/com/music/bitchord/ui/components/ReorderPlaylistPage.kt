@@ -67,8 +67,8 @@ import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
 import com.music.bitchord.ui.graphics.rememberCompactArtworkRequest
 import com.music.bitchord.R
-import com.music.bitchord.data.LikedOrderStore
-import com.music.bitchord.data.PlaylistSnapshotCache
+import com.music.bitchord.data.playlists.LikedOrderStore
+import com.music.bitchord.data.playlists.PlaylistSnapshotCache
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.Song

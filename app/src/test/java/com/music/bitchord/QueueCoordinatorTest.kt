@@ -5,9 +5,9 @@ import androidx.media3.common.Player
 import com.music.bitchord.data.model.PlaybackSourceType
 import com.music.bitchord.data.model.QueueTier
 import com.music.bitchord.data.model.Song
-import com.music.bitchord.playback.QueueCoordinator
-import com.music.bitchord.playback.QueueCoordinator.asQueueEntry
-import com.music.bitchord.playback.QueueShuffle
+import com.music.bitchord.playback.queue.QueueCoordinator
+import com.music.bitchord.playback.queue.QueueCoordinator.asQueueEntry
+import com.music.bitchord.playback.queue.QueueShuffle
 import com.music.bitchord.playback.QueueSource
 import com.music.bitchord.playback.QueueTimeline
 import com.music.bitchord.playback.queueEntryId

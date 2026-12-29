@@ -1,8 +1,8 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.FastAudioTagReader
-import com.music.bitchord.data.LocalMediaRepository
-import com.music.bitchord.data.OfflinePlaylists
+import com.music.bitchord.data.local.FastAudioTagReader
+import com.music.bitchord.data.local.LocalMediaRepository
+import com.music.bitchord.data.playlists.OfflinePlaylists
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.tags.CoverArtSpec
 import com.music.bitchord.data.tags.EditableTags

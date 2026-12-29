@@ -1,10 +1,10 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.FavoriteLocalArtist
-import com.music.bitchord.data.LocalGroups
-import com.music.bitchord.data.parseFavoriteLocalArtists
-import com.music.bitchord.data.serializeFavoriteLocalArtists
-import com.music.bitchord.data.toggleFavoriteLocalArtistList
+import com.music.bitchord.data.local.FavoriteLocalArtist
+import com.music.bitchord.data.local.LocalGroups
+import com.music.bitchord.data.local.parseFavoriteLocalArtists
+import com.music.bitchord.data.local.serializeFavoriteLocalArtists
+import com.music.bitchord.data.local.toggleFavoriteLocalArtistList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue

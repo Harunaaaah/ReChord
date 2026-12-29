@@ -56,10 +56,10 @@ import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.request.ImageRequest
 import com.music.bitchord.R
-import com.music.bitchord.data.LocalAlphabet
-import com.music.bitchord.data.LocalArtwork
-import com.music.bitchord.data.LocalGroup
-import com.music.bitchord.data.LocalGroups
+import com.music.bitchord.data.local.LocalAlphabet
+import com.music.bitchord.data.local.LocalArtwork
+import com.music.bitchord.data.local.LocalGroup
+import com.music.bitchord.data.local.LocalGroups
 import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
@@ -583,7 +583,7 @@ internal fun ArtworkCollageSleeve(
     onAllFailed: (() -> Unit)? = null,
     fallback: @Composable () -> Unit = {},
 ) {
-    val negativeRev by com.music.bitchord.data.LocalArtwork.negativeCacheRevision.collectAsStateWithLifecycle()
+    val negativeRev by com.music.bitchord.data.local.LocalArtwork.negativeCacheRevision.collectAsStateWithLifecycle()
     val c0 = covers.getOrNull(0)
     val c1 = covers.getOrNull(1)
     val c2 = covers.getOrNull(2)

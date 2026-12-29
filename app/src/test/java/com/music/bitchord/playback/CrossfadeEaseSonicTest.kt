@@ -18,6 +18,9 @@ import org.junit.Before
 import org.junit.Test
 import java.lang.reflect.Proxy
 import kotlin.math.abs
+import com.music.bitchord.playback.crossfade.CrossfadeController
+import com.music.bitchord.playback.crossfade.held
+import com.music.bitchord.playback.crossfade.shouldUseSingleClicklessEase
 
 /** RC-75GTMC: PCM16 Sonic routes must not hammer SonicAudioProcessor with beat-by-beat speed resets after AutoMix. */
 @OptIn(ExperimentalCoroutinesApi::class)

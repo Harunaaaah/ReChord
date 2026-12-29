@@ -21,6 +21,11 @@ import org.junit.rules.TemporaryFolder
 import uniffi.rechord_core.FfiLocalIndexMeta
 import uniffi.rechord_core.FfiLocalTrackRecord
 import uniffi.rechord_core.FfiTrackSortOrder
+import com.music.bitchord.data.local.FastAudioTagReader
+import com.music.bitchord.data.local.LocalArtistSplitter
+import com.music.bitchord.data.local.LocalDuplicateDetector
+import com.music.bitchord.data.local.LocalGenreSplitter
+import com.music.bitchord.data.playlists.PlaylistFileParser
 
 class ReChordRustPhase1ParityTest {
 

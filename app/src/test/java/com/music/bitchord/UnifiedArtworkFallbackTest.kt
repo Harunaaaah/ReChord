@@ -2,7 +2,7 @@ package com.music.bitchord
 
 import android.content.Context
 import android.content.ContextWrapper
-import com.music.bitchord.data.LocalArtworkDecoration
+import com.music.bitchord.data.local.LocalArtworkDecoration
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.remote.EmbeddedArt

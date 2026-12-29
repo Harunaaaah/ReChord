@@ -16,6 +16,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.lang.reflect.Proxy
+import com.music.bitchord.playback.crossfade.CrossfadeController
+import com.music.bitchord.playback.crossfade.held
 
 /** RC-NA3PCP: Android 15 refused the audio to the player a crossfade moved on to, and the queue stopped. */
 @OptIn(ExperimentalCoroutinesApi::class)

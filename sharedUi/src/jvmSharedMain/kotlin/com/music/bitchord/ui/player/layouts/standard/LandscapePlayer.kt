@@ -2,7 +2,10 @@ package com.music.bitchord.ui.player.layouts.standard
 
 import dev.chrisbanes.haze.HazeState
 import com.music.bitchord.sharedui.resources.*
+import com.music.bitchord.ui.player.layouts.common.LANDSCAPE_COMPACT_HEIGHT
 import com.music.bitchord.ui.player.layouts.common.LayoutArtwork
+import com.music.bitchord.ui.player.layouts.common.PlayerPane
+import com.music.bitchord.ui.player.layouts.common.landscapeFooterBottomPadding
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.AnimatedContent
@@ -131,11 +134,6 @@ private val LANDSCAPE_PLAYER_MAX_WIDTH = 1100.dp
  * scrubber, the transport and the volume bar between its status and
  * navigation bars without any of them falling off the bottom.
  */
-private val LANDSCAPE_COMPACT_HEIGHT = 440.dp
-
-internal fun landscapeFooterBottomPadding(safeHeight: Dp): Dp =
-    if (safeHeight < LANDSCAPE_COMPACT_HEIGHT) 8.dp else 20.dp
-
 /**
  * Symmetric horizontal padding for the left-half full-bleed footer (`BestPartPill`
  * and bottom actions row) so it stays dead-center at `halfWidth / 2` while clearing
@@ -173,9 +171,6 @@ private val LANDSCAPE_GUTTER_COMPACT = 20.dp
 private const val LANDSCAPE_PANE_FADE_IN_MS = 150
 private const val LANDSCAPE_PANE_FADE_IN_DELAY_MS = 40
 private const val LANDSCAPE_PANE_FADE_OUT_MS = 90
-
-/** Which of its three things the player's content column is showing. */
-internal enum class PlayerPane { Main, Lyrics, Queue }
 
 /** The landscape sleeve's corner radius, at rest. */
 internal val LANDSCAPE_ART_CORNER = 10.dp

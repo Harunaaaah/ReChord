@@ -32,11 +32,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.session.MediaController
 import com.music.bitchord.R
 import com.music.bitchord.data.AppUpdateChecker
-import com.music.bitchord.data.LocalArtwork
-import com.music.bitchord.data.LocalGroups
-import com.music.bitchord.data.LocalLibraryIndex
-import com.music.bitchord.data.OfflinePlaylist
-import com.music.bitchord.data.OfflinePlaylists
+import com.music.bitchord.data.local.LocalArtwork
+import com.music.bitchord.data.local.LocalGroups
+import com.music.bitchord.data.local.LocalLibraryIndex
+import com.music.bitchord.data.playlists.OfflinePlaylist
+import com.music.bitchord.data.playlists.OfflinePlaylists
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.canvas.AppleArtistArtRepository
 import com.music.bitchord.data.canvas.keyColors
@@ -60,7 +60,7 @@ import com.music.bitchord.data.stats.ReplayPeriod
 import com.music.bitchord.download.Downloads
 import com.music.bitchord.playback.PlayerDeepLink
 import com.music.bitchord.playback.PlayerReads
-import com.music.bitchord.playback.QueueScreenUndo
+import com.music.bitchord.playback.queue.QueueScreenUndo
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.SearchSource
 import com.music.bitchord.ui.components.chrome.BottomTab

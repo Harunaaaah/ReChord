@@ -1,7 +1,7 @@
 package com.music.bitchord.playback.progress
 
 import android.os.SystemClock
-import com.music.bitchord.playback.sleepPauseTarget
+import com.music.bitchord.playback.session.sleepPauseTarget
 import androidx.media3.common.Player
 import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer

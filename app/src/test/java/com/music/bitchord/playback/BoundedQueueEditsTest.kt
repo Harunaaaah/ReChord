@@ -5,6 +5,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.music.bitchord.playback.queue.BoundedQueueEdit
+import com.music.bitchord.playback.queue.BoundedQueueEditState
+import com.music.bitchord.playback.queue.BoundedQueueEdits
 
 class BoundedQueueEditsTest {
 

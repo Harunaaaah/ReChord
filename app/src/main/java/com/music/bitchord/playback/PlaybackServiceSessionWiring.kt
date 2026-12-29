@@ -60,7 +60,7 @@ import com.music.bitchord.playback.audio.bluetooth.BluetoothAudioTracker
 import com.music.bitchord.MainActivity
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.R
-import com.music.bitchord.data.OfflinePlaylists
+import com.music.bitchord.data.playlists.OfflinePlaylists
 import com.music.bitchord.data.canvas.CanvasRepository
 import com.music.bitchord.data.lyrics.EmbeddedLyrics
 import com.music.bitchord.data.lyrics.LyricLine
@@ -161,6 +161,13 @@ import com.music.bitchord.playback.player.TrackChangeDispatcher
 import com.music.bitchord.playback.player.TrackChangeDispatcherHost
 import com.music.bitchord.playback.session.SessionButtons
 import com.music.bitchord.playback.session.SessionButtonsHost
+import com.music.bitchord.playback.cache.AudioCache
+import com.music.bitchord.playback.crossfade.CrossfadeController
+import com.music.bitchord.playback.output.AudioOutputPolicy
+import com.music.bitchord.playback.queue.QueueCoordinator
+import com.music.bitchord.playback.resolve.DirectSourceGate
+import com.music.bitchord.playback.session.StableSessionPlayer
+import com.music.bitchord.playback.session.asSessionPlayer
 
 internal fun PlaybackService.attachListenTogetherSync() {
     // AutoPlay has one shared supplier in a party. The host supplies it

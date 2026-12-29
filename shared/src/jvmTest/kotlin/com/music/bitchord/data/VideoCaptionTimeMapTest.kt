@@ -1,7 +1,7 @@
 package com.music.bitchord.data
 
 import com.music.bitchord.data.lyrics.LyricLine
-import com.music.bitchord.data.lyrics.videoCaptionTimeMap
+import com.music.bitchord.data.lyrics.format.videoCaptionTimeMap
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull

@@ -16,8 +16,8 @@ import android.os.Build
 import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.data.settings.OutputPcmMode
 import com.music.bitchord.data.settings.WiredHiResDriver
-import com.music.bitchord.playback.AudioOutputPolicy
-import com.music.bitchord.playback.AudioRouting
+import com.music.bitchord.playback.output.AudioOutputPolicy
+import com.music.bitchord.playback.output.AudioRouting
 
 /**
  * Single source of truth for resolving the active audio output path across all

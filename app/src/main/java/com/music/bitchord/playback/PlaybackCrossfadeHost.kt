@@ -60,7 +60,7 @@ import com.music.bitchord.playback.audio.bluetooth.BluetoothAudioTracker
 import com.music.bitchord.MainActivity
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.R
-import com.music.bitchord.data.OfflinePlaylists
+import com.music.bitchord.data.playlists.OfflinePlaylists
 import com.music.bitchord.data.canvas.CanvasRepository
 import com.music.bitchord.data.lyrics.EmbeddedLyrics
 import com.music.bitchord.data.lyrics.LyricLine
@@ -164,6 +164,11 @@ import com.music.bitchord.playback.session.SessionButtonsHost
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import com.music.bitchord.playback.PlaybackService.Companion.LOOP_MIX_LYRICS_TIMEOUT_MS
+import com.music.bitchord.playback.crossfade.CrossfadeController
+import com.music.bitchord.playback.crossfade.CrossfadeHost
+import com.music.bitchord.playback.crossfade.TransitionFilters
+import com.music.bitchord.playback.resolve.DirectSourceGate
+import com.music.bitchord.playback.session.asSessionPlayer
 
 internal fun PlaybackService.allowsAutoMixArtwork(generation: Long, mini: Boolean = false): Boolean =
     allowsAutoMixArtworkForLayout(AppSettings.nowPlayingLayout.value) &&

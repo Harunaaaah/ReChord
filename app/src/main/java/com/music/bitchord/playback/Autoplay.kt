@@ -10,7 +10,7 @@ import com.music.bitchord.data.model.QueueTier
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.sources.SourceRegistry
 import com.music.bitchord.data.sources.TrackMatcher
-import com.music.bitchord.playback.QueueCoordinator.asQueueEntry
+import com.music.bitchord.playback.queue.QueueCoordinator.asQueueEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext

@@ -1,17 +1,17 @@
 package com.music.bitchord
 
-import com.music.bitchord.data.FastAudioTagReader
-import com.music.bitchord.data.LocalAlphabet
-import com.music.bitchord.data.LocalGroups
+import com.music.bitchord.data.local.FastAudioTagReader
+import com.music.bitchord.data.local.LocalAlphabet
+import com.music.bitchord.data.local.LocalGroups
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.LocalIgnoreArticles
 import com.music.bitchord.data.settings.LocalMusicSort
 import com.music.bitchord.data.settings.SongSort
-import com.music.bitchord.data.sortedForAlbum
-import com.music.bitchord.data.sortedForDetailPage
-import com.music.bitchord.data.sortedForFolder
-import com.music.bitchord.data.sortedForLibrary
-import com.music.bitchord.data.sortedLocalGroups
+import com.music.bitchord.data.local.sortedForAlbum
+import com.music.bitchord.data.local.sortedForDetailPage
+import com.music.bitchord.data.local.sortedForFolder
+import com.music.bitchord.data.local.sortedForLibrary
+import com.music.bitchord.data.local.sortedLocalGroups
 import com.music.bitchord.ui.screens.local.localLetterPositionsExplicit
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream

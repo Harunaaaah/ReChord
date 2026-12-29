@@ -1,10 +1,10 @@
 package com.music.bitchord.ui.screens
 
-import com.music.bitchord.data.SearchTerm
-import com.music.bitchord.data.matchesSearch
+import com.music.bitchord.data.local.SearchTerm
+import com.music.bitchord.data.local.matchesSearch
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.LocalMusicSort
-import com.music.bitchord.data.sortedForLibrary
+import com.music.bitchord.data.local.sortedForLibrary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
