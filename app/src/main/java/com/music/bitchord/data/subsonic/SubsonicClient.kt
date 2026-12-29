@@ -30,6 +30,7 @@ object SubsonicClient {
 
     private const val PAGE_SIZE = 500
     private const val MAX_ITEMS = 25_000
+    private const val MAX_PLAYLISTS = 200
     private const val MAX_SMALL_BODY_BYTES = 1 * 1024 * 1024
     private const val MAX_PAGE_BODY_BYTES = 16 * 1024 * 1024
 
@@ -52,6 +53,15 @@ object SubsonicClient {
         val serverType: String?,
         val serverVersion: String?,
         val openSubsonic: Boolean,
+    )
+
+    /** A Subsonic/OpenSubsonic playlist with its resolved tracks. */
+    data class SubsonicPlaylist(
+        val id: String,
+        val name: String,
+        val comment: String?,
+        val coverArtUrl: String?,
+        val songs: List<Song>,
     )
 
     /** Typed Subsonic API-level error (HTTP 200 with `status == "failed"`). */
@@ -328,6 +338,137 @@ object SubsonicClient {
         return collected
     }
 
+    /** Fetches starred (favorite) songs from `/rest/getStarred2.view`. */
+    suspend fun getStarredSongs(
+        baseUrl: String,
+        username: String,
+        password: String,
+    ): Result<List<Song>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val normalized = validateBaseUrl(baseUrl)
+            val cleanUser = username.trim()
+            require(cleanUser.isNotEmpty()) { "Username is required" }
+            require(password.isNotEmpty()) { "Password is required" }
+
+            val url = buildEndpointUrl(normalized, "getStarred2.view", cleanUser, password)
+            val body = executeJsonRequest(
+                client = Http.client,
+                url = url,
+                maxBytes = MAX_PAGE_BODY_BYTES,
+                retryOnTransient = true,
+            )
+            body.starred2?.song.orEmpty().mapNotNull { mapSong(normalized, it) }
+        }.onFailure { if (it is CancellationException) throw it }
+    }
+
+    /** Stars or unstars a single song on the server (`/rest/star.view` or `/rest/unstar.view`). */
+    suspend fun setStarred(
+        baseUrl: String,
+        username: String,
+        password: String,
+        songId: String,
+        starred: Boolean,
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val normalized = validateBaseUrl(baseUrl)
+            val cleanUser = username.trim()
+            val cleanSongId = songId.trim()
+            require(cleanUser.isNotEmpty()) { "Username is required" }
+            require(password.isNotEmpty()) { "Password is required" }
+            require(cleanSongId.isNotEmpty()) { "Song ID is required" }
+
+            val endpoint = if (starred) "star.view" else "unstar.view"
+            val url = buildEndpointUrl(
+                normalizedBaseUrl = normalized,
+                endpoint = endpoint,
+                username = cleanUser,
+                password = password,
+                extraParams = mapOf("id" to cleanSongId),
+            )
+            executeJsonRequest(
+                client = Http.client,
+                url = url,
+                maxBytes = MAX_SMALL_BODY_BYTES,
+                retryOnTransient = false,
+            )
+            Unit
+        }.onFailure { if (it is CancellationException) throw it }
+    }
+
+    /** Fetches playlists and their tracks via `/rest/getPlaylists.view` + `/rest/getPlaylist.view`. */
+    suspend fun listPlaylists(
+        baseUrl: String,
+        username: String,
+        password: String,
+    ): Result<List<SubsonicPlaylist>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val normalized = validateBaseUrl(baseUrl)
+            val cleanUser = username.trim()
+            require(cleanUser.isNotEmpty()) { "Username is required" }
+            require(password.isNotEmpty()) { "Password is required" }
+
+            val listUrl = buildEndpointUrl(normalized, "getPlaylists.view", cleanUser, password)
+            val listBody = executeJsonRequest(
+                client = Http.client,
+                url = listUrl,
+                maxBytes = MAX_PAGE_BODY_BYTES,
+                retryOnTransient = true,
+            )
+            val summaries = listBody.playlists?.playlist.orEmpty().take(MAX_PLAYLISTS)
+            val resolved = ArrayList<SubsonicPlaylist>(summaries.size)
+            for (summary in summaries) {
+                coroutineContext.ensureActive()
+                val plId = summary.id?.trim()?.takeIf { it.isNotEmpty() } ?: continue
+                val detail = getPlaylistSongs(normalized, cleanUser, password, plId).getOrNull() ?: continue
+                val coverUrl = summary.coverArt?.trim()?.takeIf { it.isNotEmpty() }
+                    ?.let { SubsonicConfig.coverArtUrl(normalized, it) }
+                    ?: detail.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl
+                resolved.add(
+                    SubsonicPlaylist(
+                        id = plId,
+                        name = summary.name?.trim()?.takeIf { it.isNotEmpty() } ?: "Playlist",
+                        comment = summary.comment?.trim()?.takeIf { it.isNotEmpty() },
+                        coverArtUrl = coverUrl,
+                        songs = detail,
+                    ),
+                )
+            }
+            resolved
+        }.onFailure { if (it is CancellationException) throw it }
+    }
+
+    /** Fetches tracks for a single playlist via `/rest/getPlaylist.view`. */
+    suspend fun getPlaylistSongs(
+        baseUrl: String,
+        username: String,
+        password: String,
+        playlistId: String,
+    ): Result<List<Song>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val normalized = validateBaseUrl(baseUrl)
+            val cleanUser = username.trim()
+            val cleanId = playlistId.trim()
+            require(cleanUser.isNotEmpty()) { "Username is required" }
+            require(password.isNotEmpty()) { "Password is required" }
+            require(cleanId.isNotEmpty()) { "Playlist ID is required" }
+
+            val url = buildEndpointUrl(
+                normalizedBaseUrl = normalized,
+                endpoint = "getPlaylist.view",
+                username = cleanUser,
+                password = password,
+                extraParams = mapOf("id" to cleanId),
+            )
+            val body = executeJsonRequest(
+                client = Http.client,
+                url = url,
+                maxBytes = MAX_PAGE_BODY_BYTES,
+                retryOnTransient = true,
+            )
+            body.playlist?.entry.orEmpty().mapNotNull { mapSong(normalized, it) }
+        }.onFailure { if (it is CancellationException) throw it }
+    }
+
     internal fun mapSong(
         baseUrl: String,
         item: SubsonicSong,
@@ -349,6 +490,7 @@ object SubsonicClient {
             ?: albumArtist.orEmpty()
         val coverArtId = item.coverArt?.trim()?.takeIf { it.isNotEmpty() }
             ?: fallbackCoverArt?.trim()?.takeIf { it.isNotEmpty() }
+            ?: item.albumId?.trim()?.takeIf { it.isNotEmpty() }
         return SubsonicConfig.songFromFields(
             baseUrl = baseUrl,
             songId = id,
@@ -395,6 +537,9 @@ object SubsonicClient {
         @SerialName("searchResult3") val searchResult3: SearchResult3? = null,
         @SerialName("albumList2") val albumList2: AlbumList2? = null,
         @SerialName("album") val album: AlbumDetail? = null,
+        @SerialName("starred2") val starred2: Starred2? = null,
+        @SerialName("playlists") val playlists: PlaylistsWrapper? = null,
+        @SerialName("playlist") val playlist: PlaylistDetail? = null,
     )
 
     @Serializable
@@ -429,6 +574,31 @@ object SubsonicClient {
     )
 
     @Serializable
+    internal data class Starred2(
+        @SerialName("song") val song: List<SubsonicSong>? = null,
+    )
+
+    @Serializable
+    internal data class PlaylistsWrapper(
+        @SerialName("playlist") val playlist: List<PlaylistSummary>? = null,
+    )
+
+    @Serializable
+    internal data class PlaylistSummary(
+        @SerialName("id") val id: String? = null,
+        @SerialName("name") val name: String? = null,
+        @SerialName("comment") val comment: String? = null,
+        @SerialName("coverArt") val coverArt: String? = null,
+    )
+
+    @Serializable
+    internal data class PlaylistDetail(
+        @SerialName("id") val id: String? = null,
+        @SerialName("name") val name: String? = null,
+        @SerialName("entry") val entry: List<SubsonicSong>? = null,
+    )
+
+    @Serializable
     internal data class SubsonicGenre(
         @SerialName("name") val name: String? = null,
     )
@@ -438,6 +608,7 @@ object SubsonicClient {
         @SerialName("id") val id: String? = null,
         @SerialName("title") val title: String? = null,
         @SerialName("album") val album: String? = null,
+        @SerialName("albumId") val albumId: String? = null,
         @SerialName("artist") val artist: String? = null,
         @SerialName("displayArtist") val displayArtist: String? = null,
         @SerialName("albumArtist") val albumArtist: String? = null,

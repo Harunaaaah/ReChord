@@ -497,6 +497,20 @@ internal class LocalLibraryViewModelDelegate(
             return nonEmpty(playlist.songs) { text(R.string.spotify_import_empty_playlist) }
         }
         remoteLibrary(browseId)?.let { return remoteSongsState(it) }
+        if (browseId == com.music.bitchord.data.subsonic.SubsonicConfig.STARRED_BROWSE_ID) {
+            return com.music.bitchord.data.remote.RemoteListing.state(
+                runCatching { com.music.bitchord.data.subsonic.SubsonicRepository.getStarredSongs() }
+                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it },
+                text(R.string.offline_liked_empty),
+            )
+        }
+        com.music.bitchord.data.subsonic.SubsonicConfig.playlistIdOf(browseId)?.let { playlistId ->
+            return com.music.bitchord.data.remote.RemoteListing.state(
+                runCatching { com.music.bitchord.data.subsonic.SubsonicRepository.getPlaylistSongs(playlistId) }
+                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it },
+                text(R.string.no_tracks_here),
+            )
+        }
         LocalGroups.folderOf(browseId)?.let { folderId ->
             return when (val folder = localPageState(folderId)) {
                 is UiState.Success -> nonEmpty(withContext(Dispatchers.Default) { LocalGroups.songsOf(browseId, folder.data) }) {

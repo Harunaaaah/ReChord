@@ -21,7 +21,15 @@ import java.util.Locale
 object SubsonicConfig {
 
     const val BROWSE_ID = "local:subsonic"
+    const val STARRED_BROWSE_ID = "local:subsonic:starred"
+    const val PLAYLIST_BROWSE_PREFIX = "local:subsonic:playlist:"
     const val SOURCE_NAME = "Subsonic"
+
+    /**
+     * High-resolution cover target that stays crisp on phone/tablet/TV displays
+     * without pulling multi-megabyte raw artwork over restricted VPNs or low-RAM TVs.
+     */
+    const val DEFAULT_COVER_SIZE = 1200
 
     /**
      * Normalizes a user-entered server URL: trims whitespace, removes trailing
@@ -119,6 +127,12 @@ object SubsonicConfig {
     fun songIdOf(videoId: String): String? =
         videoId.removePrefix("subsonic:").takeIf { isSubsonicId(videoId) && it.isNotBlank() }
 
+    fun playlistBrowseId(playlistId: String): String = "$PLAYLIST_BROWSE_PREFIX${playlistId.trim()}"
+
+    fun playlistIdOf(browseId: String): String? =
+        browseId.removePrefix(PLAYLIST_BROWSE_PREFIX)
+            .takeIf { browseId.startsWith(PLAYLIST_BROWSE_PREFIX) && it.isNotBlank() }
+
     /**
      * Direct original-file stream endpoint (`format=raw`). Never includes
      * credentials in the URI; [com.music.bitchord.data.Http]'s Subsonic
@@ -131,7 +145,7 @@ object SubsonicConfig {
     }
 
     /** Cover art endpoint for a track or album. Never includes credentials in the URI. */
-    fun coverArtUrl(baseUrl: String, coverArtId: String, maxSize: Int = 800): String {
+    fun coverArtUrl(baseUrl: String, coverArtId: String, maxSize: Int = DEFAULT_COVER_SIZE): String {
         val base = normalizeUrl(baseUrl)
         val encodedId = encodeQueryValue(coverArtId.trim())
         return "$base/rest/getCoverArt?id=$encodedId&size=$maxSize"

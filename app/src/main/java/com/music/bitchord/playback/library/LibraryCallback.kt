@@ -448,7 +448,13 @@ internal class LibraryCallback(
                         localOnlyMode = AppSettings.appMode.value == AppMode.LOCAL_ONLY,
                     )
                     when (target) {
-                        TrackMutationTarget.OFFLINE -> OfflinePlaylists.toggleLike(song)
+                        TrackMutationTarget.OFFLINE -> {
+                            if (com.music.bitchord.data.subsonic.SubsonicConfig.isSubsonicId(song.videoId)) {
+                                com.music.bitchord.data.subsonic.SubsonicRepository.toggleStar(song)
+                            } else {
+                                OfflinePlaylists.toggleLike(song)
+                            }
+                        }
                         TrackMutationTarget.YOUTUBE -> host.toggleFavorite(item.mediaId)
                         TrackMutationTarget.NONE -> Unit
                     }

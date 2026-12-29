@@ -55,7 +55,18 @@ class SubsonicClientTest {
         assertEquals(3, song.trackNumber)
         assertEquals(SubsonicConfig.BROWSE_ID, song.playbackSourceId)
         assertEquals("https://nd.example.com/rest/stream?id=track-99&format=raw", song.localUri)
-        assertEquals("https://nd.example.com/rest/getCoverArt?id=al-1&size=800", song.thumbnailUrl)
+        assertEquals("https://nd.example.com/rest/getCoverArt?id=al-1&size=1200", song.thumbnailUrl)
+    }
+
+    @Test
+    fun mapSong_fallsBackToAlbumIdForCoverArtWhenCoverArtMissing() {
+        val item = SubsonicClient.SubsonicSong(
+            id = "track-2",
+            title = "Fallback Cover",
+            albumId = "alb-42",
+        )
+        val song = SubsonicClient.mapSong("https://nd.example.com", item)!!
+        assertEquals("https://nd.example.com/rest/getCoverArt?id=alb-42&size=1200", song.thumbnailUrl)
     }
 
     @Test
@@ -134,6 +145,48 @@ class SubsonicClientTest {
             assertEquals("Discovery", songs.first().albumName)
             assertEquals("Daft Punk", songs.first().artist)
             assertEquals(3, server.requestCount)
+        }
+    }
+
+    @Test
+    fun starredAndPlaylists_roundTripAgainstMockServer() = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            val baseUrl = server.url("").toString().trimEnd('/')
+
+            server.enqueue(
+                MockResponse().setResponseCode(200).setBody(
+                    """{"subsonic-response":{"status":"ok","starred2":{"song":[{"id":"fav-1","title":"Starred Track","artist":"Artist","coverArt":"al-9"}]}}}""",
+                ),
+            )
+            val starred = SubsonicClient.getStarredSongs(baseUrl, "alice", "secret").getOrThrow()
+            assertEquals(1, starred.size)
+            assertEquals("subsonic:fav-1", starred.first().videoId)
+
+            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"subsonic-response":{"status":"ok"}}"""))
+            assertTrue(SubsonicClient.setStarred(baseUrl, "alice", "secret", "fav-1", starred = true).isSuccess)
+            val starReq = server.takeRequest() // getStarred2
+            assertTrue(starReq.path!!.contains("/rest/getStarred2.view"))
+            val mutateReq = server.takeRequest() // star.view
+            assertTrue(mutateReq.path!!.contains("/rest/star.view"))
+            assertTrue(mutateReq.path!!.contains("id=fav-1"))
+
+            server.enqueue(
+                MockResponse().setResponseCode(200).setBody(
+                    """{"subsonic-response":{"status":"ok","playlists":{"playlist":[{"id":"pl-1","name":"Road Trip","coverArt":"pl-cov-1"}]}}}""",
+                ),
+            )
+            server.enqueue(
+                MockResponse().setResponseCode(200).setBody(
+                    """{"subsonic-response":{"status":"ok","playlist":{"id":"pl-1","name":"Road Trip","entry":[{"id":"t-10","title":"Highway","artist":"Band"}]}}}""",
+                ),
+            )
+            val playlists = SubsonicClient.listPlaylists(baseUrl, "alice", "secret").getOrThrow()
+            assertEquals(1, playlists.size)
+            assertEquals("Road Trip", playlists.first().name)
+            assertEquals(1, playlists.first().songs.size)
+            assertEquals("subsonic:t-10", playlists.first().songs.first().videoId)
+            assertEquals("$baseUrl/rest/getCoverArt?id=pl-cov-1&size=1200", playlists.first().coverArtUrl)
         }
     }
 }
