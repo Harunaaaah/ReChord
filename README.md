@@ -116,10 +116,10 @@ ReChord is free and open-source forever — please also consider starring or sup
 
 ## Star History
 
-<a href="https://www.star-history.com/?repos=rechord%2Frechord%2Cdabestakoh%2Frechord&type=date&legend=top-left">
+<a href="https://www.star-history.com/?repos=dabestakoh%2Frechord&type=date&legend=top-left">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=rechord/rechord%2Cdabestakoh/rechord&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=rechord/rechord%2Cdabestakoh/rechord&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=rechord/rechord%2Cdabestakoh/rechord&type=date&legend=top-left" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=dabestakoh/rechord&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=dabestakoh/rechord&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=dabestakoh/rechord&type=date&legend=top-left" />
  </picture>
 </a>
