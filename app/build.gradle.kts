@@ -423,20 +423,19 @@ dependencies {
     implementation(files(usbdacAar))
 
     // ---- Compose (Material 3) ----
+    // Held at 2024.12.01 (material3 1.3.x, matching sharedUi's CMP material3 1.7.3):
+    // Compose ui/foundation/runtime already resolve to 1.10.5 via sharedUi (CMP 1.10.3),
+    // while material3 1.4.0 (BOM 2025.12.00) regresses ModalBottomSheet edge-to-edge
+    // status-bar insets in Now Playing.
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
-    // Pinned above the BOM's 1.7.6: [IosOverscroll] uses OverscrollFactory,
-    // which that version doesn't have. Newer foundation alongside the BOM's
-    // older ui/material3 is a combination Compose supports deliberately —
-    // foundation depends on ui, not the reverse — and this exact pairing was
-    // already in effect (foundation was reaching 1.10.0 transitively through
-    // the liquid-glass library before that dependency was removed).
+    // Pinned above the BOM's 1.7.6 because IosOverscroll uses OverscrollFactory.
     implementation("androidx.compose.foundation:foundation:1.10.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
@@ -497,8 +496,10 @@ dependencies {
     implementation("androidx.palette:palette-ktx:1.0.0")
 
     // ---- Frosted glass / progressive blur (Telegram-style bars) ----
-    implementation("dev.chrisbanes.haze:haze:1.3.1")
-    implementation("dev.chrisbanes.haze:haze-materials:1.3.1")
+    // Pinned to 1.6.10: 1.7.x pulls material3 1.4.0 (regressing ModalBottomSheet)
+    // and 1.7.3 pulls Compose 1.12.0 (requires AGP 9.1+).
+    implementation("dev.chrisbanes.haze:haze:1.6.10")
+    implementation("dev.chrisbanes.haze:haze-materials:1.6.10")
 
     // ---- QR encoding, for the party invite ----
     // `core` only: the `android-core`/`zxing-android-embedded` artifacts bring

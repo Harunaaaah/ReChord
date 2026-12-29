@@ -1,7 +1,7 @@
 package com.music.bitchord.ui.screens.settings
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BatteryChargingFull
+import com.music.bitchord.ui.icons.rounded.BatteryChargingFull
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf

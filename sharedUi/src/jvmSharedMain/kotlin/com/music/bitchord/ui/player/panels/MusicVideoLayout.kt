@@ -26,10 +26,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Crop169
-import androidx.compose.material.icons.rounded.CropSquare
-import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material.icons.rounded.FullscreenExit
+import com.music.bitchord.ui.icons.rounded.Crop169
+import com.music.bitchord.ui.icons.rounded.CropSquare
+import com.music.bitchord.ui.icons.rounded.Fullscreen
+import com.music.bitchord.ui.icons.rounded.FullscreenExit
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.height

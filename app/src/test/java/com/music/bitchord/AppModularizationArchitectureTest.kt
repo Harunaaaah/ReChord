@@ -226,6 +226,22 @@ class AppModularizationArchitectureTest {
         }
     }
 
+    @Test
+    fun materialIconsExtendedIsNotBundled() {
+        val buildFiles = listOf(
+            "app/build.gradle.kts",
+            "sharedUi/build.gradle.kts",
+            "tv/build.gradle.kts",
+        )
+        for (path in buildFiles) {
+            val content = resolveRepoFile(path).readText()
+            assertTrue(
+                "$path should use material-icons-core + sharedUi local icons instead of material-icons-extended",
+                !content.contains("material-icons-extended"),
+            )
+        }
+    }
+
     private fun assertLineBudget(relativePath: String, maxLines: Int) {
         val file = resolveAppFile(relativePath)
         val lineCount = file.readLines().size

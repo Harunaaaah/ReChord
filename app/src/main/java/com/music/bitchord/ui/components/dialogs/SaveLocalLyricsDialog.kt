@@ -16,9 +16,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Notes
-import androidx.compose.material.icons.rounded.AudioFile
-import androidx.compose.material.icons.rounded.Subtitles
+import com.music.bitchord.ui.icons.automirrored.rounded.Notes
+import com.music.bitchord.ui.icons.rounded.AudioFile
+import com.music.bitchord.ui.icons.rounded.Subtitles
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider

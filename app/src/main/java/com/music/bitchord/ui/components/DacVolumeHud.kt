@@ -30,9 +30,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeDown
-import androidx.compose.material.icons.automirrored.rounded.VolumeMute
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import com.music.bitchord.ui.icons.automirrored.rounded.VolumeDown
+import com.music.bitchord.ui.icons.automirrored.rounded.VolumeMute
+import com.music.bitchord.ui.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material3.Icon
 import android.media.AudioManager
 import android.view.KeyEvent

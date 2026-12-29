@@ -3,11 +3,11 @@ package com.music.bitchord.ui.screens
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Cloud
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Lan
-import androidx.compose.material.icons.rounded.Storage
+import com.music.bitchord.ui.icons.rounded.Cloud
+import com.music.bitchord.ui.icons.rounded.Download
+import com.music.bitchord.ui.icons.rounded.Folder
+import com.music.bitchord.ui.icons.rounded.Lan
+import com.music.bitchord.ui.icons.rounded.Storage
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier

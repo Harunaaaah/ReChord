@@ -14,11 +14,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.rounded.Cloud
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.SwitchAccount
-import androidx.compose.material.icons.rounded.Tune
+import com.music.bitchord.ui.icons.rounded.Cloud
+import com.music.bitchord.ui.icons.rounded.GraphicEq
+import com.music.bitchord.ui.icons.rounded.History
+import com.music.bitchord.ui.icons.rounded.SwitchAccount
+import com.music.bitchord.ui.icons.rounded.Tune
 import androidx.compose.material3.MaterialTheme
 import com.music.bitchord.ui.components.chrome.IosSwitch
 import androidx.compose.material3.Text
