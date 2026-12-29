@@ -1285,6 +1285,11 @@ internal fun ShelfCard(
                 trackKey = "local:jellyfin",
                 icon = Icons.Rounded.Cloud,
             )
+            "local:subsonic" -> ServiceCard(
+                colors = listOf(Color(0xFF14284B), Color(0xFF2A6F97)),
+                trackKey = "local:subsonic",
+                icon = Icons.Rounded.Cloud,
+            )
             else -> {
                 Box(
                     modifier = Modifier
