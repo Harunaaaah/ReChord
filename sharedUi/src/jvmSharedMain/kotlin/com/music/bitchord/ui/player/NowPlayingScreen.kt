@@ -1218,7 +1218,9 @@ fun NowPlayingScreen(
     previewArtPx: Int? = null,
     wantsPlayback: Boolean = isPlaying,
 ) {
-    NowPlayingScreenBody(
+    // Skins own different artwork/canvas geometry and state, so start a fresh
+    // composition for the chosen layout instead of reusing the previous skin's state.
+    NowPlayingScreenLayout(
         NowPlayingArgs(
             song = song,
             playedBy = playedBy,
@@ -1766,6 +1768,11 @@ private fun rememberNowPlayingMediaState(
             playerPrewarmStageState = playerPrewarmStageState,
         )
     }
+}
+
+@Composable
+private fun NowPlayingScreenLayout(args: NowPlayingArgs) {
+    key(args.layout) { NowPlayingScreenBody(args) }
 }
 
 @Composable
