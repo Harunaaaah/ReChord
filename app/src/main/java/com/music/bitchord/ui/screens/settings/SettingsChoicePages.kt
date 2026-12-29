@@ -753,6 +753,8 @@ fun SettingsChoicePage(
             SettingsChoiceKind.APP_LANGUAGE -> {
                 AppLanguageChoiceSection(onChosen = onChosen)
             }
+
+            SettingsChoiceKind.GRAPHICS_QUALITY -> GraphicsQualityPage(localOnly)
         }
         if (!fixedPage) Spacer(Modifier.height(32.dp))
     }

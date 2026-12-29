@@ -43,6 +43,7 @@ import com.music.bitchord.ui.components.ROW_DIVIDER_INSET
 import com.music.bitchord.ui.components.SongRow
 import com.music.bitchord.ui.components.songListSkeleton
 import com.music.bitchord.ui.components.chrome.topBarContentPadding
+import com.music.bitchord.ui.effects.castsShadows
 import com.music.bitchord.ui.screens.local.LocalFastScrollBar
 import com.music.bitchord.ui.screens.local.label
 
@@ -161,7 +162,7 @@ fun HistoryScreen(
                     shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     tonalElevation = 6.dp,
-                    shadowElevation = 4.dp,
+                    shadowElevation = if (castsShadows) 4.dp else 0.dp,
                 ) {
                     Text(
                         label,

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.player.controls.playerBarSurface
+import com.music.bitchord.ui.effects.castsShadows
 import dev.chrisbanes.haze.HazeState
 
 /** A unique queue result, so repeating the same action restarts its lifetime. */
@@ -66,7 +67,7 @@ fun QueueActionNoticeHost(
                 color = if (hazeState != null) Color.Transparent else Color(0xFF282828),
                 contentColor = Color.White,
                 shape = RoundedCornerShape(if (hazeState != null) 16.dp else 5.dp),
-                shadowElevation = if (hazeState != null) 0.dp else 4.dp,
+                shadowElevation = if (hazeState != null || !castsShadows) 0.dp else 4.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)

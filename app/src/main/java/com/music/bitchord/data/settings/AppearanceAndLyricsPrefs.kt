@@ -227,6 +227,50 @@ internal fun AppSettings.setLyricsBlurImpl(value: Boolean) {
     prefs.edit().putBoolean(KEY_LYRICS_BLUR, value).apply()
 }
 
+internal fun AppSettings.setGraphicsShadowsImpl(value: Boolean) {
+    graphicsShadows.value = value
+    prefs.edit().putBoolean(KEY_GRAPHICS_SHADOWS, value).apply()
+}
+
+internal fun AppSettings.setDetailedTexturesImpl(value: Boolean) {
+    detailedTextures.value = value
+    prefs.edit().putBoolean(KEY_DETAILED_TEXTURES, value).apply()
+}
+
+internal fun AppSettings.setMotionFrameRateImpl(value: MotionFrameRate) {
+    motionFrameRate.value = value
+    prefs.edit().putString(KEY_MOTION_FRAME_RATE, value.name).apply()
+}
+
+/** Sets every effect a graphics preset decides, saved together so a preset is never left half applied. */
+internal fun AppSettings.applyGraphicsEffectsImpl(effects: GraphicsEffects) {
+    graphicsShadows.value = effects.shadows
+    reduceDynamicBlur.value = !effects.blur
+    lyricsBlur.value = effects.lyricsBlur
+    disableBlendEffects.value = !effects.colorBlending
+    animatedCanvas.value = effects.animatedCovers
+    detailedTextures.value = effects.detailedTextures
+    motionFrameRate.value = effects.motionFrameRate
+    liquidGlass.value = effects.liquidGlass
+    progressiveBlur.value = effects.progressiveBlur
+    val editor = prefs.edit()
+        .putBoolean(KEY_GRAPHICS_SHADOWS, effects.shadows)
+        .putBoolean(KEY_REDUCE_BLUR, !effects.blur)
+        .putBoolean(KEY_LYRICS_BLUR, effects.lyricsBlur)
+        .putBoolean(KEY_DISABLE_BLEND_EFFECTS, !effects.colorBlending)
+        .putBoolean(KEY_ANIMATED_CANVAS, effects.animatedCovers)
+        .putBoolean(KEY_DETAILED_TEXTURES, effects.detailedTextures)
+        .putString(KEY_MOTION_FRAME_RATE, effects.motionFrameRate.name)
+        .putBoolean(KEY_LIQUID_GLASS, effects.liquidGlass)
+        .putBoolean(KEY_PROGRESSIVE_BLUR, effects.progressiveBlur)
+    if (!effects.blur) {
+        // The two exclude each other, as in setReduceDynamicBlur.
+        highPerformanceMode.value = false
+        editor.putBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
+    }
+    editor.apply()
+}
+
 internal fun AppSettings.setLyricsOffsetMsImpl(value: Int) {
     val normalized = value.coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
     if (lyricsOffsetMs.value == normalized) return

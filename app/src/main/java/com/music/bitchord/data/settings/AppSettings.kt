@@ -515,6 +515,15 @@ object AppSettings {
     /** Blurs unfocused lyric lines, keeping the active line sharp. */
     val lyricsBlur = MutableStateFlow(true)
 
+    /** Shadows under covers, bars, menus and the player's records, reels and speaker. */
+    val graphicsShadows = MutableStateFlow(true)
+
+    /** Fine grooves, grain and full-size record and tape textures, rather than lighter ones. */
+    val detailedTextures = MutableStateFlow(true)
+
+    /** The most frames a second that continuous player animations draw. */
+    val motionFrameRate = MutableStateFlow(MotionFrameRate.DISPLAY)
+
     /** Positive values delay synced lyrics; negative values bring them forward. */
     val lyricsOffsetMs = MutableStateFlow(0)
 
@@ -1239,6 +1248,10 @@ object AppSettings {
     fun setHighPerformanceMode(value: Boolean)= setHighPerformanceModeImpl(value)
     fun setPerformanceRefreshRate(value: Int)= setPerformanceRefreshRateImpl(value)
     fun setLyricsBlur(value: Boolean)= setLyricsBlurImpl(value)
+    fun setGraphicsShadows(value: Boolean)= setGraphicsShadowsImpl(value)
+    fun setDetailedTextures(value: Boolean)= setDetailedTexturesImpl(value)
+    fun setMotionFrameRate(value: MotionFrameRate)= setMotionFrameRateImpl(value)
+    fun applyGraphicsEffects(effects: GraphicsEffects)= applyGraphicsEffectsImpl(effects)
     fun setLyricsOffsetMs(value: Int)= setLyricsOffsetMsImpl(value)
     fun effectiveLyricsOffsetFor(songId: String): Int = effectiveLyricsOffsetForImpl(songId)
     fun setTranslationLanguage(value: String)= setTranslationLanguageImpl(value)

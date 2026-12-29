@@ -1096,6 +1096,7 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     LYRICS_STYLE(R.string.lyrics_style),
     SECURE_DNS(R.string.secure_dns),
     APP_LANGUAGE(R.string.app_language),
+    GRAPHICS_QUALITY(R.string.graphics_quality),
 }
 
 @Composable

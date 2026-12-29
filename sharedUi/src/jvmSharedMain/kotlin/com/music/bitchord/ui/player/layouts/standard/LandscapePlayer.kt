@@ -3,6 +3,8 @@ package com.music.bitchord.ui.player.layouts.standard
 import dev.chrisbanes.haze.HazeState
 import com.music.bitchord.sharedui.resources.*
 import com.music.bitchord.ui.player.layouts.common.LANDSCAPE_COMPACT_HEIGHT
+import com.music.bitchord.ui.effects.castsShadows
+import com.music.bitchord.ui.effects.effectShadow
 import com.music.bitchord.ui.player.layouts.common.LayoutArtwork
 import com.music.bitchord.ui.player.layouts.common.PlayerPane
 import com.music.bitchord.ui.player.layouts.common.landscapeFooterBottomPadding
@@ -62,7 +64,6 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -420,7 +421,7 @@ internal fun LandscapePlayerLayout(
                             .offset(y = 8.dp)
                             .width(38.dp)
                             .height(5.dp)
-                            .shadow(2.dp, RoundedCornerShape(3.dp), clip = false)
+                            .effectShadow(2.dp, RoundedCornerShape(3.dp), clip = false)
                             .clip(RoundedCornerShape(3.dp))
                             .additiveChrome(LocalPlayerChrome.current)
                             .background(chromeWhite(0.70f)),
@@ -518,7 +519,7 @@ internal fun LandscapePlayerLayout(
                             .offset(y = 8.dp)
                             .width(38.dp)
                             .height(5.dp)
-                            .shadow(2.dp, RoundedCornerShape(3.dp), clip = false)
+                            .effectShadow(2.dp, RoundedCornerShape(3.dp), clip = false)
                             .clip(RoundedCornerShape(3.dp))
                             .additiveChrome(LocalPlayerChrome.current)
                             .background(chromeWhite(0.70f)),
@@ -583,7 +584,8 @@ internal fun LandscapeArtwork(
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val bleed = fullBleed && !videoRendered
-    val casts = !bleed && (artLoaded || canvasRendered || videoRendered)
+    val lifted = !bleed && (artLoaded || canvasRendered || videoRendered)
+    val casts = lifted && castsShadows
     val effectiveAutoMixFrames = if (videoRendered) null else autoMixFrames
     val effectiveCanvasPair = if (videoRendered) null else canvasPair
     var canvasCover by remember(canvas) { mutableFloatStateOf(0f) }
@@ -595,7 +597,7 @@ internal fun LandscapeArtwork(
                 .graphicsLayer {
                     shadowElevation = if (casts) 14.dp.toPx() * shadowFraction() else 0f
                     shape = sleeveShape()
-                    clip = casts
+                    clip = lifted
                 }
                 .graphicsLayer {
                     shape = sleeveShape()
