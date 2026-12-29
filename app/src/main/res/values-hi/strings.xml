@@ -919,13 +919,15 @@
     <string name="playlist_updates_channel">प्लेलिस्ट अपडेट</string>
 
     <string name="player_theme">प्लेयर थीम</string>
-    <string name="player_theme_default">डिफ़ॉल्ट</string>
-    <string name="player_theme_legacy">पुराना</string>
-    <string name="player_theme_simple">सरल</string>
-    <string name="player_theme_default_subtitle">कवर के रंग उसके नीचे तक फैलते हैं</string>
+    <string name="player_theme_default">ब्लेंड</string>
+    <string name="player_theme_legacy">औरा</string>
+    <string name="player_theme_simple">ब्लर</string>
+    <string name="player_theme_solid">सॉलिड</string>
+    <string name="player_theme_default_subtitle">कवर के रंग प्लेयर के पीछे तक फैलते हैं</string>
     <string name="player_theme_simple_subtitle">पूरे प्लेयर के पीछे धुंधला कवर</string>
 
-    <string name="player_theme_legacy_subtitle">v1.5 से प्लेयर के पीछे बहने वाले रंग लौटाएं</string>
+    <string name="player_theme_legacy_subtitle">प्लेयर के पीछे धीरे-धीरे तैरती रंगीन चमक</string>
+    <string name="player_theme_solid_subtitle">कवर के रंग से टिंटेड गहरा बैकड्रॉप</string>
 
     <string name="liquid_glass">लिक्विड ग्लास</string>
 
@@ -1399,6 +1401,7 @@
     <string name="artist_signatures_unconfigured">कॉन्फ़िगर नहीं है — API URL सेट करने के लिए टैप करें</string>
     <string name="artist_signatures_test_failed">उस URL पर API तक नहीं पहुंचा जा सका</string>
     <string name="search_source_addons">ऐडऑन</string>
+    <string name="search_in_source">%1$s में खोजें</string>
     <string name="search_addons_none">कोई ऐडऑन चालू नहीं है। सेटिंग → स्रोत में जाकर एक जोड़ें।</string>
     <string name="app_icon">ऐप आइकन</string>
     <string name="app_icon_default">डिफ़ॉल्ट</string>
@@ -2178,6 +2181,14 @@
     <string name="jellyfin_server_url_hint">https://jellyfin.example.com</string>
     <string name="jellyfin_disconnect">डिस्कनेक्ट करें</string>
     <string name="jellyfin_test_failed">कनेक्ट नहीं हो सका: %1$s</string>
+    <string name="subsonic">OpenSubsonic</string>
+    <string name="subsonic_subtitle">आपके Subsonic / Navidrome सर्वर पर संगीत</string>
+    <string name="subsonic_not_configured">स्रोत में सर्वर कनेक्ट करें</string>
+    <string name="subsonic_empty">Subsonic सर्वर पर कोई ऑडियो फ़ाइल नहीं मिली। स्रोत में सर्वर जांचें।</string>
+    <string name="subsonic_description">अपनी मूल ऑडियो फ़ाइलों को सीधे ब्राउज़ और स्ट्रीम करने के लिए ReChord को Subsonic या OpenSubsonic सर्वर (Navidrome, Gonic आदि) से कनेक्ट करें।</string>
+    <string name="subsonic_server_url_hint">https://navidrome.example.com</string>
+    <string name="subsonic_disconnect">डिस्कनेक्ट करें</string>
+    <string name="subsonic_test_failed">कनेक्ट नहीं हो सका: %1$s</string>
     <string name="built_in_dac_mode_title">हेडफ़ोन जैक पहचान</string>
     <string name="built_in_dac_mode_auto">ऑटो</string>
     <string name="built_in_dac_mode_jack">जैक</string>

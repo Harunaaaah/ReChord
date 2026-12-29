@@ -5,15 +5,12 @@
  */
 package com.music.bitchord.ui.player.layouts.poster
 
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,22 +21,20 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.music.bitchord.ui.player.ArtworkMeshBackdrop
 import com.music.bitchord.ui.player.PlayerDock
 import com.music.bitchord.ui.player.PlayerSettings
-import com.music.bitchord.ui.player.isArtworkMeshLoading
 import com.music.bitchord.ui.player.layouts.common.BACKDROP_BASE
+import com.music.bitchord.ui.player.layouts.common.LayoutCoverColors
 import com.music.bitchord.ui.player.layouts.common.LayoutDockAnchor
 import com.music.bitchord.ui.player.layouts.common.LayoutDockCover
 import com.music.bitchord.ui.player.layouts.common.LayoutFrame
 import com.music.bitchord.ui.player.layouts.common.LayoutPlayerArgs
+import com.music.bitchord.ui.player.layouts.common.LayoutThemeBackdrop
 import com.music.bitchord.ui.player.layouts.common.LayoutTrackSwipe
 import com.music.bitchord.ui.player.layouts.common.LocalAutoMixSkinBinding
 import com.music.bitchord.ui.player.layouts.common.NeighborCovers
@@ -56,16 +51,14 @@ import com.music.bitchord.ui.player.layouts.common.rememberNeighborCovers
 import com.music.bitchord.ui.player.layouts.common.rememberSliding
 import com.music.bitchord.ui.player.layouts.common.roundDockCover
 import com.music.bitchord.ui.player.layouts.common.swipeIdentity
-import com.music.bitchord.ui.player.rememberArtworkMesh
 import com.music.bitchord.ui.player.rememberPlayerOpenSettled
 import com.music.bitchord.ui.rememberIsForeground
-import kotlin.math.abs
 
 /** How many of its own widths the cover travels when the song changes. */
 internal const val POSTER_STRIDE = 1f
 
-/** How strongly the cover's blurred colours show in the background. */
-private const val MESH_OPACITY = 0.36f
+/** How strongly the cover's blurred colours show over the Solid theme's background. */
+private const val SOLID_COLOR_OPACITY = 0.36f
 
 /** Where the title sits on screen, for the lyrics to land on as they shrink into it. */
 internal val LocalPosterTitleTarget = compositionLocalOf<(() -> LayoutCoordinates?)?> { null }
@@ -99,7 +92,11 @@ internal fun PosterLayout(player: LayoutPlayerArgs) {
         backdrop = posterBackdrop(args, swipe, covers),
         dockCover = { PosterDockCover(args, poster) },
         insets = insets,
-        behind = { PosterMesh(args, poster) },
+        behind = {
+            LayoutThemeBackdrop(args, swipe, covers, poster.showsNeighbors) {
+                LayoutCoverColors(args, swipe, covers, poster.showsNeighbors, opacity = SOLID_COLOR_OPACITY, fadesOut = true)
+            }
+        },
     ) {
         CompositionLocalProvider(LocalPosterTitleTarget provides { titleTarget.value }) {
             if (args.landscape) PosterLandscape(args, poster, transport, insets) { titleTarget.value = it }
@@ -176,50 +173,6 @@ private fun posterBackdrop(args: LayoutPlayerArgs, swipe: LayoutTrackSwipe, cove
         val previous = shade(covers.previousTone(shown))
         val next = shade(covers.nextTone(shown))
         onDrawBehind { drawSlidingBackdrop(current, previous, next, swipe.artworkOffset(args.song)) }
-    }
-}
-
-/** The covers' own colours, blurred, over the backdrop. */
-@Composable
-private fun PosterMesh(args: LayoutPlayerArgs, poster: PosterState) {
-    val swipe = poster.swipe
-    val song = args.song
-    val binding = if (args.preview) null else LocalAutoMixSkinBinding.current
-    val snapKey = binding?.ambientSnapKey
-    val mix = binding?.ambientMix
-    // Always composed, and keyed only by a mix's own jumps, so one song's colours fade straight into the next one's.
-    val current = key(snapKey) { rememberArtworkMesh(args.artworkUrl, null, args.artPx, binding?.ambientSeed) }
-    var hadMesh by remember { mutableStateOf(false) }
-    if (current != null) hadMesh = true
-    key(snapKey) {
-        ArtworkMeshBackdrop(
-            mesh = current,
-            modifier = Modifier.graphicsLayer {
-                alpha = if (hadMesh || mix != null) MESH_OPACITY * (1f - abs(swipe.artworkOffset(song))).coerceIn(0f, 1f) else 0f
-            },
-            seam = { 0.dp },
-            fallback = Color.Transparent,
-            mix = mix,
-            currentIsOutgoing = binding?.coverEntry != null && binding.coverEntry == mix?.outgoing,
-            hasArtwork = isArtworkMeshLoading(args.artworkUrl),
-            snapImmediate = swipe.isSwipeCommittedPending(song.swipeIdentity),
-        )
-    }
-    if (!poster.showsNeighbors) return
-    for ((slot, track) in args.tracks()) {
-        if (slot == 0) continue
-        key(track.swipeIdentity) {
-            val url = if (slot < 0) poster.covers.previousUrl else poster.covers.nextUrl
-            val mesh = rememberArtworkMesh(url, artPx = args.artPx)
-            if (mesh != null) {
-                ArtworkMeshBackdrop(
-                    mesh,
-                    Modifier.graphicsLayer {
-                        alpha = MESH_OPACITY * (1f - abs(slot + swipe.artworkOffset(song))).coerceIn(0f, 1f)
-                    },
-                )
-            }
-        }
     }
 }
 

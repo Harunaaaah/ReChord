@@ -26,6 +26,7 @@ import com.music.bitchord.ui.player.layouts.common.LayoutDockAnchor
 import com.music.bitchord.ui.player.layouts.common.LayoutDockCover
 import com.music.bitchord.ui.player.layouts.common.LayoutFrame
 import com.music.bitchord.ui.player.layouts.common.LayoutPlayerArgs
+import com.music.bitchord.ui.player.layouts.common.LayoutThemeBackdrop
 import com.music.bitchord.ui.player.layouts.common.LayoutTrackSwipe
 import com.music.bitchord.ui.player.layouts.common.NeighborCovers
 import com.music.bitchord.ui.player.layouts.common.PANE_COVER_CORNER
@@ -75,6 +76,8 @@ internal fun TapeDeckLayout(args: LayoutPlayerArgs) {
         cover = covers.model(0),
         backdrop = tapeDeckBackdrop(args, swipe, covers),
         dockCover = { ReelDockCover(args, deck) },
+        // The reels change over in place, so the next cover's colours never slide in.
+        behind = { LayoutThemeBackdrop(args, swipe, covers, showsNeighbors = false) },
     ) {
         if (args.landscape) TapeDeckLandscape(args, deck, caption, transport)
         else TapeDeckPortrait(args, deck, caption, transport, floors, measures)

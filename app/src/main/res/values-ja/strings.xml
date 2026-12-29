@@ -1014,13 +1014,15 @@
     <string name="dolby_atmos_unavailable">このデバイスは Atmos を再生できないため、通常バージョンで再生されます</string>
 
     <string name="player_theme">プレーヤーのテーマ</string>
-    <string name="player_theme_default">デフォルト</string>
-    <string name="player_theme_legacy">従来</string>
-    <string name="player_theme_simple">シンプル</string>
-    <string name="player_theme_default_subtitle">カバーの色がその下へと続きます</string>
+    <string name="player_theme_default">ブレンド</string>
+    <string name="player_theme_legacy">オーラ</string>
+    <string name="player_theme_simple">ぼかし</string>
+    <string name="player_theme_solid">ソリッド</string>
+    <string name="player_theme_default_subtitle">カバーの色がプレーヤーの背面へと続きます</string>
     <string name="player_theme_simple_subtitle">ぼかしたカバーをプレーヤー全体の背景に表示します</string>
 
-    <string name="player_theme_legacy_subtitle">v1.5 のプレーヤー背面の流れるカラー アニメーションを復元します</string>
+    <string name="player_theme_legacy_subtitle">プレーヤーの背面で漂い輝くカラーオーラ</string>
+    <string name="player_theme_solid_subtitle">ジャケットの色合いを帯びたダーク背景</string>
 
     <string name="liquid_glass">リキッド グラス</string>
 
@@ -1373,6 +1375,7 @@
     <string name="artist_signatures_unconfigured">未設定 — APIのURLを設定するにはタップしてください</string>
     <string name="artist_signatures_test_failed">そのURLでAPIに到達できませんでした</string>
     <string name="search_source_addons">アドオン</string>
+    <string name="search_in_source">%1$sで検索</string>
     <string name="search_addons_none">有効なアドオンがありません。設定 → ソースで追加してください。</string>
     <string name="app_icon">アプリアイコン</string>
     <string name="app_icon_default">デフォルト</string>
@@ -2146,6 +2149,14 @@
     <string name="jellyfin_server_url_hint">https://jellyfin.example.com</string>
     <string name="jellyfin_disconnect">切断</string>
     <string name="jellyfin_test_failed">接続できませんでした: %1$s</string>
+    <string name="subsonic">OpenSubsonic</string>
+    <string name="subsonic_subtitle">Subsonic / Navidrome サーバー上の音楽</string>
+    <string name="subsonic_not_configured">ソースでサーバーを接続</string>
+    <string name="subsonic_empty">Subsonic サーバーにオーディオファイルが見つかりません。ソースでサーバーを確認してください。</string>
+    <string name="subsonic_description">ReChord を Subsonic / OpenSubsonic サーバー（Navidrome、Gonic など）に接続し、元のオーディオファイルを直接閲覧・再生します。</string>
+    <string name="subsonic_server_url_hint">https://navidrome.example.com</string>
+    <string name="subsonic_disconnect">接続解除</string>
+    <string name="subsonic_test_failed">接続できませんでした: %1$s</string>
     <string name="built_in_dac_mode_title">ヘッドホンジャック検出</string>
     <string name="built_in_dac_mode_auto">自動</string>
     <string name="built_in_dac_mode_jack">ジャック</string>

@@ -171,7 +171,24 @@ internal class DacMemory(private val store: Store, private val stamp: String) {
 
     fun driver(id: DacId): BitPerfectMode? = first(id, DRIVER)?.let(::driverNamed)
 
-    fun saveDriver(id: DacId, driver: BitPerfectMode) = save(id, DRIVER, driver.name)
+    fun saveDriver(id: DacId, driver: BitPerfectMode) {
+        save(id, DRIVER, driver.name)
+        noteDirect(id, driver == BitPerfectMode.USB_DIRECT)
+    }
+
+    /** Whether any DAC is played through Direct USB, connected or not. */
+    val knowsDirectDac: Boolean get() = directDacs().isNotEmpty()
+
+    /** Keeps [id] among the Direct USB DACs, or takes it out; also for one saved before they were listed. */
+    fun noteDirect(id: DacId, direct: Boolean) {
+        val model = id.write.last()
+        val known = directDacs()
+        if ((model in known) == direct) return
+        store.put(DIRECT_DACS, (if (direct) known + model else known - model).joinToString("\n"))
+    }
+
+    private fun directDacs(): Set<String> =
+        store.get(DIRECT_DACS)?.split('\n')?.filterTo(LinkedHashSet(), String::isNotEmpty).orEmpty()
 
     /** The driver for a DAC with no choice of its own. */
     var defaultDriver: BitPerfectMode?
@@ -300,6 +317,7 @@ internal class DacMemory(private val store: Store, private val stamp: String) {
         private const val MEDIA_REFUSED = "media_refused:"
         private const val FAILURES = "fail:"
         private const val DEFAULT_DRIVER = "default_driver"
+        private const val DIRECT_DACS = "direct_dacs"
         private const val MAX_FAILURES = 64
     }
 }

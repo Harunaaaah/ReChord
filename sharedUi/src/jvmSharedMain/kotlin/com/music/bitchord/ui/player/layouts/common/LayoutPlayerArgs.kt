@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.ui.player.ART_PX
 import com.music.bitchord.ui.player.PlayerDock
 import com.music.bitchord.ui.player.PlayerPane
@@ -28,6 +29,8 @@ internal data class LayoutPlayerArgs(
     val artworkUrl: String? = artwork as? String,
     /** The width, in pixels, covers are decoded at. */
     val artPx: Int = ART_PX,
+    /** The background chosen for this layout. */
+    val theme: PlayerTheme = PlayerTheme.DEFAULT,
     /** The song's animated cover, for a layout that plays one. */
     val movingCover: CanvasArtwork? = null,
     val isPlaying: Boolean,

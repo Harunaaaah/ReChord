@@ -271,7 +271,10 @@ private fun BitChordApp(
     val route = visibleEntry?.route
     val topDetail = detailStack.lastOrNull()
     val detail = topDetail?.takeIf { visibleEntry == null }
-    val selectedMoodGenre by viewModel.selectedMoodGenre.collectAsStateWithLifecycle()
+    // Drawn by Explore in its own place, so it is only on screen while Explore
+    // is open here, and not while that page waits under another tab.
+    val selectedMoodGenre = viewModel.selectedMoodGenre.collectAsStateWithLifecycle().value
+        .takeIf { AppRoute.Explore in navigator }
     val localRootPage by viewModel.localRootPage.collectAsStateWithLifecycle()
     val activeLocalPage = detail ?: localRootPage.takeIf {
         route == null && selectedMoodGenre == null && shell.selectedTab == TAB_LOCAL
@@ -396,7 +399,6 @@ private fun BitChordApp(
         visibleEntryPresent = visibleEntry != null,
         detail = detail,
         topDetail = topDetail,
-        detailStack = detailStack,
         currentFeed = chrome.currentFeed,
         updateNotice = updateNotice,
         nowPlayingLayout = nowPlayingLayout,
@@ -473,7 +475,6 @@ private fun BitChordApp(
                     detailActiveShelf = detailActiveShelf,
                     localRootPage = localRootPage,
                     activeLocalPage = activeLocalPage,
-                    selectedMoodGenre = selectedMoodGenre,
                     refreshing = chrome.refreshing,
                     homePull = chrome.homePull,
                     explorePull = chrome.explorePull,

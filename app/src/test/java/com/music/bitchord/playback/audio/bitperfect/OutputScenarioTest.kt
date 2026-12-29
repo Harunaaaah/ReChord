@@ -289,8 +289,8 @@ class OutputScenarioTest {
     // ---- A long pause (a cast, a call) and the way back ----------------------------------------------
 
     @Test
-    fun aLongPauseReleasesTheDacAndTheNextPlayOpensTheTopOfTheLadderAgain() {
-        val world = OutputWorld(BitPerfectMode.USB_DIRECT)
+    fun aDacLostDuringALongPauseIsClaimedAfreshAtTheTopOfTheLadder() {
+        val world = OutputWorld(BitPerfectMode.USB_DIRECT).apply { holds = false }
         val play = WorldPlayback(world)
         play.start()
         assertTrue(play.offer())
@@ -371,13 +371,14 @@ class OutputScenarioTest {
         val world = OutputWorld(BitPerfectMode.USB_DIRECT, sdk = 37).apply {
             androidListed = true
             androidOffered = false
+            holds = false
         }
         val play = WorldPlayback(world)
         play.start()
         assertTrue(play.offer())
         assertEquals(USB_DIRECT, world.opened.single().driver)
 
-        // Pause past IDLE_RELEASE_MS so Direct USB is released and Android lists the DAC again.
+        // The DAC could not be held through the pause, so Android lists it again.
         play.router.pause()
         world.now = BitPerfectAudioSink.IDLE_RELEASE_MS
         play.tick()

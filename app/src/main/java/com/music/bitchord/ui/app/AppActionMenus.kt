@@ -3,6 +3,7 @@ package com.music.bitchord.ui.app
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -15,6 +16,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -87,6 +89,7 @@ import com.music.bitchord.ui.player.MixViewRequest
 import com.music.bitchord.ui.player.MusicVideoEngine
 import com.music.bitchord.ui.player.QueueSongPreview
 import com.music.bitchord.ui.screens.CACHE_FOLDER_BROWSE_ID
+import com.music.bitchord.ui.screens.FeaturedHeldCard
 import com.music.bitchord.ui.screens.LocalMusicDialogRequests
 import com.music.bitchord.ui.screens.localizedLabel
 import kotlinx.coroutines.CoroutineScope
@@ -608,12 +611,19 @@ internal fun AppPageSongMenus(
 ) {
     Isolated {
         val modals = shell.chromeModals
+        val featuredHeldPick = shell.featuredHeldPick
         HeldContextMenu(
             item = modals.songActions?.takeUnless { shell.menuFromPlayer && playerRaised },
             held = shell.songMenuOrigin,
             hazeState = shell.hazeState,
             onDismiss = { modals.songActions = null },
-            preview = if (shell.menuFromQueue) { { song -> QueueSongPreview(song) } } else null,
+            preview = when {
+                shell.menuFromQueue -> { { song -> QueueSongPreview(song) } }
+                featuredHeldPick != null -> {
+                    { _: Song -> FeaturedHeldCard(featuredHeldPick, Modifier.fillMaxSize()) }
+                }
+                else -> null
+            },
             onPreviewClick = { song ->
                 song.albumId?.let { id ->
                     modals.songActions = null
@@ -643,6 +653,7 @@ internal fun AppPageSongMenus(
                 shell.menuFromQueue = false
                 shell.menuQueueIndex = -1
                 shell.menuFromHistory = false
+                shell.featuredHeldPick = null
             }
         }
     }
@@ -902,6 +913,13 @@ internal fun AppBrowseActionsHost(
             item = shell.browseActions,
             held = shell.browseMenuOrigin,
             hazeState = shell.hazeState,
+            preview = if (shell.browseActions?.featuredPick != null) {
+                { target ->
+                    target.featuredPick?.let { pick ->
+                        FeaturedHeldCard(pick, Modifier.fillMaxSize())
+                    }
+                }
+            } else null,
             onDismiss = { shell.browseActions = null },
             onPreviewClick = { target ->
                 if (target.featuredPick != null) {
@@ -1264,7 +1282,7 @@ private fun AppBrowseMenuBody(
                 AppSettings.addLocalMusicExcludedFolder(
                     LocalScanFolder(id = dirPath, isTreeUri = false, label = target.title, includeSubfolders = true),
                 )
-                if (detail?.browseId == target.browseId) viewModel.closeDetail()
+                target.browseId?.let(viewModel::closeDetailsFor)
                 shell.showQueueNotice(context.getString(R.string.local_folder_excluded, target.title))
             }
         },

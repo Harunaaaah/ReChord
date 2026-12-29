@@ -289,6 +289,20 @@ class AuthStore(context: Context) {
         set(value) = prefs.edit().putString(KEY_JELLYFIN_TOKEN_ORIGIN, value).apply()
 
     /**
+     * Subsonic / OpenSubsonic account password. Encrypted at rest and excluded
+     * from plain backup exports; bound to [subsonicOrigin] so importing another
+     * server URL never forwards this password to a different server.
+     */
+    var subsonicPassword: String?
+        get() = prefs.getString(KEY_SUBSONIC_PASSWORD, null)
+        set(value) = prefs.edit().putString(KEY_SUBSONIC_PASSWORD, value).apply()
+
+    /** Normalized `scheme://host:port` origin that [subsonicPassword] belongs to. */
+    var subsonicOrigin: String?
+        get() = prefs.getString(KEY_SUBSONIC_ORIGIN, null)
+        set(value) = prefs.edit().putString(KEY_SUBSONIC_ORIGIN, value).apply()
+
+    /**
      * The channel the listener chose to act as, if they chose one.
      *
      * Stored beside the cookie rather than in the plain settings because it is
@@ -518,6 +532,8 @@ class AuthStore(context: Context) {
         private const val KEY_SMB_PASSWORD = "smb_password"
         private const val KEY_JELLYFIN_TOKEN = "jellyfin_token"
         private const val KEY_JELLYFIN_TOKEN_ORIGIN = "jellyfin_token_origin"
+        private const val KEY_SUBSONIC_PASSWORD = "subsonic_password"
+        private const val KEY_SUBSONIC_ORIGIN = "subsonic_origin"
         private const val KEY_QOBUZ_USER_AUTH_TOKEN = "qobuz_user_auth_token"
         private const val KEY_QOBUZ_USER_ID = "qobuz_user_id"
         private const val KEY_QOBUZ_DISPLAY_NAME = "qobuz_display_name"

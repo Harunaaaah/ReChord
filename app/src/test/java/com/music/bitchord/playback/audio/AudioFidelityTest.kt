@@ -578,4 +578,22 @@ class AudioFidelityTest {
         assertEquals(1, a.deductions.size)
         assertTrue(a.deductions.first().label.startsWith("Resampled"))
     }
+
+    @Test fun bluetooth24BitNonExactDoesNotDoubleDeductPcmPrecision() {
+        val a = AudioFidelity.assess(
+            input(
+                route = AudioRouting.Kind.BLUETOOTH,
+                exact = false,
+                rate = 48_000,
+                outputRate = 48_000,
+                bits = 24,
+                outputBits = 16,
+            ),
+        )
+        assertEquals(88, a.score)
+        assertEquals("Bluetooth", a.outputLabel)
+        assertEquals(1, a.deductions.size)
+        assertEquals("Bluetooth re-encodes PCM", a.deductions.single().label)
+        assertPositiveCompact(a)
+    }
 }

@@ -498,7 +498,7 @@ fun SettingsScreen(
             ) {
                 val sourceTitle = stringResource(R.string.source)
                 val sourceSubtitle = if (localOnly) {
-                    "${stringResource(R.string.webdav)} · ${stringResource(R.string.smb)} · ${stringResource(R.string.jellyfin)}"
+                    "${stringResource(R.string.webdav)} · ${stringResource(R.string.smb)} · ${stringResource(R.string.jellyfin)} · ${stringResource(R.string.subsonic)}"
                 } else {
                     stringResource(R.string.sources_subtitle)
                 }
@@ -507,7 +507,7 @@ fun SettingsScreen(
                     sourceSubtitle,
                     "webdav",
                     "smb",
-                    "jellyfin",
+                    "jellyfin", "subsonic", "navidrome",
                     if (localOnly) null else "addon",
                     if (localOnly) null else "lossless",
                     key = "source",
@@ -598,7 +598,11 @@ fun SettingsScreen(
             // The categories, each a page of its own — until there is a query,
             // when their rows answer here instead (below).
             if (!searching) {
-                SettingsCategoryList(localOnly = localOnly, onOpen = onOpenSection)
+                SettingsCategoryList(
+                    localOnly = localOnly,
+                    onAppLanguage = onAppLanguage,
+                    onOpen = onOpenSection,
+                )
                 if (watchAvailable) {
                     SettingsGroup {
                         WearOsSettingsRow(onClick = onWearOs)

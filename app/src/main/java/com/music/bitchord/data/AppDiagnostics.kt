@@ -31,6 +31,7 @@ internal object AppDiagnostics {
     private val memoryEvents = DiagnosticLog(MAX_MEMORY_EVENTS, ::stamp)
     private val playbackEvents = DiagnosticLog(MAX_PLAYBACK_EVENTS, ::stamp)
     @Volatile private var runs: DiagnosticRuns? = null
+    @Volatile private var policy = LogPolicy.ofThisBuild()
     private val savePending = AtomicBoolean()
     private val handlingCrash = AtomicBoolean()
 
@@ -113,6 +114,7 @@ internal object AppDiagnostics {
     // Callers provide fixed labels. Exception messages and filenames can contain
     // paths, account data or signed URLs, so only code symbols are included.
     fun record(label: String, error: Throwable? = null) {
+        policy.trouble()
         events.add(formatEvent(label, error), skipRepeat = true)
         requestSave(urgent = error != null)
     }
@@ -126,15 +128,17 @@ internal object AppDiagnostics {
     /**
      * One step in the story of playback: healthy ones too, so a stop can be told from a pause. Never a
      * title, a file name, an address or a device name. [urgent] saves it at once, for when the app may
-     * not live much longer.
+     * not live much longer; [trouble] says that this step went wrong. See [LogPolicy].
      */
-    fun recordPlayback(label: String, urgent: Boolean = false) {
+    fun recordPlayback(label: String, urgent: Boolean = false, trouble: Boolean = false) {
+        if (trouble) policy.trouble()
         playbackEvents.add(safeText(label))
         requestSave(urgent)
     }
 
     private fun requestSave(urgent: Boolean) {
         val store = runs ?: return
+        if (!policy.maySave(urgent)) return
         if (urgent) {
             runOffThread(Runnable { store.save(runText()) })
         } else if (savePending.compareAndSet(false, true)) {
@@ -148,8 +152,9 @@ internal object AppDiagnostics {
         }
     }
 
-    internal fun configureRuns(store: DiagnosticRuns?) {
+    internal fun configureRuns(store: DiagnosticRuns?, logPolicy: LogPolicy = LogPolicy.ofThisBuild()) {
         runs = store
+        policy = logPolicy
         savePending.set(false)
         listOf(events, memoryEvents, playbackEvents).forEach(DiagnosticLog::clear)
     }
@@ -194,6 +199,8 @@ internal object AppDiagnostics {
             if (usbEvents.size == MAX_USB_EVENTS) usbEvents.removeFirst()
             usbEvents.addLast(line)
         }
+        policy.trouble()
+        requestSave(urgent = false)
         val file = usbFile ?: return
         runOffThread(Runnable { writeUsbFile(file, synchronized(usbEvents) { persistText() }) })
     }

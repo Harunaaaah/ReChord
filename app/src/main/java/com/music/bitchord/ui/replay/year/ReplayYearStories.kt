@@ -8,7 +8,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animate
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -52,7 +52,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -84,6 +83,7 @@ import com.music.bitchord.ui.replay.BACK_ZONE
 import com.music.bitchord.ui.replay.Segment
 import com.music.bitchord.ui.replay.StoryFrame
 import com.music.bitchord.ui.replay.rotated
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -123,15 +123,20 @@ fun ReplayYearStories(
     var index by remember { mutableIntStateOf(0) }
     var forward by remember { mutableStateOf(true) }
     var held by remember { mutableStateOf(false) }
-    // Controls fade out while the card is held, and back in on release.
+    var controlsHidden by remember { mutableStateOf(false) }
+    // Controls fade out only after the hold has paused the card for a beat,
+    // and come back in as soon as the finger lifts.
     val controlsAlpha = animateFloatAsState(
-        targetValue = if (held) 0f else 1f,
-        animationSpec = tween(180),
+        targetValue = if (controlsHidden) 0f else 1f,
+        animationSpec = tween(CONTROLS_FADE_MS),
         label = "replayYearControls",
     )
     var ready by remember { mutableStateOf(false) }
     var muted by remember { mutableStateOf(readMuted(context)) }
-    var progress by remember { mutableFloatStateOf(0f) }
+    // A fresh clock for every slide: the old animation keeps writing only to
+    // the old clock, so a skipped-to card always starts at 0 with its full
+    // duration. Holding keeps this clock and resumes it.
+    val progress = remember(index) { Animatable(0f) }
 
     // Off screen (home, another app, the screen locked) the story stops where
     // it is, music and all, as if a finger were on the card, and carries on
@@ -193,7 +198,7 @@ fun ReplayYearStories(
     LaunchedEffect(index, ready, beats) {
         if (!ready) return@LaunchedEffect
         var last = -1f
-        snapshotFlow { progress * PAGE_MS }.collect { now ->
+        snapshotFlow { progress.value * PAGE_MS }.collect { now ->
             val hit = beats.strongestBetween(last, now)
             last = now
             // With motion reduced nothing slides or counts, so only the landings are felt.
@@ -204,9 +209,6 @@ fun ReplayYearStories(
     fun goTo(target: Int) {
         if (target !in slides.indices) return
         forward = target > index
-        // Reset in the same frame the card changes: the new card's clock reads
-        // this, and a reset that waited a frame would show it already finished.
-        progress = 0f
         index = target
     }
 
@@ -220,8 +222,8 @@ fun ReplayYearStories(
 
     LaunchedEffect(index, held, paused, hidden, ready) {
         if (!ready || held || paused || hidden) return@LaunchedEffect
-        val remaining = ((1f - progress) * PAGE_MS).toInt().coerceAtLeast(0)
-        animate(progress, 1f, animationSpec = tween(remaining, easing = LinearEasing)) { value, _ -> progress = value }
+        val remaining = ((1f - progress.value) * PAGE_MS).toInt().coerceAtLeast(0)
+        progress.animateTo(1f, tween(remaining, easing = LinearEasing))
         // The last card waits out its time and then closes, as the Replay story does.
         if (index == slides.lastIndex) onClose() else goTo(index + 1)
     }
@@ -242,15 +244,35 @@ fun ReplayYearStories(
                     .fillMaxSize()
                     .background(Color(0xFF17171A))
                     .pointerInput(Unit) {
+                        var holdJob: Job? = null
+                        var pressStartedAt = 0L
                         detectTapGestures(
                             onPress = {
-                                held = true
-                                tryAwaitRelease()
-                                held = false
+                                pressStartedAt = System.nanoTime()
+                                holdJob?.cancel()
+                                holdJob = scope.launch {
+                                    delay(PAUSE_HOLD_MS)
+                                    held = true
+                                    delay(HIDE_AFTER_PAUSE_MS)
+                                    controlsHidden = true
+                                }
+                                try {
+                                    tryAwaitRelease()
+                                } finally {
+                                    holdJob?.cancel()
+                                    holdJob = null
+                                    held = false
+                                    controlsHidden = false
+                                }
                             },
-                            // See ReplayStories: without it every press is a tap.
-                            onLongPress = {},
-                            onTap = { offset -> if (ready) step(offset.x >= size.width * BACK_ZONE) },
+                            // No onLongPress: tap vs pause is decided from the
+                            // measured press duration, so a quick skip never
+                            // pauses or hides (see ReplayStories).
+                            onTap = { offset ->
+                                val heldLongEnough =
+                                    System.nanoTime() - pressStartedAt >= PAUSE_HOLD_MS * 1_000_000L
+                                if (ready && !heldLongEnough) step(offset.x >= size.width * BACK_ZONE)
+                            },
                         )
                     }
                     .pointerInput(Unit) {
@@ -281,7 +303,7 @@ fun ReplayYearStories(
                         val clock = remember(live, reduceMotion, beats) {
                             // A card on its way out stays as it finished rather
                             // than replaying its entrance as it leaves.
-                            if (live) SlideClock({ progress * PAGE_MS }, reduceMotion, beats)
+                            if (live) SlideClock({ progress.value * PAGE_MS }, reduceMotion, beats)
                             else SlideClock({ Float.MAX_VALUE / 4f }, reduceMotion)
                         }
                         androidx.compose.runtime.CompositionLocalProvider(LocalSlideClock provides clock) {
@@ -294,7 +316,7 @@ fun ReplayYearStories(
                     year = year.year,
                     count = slides.size,
                     current = index,
-                    progress = { progress },
+                    progress = { progress.value },
                     muted = muted,
                     onMute = {
                         muted = !muted
@@ -302,6 +324,7 @@ fun ReplayYearStories(
                     },
                     onClose = onClose,
                     controlsAlpha = controlsAlpha,
+                    controlsEnabled = !controlsHidden,
                 )
 
                 if (ready) {
@@ -313,7 +336,7 @@ fun ReplayYearStories(
                             .graphicsLayer { alpha = controlsAlpha.value }
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.18f))
-                            .clickable { onShare(slide) },
+                            .clickable(enabled = !controlsHidden) { onShare(slide) },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -413,6 +436,7 @@ private fun YearChrome(
      */
     still: Boolean = false,
     controlsAlpha: State<Float>? = null,
+    controlsEnabled: Boolean = true,
 ) {
     val controls = when {
         still -> Modifier.alpha(0f)
@@ -429,14 +453,14 @@ private fun YearChrome(
                 imageVector = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
                 contentDescription = stringResource(if (muted) R.string.replay_year_unmute else R.string.replay_year_mute),
                 tint = Color.White,
-                modifier = Modifier.size(30.dp).clip(CircleShape).clickable(onClick = onMute).padding(4.dp),
+                modifier = Modifier.size(30.dp).clip(CircleShape).clickable(enabled = controlsEnabled, onClick = onMute).padding(4.dp),
             )
             Spacer(Modifier.width(8.dp))
             Icon(
                 imageVector = Icons.Rounded.Close,
                 contentDescription = stringResource(R.string.close_replay),
                 tint = Color.White,
-                modifier = Modifier.size(30.dp).clip(CircleShape).clickable(onClick = onClose).padding(4.dp),
+                modifier = Modifier.size(30.dp).clip(CircleShape).clickable(enabled = controlsEnabled, onClick = onClose).padding(4.dp),
             )
         }
         Spacer(Modifier.height(6.dp))
@@ -523,6 +547,7 @@ internal fun YearCardStill(year: ReplayYear, slide: YearSlide, modifier: Modifie
             onMute = {},
             onClose = {},
             still = true,
+            controlsEnabled = false,
         )
     }
 }
@@ -538,6 +563,15 @@ private fun writeMuted(context: Context, muted: Boolean) {
 
 /** How long a card holds before moving on. About the length of a chorus. */
 private const val PAGE_MS = 15_000f
+
+/** How long a press must last before it pauses the card, controls still shown. */
+private const val PAUSE_HOLD_MS = 300L
+
+/** How much longer the press must stay held before the chrome and share hide. */
+private const val HIDE_AFTER_PAUSE_MS = 200L
+
+/** How long the chrome takes to fade out on a hold and back in on release. */
+private const val CONTROLS_FADE_MS = 450
 
 /** The "building" screen shows at least this long, so it reads as a moment rather than a flicker… */
 private const val BUILD_MIN_MS = 1_200L

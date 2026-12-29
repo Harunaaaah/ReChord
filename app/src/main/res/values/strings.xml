@@ -31,6 +31,7 @@
     <string name="local_music">Local Music</string>
     <string name="search_source_youtube" translatable="false">YouTube</string>
     <string name="search_source_addons">Addons</string>
+    <string name="search_in_source">Search in %1$s</string>
     <string name="search_addons_none">No addons are enabled. Add one in Settings → Sources.</string>
     <string name="addon_blocked_title">Can\'t play this song</string>
     <string name="addon_blocked_quality">Audio quality on %1$s is set to %2$s. Songs from %3$s only play at Lossless — change it in Settings → Audio quality to play this one.</string>
@@ -444,12 +445,14 @@
     <string name="liquid_glass_unavailable">Requires Android 12 or newer</string>
     <string name="full_screen_cover_art">Full-screen cover art</string>
     <string name="player_theme">Player theme</string>
-    <string name="player_theme_default">Default</string>
-    <string name="player_theme_legacy">Legacy</string>
-    <string name="player_theme_simple">Simple</string>
-    <string name="player_theme_default_subtitle">The cover\'s own colours carry on below it</string>
+    <string name="player_theme_default">Blend</string>
+    <string name="player_theme_legacy">Aura</string>
+    <string name="player_theme_simple">Blur</string>
+    <string name="player_theme_solid">Solid</string>
+    <string name="player_theme_default_subtitle">The cover\'s own colours carry on behind the player</string>
     <string name="player_theme_simple_subtitle">A soft blur of the cover behind the whole player</string>
-    <string name="player_theme_legacy_subtitle">Brings back the drifting colour blobs behind the player from v1.5</string>
+    <string name="player_theme_legacy_subtitle">Drifting colour blobs glowing behind the player</string>
+    <string name="player_theme_solid_subtitle">A dark cover-tinted backdrop</string>
     <string name="animated_cover_art">Animated cover art</string>
     <string name="artist_signatures">Artist signatures</string>
     <string name="artist_signatures_subtitle">Shows a handwritten signature when Apple Music has no title logo</string>
@@ -971,6 +974,14 @@
     <string name="jellyfin_server_url_hint">https://jellyfin.example.com</string>
     <string name="jellyfin_disconnect">Disconnect</string>
     <string name="jellyfin_test_failed">Couldn’t connect: %1$s</string>
+    <string name="subsonic">OpenSubsonic</string>
+    <string name="subsonic_subtitle">Music on your Subsonic / Navidrome server</string>
+    <string name="subsonic_not_configured">Connect a server under Sources</string>
+    <string name="subsonic_empty">No audio files found on the Subsonic server. Check the server in Sources.</string>
+    <string name="subsonic_description">Connect ReChord to a Subsonic or OpenSubsonic server (Navidrome, Gonic, etc.) to browse and stream your original audio files directly.</string>
+    <string name="subsonic_server_url_hint">https://navidrome.example.com</string>
+    <string name="subsonic_disconnect">Disconnect</string>
+    <string name="subsonic_test_failed">Couldn’t connect: %1$s</string>
     <string name="playlist">playlist</string>
     <string name="playlist_action">Playlist</string>
     <string name="open">Open</string>

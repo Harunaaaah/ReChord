@@ -53,6 +53,9 @@ internal object UsbDirectDevices {
     /** Longer grace delay when UsbAttachActivity is enabled so Android's system attach dialog appears first. */
     private const val ATTACH_ACTIVITY_FALLBACK_MS = 1_500L
 
+    /** How long after a plug-in a change of mode is taken for a result of it. */
+    internal const val PLUG_IN_ASKS_MS = 5_000L
+
     private var appContext: Context? = null
     private var permissionAction = ""
     private var requestedDeviceId: Int? = null
@@ -98,6 +101,25 @@ internal object UsbDirectDevices {
         return !requestedFromForeground && nowMs - requestedAtMs >= REQUEST_STALE_MS
     }
 
+    /**
+     * Whether Android is to offer ReChord when a DAC is plugged in. A DAC saved with Direct USB counts
+     * while it is unplugged, when the mode is another one: switched off then, the entry would be missing
+     * at the next plug-in and take the listener's "always" with it.
+     */
+    internal fun wantsAttachPrompt(mode: BitPerfectMode, knowsDirectDac: Boolean, carOrRemote: Boolean): Boolean =
+        !carOrRemote && (mode == BitPerfectMode.USB_DIRECT || (mode != BitPerfectMode.OFF && knowsDirectDac))
+
+    /**
+     * Whether a request of our own may be shown now. While Android asks at the plug-in itself, a second
+     * question would lie on top of it: ours waits for ReChord to be on screen.
+     */
+    internal fun mayShowRequest(attachPromptEnabled: Boolean, onScreen: Boolean): Boolean =
+        onScreen || !attachPromptEnabled
+
+    /** A mode applied because a DAC was plugged in leaves the question to Android; see [mayShowRequest]. */
+    internal fun plugInAsks(attachPromptEnabled: Boolean, attachedAtMs: Long?, nowMs: Long): Boolean =
+        attachPromptEnabled && attachedAtMs != null && nowMs - attachedAtMs < PLUG_IN_ASKS_MS
+
     private fun cancelPendingPromptLocked() {
         pendingPrompt?.let { mainHandler.removeCallbacks(it) }
         pendingPrompt = null
@@ -110,6 +132,12 @@ internal object UsbDirectDevices {
 
     private var leftAtMs: Long? = null
 
+    /** When this run last saw a DAC plugged in; null for one that was there before it. */
+    @Volatile private var attachedAtMs: Long? = null
+
+    /** The connections ReChord has had access to: Android keeps that until the DAC is unplugged. */
+    private val hadAccess = HashSet<Int>()
+
     /** Ids and times only: the name and serial of a DAC stay out of the log. */
     private fun noteConnection(context: Context, device: UsbDevice, attached: Boolean) {
         runCatching {
@@ -117,6 +145,7 @@ internal object UsbDirectDevices {
             val now = SystemClock.elapsedRealtime()
             val ids = "%04x:%04x".format(java.util.Locale.ROOT, device.vendorId, device.productId)
             if (attached) {
+                attachedAtMs = now
                 val away = leftAtMs?.let { ", ${(now - it) / 100 / 10.0} s after one left" }.orEmpty()
                 val allowed = manager(context)?.hasPermission(device) == true
                 AppDiagnostics.recordPlayback("USB DAC attached: $ids, permission=${if (allowed) "yes" else "no"}$away")
@@ -139,6 +168,7 @@ internal object UsbDirectDevices {
                         descriptors.remove(device.deviceId)
                         describePlaybackCache.remove(device.deviceId)
                         declined.remove(device.deviceId)
+                        hadAccess.remove(device.deviceId)
                         if (requestedDeviceId == device.deviceId) {
                             requestedDeviceId = null
                             requestedAtMs = 0L
@@ -179,6 +209,7 @@ internal object UsbDirectDevices {
                         }
                         cancelPendingPromptLocked()
                         if (granted) declined.remove(device.deviceId) else declined.add(device.deviceId)
+                        if (granted) hadAccess.add(device.deviceId)
                     }
                     Log.i(TAG, "USB permission for ${device.productName}: $granted")
                     AppDiagnostics.recordPlayback("USB permission for the DAC: ${if (granted) "granted" else "refused"}")
@@ -266,8 +297,8 @@ internal object UsbDirectDevices {
     /**
      * Schedules a debounced USB permission request without running binder IPC under the
      * caller's lock and without starving an already-scheduled timer. When [UsbAttachActivity]
-     * is enabled and our foreground Activity paused during the grace window (Android showing
-     * the system attach dialog on top), skips posting a duplicate dialog.
+     * is enabled and ReChord is not on screen, or no longer (Android showing the system attach
+     * dialog on top), skips posting a duplicate dialog; the next time it is, it asks if it must.
      */
     @Synchronized
     fun schedulePermissionRequest(context: Context, delayMs: Long? = null) {
@@ -275,20 +306,26 @@ internal object UsbDirectDevices {
         if (AudioRouting.isCarMode || AudioRouting.remoteSpeakerActive) return
         if (pendingPrompt != null) return
         val app = context.applicationContext
-        val wasForeground = currentForegroundActivity() != null
         val waitMs = delayMs ?: if (attachPromptEnabled) ATTACH_ACTIVITY_FALLBACK_MS else RESUME_PROMPT_GRACE_MS
         val task = Runnable {
             synchronized(this@UsbDirectDevices) { pendingPrompt = null }
             if (AppSettings.effectiveBitPerfectMode() != BitPerfectMode.USB_DIRECT) return@Runnable
             if (AudioRouting.isCarMode || AudioRouting.remoteSpeakerActive) return@Runnable
             val foreground = currentForegroundActivity()
-            // If we were in the foreground when the DAC attached and our Activity just paused,
-            // Android's own system USB attach dialog is already on top; avoid stacking a second one.
-            if (attachPromptEnabled && wasForeground && foreground == null) return@Runnable
+            if (!mayShowRequest(attachPromptEnabled, onScreen = foreground != null)) return@Runnable
             requestPermission(foreground ?: app)
         }
         pendingPrompt = task
         mainHandler.postDelayed(task, waitMs)
+    }
+
+    /** Asks for the DAC of a mode that was just applied, unless that came with a plug-in Android asks about. */
+    fun requestForMode(context: Context, force: Boolean = false) {
+        if (plugInAsks(attachPromptEnabled, attachedAtMs, SystemClock.elapsedRealtime())) {
+            schedulePermissionRequest(context)
+        } else {
+            requestPermission(context, force)
+        }
     }
 
     /** Asks Android for permission to the attached DAC, once per attachment unless [force] is true. */
@@ -300,6 +337,8 @@ internal object UsbDirectDevices {
         val manager = manager(effectiveContext) ?: return
         val device = audioDevice(manager) ?: return
         val nowMs = SystemClock.elapsedRealtime()
+        val allowed = manager.hasPermission(device)
+        if (allowed) hadAccess.add(device.deviceId)
         if (force) {
             declined.remove(device.deviceId)
             if (requestedDeviceId == device.deviceId) {
@@ -310,7 +349,7 @@ internal object UsbDirectDevices {
         }
         if (!shouldRequestPermission(
                 deviceId = device.deviceId,
-                hasPermission = manager.hasPermission(device),
+                hasPermission = allowed,
                 declinedIds = declined,
                 requestedDeviceId = requestedDeviceId,
                 requestedAtMs = requestedAtMs,
@@ -324,6 +363,7 @@ internal object UsbDirectDevices {
         requestedDeviceId = device.deviceId
         requestedAtMs = nowMs
         requestedFromForeground = callerIsForeground
+        noteRequest(device.deviceId, nowMs)
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or
             if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
         val intent = PendingIntent.getBroadcast(
@@ -339,6 +379,17 @@ internal object UsbDirectDevices {
                 requestedFromForeground = false
                 Log.w(TAG, "USB permission request failed", it)
             }
+    }
+
+    /** Android keeps access until the DAC is unplugged, so asking a second time before that is a fault. */
+    private fun noteRequest(deviceId: Int, nowMs: Long) {
+        val entry = if (attachPromptEnabled) "on" else "off"
+        val since = attachedAtMs?.let { "${(nowMs - it) / 1_000} s after the plug-in" } ?: "no plug-in seen in this run"
+        if (deviceId in hadAccess) {
+            AppDiagnostics.recordUsb("USB access asked again without a replug: $since, attach entry $entry")
+        } else {
+            AppDiagnostics.recordPlayback("USB access asked: $since, attach entry $entry")
+        }
     }
 
     /** The DAC's descriptors, read once per attachment; null without permission. */
@@ -366,19 +417,21 @@ internal object UsbDirectDevices {
     }
 
     /**
-     * Single source of truth for enabling [UsbAttachActivity]: enabled only when Direct USB
-     * is active AND neither Android Auto projection nor a remote speaker (Cast / Wear OS) owns playback.
+     * Single source of truth for enabling [UsbAttachActivity]; see [wantsAttachPrompt]. Neither
+     * Android Auto projection nor a remote speaker (Cast / Wear OS) may own playback.
      */
     fun syncAttachPrompt(context: Context) {
-        val enabled = AppSettings.effectiveBitPerfectMode() == BitPerfectMode.USB_DIRECT &&
-            !AudioRouting.isCarMode &&
-            !AudioRouting.remoteSpeakerActive
+        val enabled = wantsAttachPrompt(
+            mode = AppSettings.effectiveBitPerfectMode(),
+            knowsDirectDac = com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput.knowsDirectDac(context),
+            carOrRemote = AudioRouting.isCarMode || AudioRouting.remoteSpeakerActive,
+        )
         setAttachPromptEnabled(context, enabled)
     }
 
     /**
      * Enables or disables [UsbAttachActivity] so Android prompts for exclusive
-     * USB DAC access on external attach only while Direct USB mode is active.
+     * USB DAC access on external attach only for listeners who use Direct USB.
      */
     fun setAttachPromptEnabled(context: Context, enabled: Boolean) {
         val effective = enabled && !AudioRouting.isCarMode && !AudioRouting.remoteSpeakerActive
@@ -415,6 +468,7 @@ internal object UsbDirectDevices {
                     synchronized(this@UsbDirectDevices) {
                         resumedActivityRef = WeakReference(activity)
                     }
+                    com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput.onAppOpened()
                     syncAttachPrompt(activity)
                     val isDirect = AppSettings.effectiveBitPerfectMode() == BitPerfectMode.USB_DIRECT &&
                         !AudioRouting.isCarMode &&

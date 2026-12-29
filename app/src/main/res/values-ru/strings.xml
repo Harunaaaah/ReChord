@@ -955,13 +955,15 @@
     <string name="playlist_updates_channel">Обновления плейлистов</string>
 
     <string name="player_theme">Тема плеера</string>
-    <string name="player_theme_default">По умолчанию</string>
-    <string name="player_theme_legacy">Прежняя</string>
-    <string name="player_theme_simple">Простая</string>
-    <string name="player_theme_default_subtitle">Цвета обложки продолжаются под ней</string>
+    <string name="player_theme_default">Плавный</string>
+    <string name="player_theme_legacy">Аура</string>
+    <string name="player_theme_simple">Размытие</string>
+    <string name="player_theme_solid">Сплошной</string>
+    <string name="player_theme_default_subtitle">Цвета обложки продолжаются за плеером</string>
     <string name="player_theme_simple_subtitle">Размытая обложка за всем плеером</string>
 
-    <string name="player_theme_legacy_subtitle">Возвращает мягкие анимированные цветные пятна из v1.5</string>
+    <string name="player_theme_legacy_subtitle">Плавно переливающиеся цветовые пятна за плеером</string>
+    <string name="player_theme_solid_subtitle">Тёмный фон с оттенком обложки</string>
 
     <string name="liquid_glass">Жидкое стекло</string>
 
@@ -1439,6 +1441,7 @@
     <string name="artist_signatures_unconfigured">Не настроено — нажмите, чтобы задать URL API</string>
     <string name="artist_signatures_test_failed">Не удалось связаться с API по этому URL</string>
     <string name="search_source_addons">Аддоны</string>
+    <string name="search_in_source">Искать: %1$s</string>
     <string name="search_addons_none">Нет включённых аддонов. Добавьте аддон в Настройки → Источники.</string>
     <string name="app_icon">Значок приложения</string>
     <string name="app_icon_default">По умолчанию</string>
@@ -2230,6 +2233,14 @@
     <string name="jellyfin_server_url_hint">https://jellyfin.example.com</string>
     <string name="jellyfin_disconnect">Отключить</string>
     <string name="jellyfin_test_failed">Не удалось подключиться: %1$s</string>
+    <string name="subsonic">OpenSubsonic</string>
+    <string name="subsonic_subtitle">Музыка на сервере Subsonic / Navidrome</string>
+    <string name="subsonic_not_configured">Подключите сервер в разделе Источники</string>
+    <string name="subsonic_empty">На сервере Subsonic не найдено аудиофайлов. Проверьте сервер в разделе Источники.</string>
+    <string name="subsonic_description">Подключите ReChord к серверу Subsonic или OpenSubsonic (Navidrome, Gonic и др.), чтобы напрямую просматривать и воспроизводить исходные аудиофайлы.</string>
+    <string name="subsonic_server_url_hint">https://navidrome.example.com</string>
+    <string name="subsonic_disconnect">Отключить</string>
+    <string name="subsonic_test_failed">Не удалось подключиться: %1$s</string>
     <string name="built_in_dac_mode_title">Определение разъёма наушников</string>
     <string name="built_in_dac_mode_auto">Авто</string>
     <string name="built_in_dac_mode_jack">Разъём</string>

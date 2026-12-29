@@ -1,7 +1,7 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.size
@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -27,6 +28,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.ui.input.pointer.pointerInput
@@ -37,8 +44,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
@@ -58,6 +73,19 @@ import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.data.settings.NowPlayingLayout
 import com.music.bitchord.data.settings.SeekbarStyle
 import com.music.bitchord.sharedui.resources.*
+import coil3.SingletonImageLoader
+import coil3.compose.LocalPlatformContext
+import coil3.request.SuccessResult
+import coil3.request.crossfade
+import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.model.youTubeThumbnailFallback
+import com.music.bitchord.ui.components.ProvideShimmerClock
+import com.music.bitchord.ui.components.ShimmerBox
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -93,12 +121,14 @@ fun NowPlayingLayoutPicker(
     showTitle: Boolean = true,
     initialPage: NowPlayingLayout = selected,
     hideVolumeFor: ((NowPlayingLayout) -> Boolean)? = null,
+    playerThemeFor: ((NowPlayingLayout) -> PlayerTheme)? = null,
     options: (@Composable (NowPlayingLayout) -> Unit)? = null,
     defaultArtworkFullBleed: Boolean? = null,
     defaultArtworkNativeAspect: Boolean? = null,
     defaultPlayerTheme: PlayerTheme? = null,
     defaultSeekbarStyle: SeekbarStyle? = null,
     availableHeight: androidx.compose.ui.unit.Dp? = null,
+    previewCache: LayoutPreviewCache? = null,
 ) {
     val layouts = NowPlayingLayout.entries
     val pages = rememberPagerState(initialPage = initialPage.ordinal) { layouts.size }
@@ -106,15 +136,59 @@ fun NowPlayingLayoutPicker(
     // One artwork read shared by every layout card; cards no longer each run their
     // own palette analysis when they enter composition during a swipe.
     val sharedArtworkAccent = rememberArtworkPlayerAnalysis(artwork as? String).accent
+    val platformContext = LocalPlatformContext.current
+    val artworkUrl = artwork as? String
+    val previewArtworkBase = remember(artworkUrl) { artworkUrl?.artworkAt(ART_PX) }
+    var previewArtwork by remember(artworkUrl) { mutableStateOf(previewArtworkBase) }
+    var artworkLoaded by remember(artworkUrl, previewCache) {
+        mutableStateOf(previewCache == null || previewArtworkBase.isNullOrBlank())
+    }
+    var artworkUnavailable by remember(artworkUrl, previewCache) { mutableStateOf(false) }
+    LaunchedEffect(artworkUrl, previewCache, previewArtworkBase) {
+        previewArtwork = previewArtworkBase
+        if (previewCache == null || previewArtworkBase.isNullOrBlank()) {
+            artworkLoaded = true
+            artworkUnavailable = false
+            return@LaunchedEffect
+        }
+        artworkLoaded = false
+        artworkUnavailable = false
+        val fallbackUrl = youTubeThumbnailFallback(previewArtworkBase)
+        var useFallback = false
+        var retries = 0
+        while (isActive && !artworkLoaded && retries < MAX_ARTWORK_RETRIES) {
+            val url = if (useFallback) fallbackUrl else previewArtworkBase
+            if (url != null) {
+                val result = try {
+                    val request = playerCoverRequest(platformContext, url, ART_PX)
+                        .crossfade(false).build()
+                    SingletonImageLoader.get(platformContext).execute(request)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    null
+                }
+                if (result is SuccessResult) {
+                    previewArtwork = url
+                    artworkLoaded = true
+                    artworkUnavailable = false
+                    break
+                }
+            }
+            if (!useFallback && fallbackUrl != null) {
+                useFallback = true
+            } else {
+                useFallback = false
+                artworkUnavailable = true
+                retries++
+                if (retries < MAX_ARTWORK_RETRIES) delay(ARTWORK_RETRY_MS)
+            }
+        }
+    }
 
     val layoutLabels = layouts.map { nowPlayingLayoutLabel(it) }
     val layoutTabs: @Composable (Modifier) -> Unit = { tabModifier ->
-        com.music.bitchord.ui.components.PillSegmentedControl(
-            options = layoutLabels,
-            selectedIndex = pages.currentPage,
-            onSelect = { index -> scope.launch { pages.animateScrollToPage(index) } },
-            modifier = tabModifier,
-        )
+        LayoutTabs(pages, layoutLabels, tabModifier)
     }
 
     val actionButtons: @Composable (Modifier) -> Unit = { rowModifier ->
@@ -163,16 +237,21 @@ fun NowPlayingLayoutPicker(
                         ) {
                             LayoutPreview(
                                 layout = layouts[page],
-                                artwork = artwork,
+                                artwork = previewArtwork,
                                 artworkAccent = sharedArtworkAccent,
                                 hideVolume = hideVolumeFor?.invoke(layouts[page]),
                                 fullBleed = defaultArtworkFullBleed,
                                 nativeAspect = defaultArtworkNativeAspect,
-                                playerTheme = defaultPlayerTheme,
+                                playerTheme = playerThemeFor?.invoke(layouts[page]) ?: defaultPlayerTheme,
                                 seekbarStyle = defaultSeekbarStyle,
                                 modifier = Modifier.fillMaxSize(),
                                 landscape = true,
-                                highlighted = pages.currentPage == page,
+                                highlighted = { pages.currentPage == page },
+                                pagerState = pages,
+                                pageIndex = page,
+                                previewCache = previewCache,
+                                artworkReady = artworkLoaded,
+                                artworkUnavailable = artworkUnavailable,
                             )
                         }
                     }
@@ -231,16 +310,21 @@ fun NowPlayingLayoutPicker(
                             ) {
                                 LayoutPreview(
                                     layout = layouts[page],
-                                    artwork = artwork,
+                                    artwork = previewArtwork,
                                     artworkAccent = sharedArtworkAccent,
                                     hideVolume = hideVolumeFor?.invoke(layouts[page]),
                                     fullBleed = defaultArtworkFullBleed,
                                     nativeAspect = defaultArtworkNativeAspect,
-                                    playerTheme = defaultPlayerTheme,
+                                    playerTheme = playerThemeFor?.invoke(layouts[page]) ?: defaultPlayerTheme,
                                     seekbarStyle = defaultSeekbarStyle,
                                     modifier = Modifier.fillMaxSize(),
                                     landscape = true,
-                                    highlighted = pages.currentPage == page,
+                                    highlighted = { pages.currentPage == page },
+                                    pagerState = pages,
+                                    pageIndex = page,
+                                    previewCache = previewCache,
+                                    artworkReady = artworkLoaded,
+                                    artworkUnavailable = artworkUnavailable,
                                 )
                             }
                         }
@@ -251,7 +335,7 @@ fun NowPlayingLayoutPicker(
                     ) {
                         layoutTabs(Modifier.fillMaxWidth())
                         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
-                            options?.invoke(layouts[pages.currentPage])
+                            options?.let { CurrentLayoutOptions(pages, layouts, it) }
                         }
                         actionButtons(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp))
                     }
@@ -291,15 +375,20 @@ fun NowPlayingLayoutPicker(
                     ) { page ->
                         LayoutPreview(
                             layout = layouts[page],
-                            artwork = artwork,
+                            artwork = previewArtwork,
                             artworkAccent = sharedArtworkAccent,
                             hideVolume = hideVolumeFor?.invoke(layouts[page]),
                             fullBleed = defaultArtworkFullBleed,
                             nativeAspect = defaultArtworkNativeAspect,
-                            playerTheme = defaultPlayerTheme,
+                            playerTheme = playerThemeFor?.invoke(layouts[page]) ?: defaultPlayerTheme,
                             seekbarStyle = defaultSeekbarStyle,
                             modifier = Modifier.fillMaxWidth().height(cardHeight),
-                            highlighted = pages.currentPage == page,
+                            highlighted = { pages.currentPage == page },
+                            pagerState = pages,
+                            pageIndex = page,
+                            previewCache = previewCache,
+                            artworkReady = artworkLoaded,
+                            artworkUnavailable = artworkUnavailable,
                         )
                     }
                 }
@@ -315,12 +404,56 @@ fun NowPlayingLayoutPicker(
                             .padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
                     )
                 } else {
-                    options.invoke(layouts[pages.currentPage])
+                    CurrentLayoutOptions(pages, layouts, options)
                 }
                 actionButtons(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 16.dp))
             }
         }
+        if (previewCache != null) {
+            HiddenLayoutPrewarm(
+                layouts = layouts,
+                pages = pages,
+                artwork = previewArtwork,
+                artworkAccent = sharedArtworkAccent,
+                hideVolumeFor = hideVolumeFor,
+                fullBleed = defaultArtworkFullBleed,
+                nativeAspect = defaultArtworkNativeAspect,
+                playerThemeFor = playerThemeFor,
+                playerTheme = defaultPlayerTheme,
+                seekbarStyle = defaultSeekbarStyle,
+                landscape = useWideLandscape,
+                artworkReady = artworkLoaded,
+                previewCache = previewCache,
+                modifier = Modifier.matchParentSize().graphicsLayer { alpha = 0f },
+            )
+        }
     }
+}
+
+/**
+ * Reads the pager's current page only inside this small scope, so a page
+ * crossing during a swipe recomposes the tabs alone — not the whole picker
+ * and every preview in it.
+ */
+@Composable
+private fun LayoutTabs(pages: PagerState, labels: List<String>, modifier: Modifier) {
+    val scope = rememberCoroutineScope()
+    com.music.bitchord.ui.components.PillSegmentedControl(
+        options = labels,
+        selectedIndex = pages.currentPage,
+        onSelect = { index -> scope.launch { pages.animateScrollToPage(index) } },
+        modifier = modifier,
+    )
+}
+
+/** Reads the current page inside this small scope for the same reason as [LayoutTabs]. */
+@Composable
+private fun CurrentLayoutOptions(
+    pages: PagerState,
+    layouts: List<NowPlayingLayout>,
+    options: @Composable (NowPlayingLayout) -> Unit,
+) {
+    options(layouts[pages.currentPage])
 }
 
 /** The phone-sized screen a preview draws before scaling it into its card. */
@@ -328,31 +461,249 @@ private val STAGE_SHORT_SIDE = 408.dp
 private val STAGE_LONG_SIDE = 776.dp
 private val PORTRAIT_PREVIEW_RATIO = STAGE_SHORT_SIDE / STAGE_LONG_SIDE
 private val LANDSCAPE_PREVIEW_RATIO = STAGE_LONG_SIDE / STAGE_SHORT_SIDE
+private const val PREVIEW_CAPTURE_DELAY_MS = 1200L
+private const val ARTWORK_RETRY_MS = 1000L
+private const val MAX_ARTWORK_RETRIES = 4
+private val NoPreviewCacheChanges = MutableStateFlow(0L)
+private val PreviewCardShape = RoundedCornerShape(22.dp)
+
+@Composable
+private fun HiddenLayoutPrewarm(
+    layouts: List<NowPlayingLayout>,
+    pages: PagerState,
+    artwork: Any?,
+    artworkAccent: Color?,
+    hideVolumeFor: ((NowPlayingLayout) -> Boolean)?,
+    fullBleed: Boolean?,
+    nativeAspect: Boolean?,
+    playerThemeFor: ((NowPlayingLayout) -> PlayerTheme?)?,
+    playerTheme: PlayerTheme?,
+    seekbarStyle: SeekbarStyle?,
+    landscape: Boolean,
+    artworkReady: Boolean,
+    previewCache: LayoutPreviewCache,
+    modifier: Modifier,
+) {
+    val current = pages.currentPage
+    BoxWithConstraints(modifier) {
+        val ratio = if (landscape) LANDSCAPE_PREVIEW_RATIO else PORTRAIT_PREVIEW_RATIO
+        val maxW = maxWidth.takeIf { it != androidx.compose.ui.unit.Dp.Infinity } ?: 240.dp
+        val maxH = maxHeight.takeIf { it != androidx.compose.ui.unit.Dp.Infinity } ?: 456.dp
+        val cardHeight = minOf(maxH, maxW / ratio).coerceAtLeast(1.dp)
+        val cardWidth = cardHeight * ratio
+        Box(Modifier.size(cardWidth, cardHeight)) {
+            layouts.forEachIndexed { index, layout ->
+                if (index != current) {
+                    key(layout) {
+                        LayoutPreview(
+                            layout = layout,
+                            artwork = artwork,
+                            artworkAccent = artworkAccent,
+                            hideVolume = hideVolumeFor?.invoke(layout),
+                            fullBleed = fullBleed,
+                            nativeAspect = nativeAspect,
+                            playerTheme = playerThemeFor?.invoke(layout) ?: playerTheme,
+                            seekbarStyle = seekbarStyle,
+                            modifier = Modifier.fillMaxSize(),
+                            landscape = landscape,
+                            pagerState = null,
+                            pageIndex = 0,
+                            previewCache = previewCache,
+                            artworkReady = artworkReady,
+                            prewarm = true,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun LayoutPreview(
     layout: NowPlayingLayout, artwork: Any?, artworkAccent: Color?, hideVolume: Boolean?,
     fullBleed: Boolean?, nativeAspect: Boolean?, playerTheme: PlayerTheme?, modifier: Modifier,
     seekbarStyle: SeekbarStyle? = null,
-    landscape: Boolean = false, highlighted: Boolean = false,
+    landscape: Boolean = false, highlighted: () -> Boolean = { false },
+    pagerState: PagerState? = null,
+    pageIndex: Int = 0,
+    previewCache: LayoutPreviewCache? = null,
+    artworkReady: Boolean = true,
+    artworkUnavailable: Boolean = false,
+    prewarm: Boolean = false,
 ) {
     val savedHideVolume by PlayerSettings.hideVolumeBarFor(layout).collectAsStateWithLifecycle()
+    val savedFullBleed by PlayerSettings.fullBleedArtwork.collectAsStateWithLifecycle()
+    val savedNativeAspect by PlayerSettings.nativeAspectArtwork.collectAsStateWithLifecycle()
+    val savedPlayerTheme by PlayerSettings.playerThemeFor(layout).collectAsStateWithLifecycle()
+    val savedSeekbarStyle by PlayerSettings.seekbarStyle.collectAsStateWithLifecycle()
+    val savedVinylAppearance by PlayerSettings.vinylAppearance.collectAsStateWithLifecycle()
+    val savedVinylLandscapeFullDisc by PlayerSettings.vinylLandscapeFullDisc.collectAsStateWithLifecycle()
+    val savedTapeDeckAppearance by PlayerSettings.tapeDeckAppearance.collectAsStateWithLifecycle()
+    val savedTapeDeckWholeReels by PlayerSettings.tapeDeckWholeReels.collectAsStateWithLifecycle()
+    val savedTapeDeckReelsLevel by PlayerSettings.tapeDeckReelsLevel.collectAsStateWithLifecycle()
+    val savedSpeakerAppearance by PlayerSettings.speakerAppearance.collectAsStateWithLifecycle()
     val volumeHidden = hideVolume ?: savedHideVolume
-    val shape = RoundedCornerShape(22.dp)
+    val effectiveFullBleed = fullBleed ?: savedFullBleed
+    val effectiveNativeAspect = nativeAspect ?: savedNativeAspect
+    val effectiveTheme = playerTheme ?: savedPlayerTheme
+    val effectiveSeekbar = seekbarStyle ?: savedSeekbarStyle
+    val shape = PreviewCardShape
     val tint = MaterialTheme.colorScheme.primary
     val ink = MaterialTheme.colorScheme.onSurface
     val track = Song("layout-preview", nowPlayingLayoutLabel(layout), "", artwork as? String)
     val palette = artworkAccent ?: tint
     val line = stringResource(Res.string.lyrics_style_sample)
-    Layout(
+    val artworkKey = artwork?.toString() ?: "none"
+    val themeSignature = "${MaterialTheme.colorScheme.surface.value}-" +
+        "${MaterialTheme.colorScheme.primary.value}-" +
+        "${MaterialTheme.colorScheme.onSurface.value}-" +
+        "${MaterialTheme.colorScheme.onSurfaceVariant.value}"
+    val materialSignature = when (layout) {
+        NowPlayingLayout.DEFAULT -> listOf(
+            effectiveFullBleed, effectiveNativeAspect, effectiveTheme, effectiveSeekbar,
+        ).joinToString("|")
+        NowPlayingLayout.VINYL -> listOf(
+            effectiveTheme, savedVinylAppearance,
+            if (landscape) savedVinylLandscapeFullDisc else null,
+        ).joinToString("|")
+        // Poster's visualizer, lyrics and animated-artwork switches do not change
+        // the frozen preview, so they must not create another cached picture.
+        NowPlayingLayout.POSTER -> effectiveTheme.toString()
+        NowPlayingLayout.TAPE_DECK -> listOf(
+            effectiveTheme, savedTapeDeckAppearance,
+            if (landscape) savedTapeDeckWholeReels else null,
+            if (landscape) savedTapeDeckReelsLevel else null,
+        ).joinToString("|")
+        NowPlayingLayout.SPEAKER -> listOf(effectiveTheme, savedSpeakerAppearance).joinToString("|")
+    }
+    val cache = previewCache
+    val key = remember(
+        layout, artworkKey, landscape, volumeHidden, line, themeSignature, materialSignature,
+    ) {
+        listOf(
+            "theme-v4", artworkKey, layout.name, if (landscape) "landscape" else "portrait",
+            volumeHidden, line, themeSignature, materialSignature,
+        ).joinToString("|")
+    }
+    val slot = remember(layout, landscape, artworkKey) {
+        "theme-v4_${layout.name}_${if (landscape) "landscape" else "portrait"}_$artworkKey"
+    }
+    var exact by remember(key, cache) { mutableStateOf(cache?.memory(key)) }
+    var stale by remember(slot, cache) { mutableStateOf(cache?.memoryLatest(slot)) }
+    var lookupDone by remember(key, cache) { mutableStateOf(cache == null || exact != null) }
+    var settled by remember(cache, pagerState, pageIndex) { mutableStateOf(false) }
+    val cacheVersion by (cache?.changes ?: NoPreviewCacheChanges).collectAsStateWithLifecycle()
+
+    LaunchedEffect(cache, key, slot) {
+        val activeCache = cache
+        if (activeCache == null) {
+            lookupDone = true
+            return@LaunchedEffect
+        }
+        try {
+            if (exact == null) {
+                if (stale == null) stale = activeCache.memoryLatest(slot)
+                val loaded = activeCache.load(key)
+                if (loaded != null) {
+                    exact = loaded
+                } else if (stale == null) {
+                    stale = activeCache.loadLatest(slot)
+                }
+            }
+        } finally {
+            lookupDone = true
+        }
+    }
+    LaunchedEffect(cache, key, cacheVersion) {
+        val activeCache = cache ?: return@LaunchedEffect
+        if (exact == null) {
+            val ready = activeCache.memory(key)
+            if (ready != null) {
+                exact = ready
+                lookupDone = true
+            }
+        }
+    }
+    LaunchedEffect(cache, pagerState, pageIndex, prewarm) {
+        if (cache == null || pagerState == null || prewarm) {
+            settled = true
+            return@LaunchedEffect
+        }
+        snapshotFlow { !pagerState.isScrollInProgress && pagerState.settledPage == pageIndex }
+            .collectLatest { settled = it }
+    }
+
+    if (prewarm && cache != null && exact != null) return
+    val liveGate = if (prewarm) artworkReady else (artworkReady || artworkUnavailable) && settled
+    val showLive = cache == null || (exact == null && lookupDone && liveGate)
+    Box(
         modifier = modifier.clip(shape).background(MaterialTheme.colorScheme.surface)
-            .border(
-                if (highlighted) 2.dp else 1.dp,
-                if (highlighted) tint else ink.copy(alpha = 0.16f),
-                shape,
-            ).clearAndSetSemantics {},
-        content = {
-            BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
+            // Read in the draw pass: swiping across a page changes the border
+            // without recomposing the preview inside it.
+            .drawWithContent {
+                drawContent()
+                val active = highlighted()
+                val stroke = (if (active) 2.dp else 1.dp).toPx()
+                drawRoundRect(
+                    color = if (active) tint else ink.copy(alpha = 0.16f),
+                    topLeft = Offset(stroke / 2f, stroke / 2f),
+                    size = Size(size.width - stroke, size.height - stroke),
+                    cornerRadius = CornerRadius(22.dp.toPx(), 22.dp.toPx()),
+                    style = Stroke(width = stroke),
+                )
+            }.clearAndSetSemantics {},
+    ) {
+        if (showLive) {
+            val captureLayer = if (cache != null) rememberGraphicsLayer() else null
+            val scope = rememberCoroutineScope()
+            var captureRequest by remember(key) { mutableIntStateOf(0) }
+            var captured by remember(key) { mutableStateOf(false) }
+            val handledRequest = remember(key) { intArrayOf(0) }
+            LaunchedEffect(cache, key, slot, settled, exact, captured, lookupDone, artworkReady, prewarm) {
+                val ready = artworkReady && (prewarm || settled)
+                if (cache != null && ready && exact == null && lookupDone && !captured) {
+                    delay(PREVIEW_CAPTURE_DELAY_MS)
+                    if (prewarm || (pagerState?.isScrollInProgress != true &&
+                        (pagerState == null || pagerState.settledPage == pageIndex))
+                    ) {
+                        captureRequest += 1
+                    }
+                }
+            }
+            val liveModifier = if (captureLayer != null) {
+                Modifier.fillMaxSize().drawWithContent {
+                    drawContent()
+                    val request = captureRequest
+                    if (request > 0 && request != handledRequest[0]) {
+                        handledRequest[0] = request
+                        captureLayer.record { this@drawWithContent.drawContent() }
+                        scope.launch {
+                            val picture = try {
+                                captureLayer.toImageBitmap()
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Throwable) {
+                                null
+                            } ?: return@launch
+                            try {
+                                cache?.store(key, slot, picture)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Throwable) {
+                                // Keep the live frame as the preview if the disk write failed.
+                            }
+                            exact = cache?.memory(key) ?: picture
+                            captured = true
+                        }
+                    }
+                }
+            } else Modifier.fillMaxSize()
+            Box(liveModifier) {
+                Layout(
+                    modifier = Modifier.fillMaxSize(),
+                    content = {
+                        BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
                 if (layout == NowPlayingLayout.DEFAULT) {
                     val position = remember { PlaybackPosition().apply { report(85_500L) } }
                     NowPlayingScreen(
@@ -372,10 +723,12 @@ private fun LayoutPreview(
                         lyricsUnavailable = false, lyricsOffsetOpen = false, onDismissLyricsOffset = {},
                         windowWidth = maxWidth, windowHeight = maxHeight, layoutPreview = true,
                         previewHideVolume = volumeHidden,
-                        previewFullBleedArtwork = fullBleed,
-                        previewNativeAspectArtwork = nativeAspect,
-                        previewPlayerTheme = playerTheme,
-                        previewSeekbarStyle = seekbarStyle,
+                        previewFullBleedArtwork = effectiveFullBleed,
+                        previewNativeAspectArtwork = effectiveNativeAspect,
+                        previewPlayerTheme = effectiveTheme,
+                        previewSeekbarStyle = effectiveSeekbar,
+                        previewArtworkUrl = artwork as? String,
+                        previewArtPx = ART_PX,
                     )
                 } else androidx.compose.runtime.CompositionLocalProvider(LocalPlayerAccent provides palette) {
                     NowPlayingLayoutHost(
@@ -402,6 +755,7 @@ private fun LayoutPreview(
                             actions = { Box(Modifier.height(44.dp)) },
                             preview = true,
                             landscape = landscape,
+                            theme = effectiveTheme,
                         ),
                     )
                 }
@@ -409,20 +763,42 @@ private fun LayoutPreview(
                 Box(Modifier.matchParentSize().pointerInput(Unit) {
                     awaitPointerEventScope { while (true) awaitPointerEvent() }
                 })
+                        }
+                    },
+                ) { children, bounds ->
+                    val height = (if (landscape) STAGE_SHORT_SIDE else STAGE_LONG_SIDE).roundToPx()
+                    val longestWidth = (if (landscape) STAGE_LONG_SIDE else STAGE_SHORT_SIDE).roundToPx()
+                    val width = minOf(
+                        longestWidth,
+                        (height * bounds.maxWidth.toFloat() / bounds.maxHeight).toInt(),
+                    ).coerceAtLeast(1)
+                    val stage = children.single().measure(Constraints.fixed(width, height))
+                    val factor = minOf(
+                        bounds.maxWidth.toFloat() / width,
+                        bounds.maxHeight.toFloat() / height,
+                    )
+                    layout(bounds.maxWidth, bounds.maxHeight) {
+                        stage.placeRelativeWithLayer(((bounds.maxWidth - width * factor) / 2f).toInt(), 0) {
+                            scaleX = factor
+                            scaleY = factor
+                            transformOrigin = TransformOrigin(0f, 0f)
+                        }
+                    }
+                }
             }
-        },
-    ) { children, bounds ->
-        val height = (if (landscape) STAGE_SHORT_SIDE else STAGE_LONG_SIDE).roundToPx()
-        val longestWidth = (if (landscape) STAGE_LONG_SIDE else STAGE_SHORT_SIDE).roundToPx()
-        val width = minOf(longestWidth, (height * bounds.maxWidth.toFloat() / bounds.maxHeight).toInt())
-            .coerceAtLeast(1)
-        val stage = children.single().measure(Constraints.fixed(width, height))
-        val factor = minOf(bounds.maxWidth.toFloat() / width, bounds.maxHeight.toFloat() / height)
-        layout(bounds.maxWidth, bounds.maxHeight) {
-            stage.placeRelativeWithLayer(((bounds.maxWidth - width * factor) / 2f).toInt(), 0) {
-                scaleX = factor
-                scaleY = factor
-                transformOrigin = TransformOrigin(0f, 0f)
+        } else {
+            val picture = exact ?: stale
+            if (picture != null) {
+                Image(
+                    bitmap = picture,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+            } else if (!prewarm) {
+                ProvideShimmerClock(active = true) {
+                    ShimmerBox(Modifier.fillMaxSize(), PreviewCardShape)
+                }
             }
         }
     }

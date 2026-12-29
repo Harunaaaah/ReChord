@@ -211,7 +211,11 @@ internal class OutputWorld(var mode: BitPerfectMode, var sdk: Int = 34) : BitPer
                 }
                 throw BitPerfectTransportException("refused", kind = kind, awaitsHandback = didClaim)
             }
-            if (claimed) androidListed = false
+            if (claimed) {
+                androidListed = false
+                if (held == null) claims++
+            }
+            held = null
             mixerRetry.reset()
             if (returning.open) returning.close()
             lastPausedFor = null
@@ -306,6 +310,32 @@ internal class OutputWorld(var mode: BitPerfectMode, var sdk: Int = 34) : BitPer
     }
 
     override fun retriesDirectUsb() = returning.open
+
+    /** Another app has the audio. */
+    var taken = false
+
+    /** How often the DAC was taken from Android, rather than used again while it was still ours. */
+    var claims = 0
+
+    /** Off for a DAC that cannot be held through a pause. */
+    var holds = true
+
+    /** The stream whose DAC is still claimed after a park, as [BitPerfectOutput] keeps it. */
+    var held: BitPerfectAudioSinkTest.FakeTransport? = null
+        private set
+
+    override fun audioTakenByAnotherApp() = taken
+
+    override fun park(requester: Any, resting: Boolean): Boolean {
+        // Only a pause: these tests let a change of format close the stream.
+        if (!resting || !holds) return false
+        held = opened.last().takeIf { it.driver == USB_DIRECT && usbPresent } ?: return false
+        return true
+    }
+
+    override fun discardParked(requester: Any) {
+        held = null
+    }
 
     override fun release(requester: Any) {
         if (opened.lastOrNull()?.driver == USB_DIRECT) handback.start() else ownReleaseAtMs = now

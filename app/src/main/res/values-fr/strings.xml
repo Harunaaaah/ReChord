@@ -920,13 +920,15 @@
     <string name="playlist_updates_channel">Mises à jour des playlists</string>
 
     <string name="player_theme">Thème du lecteur</string>
-    <string name="player_theme_default">Par défaut</string>
-    <string name="player_theme_legacy">Classique</string>
-    <string name="player_theme_simple">Simple</string>
-    <string name="player_theme_default_subtitle">Les couleurs de la pochette se prolongent en dessous</string>
+    <string name="player_theme_default">Fondu</string>
+    <string name="player_theme_legacy">Aura</string>
+    <string name="player_theme_simple">Flou</string>
+    <string name="player_theme_solid">Uni</string>
+    <string name="player_theme_default_subtitle">Les couleurs de la pochette se prolongent derrière le lecteur</string>
     <string name="player_theme_simple_subtitle">La pochette floutée derrière tout le lecteur</string>
 
-    <string name="player_theme_legacy_subtitle">Restaure les formes colorées animées de la v1.5</string>
+    <string name="player_theme_legacy_subtitle">Des halos de couleur flottants derrière le lecteur</string>
+    <string name="player_theme_solid_subtitle">Un arrière-plan sombre teinté par la pochette</string>
 
     <string name="liquid_glass">Verre liquide</string>
 
@@ -1400,6 +1402,7 @@
     <string name="artist_signatures_unconfigured">Non configuré — touchez pour définir l\'URL de l\'API</string>
     <string name="artist_signatures_test_failed">Impossible de joindre l\'API à cette URL</string>
     <string name="search_source_addons">Addons</string>
+    <string name="search_in_source">Rechercher : %1$s</string>
     <string name="search_addons_none">Aucun addon n\'est activé. Ajoutez-en un dans Réglages → Sources.</string>
     <string name="app_icon">Icône de l\'app</string>
     <string name="app_icon_default">Par défaut</string>
@@ -2179,6 +2182,14 @@
     <string name="jellyfin_server_url_hint">https://jellyfin.example.com</string>
     <string name="jellyfin_disconnect">Déconnecter</string>
     <string name="jellyfin_test_failed">Connexion impossible : %1$s</string>
+    <string name="subsonic">OpenSubsonic</string>
+    <string name="subsonic_subtitle">Musique sur votre serveur Subsonic / Navidrome</string>
+    <string name="subsonic_not_configured">Connectez un serveur dans Sources</string>
+    <string name="subsonic_empty">Aucun fichier audio trouvé sur le serveur Subsonic. Vérifiez le serveur dans Sources.</string>
+    <string name="subsonic_description">Connectez ReChord à un serveur Subsonic ou OpenSubsonic (Navidrome, Gonic, etc.) pour parcourir et diffuser directement vos fichiers audio originaux.</string>
+    <string name="subsonic_server_url_hint">https://navidrome.example.com</string>
+    <string name="subsonic_disconnect">Déconnecter</string>
+    <string name="subsonic_test_failed">Connexion impossible : %1$s</string>
     <string name="built_in_dac_mode_title">Détection de la prise casque</string>
     <string name="built_in_dac_mode_auto">Auto</string>
     <string name="built_in_dac_mode_jack">Prise</string>

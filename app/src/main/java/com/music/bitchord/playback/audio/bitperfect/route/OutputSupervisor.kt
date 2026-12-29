@@ -130,16 +130,18 @@ internal class OutputSupervisor(private val memory: RouteMemory) {
     }
 
     /**
-     * Remembers the refusals [opened] made up for. Only when Android's mixer was among the answers:
-     * that is the one refusal that is slow to get and that a new stream would ask for again.
+     * Remembers the refusals [opened] made up for: Android's mixer answers, and wired
+     * exclusive refusals answered by a converted fallback so a new stream does not
+     * re-probe the same rejected rate on every track change.
      */
     private fun settle(opened: RouteCandidate): SettledNote? {
         val refused = refusedByWired.filterValues { it in SETTLED_ANSWERS }.keys - opened
-        val mixer = refused.firstOrNull { refusedByWired[it] == BitPerfectOutput.DIRECT_ROUTED_TO_MIXER }
+        val anchor = refused.firstOrNull { refusedByWired[it] == BitPerfectOutput.DIRECT_ROUTED_TO_MIXER }
+            ?: refused.firstOrNull { opened.convert && refusedByWired[it] == BitPerfectOutput.EXCLUSIVE_UNAVAILABLE }
         refusedByWired.clear()
-        if (mixer == null || opened.attachment != mixer.attachment) return null
+        if (anchor == null || opened.attachment != anchor.attachment) return null
         val skipMs = memory.settle(refused, opened) ?: return null
-        return SettledNote(mixer.sampleRate, refused.size, skipMs)
+        return SettledNote(anchor.sampleRate, refused.size, skipMs)
     }
 
     /** How many times the open candidate has been claimed again, for the log. */

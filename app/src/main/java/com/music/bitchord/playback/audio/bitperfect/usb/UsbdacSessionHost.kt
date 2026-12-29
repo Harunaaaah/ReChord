@@ -829,11 +829,13 @@ internal object UsbdacSessionHost {
      * Translates ReChord's safe-by-default customizable USB settings into a
      * `dev.usbdac.DacConfig`.
      *
-     * Uses `usbdac`'s own [DacConfig.withUsbQueueProfile] presets so [UsbBufferProfile.BALANCED]
-     * keeps the SDK's default bus-queue geometry (`16 ms`, `8` transfers, `transferPeriodUs = null`,
-     * `adaptiveQueue = true`), enabling both ALSA feedback-period packet capping and automatic
-     * adaptive queue growth (`16 -> 30/32 ms`) on packet loss, paired with a generous software ring
-     * (`500 ms` target / `1,000 ms` capacity) to absorb Android multitasking scheduling stalls.
+     * [UsbBufferProfile.BALANCED] and [UsbBufferProfile.LOW_CPU] start from `usbdac`'s
+     * [DacConfig.withUsbQueueProfile] presets but queue 30 and 28 ms on the bus instead of 16. The queue
+     * is the only cover against a late USB thread: `usbdac` grows its own from 16 to 30 ms, but only after
+     * lost frames, and a queue that ran empty in between loses none and is reported nowhere. 30 ms is
+     * about the most a 125 us DAC can have in flight (255 packets). `transferPeriodUs` stays null, so
+     * packets still follow the DAC's feedback period. The software ring (`500 ms` target / `1,000 ms`
+     * capacity) covers a late decoder, not a late USB thread.
      *
      * When [UsbdacSessionOptions.strictClockVerification] is false (the safe default),
      * usbdac still attempts full clock readback and explicit/implicit feedback first
@@ -855,22 +857,26 @@ internal object UsbdacSessionHost {
         val bufferCapacityMs: Int
         val startThresholdMs = startThresholdMs(options.bufferProfile)
         val queueProfile: UsbQueueProfile
-        val adaptiveQueue: Boolean
+        val busQueueMs: Int?
+        val transfersInFlight: Int?
         when (options.bufferProfile) {
             UsbBufferProfile.BALANCED -> {
                 bufferCapacityMs = 1_000
                 queueProfile = UsbQueueProfile.BALANCED
-                adaptiveQueue = true
+                busQueueMs = 30
+                transfersInFlight = 15
             }
             UsbBufferProfile.LOW_LATENCY -> {
                 bufferCapacityMs = 500
                 queueProfile = UsbQueueProfile.LOW_LATENCY
-                adaptiveQueue = false
+                busQueueMs = null
+                transfersInFlight = null
             }
             UsbBufferProfile.LOW_CPU -> {
                 bufferCapacityMs = 1_500
                 queueProfile = UsbQueueProfile.LOW_CPU
-                adaptiveQueue = false
+                busQueueMs = 28
+                transfersInFlight = 7
             }
         }
         val startupVolume = if (options.keepsStartupVolume) {
@@ -898,9 +904,17 @@ internal object UsbdacSessionHost {
             captureFeedbackTrace = options.captureFeedbackTrace,
             handBack = HandBack.RESTORE_ORIGINAL,
             cancelInFlightOnFlush = options.compatibilityMode == UsbCompatibilityMode.STANDARD,
-            adaptiveQueue = adaptiveQueue,
-        ).withUsbQueueProfile(queueProfile)
+            // It only ever starts from the default depth, and these begin where it would end.
+            adaptiveQueue = false,
+        ).withUsbQueueProfile(queueProfile).let { config ->
+            if (busQueueMs == null || transfersInFlight == null) config
+            else config.copy(busQueueMs = busQueueMs, transfersInFlight = transfersInFlight)
+        }
     }
+
+    /** How long the DAC plays on while usbdac's thread is late. */
+    internal fun queueMs(profile: UsbBufferProfile): Int =
+        buildConfig(UsbdacSessionOptions(bufferProfile = profile)).busQueueMs
 
     /** Audio usbdac waits for before it starts, or restarts after running dry. */
     internal fun startThresholdMs(profile: UsbBufferProfile): Int = when (profile) {

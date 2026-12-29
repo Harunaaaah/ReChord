@@ -126,9 +126,9 @@ internal object UsbdacWakeLock {
  * Keeps Android App Freezer, Doze, and OEM background cgroup schedulers (API 26+)
  * aware that media playback is active while Direct USB bypasses AudioFlinger.
  *
- * Plays an all-zero static looping [AudioTrack] pinned strictly to the built-in
- * speaker at [KEEP_ALIVE_GAIN] (`-80 dB` on digital zeros) so it never contends
- * with the USB DAC, never emits audible sound, and avoids AudioFlinger's `0.0f`
+ * Plays an all-zero static looping [AudioTrack] on the built-in speaker only (pinned to
+ * it, or checked to be there on phones that cannot pin it) at [KEEP_ALIVE_GAIN] (`-80 dB`
+ * on digital zeros) so it never contends with the USB DAC, never emits audible sound, and avoids AudioFlinger's `0.0f`
  * silent-standby shortcut. Scoped by transport [ownerGeneration] so a closing
  * or pausing transport never tears down a newly retuned stream's keep-alive.
  */
@@ -140,6 +140,19 @@ internal object UsbdacSilentKeepAlive {
     internal const val RETRY_DELAY_MS = 30_000L
     private const val MAX_STILL_CHECKS = 2
     private const val NO_HEAD = -1
+    /** How long a started track may take to move; a speaker that was asleep needs a moment. */
+    private const val START_LIMIT_MS = 1_000L
+    private const val START_STEP_MS = 20L
+
+    /** Outputs an unpinned track could go to instead of the phone's speaker. */
+    private val OTHER_OUTPUTS = setOf(
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+        AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET,
+        AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY,
+        AudioDeviceInfo.TYPE_HDMI, AudioDeviceInfo.TYPE_HDMI_ARC, AudioDeviceInfo.TYPE_LINE_ANALOG,
+        AudioDeviceInfo.TYPE_LINE_DIGITAL, AudioDeviceInfo.TYPE_AUX_LINE, AudioDeviceInfo.TYPE_DOCK,
+        23 /* TYPE_HEARING_AID */, 26 /* TYPE_BLE_HEADSET */, 27 /* TYPE_BLE_SPEAKER */, 30, /* TYPE_BLE_BROADCAST */
+    )
 
     private val executor = Executors.newSingleThreadExecutor {
         Thread(it, "ReChord-usb-keepalive").apply { isDaemon = true }
@@ -157,6 +170,8 @@ internal object UsbdacSilentKeepAlive {
     private var stillChecks = 0
     @Volatile private var stallDetected: Boolean = false
     private var track: AudioTrack? = null
+    /** This phone cannot keep a track pinned to its speaker playing; see [startOnExecutor]. */
+    @Volatile private var pinningFails = false
 
     /**
      * Direct USB bypasses AudioFlinger on all Android versions (API 26+), so without
@@ -176,6 +191,9 @@ internal object UsbdacSilentKeepAlive {
     /** A failed start is often the audio system being busy, so it is tried again, but not for ever. */
     internal fun mayStart(failures: Int, retryAtMs: Long, nowMs: Long): Boolean =
         failures == 0 || (failures <= MAX_RETRIES && nowMs >= retryAtMs)
+
+    /** Unpinned, the track must have nowhere to go but the phone's own speaker. */
+    internal fun mayRunUnpinned(outputTypes: Collection<Int>): Boolean = outputTypes.none { it in OTHER_OUTPUTS }
 
     /** True while keep-alive is playing or paused recently enough that AudioFlinger may still report it active. */
     fun isActiveOrRecentlyStopped(nowMs: Long = SystemClock.elapsedRealtime()): Boolean =
@@ -248,6 +266,8 @@ internal object UsbdacSilentKeepAlive {
         val current = track ?: return false
         return runCatching {
             if (current.playState != AudioTrack.PLAYSTATE_PLAYING) return false
+            // Unpinned, it would follow the sound to headphones connected later.
+            if (pinningFails && current.routedDevice?.type != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) return false
             val head = current.playbackHeadPosition
             stillChecks = if (head == lastHeadPosition) stillChecks + 1 else 0
             lastHeadPosition = head
@@ -262,19 +282,27 @@ internal object UsbdacSilentKeepAlive {
         stillChecks = 0
     }
 
+    /**
+     * Some phones open the track as a direct one, which dies when it is pinned to the speaker while
+     * [AudioTrack.play] still reports success. Such a phone gets the track unpinned, as long as it
+     * really plays on the speaker.
+     */
     private fun startOnExecutor(seq: Long, speaker: AudioDeviceInfo) {
         if (commandSeq.get() != seq) return
-        val problem = runCatching {
-            val t = track ?: createTrack(speaker)?.also { track = it }
-            if (t == null) {
-                "track could not be created"
-            } else {
-                if (t.playState != AudioTrack.PLAYSTATE_PLAYING) t.play()
-                if (t.playState == AudioTrack.PLAYSTATE_PLAYING) null else "track did not start"
+        var problem: String? = null
+        if (!pinningFails) {
+            problem = tryStart(seq, speaker, pinned = true)
+            if (commandSeq.get() != seq) return
+        }
+        if (pinningFails || problem != null) {
+            if (problem != null) discardTrack()
+            val unpinned = tryStart(seq, speaker, pinned = false)
+            if (commandSeq.get() != seq) return
+            if (unpinned == null && !pinningFails) {
+                pinningFails = true
+                AppDiagnostics.recordPlayback("USB keep-alive runs unpinned: $problem")
             }
-        }.getOrElse { error ->
-            Log.w(TAG, "SilentKeepAlive start failed", error)
-            OutputDiagnostics.sanitize(error.message ?: error.javaClass.simpleName, 120)
+            problem = unpinned?.let { listOfNotNull(problem, it).joinToString("; ") }
         }
         if (problem == null) {
             failures = 0
@@ -286,6 +314,37 @@ internal object UsbdacSilentKeepAlive {
         if (commandSeq.get() == seq) markStopped()
         AppDiagnostics.recordUsb("USB keep-alive start failed ($failures): $problem")
     }
+
+    /** Null once the track moves, or when a newer command came meanwhile; else what went wrong. */
+    private fun tryStart(seq: Long, speaker: AudioDeviceInfo, pinned: Boolean): String? = try {
+        startAndWatch(seq, speaker, pinned)
+    } catch (error: Exception) {
+        Log.w(TAG, "SilentKeepAlive start failed", error)
+        OutputDiagnostics.sanitize(error.message ?: error.javaClass.simpleName, 120)
+    }
+
+    private fun startAndWatch(seq: Long, speaker: AudioDeviceInfo, pinned: Boolean): String? {
+        if (!pinned && !mayRunUnpinned(currentOutputTypes())) return "unpinned: another output is connected"
+        val t = track ?: createTrack(speaker.takeIf { pinned })?.also { track = it }
+            ?: return "track could not be created"
+        if (t.playState != AudioTrack.PLAYSTATE_PLAYING) t.play()
+        if (t.playState != AudioTrack.PLAYSTATE_PLAYING) return "track did not start"
+        val from = t.playbackHeadPosition
+        var waited = 0L
+        while (t.playbackHeadPosition == from) {
+            if (commandSeq.get() != seq) return null
+            if (waited >= START_LIMIT_MS) return if (pinned) "pinned track stands still" else "track stands still"
+            Thread.sleep(START_STEP_MS)
+            waited += START_STEP_MS
+        }
+        val onSpeaker = t.routedDevice?.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+        return if (pinned || onSpeaker) null else "unpinned: not on the speaker"
+    }
+
+    private fun currentOutputTypes(): List<Int> =
+        UsbDirectDevices.applicationContext()?.getSystemService(android.media.AudioManager::class.java)
+            ?.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)?.map { it.type }
+            ?: listOf(AudioDeviceInfo.TYPE_USB_DEVICE)
 
     fun pause(generation: Long) {
         val seq = letGo(generation) ?: return
@@ -314,7 +373,8 @@ internal object UsbdacSilentKeepAlive {
         active = false
     }
 
-    private fun createTrack(speaker: AudioDeviceInfo): AudioTrack? {
+    /** Null for [speaker] leaves the choice of output to Android. */
+    private fun createTrack(speaker: AudioDeviceInfo?): AudioTrack? {
         val sampleRate = 48_000
         val minBytes = AudioTrack.getMinBufferSize(
             sampleRate,
@@ -353,7 +413,7 @@ internal object UsbdacSilentKeepAlive {
                 t.release()
                 return null
             }
-            if (!t.setPreferredDevice(speaker)) {
+            if (speaker != null && !t.setPreferredDevice(speaker)) {
                 Log.w(TAG, "SilentKeepAlive failed to pin built-in speaker; skipping")
                 t.release()
                 return null
@@ -365,7 +425,7 @@ internal object UsbdacSilentKeepAlive {
                 return null
             }
             t.setVolume(KEEP_ALIVE_GAIN)
-            Log.i(TAG, "SilentKeepAlive pinned to built-in speaker (frames=$frames, bytes=$bytes)")
+            Log.i(TAG, "SilentKeepAlive ready (pinned=${speaker != null}, frames=$frames, bytes=$bytes)")
             t
         } catch (error: Throwable) {
             runCatching { t.release() }

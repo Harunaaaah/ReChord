@@ -67,6 +67,7 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.permits
 import com.music.bitchord.data.jellyfin.JellyfinRepository
 import com.music.bitchord.data.smb.SmbRepository
+import com.music.bitchord.data.subsonic.SubsonicRepository
 import com.music.bitchord.data.webdav.WebDavRepository
 import com.music.bitchord.data.settings.AudioQuality
 import com.music.bitchord.data.sources.AddonSource
@@ -124,6 +125,8 @@ fun SourcesScreen(
     onEditSmb: () -> Unit,
     /** As [onEditWebDav], for the Jellyfin server editor. */
     onEditJellyfin: () -> Unit,
+    /** As [onEditWebDav], for the Subsonic / OpenSubsonic server editor. */
+    onEditSubsonic: () -> Unit,
     /** Opens the full-window warning before JioSaavn is opted into. */
     onConfirmJioSaavn: () -> Unit,
     modifier: Modifier = Modifier,
@@ -406,6 +409,8 @@ fun SourcesScreen(
                 jellyfinScope.launch { JellyfinRepository.disconnect() }
             },
         )
+
+        SubsonicLibrarySection(onEdit = onEditSubsonic)
 
         if (!localOnly) SettingsGroup(
             header = stringResource(R.string.source_matching),
@@ -1211,5 +1216,38 @@ internal fun BulkSourceImportDialog(onDismiss: () -> Unit) {
                 Text(if (summary.isBlank()) "Cancel" else "Done")
             }
         },
+    )
+}
+
+/**
+ * Dedicated section for Subsonic / OpenSubsonic servers (Navidrome, Gonic, etc.).
+ * Extracted out of [SourcesScreen] to keep its DEX register footprint flat.
+ */
+@Composable
+private fun SubsonicLibrarySection(onEdit: () -> Unit) {
+    val subsonicUrl by AppSettings.subsonicUrl.collectAsStateWithLifecycle()
+    val subsonicUsername by AppSettings.subsonicUsername.collectAsStateWithLifecycle()
+    val subsonicPassword by AppSettings.subsonicPassword.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val configured = subsonicUrl.isNotBlank() && subsonicUsername.isNotBlank() && subsonicPassword.isNotBlank()
+
+    RemoteLibrarySection(
+        icon = SfIcons.Cloud,
+        title = stringResource(R.string.subsonic),
+        description = stringResource(R.string.subsonic_description),
+        subtitle = if (!configured) {
+            stringResource(R.string.subsonic_not_configured)
+        } else if (subsonicUsername.isNotBlank()) {
+            "$subsonicUrl · $subsonicUsername"
+        } else {
+            subsonicUrl
+        },
+        listSubtitle = stringResource(R.string.subsonic_subtitle),
+        disconnectTitle = stringResource(R.string.subsonic_disconnect),
+        configured = configured,
+        testFailedRes = R.string.subsonic_test_failed,
+        onEdit = onEdit,
+        onTest = { SubsonicRepository.checkSavedConnection() },
+        onDisconnect = { scope.launch { SubsonicRepository.disconnect() } },
     )
 }

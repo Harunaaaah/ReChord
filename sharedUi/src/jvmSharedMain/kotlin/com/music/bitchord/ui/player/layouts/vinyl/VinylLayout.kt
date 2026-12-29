@@ -34,6 +34,7 @@ import com.music.bitchord.ui.player.layouts.common.LayoutDockAnchor
 import com.music.bitchord.ui.player.layouts.common.LayoutDockCover
 import com.music.bitchord.ui.player.layouts.common.LayoutFrame
 import com.music.bitchord.ui.player.layouts.common.LayoutPlayerArgs
+import com.music.bitchord.ui.player.layouts.common.LayoutThemeBackdrop
 import com.music.bitchord.ui.player.layouts.common.LayoutTrackSwipe
 import com.music.bitchord.ui.player.layouts.common.NeighborCovers
 import com.music.bitchord.ui.player.layouts.common.PANE_COVER_CORNER
@@ -83,6 +84,7 @@ internal fun VinylLayout(args: LayoutPlayerArgs) {
         cover = covers.model(0),
         backdrop = vinylBackdrop(args, swipe, covers),
         dockCover = { VinylDockCover(args, turntable) },
+        behind = { LayoutThemeBackdrop(args, swipe, covers, showsNeighbors = turntable.showsNeighbors) },
     ) {
         if (args.landscape) VinylLandscape(args, turntable, transport)
         else VinylPortrait(args, turntable, transport, floors, measures)

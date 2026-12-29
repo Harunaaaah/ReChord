@@ -213,6 +213,8 @@ internal class UsbdacDirectTransport private constructor(
     private var lostTotalReportedAtMs: Long? = null
     private val losses = UsbLossSummary()
     private var seenStalls = 0L
+    private val queueMs = UsbdacSessionHost.queueMs(options.bufferProfile)
+    private val queueWatch = UsbQueueWatch(queueMs)
     private var stallReportedAtMs: Long? = null
     private val feedGap = UsbFeedGap()
 
@@ -389,18 +391,22 @@ internal class UsbdacDirectTransport private constructor(
         if (now - feedStartedAtMs < FEED_WATCH_MS) return
         feedReported = true
         val underruns = runCatching { stream.stats().underruns }.getOrDefault(0L)
-        if (maxFeedGapMs >= FEED_GAP_REPORT_MS || underruns >= 3L) {
-            AppDiagnostics.recordUsb(
-                "USB start feed: usb=$usbIds rate=$sampleRate maxGapMs=$maxFeedGapMs underruns=$underruns " +
-                    "startMs=${feedStartedAtMs - openedAtMs}",
-            )
+        val line = "USB start feed: usb=$usbIds rate=$sampleRate maxGapMs=$maxFeedGapMs underruns=$underruns " +
+            "startMs=${feedStartedAtMs - openedAtMs}"
+        // The buffer covers a late feed; only one that ran it dry was heard.
+        if (underruns >= 3L) {
+            AppDiagnostics.recordUsb(line)
+        } else if (maxFeedGapMs >= FEED_GAP_REPORT_MS) {
+            AppDiagnostics.recordPlayback(line)
         }
     }
 
     /** A pause, a seek or the end of the track is not a late feed. */
     private fun feedingStopped() {
         lastFedAtMs = 0L
-        feedGap.idle(SystemClock.elapsedRealtime())
+        val now = SystemClock.elapsedRealtime()
+        feedGap.idle(now)
+        queueWatch.disturbed(now)
     }
 
     private fun writeNativeDsdWordAligned(input: ByteBuffer, staging: ByteBuffer): Int {
@@ -435,6 +441,7 @@ internal class UsbdacDirectTransport private constructor(
     override fun play() {
         if (closed || parked || failure != null || playing) return
         playing = true
+        queueWatch.disturbed(SystemClock.elapsedRealtime())
         watchdog.reset()
         runCatching { output.play() }
             .onSuccess {
@@ -685,6 +692,14 @@ internal class UsbdacDirectTransport private constructor(
         eventJob.cancel()
         closeStreamOnly()
         return true
+    }
+
+    /** Lets the phone sleep while the DAC stays claimed through a pause; the next [play] takes the guards again. */
+    fun rest() {
+        if (closed || !parked) return
+        backgroundGuardsWanted = false
+        UsbdacWakeLock.release(generation)
+        UsbdacSilentKeepAlive.release(generation)
     }
 
     /** Re-negotiates and opens a fresh [DacStream] on the parked [DacSession]. */
@@ -947,6 +962,11 @@ internal class UsbdacDirectTransport private constructor(
                 stallReportedAtMs = now
                 AppDiagnostics.recordUsb("USB scheduler stall: usb=$usbIds${surroundings(stats)}")
             }
+        }
+        queueWatch.late(now, stats.maxWorkerLoopGapUs / 1_000L, playing && finalFrame == null)?.let { waitMs ->
+            AppDiagnostics.recordUsb(
+                "USB queue ran late: usb=$usbIds waitMs=$waitMs queueMs=$queueMs${surroundings(stats)}",
+            )
         }
         if (shouldReportUsbUnderruns(stats.underruns, lastReportedUnderruns)) {
             lastReportedUnderruns = stats.underruns
@@ -1279,7 +1299,7 @@ internal class UsbdacDirectTransport private constructor(
                                     UsbdacHintSession.snapshotTaskIds(),
                                 )
                                 preNegotiated = NegotiatedFormat(fallbackPrep.first.format, fallbackPrep.second)
-                                AppDiagnostics.recordUsb(
+                                AppDiagnostics.recordPlayback(
                                     "USB UAC3 legacy-config fallback opened: usb=$usbIds ${UsbdacTelemetry.setupSummary(session.capabilities.uacVersion, fallbackPrep.first.format)}",
                                 )
                             } else {

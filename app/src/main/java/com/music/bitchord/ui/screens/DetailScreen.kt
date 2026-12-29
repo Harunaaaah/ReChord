@@ -701,7 +701,8 @@ fun DetailScreen(
         negativeRev = negativeRev,
     )
     val isLocalRootLibrary = isLocalDeviceRoot || isLocalCategory ||
-        page.browseId == "local:smb" || page.browseId == "local:webdav" || page.browseId == "local:jellyfin"
+        page.browseId == "local:smb" || page.browseId == "local:webdav" ||
+        page.browseId == "local:jellyfin" || page.browseId == "local:subsonic"
     val isLikedOfflinePage = OfflinePlaylists.isLikedPage(page.browseId)
     val localBestCoverBase = remember(isLocalRootLibrary, isLikedOfflinePage, effectivePageThumbUrl, rawSongs, negativeRev) {
         if (isLocalRootLibrary || isLikedOfflinePage || effectivePageThumbUrl != null) null

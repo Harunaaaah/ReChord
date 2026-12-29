@@ -3350,6 +3350,10 @@ class CrossfadeController(
     private var lastSmartPlan: TransitionPlan? = null
     private var lastSmartPlanStartMs = 0L
 
+    private var waitingTrackMediaId: String? = null
+    private var waitingSinceMs: Long = 0L
+    private var waitingNotedMediaId: String? = null
+
     /**
      * The detailed Automix line under the stream stats: both songs' analysis
      * while it waits, then the planned mix and why a pair isn't beatmatched.
@@ -3362,6 +3366,42 @@ class CrossfadeController(
             else -> describeAutomix(player, item)
         }
         if (AppSettings.automixDetail.value != text) AppSettings.automixDetail.value = text
+        if (item != null && text != null && "waiting" in text) {
+            noteAutomixWaiting(player, item, text)
+        } else {
+            waitingTrackMediaId = null
+            waitingSinceMs = 0L
+        }
+    }
+
+    /** Records once per track why Automix is still waiting after 5 s of wall-clock playback. */
+    private fun noteAutomixWaiting(player: ExoPlayer, item: MediaItem, text: String) {
+        if (!player.isPlaying) {
+            waitingSinceMs = 0L
+            return
+        }
+        val mediaId = item.mediaId
+        if (mediaId.isBlank() || waitingNotedMediaId == mediaId) return
+        val now = SystemClock.elapsedRealtime()
+        if (waitingTrackMediaId != mediaId || waitingSinceMs == 0L) {
+            waitingTrackMediaId = mediaId
+            waitingSinceMs = now
+            return
+        }
+        if (now - waitingSinceMs < 5_000L) return
+        val nextIndex = player.nextMediaItemIndex
+        val next = if (nextIndex == C.INDEX_UNSET) null else player.getMediaItemAt(nextIndex)
+        val reason = when {
+            versionSwapActive() -> "version_swap"
+            BitPerfectOutput.ready.value || BitPerfectOutput.status.value.active -> "bitperfect"
+            blendWouldLoseFocus(player) -> "focus"
+            next == null -> "no_next"
+            item.isVideoOrigin || next.isVideoOrigin -> "video"
+            player.repeatMode == Player.REPEAT_MODE_ONE -> "repeat_one"
+            else -> "cur=${stateOf(item, analysisFor(item)).name.lowercase()},next=${stateOf(next, analysisFor(next)).name.lowercase()}"
+        }
+        waitingNotedMediaId = mediaId
+        AppDiagnostics.recordPlayback("automix still waiting at ${player.currentPosition / 1_000}s: $reason ($text)")
     }
 
     private fun describeAutomix(player: ExoPlayer, item: MediaItem): String {

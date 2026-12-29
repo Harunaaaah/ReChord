@@ -30,6 +30,7 @@ import com.music.bitchord.ui.player.AndroidPlayerHost
 import com.music.bitchord.ui.player.PlayerPlatform
 import com.music.bitchord.data.canvas.CanvasCache
 import com.music.bitchord.data.jellyfin.JellyfinCoilAuth
+import com.music.bitchord.data.subsonic.SubsonicCoilAuth
 import com.music.bitchord.data.smb.SmbCoverFetcher
 import com.music.bitchord.data.webdav.WebDavCoilAuth
 import com.music.bitchord.data.canvas.SpotifyToken
@@ -268,6 +269,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             }
             .addNetworkInterceptor(com.music.bitchord.data.CleartextGuard.interceptor)
             .addNetworkInterceptor(com.music.bitchord.data.Http.jellyfinRedirectGuard)
+            .addNetworkInterceptor(com.music.bitchord.data.Http.subsonicRedirectGuard)
             .build()
     }
 
@@ -320,6 +322,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             // Only drop live animated-cover stills and widget fallback bitmaps once the UI is
             // backgrounded (or onLowMemory) so foreground gestures and widgets never flash blank.
             com.music.bitchord.ui.player.trimSharedUiPlayerCaches()
+            com.music.bitchord.ui.player.LayoutPreviewDiskCache.trimMemory()
             com.music.bitchord.widget.MediaWidget.trimMemory()
             com.music.bitchord.widget.MediaWidgetPill.trimMemory()
             com.music.bitchord.data.LocalArtwork.trimMemory()
@@ -356,6 +359,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             .components {
                 add(WebDavCoilAuth())
                 add(JellyfinCoilAuth())
+                add(SubsonicCoilAuth())
                 // A larger YouTube cover than the video has 404s; this
                 // falls back to the size every video has.
                 add(YouTubeThumbnailFallback())

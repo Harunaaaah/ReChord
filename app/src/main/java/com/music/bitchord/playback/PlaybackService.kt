@@ -1434,6 +1434,7 @@ class PlaybackService : MediaLibraryService() {
                 )
             }
         }
+        scope.launch { BitPerfectOutput.holdsDirectUsb.drop(1).collect { triggerNotificationUpdate() } }
         // Signing in or out adds or removes Like everywhere at once.
         scope.launch {
             SignedIn.state(this@PlaybackService)
@@ -2368,6 +2369,7 @@ class PlaybackService : MediaLibraryService() {
      */
     override fun onTaskRemoved(rootIntent: Intent?) {
         if (!playerRebuilder.isBusy) player?.let { queue.saveQueueSnapshotImmediately(it) }
+        BitPerfectOutput.onAppClosed()
         super.onTaskRemoved(rootIntent)
         com.music.bitchord.data.AppDiagnostics.recordPlayback("app swiped away", urgent = true)
         if (AppSettings.stopOnTaskRemoved.value) {
@@ -2383,6 +2385,10 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+
+    // Frozen in the background, this process could not hand a held DAC to another app.
+    override fun onUpdateNotificationAsync(session: MediaSession, startInForegroundRequired: Boolean) =
+        super.onUpdateNotificationAsync(session, startInForegroundRequired || BitPerfectOutput.holdsDirectUsb.value)
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig); outputTriggers.onCarUiModeChanged()

@@ -94,6 +94,9 @@ internal class SearchViewModelDelegate(
     val addonResults: StateFlow<UiState<List<Song>>?> = _addonResults.asStateFlow()
     private var addonSearchJob: Job? = null
 
+    /** The words [_addonResults] answers, so returning to the source need not ask again. */
+    private var addonResultsQuery: String? = null
+
     val addonSearchHistory: StateFlow<List<String>> = SearchHistory.addonRecent
 
     fun removeAddonSearch(query: String) = SearchHistory.removeAddonQuery(query)
@@ -296,6 +299,7 @@ internal class SearchViewModelDelegate(
             _results.value = null
             addonSearchJob?.cancel()
             _addonResults.value = null
+            addonResultsQuery = null
             _searchScrollReset.value += 1
             return
         }
@@ -323,6 +327,7 @@ internal class SearchViewModelDelegate(
 
     private fun runAddonSearch(q: String) {
         SearchHistory.recordAddonQuery(q)
+        addonResultsQuery = q
         addonSearchJob?.cancel()
         _searchScrollReset.value += 1
         val addons = SourceRegistry.active().filter { it is AddonSource || it is QobuzSource }
@@ -357,8 +362,17 @@ internal class SearchViewModelDelegate(
         _searchScrollReset.value += 1
         when (source) {
             SearchSource.LIBRARY -> loadLibrarySongs()
-            SearchSource.YOUTUBE -> submitSearch()
-            SearchSource.ADDONS -> if (_query.value.isNotBlank()) submitSearch()
+            // From the cache when this has been searched before, and never as a
+            // submit: flipping back is not another search for the account's history.
+            SearchSource.YOUTUBE -> if (_query.value.isNotBlank()) {
+                searchSubmitted = true
+                runSearch()
+            }
+            SearchSource.ADDONS -> {
+                val answered = (_addonResults.value as? UiState.Success)?.data?.isNotEmpty() == true &&
+                    addonResultsQuery == _query.value.trim()
+                if (_query.value.isNotBlank() && !answered) submitSearch()
+            }
         }
     }
 

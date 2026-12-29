@@ -443,6 +443,20 @@ internal fun SettingsAppearanceSection(
                     )
                 }
                 if (searching) {
+                    val playerThemeLabel = stringResource(R.string.player_theme)
+                    row(
+                        playerThemeLabel,
+                        "theme", "blend", "aura", "blur", "player", "background", "backdrop",
+                        "default", "vinyl", "poster", "tape deck", "speaker",
+                        key = "player_theme_opt",
+                    ) {
+                        SettingsRow(
+                            icon = SfIcons.Gradient,
+                            title = playerThemeLabel,
+                            subtitle = nowPlayingLayoutLabel(nowPlayingLayout),
+                            onClick = { onOpenChoice(SettingsChoiceKind.NOW_PLAYING_LAYOUT) },
+                        )
+                    }
                     DefaultLayoutSearchRows(
                         localOnly = localOnly,
                         onSpotifyCanvasAuth = onSpotifyCanvasAuth,
@@ -1606,9 +1620,9 @@ internal fun SettingsLanguageSection(
     search: SettingsSearch,
     onAppLanguage: () -> Unit,
 ) {
-        SearchableSettingsGroup(search, header = stringResource(R.string.language)) {
+        SearchableSettingsGroup(search) {
             val appLanguageTitle = stringResource(R.string.app_language)
-            row(appLanguageTitle, "locale", "translate") {
+            row(appLanguageTitle, "locale", "translate", "language") {
                 val selectedLanguage = AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
                     ?: Locale.getDefault().toLanguageTag()
                 SettingsRow(

@@ -190,7 +190,11 @@ object AudioFidelity {
                 inputBits != null &&
                 sinkBits != null &&
                 sinkBits < inputBits
-            if (inputs.dspAvailable && inputs.outputExactKnown && (!inputs.outputExact || decoderOrSinkTruncated)) {
+            if (inputs.routeKind != AudioRouting.Kind.BLUETOOTH &&
+                inputs.dspAvailable &&
+                inputs.outputExactKnown &&
+                (!inputs.outputExact || decoderOrSinkTruncated)
+            ) {
                 deductions += Deduction("Output cannot preserve decoded PCM precision", NARROW_ENCODING_POINTS)
             }
             if (inputs.routeKind == AudioRouting.Kind.BLUETOOTH) {

@@ -268,9 +268,8 @@ fun <T : Any> HeldContextMenu(
         // The plate at the item's own size, so at rest the picture on it is
         // pixel for pixel what was held; a full-width row is then scaled down
         // just enough for the plate to clear the screen edges.
-        val plateW = (itemBounds.width.roundToInt() + pad * 2).coerceAtLeast(1)
-        val plateH = (itemBounds.height.roundToInt() + pad * 2).coerceAtLeast(1)
-        val card = measurables[1].measure(Constraints.fixed(plateW, plateH))
+        val originalPlateW = (itemBounds.width.roundToInt() + pad * 2).coerceAtLeast(1)
+        val originalPlateH = (itemBounds.height.roundToInt() + pad * 2).coerceAtLeast(1)
 
         // A tall card (the Home Featured card) in landscape has the room to
         // sit beside its menu instead of squeezing it under itself: the card
@@ -278,18 +277,59 @@ fun <T : Any> HeldContextMenu(
         // hanging placement below/above as before.
         val safeLeft = insets.getLeft(this, layoutDirection) + margin
         val safeRight = width - insets.getRight(this, layoutDirection) - margin
-        val sideBySide = width > height && itemBounds.height > CARD_SIDE_MIN_HEIGHT.roundToPx()
         val sideGap = 28.dp.roundToPx()
         val menuWidth = (safeRight - safeLeft).coerceAtMost(IosMenuWidth.roundToPx()).coerceAtLeast(0)
         val leftZoneW = (safeRight - safeLeft - menuWidth - sideGap).coerceAtLeast(1)
+        // Narrow landscape and split-screen windows keep the card beside its
+        // menu only when enough width is left; otherwise fall back to below.
+        val sideBySide = width > height &&
+            // `>=`: the Home Featured card is capped at exactly 140.dp when
+            // the mini player is active in landscape, so a strict `>`
+            // excluded it and kept it stacked above/below its menu.
+            itemBounds.height >= CARD_SIDE_MIN_HEIGHT.roundToPx() &&
+            leftZoneW >= CARD_SIDE_MIN_WIDTH.roundToPx()
         val contentH = (bottom - top).coerceAtLeast(0)
-        val liftScale = if (sideBySide) {
-            minOf(leftZoneW / plateW.toFloat(), contentH / plateH.toFloat()).coerceAtMost(1f)
+        // A wide, short Featured card with a live preview opens as its real
+        // portrait card (same proportions as on Home portrait), not as a
+        // stretched copy of the short landscape strip. The measured preview
+        // is rendered at that portrait size so its artwork is never torn.
+        val posterSide = sideBySide && preview != null &&
+            originalPlateW > originalPlateH * 1.4f
+        val cardW: Int
+        val cardH: Int
+        val startScaleX: Float
+        val startScaleY: Float
+        val targetScaleX: Float
+        val targetScaleY: Float
+        val visualW: Float
+        val visualH: Float
+        if (posterSide) {
+            val h = contentH.toFloat().coerceAtLeast(1f)
+            val w = minOf(leftZoneW.toFloat(), h / FEATURED_POSTER_RATIO).coerceAtLeast(1f)
+            cardW = w.roundToInt().coerceAtLeast(1)
+            cardH = minOf(h, w * FEATURED_POSTER_RATIO).roundToInt().coerceAtLeast(1)
+            startScaleX = originalPlateW / cardW.toFloat()
+            startScaleY = originalPlateH / cardH.toFloat()
+            targetScaleX = 1f
+            targetScaleY = 1f
+            visualW = cardW.toFloat()
+            visualH = cardH.toFloat()
         } else {
-            ((width - margin * 2f) / plateW).coerceAtMost(1f)
+            val liftScale = if (sideBySide) {
+                minOf(leftZoneW / originalPlateW.toFloat(), contentH / originalPlateH.toFloat()).coerceAtMost(1f)
+            } else {
+                ((width - margin * 2f) / originalPlateW).coerceAtMost(1f)
+            }
+            cardW = originalPlateW
+            cardH = originalPlateH
+            startScaleX = 1f
+            startScaleY = 1f
+            targetScaleX = liftScale
+            targetScaleY = liftScale
+            visualW = originalPlateW * liftScale
+            visualH = originalPlateH * liftScale
         }
-        val visualW = plateW * liftScale
-        val visualH = plateH * liftScale
+        val card = measurables[1].measure(Constraints.fixed(cardW, cardH))
 
         val menuMaxHeight = if (sideBySide) contentH else (contentH - visualH.roundToInt() - gap).coerceAtLeast(0)
         val menu = measurables[2].measure(
@@ -350,8 +390,8 @@ fun <T : Any> HeldContextMenu(
 
         // The card is placed at its natural size and scaled about its centre,
         // so its centre is where the visual rectangle's is.
-        val cardX = (visualCenterX - plateW / 2f).roundToInt()
-        val cardY = (visualCenterY - plateH / 2f).roundToInt()
+        val cardX = (visualCenterX - cardW / 2f).roundToInt()
+        val cardY = (visualCenterY - cardH / 2f).roundToInt()
         // How far the card travels back to sit over what was held. At rest
         // in the list it is unscaled, so the picture lands exactly on the item.
         val fromDx = itemBounds.center.x - visualCenterX
@@ -362,13 +402,12 @@ fun <T : Any> HeldContextMenu(
             card.placeWithLayer(cardX, cardY) {
                 val p = progress.value
                 if (reduceMotion) {
-                    scaleX = liftScale
-                    scaleY = liftScale
+                    scaleX = targetScaleX
+                    scaleY = targetScaleY
                     alpha = p.coerceIn(0f, 1f)
                 } else {
-                    val scale = lerp(1f, liftScale, p)
-                    scaleX = scale
-                    scaleY = scale
+                    scaleX = lerp(startScaleX, targetScaleX, p)
+                    scaleY = lerp(startScaleY, targetScaleY, p)
                     translationX = lerp(fromDx, 0f, p)
                     translationY = lerp(fromDy, 0f, p)
                     // Quick, because it starts over the very item it copies:
@@ -401,6 +440,12 @@ private val CARD_RADIUS = 20.dp
 
 /** Held items at least this tall are cards that sit beside their menu in landscape. */
 private val CARD_SIDE_MIN_HEIGHT = 140.dp
+
+/** The minimum width left for the card in the side-by-side landscape layout. */
+private val CARD_SIDE_MIN_WIDTH = 140.dp
+
+/** Height-to-width ratio of the tall Home Featured poster in landscape. */
+private const val FEATURED_POSTER_RATIO = 1.18f
 
 private suspend fun PointerInputScope.swallowAll() {
     awaitPointerEventScope {

@@ -59,6 +59,7 @@ import com.music.bitchord.data.lyrics.LyricsRepository
 import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.navigation.AppNavigator
+import com.music.bitchord.ui.navigation.ReleasePages
 import com.music.bitchord.data.innertube.Innertube
 import com.music.bitchord.data.innertube.PlaybackTracker
 import com.music.bitchord.data.innertube.StreamResolver
@@ -166,10 +167,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Album / artist / playlist pages, as a stack — opening an artist from an
-     * album page and pressing back returns to the album, not to search.
+     * album page and pressing back returns to the album, not to search. The
+     * stacks of the tabs not on screen are held beside it, and every load and
+     * edit below reaches them too — see [ReleasePages].
      */
-    private val _detailStack = MutableStateFlow<List<DetailPage>>(emptyList())
-    val detailStack: StateFlow<List<DetailPage>> = _detailStack.asStateFlow()
+    private val releasePages = ReleasePages<DetailPage> { it.browseId }
+    val detailStack: StateFlow<List<DetailPage>> = releasePages.open
 
     /**
      * The open track menu's account state, or null while it is still being
@@ -222,6 +225,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         cancelLikedSync = { likedSyncJob?.cancel() },
         clearOwnershipInFlight = { playlistManagementDelegate.clearOwnershipInFlight() },
         resetFeedsForListenerChange = { clearExplore -> feedDelegate.resetForListenerChange(clearExplore) },
+        forgetTrails = { navigator.forgetTrails() },
         reloadFeedsAndLibraryForAccount = {
             feedDelegate.reloadExploreIfRequested()
             feedDelegate.loadHome()
@@ -234,7 +238,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val localDelegate: LocalLibraryViewModelDelegate = LocalLibraryViewModelDelegate(
         app = app,
         scope = viewModelScope,
-        detailStack = _detailStack,
+        releasePages = releasePages,
         onLibrarySongsCleared = { searchDelegate.clearLibrarySongs() },
         onIndexedLocalSongsUpdated = { songs -> searchDelegate.onIndexedLocalSongsUpdated(songs) },
         text = ::text,
@@ -272,7 +276,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         scope = viewModelScope,
         signedIn = signedIn,
         libraryState = _library,
-        detailStack = _detailStack,
+        releasePages = releasePages,
         playlistsState = _playlists,
         playlistOwnedState = _playlistOwned,
         playlistCacheListener = accountDelegate::playlistCacheListener,
@@ -282,7 +286,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         syncPlaylistPresentation = ::syncPlaylistPresentation,
         editPlaylistShelf = ::editPlaylistShelf,
         showPlaylistEditFailure = ::showPlaylistEditFailure,
-        onDetailStackShrunk = { size -> navigator.onDetailStackShrunk(size) },
+        closeDetailsFor = ::closeDetailsFor,
         applyLocalPlaylistAdds = ::applyLocalPlaylistAdds,
     )
 
@@ -353,10 +357,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * with the release pages it is ordered against.
      */
     val navigator = AppNavigator(
-        detailDepth = { _detailStack.value.size },
+        detailDepth = { releasePages.open.value.size },
         popDetail = ::closeDetail,
         clearDetails = ::clearDetail,
+        parkDetails = releasePages::park,
+        restoreDetails = releasePages::restore,
+        dropParkedDetails = { tab ->
+            if (tab == null) releasePages.dropAllParked() else releasePages.dropParked(tab)
+        },
     )
+
+    /** Every release page held, on screen or under another tab. */
+    val heldPageIds: StateFlow<Set<String>> = releasePages.heldIds
 
     /** UI-side continuation fetches that can be handed to the playback service. */
     private val fillInJobs = mutableMapOf<String, Job>()
@@ -511,7 +523,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun findKnownSong(videoId: String): Song? {
-        _detailStack.value.forEach { page ->
+        releasePages.all().forEach { page ->
             (page.songs as? UiState.Success)?.data?.firstOrNull { it.videoId == videoId }?.let { return it }
             page.suggestedSongs.firstOrNull { it.videoId == videoId }?.let { return it }
         }
@@ -538,20 +550,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (library == null || library.likedSongs.any { it.videoId == videoId }) state
             else UiState.Success(library.copy(likedSongs = listOf(resolved) + library.likedSongs))
         }
-        _detailStack.update { stack ->
-            stack.map { page ->
-                if (page.browseId != YtMusicRepository.LIKED_MUSIC) return@map page
-                val songs = (page.songs as? UiState.Success)?.data ?: return@map page
-                if (songs.any { it.videoId == videoId }) return@map page
-                val newestRank = songs.mapIndexed { i, entry ->
-                    entry.playlistAddedOrdinal ?: (songs.size - i).toLong()
-                }.maxOrNull() ?: 0L
-                page.copy(
-                    songs = UiState.Success(
-                        listOf(resolved.copy(playlistAddedOrdinal = newestRank + 1L)) + songs,
-                    ),
-                )
-            }
+        releasePages.edit { page ->
+            if (page.browseId != YtMusicRepository.LIKED_MUSIC) return@edit page
+            val songs = (page.songs as? UiState.Success)?.data ?: return@edit page
+            if (songs.any { it.videoId == videoId }) return@edit page
+            val newestRank = songs.mapIndexed { i, entry ->
+                entry.playlistAddedOrdinal ?: (songs.size - i).toLong()
+            }.maxOrNull() ?: 0L
+            page.copy(
+                songs = UiState.Success(
+                    listOf(resolved.copy(playlistAddedOrdinal = newestRank + 1L)) + songs,
+                ),
+            )
         }
     }
 
@@ -566,14 +576,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (library == null || library.likedSongs.none { it.videoId == videoId }) state
             else UiState.Success(library.copy(likedSongs = library.likedSongs.filterNot { it.videoId == videoId }))
         }
-        _detailStack.update { stack ->
-            stack.map { page ->
-                val songs = (page.songs as? UiState.Success)?.data
-                if (page.browseId != YtMusicRepository.LIKED_MUSIC || songs == null) {
-                    page
-                } else {
-                    page.copy(songs = UiState.Success(songs.filterNot { it.videoId == videoId }))
-                }
+        releasePages.edit { page ->
+            val songs = (page.songs as? UiState.Success)?.data
+            if (page.browseId != YtMusicRepository.LIKED_MUSIC || songs == null) {
+                page
+            } else {
+                page.copy(songs = UiState.Success(songs.filterNot { it.videoId == videoId }))
             }
         }
     }
@@ -625,8 +633,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleSubscription(browseId: String) {
         if (!requireSignIn()) return
-        val current = _detailStack.value
-            .firstOrNull { it.browseId == browseId }?.subscription ?: return
+        val current = releasePages.first(browseId)?.subscription ?: return
         val target = !current.subscribed
         setSubscribedOnPage(browseId, target)
         viewModelScope.launch {
@@ -641,7 +648,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** As [setSavedOnPage], for the artist header's subscribe button. */
     private fun setSubscribedOnPage(browseId: String, subscribed: Boolean) {
-        _detailStack.value = _detailStack.value.map { page ->
+        releasePages.edit { page ->
             val subscription = page.subscription
             if (page.browseId != browseId || subscription == null) {
                 page
@@ -791,7 +798,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         editPlaylistShelf { items ->
             items.map { if (it.browseId == playlist.browseId) it.copy(title = title) else it }
         }
-        _detailStack.value = _detailStack.value.map {
+        releasePages.edit {
             if (it.browseId == playlist.browseId) it.copy(title = title) else it
         }
     }
@@ -829,7 +836,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
         }
-        _detailStack.value = _detailStack.value.map { page ->
+        releasePages.edit { page ->
             if (page.browseId != browseId || page.type != BrowseType.PLAYLIST) page
             else page.copy(
                 title = nextTitle ?: page.title,
@@ -1202,11 +1209,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val playlistId = browseId.removePrefix("VL")
         val listener = playlistCacheListener()
         val priorSubtitle = _playlists.value.firstOrNull { it.browseId == browseId }?.subtitle
-            ?: _detailStack.value.firstOrNull { it.browseId == browseId }?.subtitle
+            ?: releasePages.first(browseId)?.subtitle
         var removedIndexOnOpen = -1
         var optimisticCount: Int? = null
         var priorCopyCountOnOpen = 0
-        _detailStack.value = _detailStack.value.map { page ->
+        releasePages.edit { page ->
             val songs = (page.songs as? UiState.Success)?.data
             if (page.browseId != browseId || songs == null) {
                 page
@@ -1252,19 +1259,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             var restoredCount: Int? = null
             if (removedIndexOnOpen >= 0) {
-                _detailStack.value = _detailStack.value.map { page ->
-                    if (page.browseId != browseId) return@map page
+                releasePages.edit { page ->
+                    if (page.browseId != browseId) return@edit page
                     val current = when (val state = page.songs) {
                         is UiState.Success -> state.data
-                        is UiState.Error -> if (state.message == text(R.string.no_tracks_here)) emptyList() else return@map page
-                        UiState.Loading -> return@map page
+                        is UiState.Error -> if (state.message == text(R.string.no_tracks_here)) emptyList() else return@edit page
+                        UiState.Loading -> return@edit page
                     }
                     val alreadyPresent = if (!song.setVideoId.isNullOrBlank()) {
                         current.any { it.setVideoId == song.setVideoId }
                     } else {
                         current.count { it.videoId == song.videoId } >= priorCopyCountOnOpen
                     }
-                    if (alreadyPresent) return@map page
+                    if (alreadyPresent) return@edit page
                     val insertAt = removedIndexOnOpen.coerceIn(0, current.size)
                     val restored = ArrayList<Song>(current.size + 1).apply {
                         addAll(current)
@@ -1336,7 +1343,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 // If snapshot was uncached, keep PlaylistMembershipIndex in sync immediately
                                 // when no other copy of this track remains on the open page.
                                 if (updatedCount == null) {
-                                    val stillHasCopyOpen = (_detailStack.value.firstOrNull { it.browseId == browseId }
+                                    val stillHasCopyOpen = (releasePages.first(browseId)
                                         ?.songs as? UiState.Success)?.data?.any { it.videoId == song.videoId } == true
                                     if (!stillHasCopyOpen) {
                                         PlaylistMembershipIndex.onOnlineSongRemoved(listener, browseId, song.videoId)
@@ -1378,14 +1385,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!requireSignIn() || !song.hasYouTubeIdentity()) return
         if (!PlaylistMutationCoordinator.tryBeginAdd(browseId, song.videoId)) return
         val playlistId = browseId.removePrefix("VL")
-        val openBefore = _detailStack.value.firstOrNull { it.browseId == browseId }
+        val openBefore = releasePages.first(browseId)
         val priorSubtitle = openBefore?.subtitle
             ?: _playlists.value.firstOrNull { it.browseId == browseId }?.subtitle
         val priorThumbnail = openBefore?.thumbnailUrl
         val newestFirst = isNewestFirstPlaylist(browseId)
         var optimisticallyInserted = false
-        _detailStack.value = _detailStack.value.map { page ->
-            if (page.browseId != browseId) return@map page
+        releasePages.edit { page ->
+            if (page.browseId != browseId) return@edit page
             val filteredSuggestions = page.suggestedSongs.filterNot { it.videoId == song.videoId }
             val existing = when (val state = page.songs) {
                 is UiState.Success -> state.data
@@ -1427,8 +1434,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     } else {
                         if (optimisticallyInserted) {
                             var revertedCount: Int? = null
-                            _detailStack.value = _detailStack.value.map { page ->
-                                if (page.browseId != browseId) return@map page
+                            releasePages.edit { page ->
+                                if (page.browseId != browseId) return@edit page
                                 val restoredSuggestions = if (page.suggestedSongs.any { it.videoId == song.videoId }) {
                                     page.suggestedSongs
                                 } else {
@@ -1481,12 +1488,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         PlaylistMembershipIndex.onOnlineSongsAdded(playlistCacheListener(), browseId, cacheEntries)
         var openCountAfter: Int? = null
-        _detailStack.value = _detailStack.value.map { page ->
-            if (page.browseId != browseId) return@map page
+        releasePages.edit { page ->
+            if (page.browseId != browseId) return@edit page
             val songs = when (val state = page.songs) {
                 is UiState.Success -> state.data
-                is UiState.Error -> if (state.message == text(R.string.no_tracks_here)) emptyList() else return@map page
-                UiState.Loading -> return@map page
+                is UiState.Error -> if (state.message == text(R.string.no_tracks_here)) emptyList() else return@edit page
+                UiState.Loading -> return@edit page
             }
             val next = playlistManagementDelegate.mergeOpenPlaylistAdds(
                 songs = songs,
@@ -1652,7 +1659,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (update.accountKey != com.music.bitchord.data.spotify.SpotifySnapshotCache.accountKey(cookie)) {
                     return@collect
                 }
-                _detailStack.value = _detailStack.value.map { page ->
+                releasePages.edit { page ->
                     if (page.browseId != update.browseId || page.type != BrowseType.PLAYLIST) {
                         page
                     } else {
@@ -1743,7 +1750,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         thumbnailUrl = update.thumbnailUrl,
                     )
                 }
-                _detailStack.value = _detailStack.value.map { page ->
+                releasePages.edit { page ->
                     if (page.browseId != update.browseId || page.type != BrowseType.PLAYLIST) {
                         page
                     } else {
@@ -1805,6 +1812,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         accountDelegate.recoverPendingAccountTransition()
         viewModelScope.launch {
             AppSettings.appMode.drop(1).collect { mode ->
+                // What the other tabs were left on belongs to the mode being left.
+                navigator.forgetTrails()
                 if (mode == com.music.bitchord.data.settings.AppMode.ONLINE_AND_LOCAL) {
                     feedDelegate.loadHomeIfNotSuccess()
                     if (_signedIn.value) {
@@ -1875,10 +1884,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun closeMoodGenre(): Boolean = feedDelegate.closeMoodGenre()
 
-    /** Tapping a tab should leave any pushed page behind. */
+    /** Closes every release page over the tab on screen. */
     fun clearDetail() {
-        artistDiscographyHydrator.cancelAll()
-        if (_detailStack.value.isNotEmpty()) _detailStack.value = emptyList()
+        releasePages.clear()
         navigator.onDetailStackShrunk(0)
     }
 
@@ -2145,7 +2153,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
 
-    private val artistDiscographyHydrator = ArtistDiscographyHydrator(viewModelScope, _detailStack)
+    private val artistDiscographyHydrator = ArtistDiscographyHydrator(viewModelScope, releasePages)
     val artistAllSongsLoading: StateFlow<Set<String>> = artistDiscographyHydrator.loading
 
     fun loadAllArtistSongs(browseId: String) = artistDiscographyHydrator.loadAll(browseId)
@@ -2162,7 +2170,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // completions then raced to update every matching browse id in the
         // stack. The page is pushed synchronously, so this closes that window
         // without suppressing a deliberate revisit after the first page loads.
-        if (_detailStack.value.lastOrNull()?.let {
+        if (releasePages.open.value.lastOrNull()?.let {
                 it.browseId == browseId && it.songs is UiState.Loading
             } == true
         ) return
@@ -2171,13 +2179,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val resolved = browseTypeOf(browseId, type)
-        _detailStack.value += DetailPage(
-            browseId = browseId,
-            title = title,
-            subtitle = subtitle,
-            thumbnailUrl = thumbnailUrl,
-            songs = UiState.Loading,
-            type = resolved,
+        releasePages.push(
+            DetailPage(
+                browseId = browseId,
+                title = title,
+                subtitle = subtitle,
+                thumbnailUrl = thumbnailUrl,
+                songs = UiState.Loading,
+                type = resolved,
+            ),
         )
         viewModelScope.launch {
             var sections = emptyList<HomeShelf>()
@@ -2221,7 +2231,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 emptyList()
             }
             if (onDevice.isNotEmpty()) {
-                _detailStack.value = _detailStack.value.map {
+                releasePages.edit {
                     if (it.browseId == browseId && it.songs is UiState.Loading) it.copy(songs = UiState.Success(onDevice)) else it
                 }
             }
@@ -2246,7 +2256,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (cachedPlaylist != null) {
                 cachedPlaylist.owned?.let { setPlaylistOwned(browseId, it) }
                 val orderedSongs = applyLikedOrderIfNeeded(browseId, playlistListener, cachedPlaylist.songs)
-                _detailStack.value = _detailStack.value.map { current ->
+                releasePages.edit { current ->
                     if (current.browseId != browseId) current
                     else if (current.songs !is UiState.Loading && (onDevice.isEmpty() || orderedSongs.isEmpty())) {
                         val hydratedLibrary = cachedPlaylist.library ?: current.library
@@ -2361,7 +2371,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Update by id — the user may have pushed another page meanwhile.
             // A page showing its downloaded copy takes only a real listing: a
             // failed or empty fetch leaves the downloaded tracks up.
-            _detailStack.value = _detailStack.value.map {
+            releasePages.edit {
                 if (it.browseId == browseId &&
                     (it.songs is UiState.Loading || (onDevice.isNotEmpty() && state is UiState.Success))
                 ) {
@@ -2452,7 +2462,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (com.music.bitchord.data.spotify.SpotifySnapshotCache.isSpotifyPlaylist(browseId)) {
             val cookie = AppSettings.spotifySpdcToken.value
             if (cookie.isNotBlank()) {
-                val page = _detailStack.value.lastOrNull { it.browseId == browseId }
+                val page = releasePages.last(browseId)
                 com.music.bitchord.data.spotify.SpotifySnapshotCache.requestPlaylistSync(
                     getApplication(),
                     cookie,
@@ -2478,18 +2488,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * incremental YouTube match reuse, and flicker-free batched updates.
      */
     private fun openSpotifyPage(browseId: String, title: String, subtitle: String, thumbnailUrl: String?) {
-        _detailStack.value += DetailPage(
-            browseId = browseId,
-            title = title,
-            subtitle = subtitle,
-            thumbnailUrl = thumbnailUrl,
-            songs = UiState.Loading,
-            type = BrowseType.PLAYLIST,
+        releasePages.push(
+            DetailPage(
+                browseId = browseId,
+                title = title,
+                subtitle = subtitle,
+                thumbnailUrl = thumbnailUrl,
+                songs = UiState.Loading,
+                type = BrowseType.PLAYLIST,
+            ),
         )
         viewModelScope.launch {
             val cookie = AppSettings.spotifySpdcToken.value
             if (cookie.isBlank()) {
-                _detailStack.value = _detailStack.value.map { page ->
+                releasePages.edit { page ->
                     if (page.browseId == browseId && page.songs is UiState.Loading) {
                         page.copy(songs = UiState.Error(text(R.string.spotify_connect_subtitle)))
                     } else page
@@ -2509,7 +2521,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     cached.toSongs(),
                 )
                 val bestCover = cached.coverUrl?.takeIf(String::isNotBlank) ?: thumbnailUrl
-                _detailStack.value = _detailStack.value.map { page ->
+                releasePages.edit { page ->
                     if (page.browseId == browseId && page.songs is UiState.Loading) {
                         page.copy(
                             title = cached.title?.takeIf(String::isNotBlank) ?: page.title,
@@ -2627,12 +2639,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // inside itself). One walk per browseId grows every copy; a
                 // second walk replaces the first, so each copy merges by key
                 // and only takes a token from a page that taught it something.
-                val stack = _detailStack.value
-                if (stack.none { it.browseId == browseId }) return@launch
+                if (browseId !in releasePages) return@launch
                 var progressed = false
-                val updated = stack.map { current ->
-                    if (current.browseId != browseId) return@map current
-                    val existing = (current.songs as? UiState.Success)?.data ?: return@map current
+                releasePages.edit { current ->
+                    if (current.browseId != browseId) return@edit current
+                    val existing = (current.songs as? UiState.Success)?.data ?: return@edit current
                     val known = existing.mapTo(HashSet()) { it.contextEntryKey() }
                     val added = fetched.songs
                         .filter { known.add(it.contextEntryKey()) }
@@ -2646,7 +2657,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val addedSuggested = fetched.suggested
                         .filter { it.videoId !in knownVideoIds && knownSuggested.add(it.videoId) }
                         .withArtwork(artworkFallback)
-                    if (added.isEmpty() && addedSuggested.isEmpty()) return@map current
+                    if (added.isEmpty() && addedSuggested.isEmpty()) return@edit current
                     progressed = true
                     current.copy(
                         songs = UiState.Success(existing + added),
@@ -2657,7 +2668,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // A page with nothing new for any copy means the feed has looped
                 // back rather than run dry with a token still attached.
                 if (!progressed) return@launch
-                _detailStack.value = updated
                 next = fetched.continuation
             }
         }.also { job ->
@@ -2676,10 +2686,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun applyBoundedContextSnapshot(snapshot: BoundedContextRequests.Snapshot) {
         val browseId = snapshot.request.source.id ?: return
-        val stack = _detailStack.value
-        val index = stack.indexOfLast { it.browseId == browseId }
-        if (index < 0) return
-        val page = stack[index]
+        val page = releasePages.last(browseId) ?: return
         if (page.type != BrowseType.ALBUM && page.type != BrowseType.PLAYLIST) return
         // Exactly one loader walks the continuation. While the service owns
         // it the page's own fill-in stops; when the service gives up (or never
@@ -2701,12 +2708,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // songs it already has, which the registry rejects as a duplicate page.
         val continuation = if (snapshot.songs.size >= existing.size) snapshot.continuationToken else page.continuation
         if (added.isEmpty() && page.continuation == continuation) return
-        _detailStack.value = stack.toMutableList().also {
-            it[index] = page.copy(
+        releasePages.replaceLast(
+            browseId,
+            page.copy(
                 songs = UiState.Success(existing + added),
                 continuation = continuation,
-            )
-        }
+            ),
+        )
     }
 
     /**
@@ -2717,16 +2725,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * permanently cut short whenever it did.
      */
     fun takePlaybackContext(browseId: String): DetailPage? {
-        val stack = _detailStack.value
-        val index = stack.indexOfLast { it.browseId == browseId }
-        if (index < 0) return null
+        val page = releasePages.last(browseId) ?: return null
         val mirrored = BoundedContextRequests.snapshot.value
             ?.takeIf { it.request.source.id == browseId }
         if (mirrored != null) {
             applyBoundedContextSnapshot(mirrored)
-            return _detailStack.value.getOrNull(index)
+            return releasePages.last(browseId)
         }
-        return stack[index]
+        return page
     }
 
     /**
@@ -2794,26 +2800,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Pops one page; returns false when there was nothing to pop. */
     fun closeDetail(): Boolean {
-        val stack = _detailStack.value
-        if (stack.isEmpty()) return false
-        val popped = stack.last()
-        val next = stack.dropLast(1)
-        _detailStack.value = next
-        if (next.none { it.browseId == popped.browseId }) {
-            artistDiscographyHydrator.cancel(popped.browseId)
-        }
-        navigator.onDetailStackShrunk(next.size)
+        if (!releasePages.pop()) return false
+        navigator.onDetailStackShrunk(releasePages.open.value.size)
         return true
     }
 
-    /** Removes every open detail page for [browseId] from anywhere in the stack (e.g. after delete). */
-    fun closeDetailsFor(browseId: String) {
-        artistDiscographyHydrator.cancel(browseId)
-        val next = _detailStack.value.filterNot { it.browseId == browseId }
-        if (next.size == _detailStack.value.size) return
-        _detailStack.value = next
-        navigator.onDetailStackShrunk(next.size)
-    }
+    /** Removes every page for [browseId], from anywhere in the stack of any tab (e.g. after delete). */
+    fun closeDetailsFor(browseId: String) = releasePages.remove(browseId, navigator::onPageRemoved)
 
     fun loadChannels(force: Boolean = false) = accountDelegate.loadChannels(force)
 

@@ -3,6 +3,9 @@ package com.music.bitchord
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.ui.navigation.AppNavigator
 import com.music.bitchord.ui.navigation.AppRoute
+import com.music.bitchord.ui.navigation.ReleasePages
+import com.music.bitchord.ui.navigation.SearchTap
+import com.music.bitchord.ui.navigation.searchTapFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -126,5 +129,253 @@ class AppNavigatorTest {
         releases += "playlist"
         assertTrue(navigator.pop())
         assertTrue(navigator.visibleRoute() is AppRoute.LibraryShowAll)
+    }
+
+    /** A navigator over real [ReleasePages], wired as the view model wires it. */
+    private class Tabs {
+        val pages = ReleasePages<String> { it }
+        val navigator: AppNavigator = AppNavigator(
+            detailDepth = { pages.open.value.size },
+            popDetail = { pages.pop().also { shrunk() } },
+            clearDetails = { pages.clear(); shrunk() },
+            parkDetails = pages::park,
+            restoreDetails = pages::restore,
+            dropParkedDetails = { tab -> if (tab == null) pages.dropAllParked() else pages.dropParked(tab) },
+        )
+        val open get() = pages.open.value
+
+        private fun shrunk() = navigator.onDetailStackShrunk(pages.open.value.size)
+    }
+
+    @Test
+    fun aTabComesBackAsItWasLeft() = with(Tabs()) {
+        pages.push("artist")
+        navigator.push(AppRoute.History)
+        pages.push("album")
+
+        assertEquals(LIBRARY, navigator.switchTab(HOME, LIBRARY))
+        assertTrue(open.isEmpty())
+        assertTrue(navigator.entries.isEmpty())
+        assertFalse(navigator.pop())
+        pages.push("playlist")
+
+        navigator.switchTab(LIBRARY, HOME)
+        assertEquals(listOf("artist", "album"), open)
+        assertNull(navigator.visibleRoute())
+        assertTrue(navigator.pop())
+        assertEquals(AppRoute.History, navigator.visibleRoute())
+        assertTrue(navigator.pop())
+        assertEquals(listOf("artist"), open)
+
+        navigator.switchTab(HOME, LIBRARY)
+        assertEquals(listOf("playlist"), open)
+    }
+
+    @Test
+    fun aParkedRouteKeepsItsIdentity() = with(Tabs()) {
+        navigator.push(AppRoute.Replay)
+        val id = navigator.entries.single().id
+        navigator.switchTab(HOME, LIBRARY)
+        assertEquals(listOf(id), navigator.allEntries.map { it.id })
+        assertFalse(AppRoute.Replay in navigator)
+        navigator.switchTab(LIBRARY, HOME)
+        assertEquals(id, navigator.entries.single().id)
+    }
+
+    @Test
+    fun settingsAndWhatItOpenedCloseWithTheTab() = with(Tabs()) {
+        pages.push("album")
+        navigator.push(AppRoute.Settings)
+        navigator.push(AppRoute.Spotify)
+        pages.push("spotify:playlist")
+
+        navigator.switchTab(HOME, LIBRARY)
+        navigator.switchTab(LIBRARY, HOME)
+        assertEquals(listOf("album"), open)
+        assertTrue(navigator.entries.isEmpty())
+    }
+
+    @Test
+    fun freshEmptiesOnlyTheTabItOpens() = with(Tabs()) {
+        navigator.push(AppRoute.Explore)
+        pages.push("album")
+        navigator.switchTab(HOME, SEARCH)
+        pages.push("artist")
+
+        navigator.switchTab(SEARCH, HOME, fresh = true)
+        assertTrue(open.isEmpty())
+        assertTrue(navigator.entries.isEmpty())
+        navigator.switchTab(HOME, SEARCH)
+        assertEquals(listOf("artist"), open)
+    }
+
+    @Test
+    fun tappingTheSameTabAgainClearsItAlone() = with(Tabs()) {
+        pages.push("album")
+        navigator.switchTab(HOME, LIBRARY)
+        pages.push("playlist")
+        navigator.push(AppRoute.History)
+
+        assertEquals(LIBRARY, navigator.switchTab(LIBRARY, LIBRARY, fresh = true))
+        assertTrue(open.isEmpty())
+        assertTrue(navigator.entries.isEmpty())
+        navigator.switchTab(LIBRARY, HOME)
+        assertEquals(listOf("album"), open)
+    }
+
+    @Test
+    fun forgettingTrailsLeavesWhatIsOnScreenUntilItIsLeft() = with(Tabs()) {
+        pages.push("album")
+        navigator.push(AppRoute.History)
+        navigator.switchTab(HOME, LIBRARY)
+        pages.push("playlist")
+
+        navigator.forgetTrails()
+        assertEquals(listOf("playlist"), open)
+        navigator.switchTab(LIBRARY, HOME)
+        assertTrue(open.isEmpty())
+        assertTrue(navigator.entries.isEmpty())
+        // The page the last listener had open is not come back to either.
+        navigator.switchTab(HOME, LIBRARY)
+        assertTrue(open.isEmpty())
+    }
+
+    @Test
+    fun trailsAreKeptAgainOnceTheOldPagesAreClosed() = with(Tabs()) {
+        pages.push("playlist")
+        navigator.forgetTrails()
+        assertTrue(navigator.pop())
+        pages.push("album")
+
+        navigator.switchTab(LIBRARY, HOME)
+        navigator.switchTab(HOME, LIBRARY)
+        assertEquals(listOf("album"), open)
+    }
+
+    @Test
+    fun whatIsOpenedAfterTheChangeIsKeptWithoutTheOldPagesBeneathIt() = with(Tabs()) {
+        navigator.push(AppRoute.History)
+        pages.push("old album")
+        navigator.forgetTrails()
+        pages.push("artist")
+        navigator.push(AppRoute.Replay)
+        pages.push("album")
+
+        navigator.switchTab(HOME, LIBRARY)
+        navigator.switchTab(LIBRARY, HOME)
+        assertEquals(listOf("artist", "album"), open)
+        assertEquals(listOf<AppRoute>(AppRoute.Replay), navigator.entries.map { it.route })
+
+        // Back steps through what is left in the order it was opened.
+        assertNull(navigator.visibleRoute())
+        assertTrue(navigator.pop())
+        assertEquals(AppRoute.Replay, navigator.visibleRoute())
+        assertTrue(navigator.pop())
+        assertNull(navigator.visibleRoute())
+        assertEquals(listOf("artist"), open)
+        assertTrue(navigator.pop())
+        assertFalse(navigator.pop())
+    }
+
+    @Test
+    fun anOldPageClosedOrDeletedIsNotCountedAgainstTheNewOnes() = with(Tabs()) {
+        pages.push("old playlist")
+        pages.push("old album")
+        navigator.forgetTrails()
+        assertTrue(navigator.pop())
+        pages.push("artist")
+        navigator.push(AppRoute.History)
+        pages.push("album")
+        pages.remove("old playlist", navigator::onPageRemoved)
+
+        navigator.switchTab(HOME, LIBRARY)
+        navigator.switchTab(LIBRARY, HOME)
+        assertEquals(listOf("artist", "album"), open)
+        assertTrue(navigator.pop())
+        assertEquals(AppRoute.History, navigator.visibleRoute())
+    }
+
+    @Test
+    fun settingsOpenDuringTheChangeStillClosesWithTheTab() = with(Tabs()) {
+        pages.push("old album")
+        navigator.push(AppRoute.Settings)
+        navigator.forgetTrails()
+        assertEquals(AppRoute.Settings, navigator.visibleRoute())
+        navigator.push(AppRoute.Spotify)
+        pages.push("spotify:playlist")
+
+        navigator.switchTab(HOME, LIBRARY)
+        navigator.switchTab(LIBRARY, HOME)
+        assertTrue(open.isEmpty())
+        assertTrue(navigator.entries.isEmpty())
+    }
+
+    @Test
+    fun aPageDeletedBeneathARouteLeavesTheAlbumOverItOnTop() = with(Tabs()) {
+        pages.push("playlist")
+        navigator.push(AppRoute.History)
+        pages.push("album")
+        navigator.switchTab(HOME, LIBRARY)
+        pages.remove("playlist", navigator::onPageRemoved)
+
+        navigator.switchTab(LIBRARY, HOME)
+        assertEquals(listOf("album"), open)
+        assertNull(navigator.visibleRoute())
+        assertTrue(navigator.pop())
+        assertEquals(AppRoute.History, navigator.visibleRoute())
+
+        // The same on the tab that is on screen.
+        navigator.clear()
+        pages.push("playlist")
+        navigator.push(AppRoute.History)
+        pages.push("album")
+        pages.remove("playlist", navigator::onPageRemoved)
+        assertNull(navigator.visibleRoute())
+        assertTrue(navigator.pop())
+        assertEquals(AppRoute.History, navigator.visibleRoute())
+    }
+
+    @Test
+    fun searchKeepsItsResultsUntilTappedAgainOnThem() {
+        // Arriving from another tab.
+        assertEquals(SearchTap.FOCUS, searchTapFor(false, wasAtRoot = true, landsAtRoot = true, queryBlank = true))
+        assertEquals(SearchTap.KEEP, searchTapFor(false, wasAtRoot = false, landsAtRoot = true, queryBlank = false))
+        assertEquals(SearchTap.KEEP, searchTapFor(false, wasAtRoot = true, landsAtRoot = false, queryBlank = true))
+        // Tapped while already there.
+        assertEquals(SearchTap.KEEP, searchTapFor(true, wasAtRoot = false, landsAtRoot = true, queryBlank = false))
+        assertEquals(SearchTap.CLEAR_AND_FOCUS, searchTapFor(true, wasAtRoot = true, landsAtRoot = true, queryBlank = false))
+        assertEquals(SearchTap.CLEAR_AND_FOCUS, searchTapFor(true, wasAtRoot = true, landsAtRoot = true, queryBlank = true))
+    }
+
+    @Test
+    fun trimParkedDropsInactiveTabTrailsWithoutTouchingActiveTab() = with(Tabs()) {
+        pages.push("album")
+        navigator.push(AppRoute.History)
+        navigator.switchTab(HOME, LIBRARY)
+        pages.push("playlist")
+        navigator.push(AppRoute.Replay)
+
+        navigator.trimParked()
+
+        // Active tab stays completely intact (including when switched away later).
+        assertEquals(listOf("playlist"), open)
+        assertEquals(AppRoute.Replay, navigator.visibleRoute())
+        assertEquals(setOf("playlist"), pages.ids())
+
+        // Inactive tab was evicted cleanly.
+        navigator.switchTab(LIBRARY, HOME)
+        assertTrue(open.isEmpty())
+        assertTrue(navigator.entries.isEmpty())
+
+        // Returning to LIBRARY still restores its active trail (not marked stale).
+        navigator.switchTab(HOME, LIBRARY)
+        assertEquals(listOf("playlist"), open)
+        assertEquals(AppRoute.Replay, navigator.visibleRoute())
+    }
+
+    private companion object {
+        const val HOME = 0
+        const val LIBRARY = 1
+        const val SEARCH = 3
     }
 }

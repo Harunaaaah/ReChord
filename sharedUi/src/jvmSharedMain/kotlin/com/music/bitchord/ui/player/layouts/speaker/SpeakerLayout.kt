@@ -23,6 +23,7 @@ import com.music.bitchord.ui.player.layouts.common.LayoutDockAnchor
 import com.music.bitchord.ui.player.layouts.common.LayoutDockCover
 import com.music.bitchord.ui.player.layouts.common.LayoutFrame
 import com.music.bitchord.ui.player.layouts.common.LayoutPlayerArgs
+import com.music.bitchord.ui.player.layouts.common.LayoutThemeBackdrop
 import com.music.bitchord.ui.player.layouts.common.LayoutTrackSwipe
 import com.music.bitchord.ui.player.layouts.common.NeighborCovers
 import com.music.bitchord.ui.player.layouts.common.PANE_COVER_CORNER
@@ -71,6 +72,7 @@ internal fun SpeakerLayout(args: LayoutPlayerArgs) {
             onDrawBehind { drawRect(shade) }
         },
         dockCover = { SpeakerDockCover(args, speaker) },
+        behind = { LayoutThemeBackdrop(args, swipe, covers, showsNeighbors = false) },
     ) {
         if (args.landscape) SpeakerLandscape(args, speaker, transport)
         else SpeakerPortrait(args, speaker, transport, floors, measures)

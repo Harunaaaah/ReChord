@@ -58,7 +58,6 @@ import com.music.bitchord.data.model.DetailPage
 import com.music.bitchord.data.model.EntityType
 import com.music.bitchord.data.model.HomeSections
 import com.music.bitchord.data.model.HomeShelf
-import com.music.bitchord.data.model.MoodGenre
 import com.music.bitchord.data.model.PlaybackSourceType
 import com.music.bitchord.data.model.SearchHistoryEntity
 import com.music.bitchord.data.model.ShelfItem
@@ -129,6 +128,7 @@ import com.music.bitchord.ui.screens.MixesScreen
 import com.music.bitchord.ui.screens.MoodGenrePlaylistsScreen
 import com.music.bitchord.ui.screens.MoodGridPage
 import com.music.bitchord.ui.screens.ReplayYearBadge
+import com.music.bitchord.ui.screens.SearchElsewhere
 import com.music.bitchord.ui.screens.SearchScreen
 import com.music.bitchord.ui.screens.SegmentedControl
 import com.music.bitchord.ui.screens.SettingsChoicePage
@@ -176,7 +176,6 @@ internal fun AppPageHost(
     detailActiveShelf: HomeShelf?,
     localRootPage: DetailPage?,
     activeLocalPage: DetailPage?,
-    selectedMoodGenre: MoodGenre?,
     refreshing: Set<MainViewModel.Feed>,
     homePull: PullToRefreshState,
     explorePull: PullToRefreshState,
@@ -209,12 +208,13 @@ internal fun AppPageHost(
         GlassMotion.nav.moved()
     }
     val stackDepth = navigator.entries.count { it.route !is AppRoute.ArtistShelf } + detailStack.size
+    val target = when {
+        visibleEntry != null -> AppDestination.Route(visibleEntry, depth = stackDepth)
+        detail != null -> AppDestination.Release(detail.browseId, depth = stackDepth)
+        else -> AppDestination.Tab(shell.selectedTab)
+    }
     AnimatedContent(
-        targetState = when {
-            visibleEntry != null -> AppDestination.Route(visibleEntry, depth = stackDepth)
-            detail != null -> AppDestination.Release(detail.browseId, depth = stackDepth)
-            else -> AppDestination.Tab(shell.selectedTab)
-        },
+        targetState = target,
         contentKey = { it.key },
         transitionSpec = { pageTransitionSpec(reducePlayerMotion) },
         modifier = mainContentModifier(
@@ -249,7 +249,7 @@ internal fun AppPageHost(
         }
         val nonShelfRouteCount = navigator.entries.count { it.route !is AppRoute.ArtistShelf }
         val shelfEntry = matchingArtistShelfEntry(
-            destination = destination,
+            destination = destination.withDepthOf(target),
             visibleEntry = navigator.visibleEntry(detailStack.size),
             nonShelfRouteCount = nonShelfRouteCount,
         )
@@ -280,7 +280,6 @@ internal fun AppPageHost(
                     windowHeight = windowHeight,
                     signedIn = signedIn,
                     account = account,
-                    selectedMoodGenre = selectedMoodGenre,
                     refreshing = refreshing,
                     explorePull = explorePull,
                     listPadding = listPadding,
@@ -357,7 +356,6 @@ private fun AppRoutePage(
     windowHeight: Dp,
     signedIn: Boolean,
     account: Account?,
-    selectedMoodGenre: MoodGenre?,
     refreshing: Set<MainViewModel.Feed>,
     explorePull: PullToRefreshState,
     listPadding: PaddingValues,
@@ -450,7 +448,6 @@ private fun AppRoutePage(
             shell = shell,
             viewModel = viewModel,
             actions = actions,
-            selectedMoodGenre = selectedMoodGenre,
             refreshing = MainViewModel.Feed.EXPLORE in refreshing,
             explorePull = explorePull,
             listPadding = listPadding,
@@ -521,7 +518,6 @@ private fun ExploreRoutePage(
     shell: AppShellState,
     viewModel: MainViewModel,
     actions: AppPlaybackActions,
-    selectedMoodGenre: MoodGenre?,
     refreshing: Boolean,
     explorePull: PullToRefreshState,
     listPadding: PaddingValues,
@@ -529,6 +525,9 @@ private fun ExploreRoutePage(
     val exploreState by viewModel.explore.collectAsStateWithLifecycle()
     val exploreReleases by viewModel.exploreReleases.collectAsStateWithLifecycle()
     val moodGenreShelves by viewModel.moodGenreShelves.collectAsStateWithLifecycle()
+    // Straight from the view model: this page is still drawn while it fades out,
+    // when Explore is no longer on the stack of the tab on screen.
+    val selectedMoodGenre by viewModel.selectedMoodGenre.collectAsStateWithLifecycle()
     selectedMoodGenre?.let { category ->
         MoodGenrePlaylistsScreen(
             title = category.title,
@@ -1168,6 +1167,9 @@ private fun HomeTabContent(
         artworkMotion = artworkMotion,
         replayYear = replayYearBadge,
         onTopPickLongPress = { pick ->
+            shell.featuredHeldPick = pick.takeIf {
+                pick.kind == TopPickKind.CONTINUE_LISTENING && player.song != null
+            }
             handleTopPickLongPress(pick, player.song, shell::openSongMenu, shell::openBrowseMenu)
         },
     )
@@ -1352,6 +1354,7 @@ private fun SearchTabContent(
                 )
             }
         },
+        searchElsewhere = searchElsewhere(localOnly, searchSource, actions::onSearchSourceChange),
         searchingLibrary = localOnly || searchSource == SearchSource.LIBRARY,
         libraryResults = libraryResults,
         searchingAddons = !localOnly && searchSource == SearchSource.ADDONS,
@@ -1464,6 +1467,14 @@ private fun LibraryTabContent(
     )
 }
 
+/**
+ * The page switcher keeps the destination a page was first shown as, and with
+ * it that depth. Another tab can hold the same page at another depth, so the
+ * page on screen takes its depth from [target]; one on its way out keeps its own.
+ */
+internal fun AppDestination.withDepthOf(target: AppDestination): AppDestination =
+    if (this == target) target else this
+
 internal fun matchingArtistShelfEntry(
     destination: AppDestination,
     visibleEntry: com.music.bitchord.ui.navigation.RouteEntry?,
@@ -1562,6 +1573,7 @@ internal fun SettingsAndIntegrationRoute(
                 onEditWebDav = { showWebDavEditor = true },
                 onEditSmb = { showSmbEditor = true },
                 onEditJellyfin = { showJellyfinEditor = true },
+                onEditSubsonic = { showSubsonicEditor = true },
                 onConfirmJioSaavn = { confirmJioSaavn = true },
             )
             AppRoute.Downloads -> DownloadManagerPage(
@@ -2039,4 +2051,17 @@ internal fun AnimatedContentTransitionScope<AppDestination>.pageTransitionSpec(
             targetContentZIndex = 0f,
         )
     }
+}
+
+/** Where a search that found nothing here can be tried instead; nowhere in Local only. */
+@Composable
+private fun searchElsewhere(
+    localOnly: Boolean,
+    source: SearchSource,
+    onSourceChange: (SearchSource) -> Unit,
+): SearchElsewhere? {
+    if (localOnly) return null
+    val other = if (source == SearchSource.YOUTUBE) SearchSource.LIBRARY else SearchSource.YOUTUBE
+    val name = stringResource(if (other == SearchSource.LIBRARY) R.string.library else R.string.search_source_youtube)
+    return SearchElsewhere(stringResource(R.string.search_in_source, name)) { onSourceChange(other) }
 }

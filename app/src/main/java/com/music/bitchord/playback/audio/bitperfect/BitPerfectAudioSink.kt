@@ -359,7 +359,8 @@ internal class BitPerfectAudioSink(
                             "DAC let go after $elapsed ms: another app has the audio, ${active.driver.name}",
                         )
                     }
-                    fenceTransport()
+                    // A pause is no reason to give up the DAC: Direct USB mutes no other app.
+                    fenceTransport(keepClaim = !taken, resting = true)
                     suspended = true
                     idleResumeRetried = false
                     resumeRetryAtMs = 0L
@@ -1168,13 +1169,13 @@ internal class BitPerfectAudioSink(
     /** Stops the open output at its last confirmed frame; [keepClaim] asks to leave the device
      * claimed, and [forRetry] to keep the phone awake until Direct USB is claimed again.
      */
-    private fun fenceTransport(keepClaim: Boolean = false, forRetry: Boolean = false) {
+    private fun fenceTransport(keepClaim: Boolean = false, forRetry: Boolean = false, resting: Boolean = false) {
         val active = transport ?: return
         val pcm = staging
         if (pcm != null) runCatching { refresh(active, pcm, fencing = true) }
         var parked = false
         try {
-            parked = keepClaim && outputs.park(this)
+            parked = keepClaim && outputs.park(this, resting)
             if (!parked) {
                 if (forRetry) retryGuards = active.generation
                 runCatching { if (forRetry) active.closeForRetry() else active.close() }.onFailure { Log.w(TAG, "Could not close exclusive output", it) }
@@ -1313,8 +1314,7 @@ internal class BitPerfectAudioSink(
         private const val CONVERSION_LOOKAHEAD_FRAMES = 4096L
         internal const val CHUNK_FRAMES = 4096
 
-        /** A pause this long releases a direct USB or AAudio exclusive device. */
-        /** How long a user pause may last before releasing an exclusive/USB device. */
+        /** A pause this long releases Android's exclusive outputs; Direct USB stops its stream and keeps the DAC. */
         const val IDLE_RELEASE_MS = 60_000L
 
         /** The same when another app took the audio: it cannot play properly until the DAC is back. */

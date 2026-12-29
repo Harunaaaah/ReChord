@@ -295,7 +295,7 @@ class BitPerfectAudioSinkTest {
     private class ParkingOutputs(val fake: FakeOutputs = FakeOutputs()) : BitPerfectOutputs by fake {
         var parks = 0
         var discards = 0
-        override fun park(requester: Any): Boolean {
+        override fun park(requester: Any, resting: Boolean): Boolean {
             parks++
             fake.release(requester)
             return true
@@ -1483,6 +1483,7 @@ class BitPerfectAudioSinkTest {
         transport.fault = TransportFailure(FailureKind.ROUTE_CHANGED, "USB DAC disconnected", disconnected = true)
 
         router.getCurrentPositionUs(false)
+        outputs.available = false
         router.flush()
         try {
             router.handleBuffer(pcm16(4, start = 20), 1_000_250, 1)
@@ -1490,6 +1491,55 @@ class BitPerfectAudioSinkTest {
         } catch (_: AudioSink.WriteException) {
         }
         assertEquals(0, normal.buffers)
+    }
+
+    @Test
+    fun disconnectHoldReclaimsExclusiveOnFlushWhenDacReady() {
+        val outputs = FakeOutputs().apply { dacBits = 16; driver = BitPerfectDriver.USB_DIRECT }
+        val normal = RecordingSink()
+        val router = BitPerfectRoutingSink(normal, BitPerfectAudioSink(outputs))
+        router.configure(config(format(rate = 48000)))
+        router.play()
+        assertTrue(router.handleBuffer(pcm16(10), 1_000_000, 1))
+        val transport = outputs.opened.single()
+        transport.advance(4)
+        transport.fault = TransportFailure(FailureKind.ROUTE_CHANGED, "USB DAC disconnected", disconnected = true)
+
+        // Focus loss + disconnect puts the router into disconnect hold.
+        router.pause()
+        router.getCurrentPositionUs(false)
+        assertEquals(null, normal.configured)
+
+        // Later the DAC is ready again and the listener seeks (flush) and plays: Direct USB is reclaimed.
+        router.flush()
+        router.play()
+        assertTrue(router.handleBuffer(pcm16(4, start = 20), 2_000_000, 1))
+        assertEquals(null, normal.configured)
+        assertEquals(2, outputs.opened.size)
+    }
+
+    @Test
+    fun disconnectHoldReclaimsExclusiveOnPlayWhenNoReplayBuffered() {
+        val outputs = FakeOutputs().apply { dacBits = 16; driver = BitPerfectDriver.USB_DIRECT }
+        val normal = RecordingSink()
+        val router = BitPerfectRoutingSink(normal, BitPerfectAudioSink(outputs))
+        router.configure(config(format(rate = 48000)))
+        router.play()
+        assertTrue(router.handleBuffer(pcm16(10), 1_000_000, 1))
+        val transport = outputs.opened.single()
+        // All written frames were already played before disconnect, so no replay PCM is pending.
+        transport.advance(10)
+        transport.fault = TransportFailure(FailureKind.ROUTE_CHANGED, "USB DAC disconnected", disconnected = true)
+
+        router.pause()
+        router.getCurrentPositionUs(false)
+        assertEquals(null, normal.configured)
+
+        // DAC is ready again when listener presses Play: Direct USB is reclaimed.
+        router.play()
+        assertTrue(router.handleBuffer(pcm16(4, start = 20), 2_000_000, 1))
+        assertEquals(null, normal.configured)
+        assertEquals(2, outputs.opened.size)
     }
 
     @Test

@@ -154,6 +154,7 @@ class PlaybackTimelineTest {
         timers -= beat
         beat.second()
         assertEquals("status: playing no track at 0:00, 30 s ready, output USB", lines.last())
+        assertEquals("Android may close the app before the next one", lines.last(), urgent.last())
         assertEquals(1, timers.count { it.first == PlaybackTimeline.HEARTBEAT_MS })
         timeline.onIsPlayingChanged(false)
         assertTrue(timers.isEmpty())

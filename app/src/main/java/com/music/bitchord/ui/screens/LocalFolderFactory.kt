@@ -13,6 +13,7 @@ import com.music.bitchord.data.LocalGroup
 import com.music.bitchord.data.LocalLibraryCoordinator
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.OfflinePlaylists
+import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.DetailPage
 import com.music.bitchord.data.model.PlaybackSourceType
 import com.music.bitchord.data.model.Song
@@ -23,6 +24,8 @@ import com.music.bitchord.data.settings.LocalMusicLayout
 import com.music.bitchord.data.settings.LocalMusicScanMode
 import com.music.bitchord.data.settings.LocalMusicSort
 import com.music.bitchord.data.settings.LocalMusicViewPrefs
+import com.music.bitchord.data.subsonic.SubsonicConfig
+import com.music.bitchord.data.subsonic.SubsonicRepository
 import com.music.bitchord.data.webdav.WebDavConfig
 import com.music.bitchord.download.Downloads
 import com.music.bitchord.playback.QueueShuffle
@@ -66,8 +69,10 @@ internal fun restoreLocalFolderState(
 internal fun localFolderTabsFor(
     isDeviceHub: Boolean,
     localCategory: LocalFolderTab?,
+    isSubsonic: Boolean = false,
 ): List<LocalFolderTab> {
     if (localCategory != null) return listOf(localCategory)
+    if (isSubsonic) return LocalFolderTab.BASIC + LocalFolderTab.PLAYLISTS
     if (!isDeviceHub) return LocalFolderTab.BASIC
     val layout by AppSettings.localMusicLayout.collectAsStateWithLifecycle()
     if (layout == LocalMusicLayout.HUB) return emptyList()
@@ -119,6 +124,7 @@ internal fun rememberLocalFolderConfig(
     val isCache = page.browseId == CACHE_FOLDER_BROWSE_ID
     val localCategory = LocalFolderTab.fromCategoryBrowseId(page.browseId)
     val isDeviceHub = page.browseId == "local:all"
+    val isSubsonic = page.browseId == SubsonicConfig.BROWSE_ID
     // The whole device: the Walkman Hub (`local:all`) and each
     // pill-free category page (`local:cat:<TAB>`) under it.
     val isDevice = isDeviceHub || localCategory != null
@@ -126,7 +132,12 @@ internal fun rememberLocalFolderConfig(
     val downloadCollections = remember(folderSongs, savedCollections, isDownloads) {
         if (isDownloads) Downloads.collectionsAmong(folderSongs) else emptyList()
     }
-    val folderTabs = localFolderTabsFor(isDeviceHub, localCategory)
+    val subsonicPlaylistGroups = if (isSubsonic) {
+        rememberSubsonicPlaylistGroups(context)
+    } else {
+        emptyList()
+    }
+    val folderTabs = localFolderTabsFor(isDeviceHub, localCategory, isSubsonic = isSubsonic)
     val resolvedState = localFolderStates.getOrPut(page.browseId) {
         restoreLocalFolderState(
             prefs = LocalMusicViewPrefs.prefs(context),
@@ -179,7 +190,11 @@ internal fun rememberLocalFolderConfig(
         onDownload = if (isCache) callbacks.downloadFromCache else null,
         onRemoveFromCache = if (isCache) callbacks.removeFromCache else null,
         tabs = folderTabs,
-        playlists = if (isDevice) offlinePlaylistGroups else emptyList(),
+        playlists = when {
+            isDevice -> offlinePlaylistGroups
+            isSubsonic -> subsonicPlaylistGroups
+            else -> emptyList()
+        },
         onCreatePlaylist = if (isDevice) callbacks.onCreateOfflinePlaylist else null,
         onImportPlaylist = if (isDevice) callbacks.importLocalPlaylist else null,
         onRefreshIndex = if (isDevice) viewModel::refreshLocalLibrary else null,
@@ -241,4 +256,40 @@ internal fun rememberLocalFolderConfig(
             null
         },
     )
+}
+
+/**
+ * Exposes the connected Subsonic / Navidrome server's starred songs (always first)
+ * and server playlists as [LocalGroup] rows under the OpenSubsonic Playlists tab.
+ */
+@Composable
+private fun rememberSubsonicPlaylistGroups(context: Context): List<LocalGroup> {
+    val starred by SubsonicRepository.starredSongs.collectAsStateWithLifecycle()
+    val serverPlaylists by SubsonicRepository.playlists.collectAsStateWithLifecycle()
+    return remember(starred, serverPlaylists, context) {
+        val groups = ArrayList<LocalGroup>(1 + serverPlaylists.size)
+        groups.add(
+            LocalGroup(
+                browseId = SubsonicConfig.STARRED_BROWSE_ID,
+                title = context.getString(R.string.auto_liked),
+                subtitle = context.getString(R.string.local_playlist_subtitle, starred.size),
+                thumbnailUrl = starred.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl,
+                type = BrowseType.PLAYLIST,
+                songs = starred,
+            ),
+        )
+        for (playlist in serverPlaylists) {
+            groups.add(
+                LocalGroup(
+                    browseId = SubsonicConfig.playlistBrowseId(playlist.id),
+                    title = playlist.name,
+                    subtitle = context.getString(R.string.local_playlist_subtitle, playlist.songs.size),
+                    thumbnailUrl = playlist.coverArtUrl,
+                    type = BrowseType.PLAYLIST,
+                    songs = playlist.songs,
+                ),
+            )
+        }
+        groups
+    }
 }

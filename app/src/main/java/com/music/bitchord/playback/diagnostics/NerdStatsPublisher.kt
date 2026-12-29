@@ -118,6 +118,9 @@ internal class NerdStatsPublisher(
         if (id.startsWith("jellyfin:")) {
             return "Jellyfin"
         }
+        if (id.startsWith("subsonic:")) {
+            return "Subsonic"
+        }
 
         // 1. Forced upgrade stream on active playback URI
         val uri = mediaItem?.localConfiguration?.uri

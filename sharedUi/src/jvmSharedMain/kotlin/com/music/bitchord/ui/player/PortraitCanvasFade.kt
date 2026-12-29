@@ -8,12 +8,6 @@ package com.music.bitchord.ui.player
  */
 internal const val PORTRAIT_SCRIM_MAX_ASPECT = 0.7f
 
-/** Softer dissolve band used when a 3:4-class portrait clip is trimmed above the credits. */
-internal const val PORTRAIT_TRIMMED_FADE_FRACTION = 0.18f
-
-/** Compact-window variant of [PORTRAIT_TRIMMED_FADE_FRACTION]. */
-internal const val COMPACT_PORTRAIT_TRIMMED_FADE_FRACTION = 0.16f
-
 internal data class PortraitCanvasFade(
     val fadeEndPx: Float,
     val fadeFraction: Float,
@@ -24,12 +18,13 @@ internal data class PortraitCanvasFade(
  * Computes where a top-aligned, width-contained portrait clip dissolves into
  * the backdrop and how tall its smootherstep feather is.
  *
- * - For 3:4-class portrait clips (`aspect >= PORTRAIT_SCRIM_MAX_ASPECT`) whose
- *   natural height extends past [heroHeightPx] (into Title / Artist / Like / ...),
- *   trims [PortraitCanvasFade.fadeEndPx] to [heroHeightPx] so the credits and
- *   action buttons always sit on the darkened, lightness-capped backdrop.
- * - For tall `< 0.7f` clips or tall viewports where the clip already ends above
- *   [heroHeightPx], preserves the untrimmed bottom and exact
+ * - For 3:4-class portrait clips (`aspect >= PORTRAIT_SCRIM_MAX_ASPECT`), locks
+ *   the fade start Y coordinate to the exact same `heroHeightPx * (1 - heroFadeFraction)`
+ *   as static full-bleed album art so there is zero UI drift when a canvas loads or
+ *   swaps. Trims [PortraitCanvasFade.fadeEndPx] to `minOf(rawBottomPx, heroHeightPx)`
+ *   so the clip dissolves to 0% opacity right before the lyrics line (or at the
+ *   video's own bottom on tall screens) and never exposes a hard bottom edge.
+ * - For tall `< 0.7f` clips, preserves the untrimmed bottom and exact
  *   `(heroHeightPx * heroFadeFraction / rawBottomPx)` dissolve height.
  */
 internal fun computePortraitCanvasFade(
@@ -38,7 +33,7 @@ internal fun computePortraitCanvasFade(
     viewHeightPx: Float,
     heroHeightPx: Float,
     heroFadeFraction: Float,
-    compactPortrait: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") compactPortrait: Boolean = false,
 ): PortraitCanvasFade {
     if (aspect <= 0f || aspect >= 1f || viewWidthPx <= 0f || viewHeightPx <= 0f) {
         return PortraitCanvasFade(fadeEndPx = 0f, fadeFraction = 0f, trimmed = false)
@@ -47,14 +42,11 @@ internal fun computePortraitCanvasFade(
     val rawBottomPx = if (aspect >= viewAspect) viewWidthPx / aspect else viewHeightPx
     val trimmed = aspect >= PORTRAIT_SCRIM_MAX_ASPECT && heroHeightPx > 0f && rawBottomPx > heroHeightPx
     val fadeEndPx = if (trimmed) heroHeightPx else rawBottomPx
-    val fadeFraction = if (trimmed) {
-        val target = if (compactPortrait) {
-            COMPACT_PORTRAIT_TRIMMED_FADE_FRACTION
-        } else {
-            PORTRAIT_TRIMMED_FADE_FRACTION
-        }
-        maxOf(heroFadeFraction, target).coerceIn(0f, 1f)
-    } else if (fadeEndPx > 0f) {
+    // When trimmed (fadeEndPx == heroHeightPx), this simplifies to heroFadeFraction —
+    // matching static full-bleed art pixel-for-pixel. When untrimmed on tall/narrow
+    // screens (rawBottomPx < heroHeightPx), it preserves the full soft feather height
+    // (heroHeightPx * heroFadeFraction) ending at rawBottomPx so a hard edge never appears.
+    val fadeFraction = if (fadeEndPx > 0f) {
         (heroHeightPx * heroFadeFraction / fadeEndPx).coerceIn(0f, 1f)
     } else {
         0f

@@ -965,13 +965,15 @@
     <string name="playlist_updates_channel">Aktualizacje playlist</string>
 
     <string name="player_theme">Motyw odtwarzacza</string>
-    <string name="player_theme_default">Domyślny</string>
-    <string name="player_theme_legacy">Klasyczny</string>
-    <string name="player_theme_simple">Prosty</string>
-    <string name="player_theme_default_subtitle">Kolory okładki ciągną się pod nią</string>
+    <string name="player_theme_default">Przenikanie</string>
+    <string name="player_theme_legacy">Aura</string>
+    <string name="player_theme_simple">Rozmycie</string>
+    <string name="player_theme_solid">Jednolity</string>
+    <string name="player_theme_default_subtitle">Kolory okładki ciągną się za odtwarzaczem</string>
     <string name="player_theme_simple_subtitle">Rozmyta okładka za całym odtwarzaczem</string>
 
-    <string name="player_theme_legacy_subtitle">Przywraca płynne plamy kolorów z wersji v1.5</string>
+    <string name="player_theme_legacy_subtitle">Płynące plamy kolorów świecące za odtwarzaczem</string>
+    <string name="player_theme_solid_subtitle">Ciemne tło w odcieniu okładki</string>
 
     <string name="liquid_glass">Płynne szkło</string>
 
@@ -1447,6 +1449,7 @@
     <string name="artist_signatures_unconfigured">Nieskonfigurowano — dotknij, aby ustawić adres URL interfejsu API</string>
     <string name="artist_signatures_test_failed">Nie można połączyć się z API pod tym adresem URL</string>
     <string name="search_source_addons">Dodatki</string>
+    <string name="search_in_source">Szukaj w: %1$s</string>
     <string name="search_addons_none">Brak włączonych dodatków. Dodaj jeden w Ustawienia → Źródła.</string>
     <string name="app_icon">Ikona aplikacji</string>
     <string name="app_icon_default">Domyślna</string>
@@ -2236,6 +2239,14 @@
     <string name="jellyfin_server_url_hint">https://jellyfin.example.com</string>
     <string name="jellyfin_disconnect">Rozłącz</string>
     <string name="jellyfin_test_failed">Nie udało się połączyć: %1$s</string>
+    <string name="subsonic">OpenSubsonic</string>
+    <string name="subsonic_subtitle">Muzyka na serwerze Subsonic / Navidrome</string>
+    <string name="subsonic_not_configured">Połącz serwer w sekcji Źródła</string>
+    <string name="subsonic_empty">Nie znaleziono plików audio na serwerze Subsonic. Sprawdź serwer w sekcji Źródła.</string>
+    <string name="subsonic_description">Połącz ReChord z serwerem Subsonic lub OpenSubsonic (Navidrome, Gonic itp.), aby bezpośrednio przeglądać i strumieniować oryginalne pliki audio.</string>
+    <string name="subsonic_server_url_hint">https://navidrome.example.com</string>
+    <string name="subsonic_disconnect">Rozłącz</string>
+    <string name="subsonic_test_failed">Nie udało się połączyć: %1$s</string>
     <string name="built_in_dac_mode_title">Wykrywanie gniazda słuchawek</string>
     <string name="built_in_dac_mode_auto">Auto</string>
     <string name="built_in_dac_mode_jack">Gniazdo</string>
