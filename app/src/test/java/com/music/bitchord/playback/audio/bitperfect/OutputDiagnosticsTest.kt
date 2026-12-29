@@ -55,6 +55,20 @@ class OutputDiagnosticsTest {
     }
 
     @Test
+    fun openFailureLineEmitsSanitizedTransportDiagnosticDetailForDirectMixerReject() {
+        val error = BitPerfectTransportException(
+            BitPerfectOutput.DIRECT_ROUTED_TO_MIXER,
+            kind = FailureKind.IO,
+            diagnosticDetail = "perfMode=2 minBufMs=186 bufMs=500 <raw>",
+        )
+        val line = OutputDiagnostics.openFailureLine(BitPerfectDriver.DIRECT_PCM, 44_100, 24, false, error)
+        assertTrue(line.contains("DIRECT_PCM 44100Hz/24bit convert=no"))
+        assertTrue(line.contains("code=direct_routed_to_mixer, kind=IO, awaitsHandback=no"))
+        assertTrue(line.contains("detail=perfMode=2 minBufMs=186 bufMs=500 raw"))
+        assertFalse(line.contains("<"))
+    }
+
+    @Test
     fun fallbackNoteUsesFirstFaultOrErrorClass() {
         val fault = FaultNote(1_000, "USB_DIRECT", "IO", "USB worker failed")
         val error = BitPerfectTransportException("x", kind = FailureKind.IO)

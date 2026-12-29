@@ -178,6 +178,7 @@ internal class DirectAudioTrackTransport private constructor(
             allowFloat: Boolean = true,
             allowCachedFallback: Boolean = false,
             unresolvedKind: FailureKind = FailureKind.FORMAT_REJECTED,
+            allowPowerSaving: Boolean = false,
         ): DirectAudioTrackTransport {
             val mask = channelMask(channels)
             val (encoding, audioFormat) = resolveOpenEncoding(
@@ -195,6 +196,8 @@ internal class DirectAudioTrackTransport private constructor(
                 if (minimum <= 0) throw rejected()
                 val frameBytes = channels * (containerBits / 8)
                 val bufferBytes = directBufferBytes(rate, frameBytes, minimum)
+                val minBufMs = bufferDurationMs(minimum, rate, frameBytes)
+                val bufMs = bufferDurationMs(bufferBytes, rate, frameBytes)
                 val built = AudioTrack.Builder()
                     .setAudioAttributes(ATTRIBUTES)
                     .setAudioFormat(audioFormat)
@@ -220,12 +223,16 @@ internal class DirectAudioTrackTransport private constructor(
                     throw rejected()
                 }
                 val grantedPerfMode = built.performanceMode
-                if (isMixerDowngraded(grantedPerfMode)) {
+                if (isMixerDowngraded(
+                        performanceMode = grantedPerfMode,
+                        allowPowerSaving = allowPowerSaving,
+                    )
+                ) {
                     Log.w(
                         TAG,
                         "Rejecting Direct PCM on ${device.productName} (${rate}Hz/$bits-bit, enc=$encoding): " +
                             "Android routed track to mixer (performanceMode=$grantedPerfMode, " +
-                            "preferredAccepted=$preferredAccepted)",
+                            "minBufMs=$minBufMs, bufMs=$bufMs, preferredAccepted=$preferredAccepted)",
                     )
                     throw BitPerfectTransportException(
                         BitPerfectOutput.DIRECT_ROUTED_TO_MIXER,
@@ -233,6 +240,7 @@ internal class DirectAudioTrackTransport private constructor(
                             preferredAccepted = preferredAccepted,
                             usb = routing == DirectRouting.USB || routing == DirectRouting.PINNED,
                         ),
+                        diagnosticDetail = "perfMode=$grantedPerfMode minBufMs=$minBufMs bufMs=$bufMs",
                     )
                 }
                 built.setVolume(1f)
@@ -251,7 +259,8 @@ internal class DirectAudioTrackTransport private constructor(
                 Log.i(
                     TAG,
                     "Opened Direct PCM on ${device.productName}: ${rate}Hz/" +
-                        if (isFloat) "32-bit float (24-bit)" else "$bits-bit",
+                        (if (isFloat) "32-bit float (24-bit)" else "$bits-bit") +
+                        " (perfMode=$grantedPerfMode, minBufMs=$minBufMs, bufMs=$bufMs)",
                 )
                 track = null
                 return transport
@@ -341,19 +350,34 @@ internal class DirectAudioTrackTransport private constructor(
             }
         }
 
+        internal fun bufferDurationMs(bytes: Int, rate: Int, frameBytes: Int): Long {
+            val bytesPerSec = rate.toLong() * frameBytes.toLong()
+            if (bytes <= 0 || bytesPerSec <= 0L) return 0L
+            return (bytes.toLong() * 1_000L + bytesPerSec / 2L) / bytesPerSec
+        }
+
         private const val DEEP_BUFFER_THRESHOLD_MS = 100L
         private const val DIRECT_BUFFER_TARGET_MS = 90L
         private const val LARGE_MIN_BUFFER_TARGET_MS = 500L
 
         /**
          * `AudioTrack.getPerformanceMode()` reads the granted native output flags (`mFlags = output.flags`
-         * in AOSP `AudioTrack.cpp`). A genuine `AUDIO_OUTPUT_FLAG_DIRECT` thread never carries
-         * `DEEP_BUFFER` (`PERFORMANCE_MODE_POWER_SAVING`) or `FAST` (`PERFORMANCE_MODE_LOW_LATENCY`),
-         * so any non-`NONE` performance mode proves Android routed the track to a mixer thread.
-         * (Note: an unflagged `PRIMARY` mixer also reports `NONE`, so format/profile gating stays required.)
+         * in AOSP `AudioTrack.cpp`).
+         * - `PERFORMANCE_MODE_NONE` is always accepted (genuine `AUDIO_OUTPUT_FLAG_DIRECT`).
+         * - `PERFORMANCE_MODE_LOW_LATENCY` (`FAST` mixer) is always rejected on every device.
+         * - `PERFORMANCE_MODE_POWER_SAVING` (`DEEP_BUFFER`) is rejected on phones (e.g. LG Quad DAC),
+         *   Sony Walkman, unlisted promoted sinks, and USB DACs where `DEEP_BUFFER` resamples to 48 kHz,
+         *   and allowed only when [allowPowerSaving] is true (dedicated global-SRC-bypass DAPs like
+         *   HiBy DTA, FiiO, Shanling AGLO, iBasso, Cayin, A&K).
          */
-        internal fun isMixerDowngraded(performanceMode: Int): Boolean =
-            performanceMode != AudioTrack.PERFORMANCE_MODE_NONE
+        internal fun isMixerDowngraded(
+            performanceMode: Int,
+            allowPowerSaving: Boolean = false,
+        ): Boolean = when (performanceMode) {
+            AudioTrack.PERFORMANCE_MODE_NONE -> false
+            AudioTrack.PERFORMANCE_MODE_POWER_SAVING -> !allowPowerSaving
+            else -> true
+        }
 
         internal fun candidateEncodingsForBits(
             bits: Int,

@@ -125,6 +125,8 @@ internal class BitPerfectTransportException(
     val retrySame: Boolean = false,
     /** What kind of trouble Direct USB met; null for every other output. */
     val usbFailure: UsbFailureClass? = null,
+    /** Fixed-code diagnostic telemetry (no device names/PII) appended to open-failure logs. */
+    val diagnosticDetail: String? = null,
 ) : Exception(message, cause)
 
 internal enum class FailureKind { FORMAT_REJECTED, ROUTE_CHANGED, IO, TIMEOUT, PROTOCOL }

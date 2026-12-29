@@ -309,41 +309,65 @@ class OutputRoutePlannerTest {
         val lg = DeviceProfiles.forWiredJack("Headset", manufacturer = "LGE", model = "LM-V600")
         assertTrue(lg.preferDirectPcm)
         assertFalse(lg.allowFloatDirectPcm)
+        assertFalse(lg.allowPowerSavingDirectPcm)
         assertEquals(listOf(24, 32, 16), lg.depthOrder)
 
         val v50 = DeviceProfiles.forWiredJack("Headset", manufacturer = "LGE", model = "LM-V500N")
         assertTrue(v50.preferDirectPcm)
         assertFalse(v50.allowFloatDirectPcm)
+        assertFalse(v50.allowPowerSavingDirectPcm)
 
         val v30 = DeviceProfiles.forWiredJack("Headset", manufacturer = "lge", model = "LG-H930")
         assertTrue(v30.preferDirectPcm)
         assertFalse(v30.allowFloatDirectPcm)
+        assertFalse(v30.allowPowerSavingDirectPcm)
+
+        val hibyM500 = DeviceProfiles.forWiredJack("Headset", manufacturer = "HiBy", model = "M500_MIKU")
+        assertTrue(hibyM500.preferDirectPcm)
+        assertTrue(hibyM500.allowFloatDirectPcm)
+        assertTrue(hibyM500.allowPowerSavingDirectPcm)
 
         val fiio = DeviceProfiles.forWiredJack("Headset", manufacturer = "FiiO", model = "M11 Plus")
         assertTrue(fiio.preferDirectPcm)
         assertTrue(fiio.allowFloatDirectPcm)
+        assertTrue(fiio.allowPowerSavingDirectPcm)
         assertNull(fiio.depthOrder)
 
         val walkman = DeviceProfiles.forWiredJack("Headset", manufacturer = "Sony", model = "NW-A306")
         assertTrue(walkman.preferDirectPcm)
         assertTrue(walkman.allowFloatDirectPcm)
+        assertFalse(walkman.allowPowerSavingDirectPcm)
+
+        val walkmanPromoted = DeviceProfiles.forWiredJack(
+            "Headset",
+            isPromotedBuiltInSink = true,
+            manufacturer = "Sony",
+            model = "NW-ZX707",
+        )
+        assertTrue(walkmanPromoted.preferDirectPcm)
+        assertFalse(walkmanPromoted.allowPowerSavingDirectPcm)
 
         val standardPhone = DeviceProfiles.forWiredJack("Headset", manufacturer = "Google", model = "Pixel 9")
         assertFalse(standardPhone.preferDirectPcm)
         assertTrue(standardPhone.allowFloatDirectPcm)
+        assertFalse(standardPhone.allowPowerSavingDirectPcm)
 
         val nonQuadLg = DeviceProfiles.forWiredJack("Headset", manufacturer = "LGE", model = "LM-K410")
         assertFalse(nonQuadLg.preferDirectPcm)
+        assertFalse(nonQuadLg.allowPowerSavingDirectPcm)
 
         val velvet = DeviceProfiles.forWiredJack("Headset", manufacturer = "LGE", model = "LM-G900")
         assertFalse(velvet.preferDirectPcm)
+        assertFalse(velvet.allowPowerSavingDirectPcm)
 
         val wing = DeviceProfiles.forWiredJack("Headset", manufacturer = "LGE", model = "LM-F100")
         assertFalse(wing.preferDirectPcm)
+        assertFalse(wing.allowPowerSavingDirectPcm)
 
         val externalUsb = DeviceProfiles.forUsbOutput("iBasso DC04U")
         assertFalse(externalUsb.preferDirectPcm)
         assertTrue(externalUsb.allowFloatDirectPcm)
+        assertFalse(externalUsb.allowPowerSavingDirectPcm)
 
         // LG Quad DAC in AUTO mode tries 24/32/16-bit Direct PCM before AAudio Exclusive on API 31+.
         val lgJack = wired.copy(
@@ -420,9 +444,30 @@ class OutputRoutePlannerTest {
     }
 
     @Test fun directPcmDetectsSilentMixerPerformanceModeDowngrade() {
+        // Default (phones, LG Quad DAC, Sony Walkman, unlisted promoted sinks, USB DACs): strict.
         assertFalse(DirectAudioTrackTransport.isMixerDowngraded(AudioTrack.PERFORMANCE_MODE_NONE))
         assertTrue(DirectAudioTrackTransport.isMixerDowngraded(AudioTrack.PERFORMANCE_MODE_POWER_SAVING))
         assertTrue(DirectAudioTrackTransport.isMixerDowngraded(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY))
+
+        // Global-SRC-bypass DAP (allowPowerSaving = true): allows POWER_SAVING, still rejects LOW_LATENCY.
+        assertFalse(
+            DirectAudioTrackTransport.isMixerDowngraded(
+                AudioTrack.PERFORMANCE_MODE_POWER_SAVING,
+                allowPowerSaving = true,
+            ),
+        )
+        assertTrue(
+            DirectAudioTrackTransport.isMixerDowngraded(
+                AudioTrack.PERFORMANCE_MODE_LOW_LATENCY,
+                allowPowerSaving = true,
+            ),
+        )
+
+        // Buffer duration rounding helper for diagnostic telemetry.
+        val frames8192Bytes = 8_192 * 6
+        assertEquals(186L, DirectAudioTrackTransport.bufferDurationMs(frames8192Bytes, 44_100, 6))
+        assertEquals(85L, DirectAudioTrackTransport.bufferDurationMs(frames8192Bytes, 96_000, 6))
+        assertEquals(0L, DirectAudioTrackTransport.bufferDurationMs(0, 44_100, 6))
     }
 
     @Test fun directPcmBufferStaysBelowDeepBufferThresholdWhenMinimumAllows() {
@@ -788,7 +833,8 @@ class OutputRoutePlannerTest {
             ),
         )
 
-        // Promoted built-in sink gets ANDROID_DAP_PROFILE; explicit wired jack on a phone keeps default profile.
+        // Promoted built-in sink on an unlisted device keeps allowPowerSavingDirectPcm = false;
+        // explicit wired jack on a phone keeps default profile.
         val promotedProfile = DeviceProfiles.forWiredJack(
             productName = "Generic DAP",
             isPromotedBuiltInSink = true,
@@ -796,6 +842,7 @@ class OutputRoutePlannerTest {
             model = "X1",
         )
         assertTrue(promotedProfile.preferDirectPcm)
+        assertFalse(promotedProfile.allowPowerSavingDirectPcm)
         assertEquals(2_500L, promotedProfile.progressTimeoutMs)
         val regularPhoneProfile = DeviceProfiles.forWiredJack(
             productName = "Wired Headphones",
@@ -804,6 +851,7 @@ class OutputRoutePlannerTest {
             model = "Pixel 9",
         )
         assertFalse(regularPhoneProfile.preferDirectPcm)
+        assertFalse(regularPhoneProfile.allowPowerSavingDirectPcm)
     }
 
     @Test fun bluetoothLossGuardResetExternalPreventsPauseOnManualOverrideToggle() {

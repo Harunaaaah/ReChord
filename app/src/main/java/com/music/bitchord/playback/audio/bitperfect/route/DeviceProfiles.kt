@@ -23,6 +23,14 @@ internal data class DeviceProfile(
      * False on devices whose `direct_pcm` HAL only accepts integer PCM (e.g. LG Quad DAC).
      */
     val allowFloatDirectPcm: Boolean = true,
+    /**
+     * Whether Direct PCM may accept `AudioTrack.PERFORMANCE_MODE_POWER_SAVING` (`DEEP_BUFFER`).
+     * False by default (all phones, LG Quad DAC, Sony Walkman, and USB DACs where `DEEP_BUFFER`
+     * means Android's mixer is resampling). True only on dedicated global-SRC-bypass Android DAPs
+     * (HiBy DTA, FiiO, Shanling AGLO, iBasso, Cayin, A&K, etc.) whose HAL bypasses Android SRC
+     * even when `<= 48 kHz` tracks carry `POWER_SAVING`. `LOW_LATENCY` is always rejected.
+     */
+    val allowPowerSavingDirectPcm: Boolean = false,
 )
 
 internal object DeviceProfiles {
@@ -43,11 +51,24 @@ internal object DeviceProfiles {
         allowFloatDirectPcm = false,
     )
 
-    /** Dedicated Android Hi-Res DAPs expose `direct_pcm` HALs and often omit AAudio Exclusive. */
+    /** Dedicated Android Hi-Res DAPs with global system-wide SRC bypass (DTA/AGLO/HAL). */
     private val ANDROID_DAP_PROFILE = DeviceProfile(
         depthOrder = null,
         preferDirectPcm = true,
         progressTimeoutMs = 2_500L,
+        allowPowerSavingDirectPcm = true,
+    )
+
+    /**
+     * Strict DAP profile (prefer Direct PCM, keep `POWER_SAVING` rejected): used for Sony Walkman
+     * (`NW-*`, where only Sony's W.Music app bypasses Android SRC) and promoted built-in sinks on
+     * unlisted devices where global OS SRC bypass is not confirmed.
+     */
+    private val STRICT_DAP_PROFILE = DeviceProfile(
+        depthOrder = null,
+        preferDirectPcm = true,
+        progressTimeoutMs = 2_500L,
+        allowPowerSavingDirectPcm = false,
     )
 
     private val LG_QUAD_DAC_MODEL_PREFIXES = listOf(
@@ -177,8 +198,14 @@ internal object DeviceProfiles {
         ) {
             return LG_QUAD_DAC_PROFILE
         }
-        if (isPromotedBuiltInSink || isDedicatedDap(manufacturer, model)) {
+        if (mfg == "SONY" && mdl.startsWith("NW-")) {
+            return STRICT_DAP_PROFILE
+        }
+        if (isDedicatedDap(manufacturer, model)) {
             return ANDROID_DAP_PROFILE
+        }
+        if (isPromotedBuiltInSink) {
+            return STRICT_DAP_PROFILE
         }
         return usbOverrides[productName] ?: DeviceProfile()
     }

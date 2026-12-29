@@ -1730,6 +1730,7 @@ internal object BitPerfectOutput {
                     allowFloat = resolvedProfile.allowFloatDirectPcm,
                     allowCachedFallback = cachedWiredDepth && routing == DirectRouting.REQUESTED,
                     unresolvedKind = DirectAudioTrackTransport.unresolvedFailureKind(cachedWiredDepth),
+                    allowPowerSaving = resolvedProfile.allowPowerSavingDirectPcm,
                 )
             }
         }

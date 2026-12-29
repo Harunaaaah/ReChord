@@ -65,6 +65,7 @@ internal object OutputDiagnostics {
     ): String {
         val attempts = splitNative(error.cause?.message).second
         val detail = nativeDetail(error)
+            ?: error.diagnosticDetail?.let { sanitize(it, 120).takeIf(String::isNotBlank) }
         return "open failed: ${driver.name} ${rate}Hz/${bits}bit convert=${if (convert) "yes" else "no"}, " +
             "code=${sanitize(error.message.orEmpty(), 64)}, kind=${error.kind.name}, " +
             "awaitsHandback=${if (error.awaitsHandback) "yes" else "no"}" +
