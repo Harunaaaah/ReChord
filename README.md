@@ -113,3 +113,13 @@ Licensed as a whole under **GNU General Public License v3.0 (GPL-3.0)** — see 
 ReChord is free and open-source forever — please also consider starring or supporting upstream **[BitChord](https://github.com/kushagrasinghx/BitChord#support)**. To support ReChord's ongoing updates and test hardware:
 
 <a href="https://buymeacoffee.com/dabestakoh"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support%20ReChord-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=000000" alt="Buy Me a Coffee" /></a>
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=rechord%2Frechord%2Cdabestakoh%2Frechord&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=rechord/rechord%2Cdabestakoh/rechord&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=rechord/rechord%2Cdabestakoh/rechord&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=rechord/rechord%2Cdabestakoh/rechord&type=date&legend=top-left" />
+ </picture>
+</a>
