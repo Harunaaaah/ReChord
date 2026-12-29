@@ -178,6 +178,68 @@ object Http {
         chain.proceed(stripped.build())
     }
 
+    /**
+     * Attaches Subsonic/OpenSubsonic salted token auth query parameters (`u`, `t`, `s`, `v`, `c`)
+     * to `/rest/` requests aimed at the configured server origin.
+     *
+     * Restricting injection to `/rest/` paths prevents attaching Subsonic credentials to
+     * sibling apps hosted behind the same reverse proxy origin.
+     */
+    private val subsonicInterceptor = okhttp3.Interceptor { chain ->
+        val request = chain.request()
+        val url = request.url
+        if (url.queryParameter("t") == null &&
+            url.encodedPath.contains("/rest/")
+        ) {
+            val params = com.music.bitchord.data.subsonic.SubsonicAuth.authParamsFor(
+                url.host,
+                url.port,
+                url.isHttps,
+            )
+            if (params != null) {
+                val authedUrl = url.newBuilder()
+                    .setQueryParameter("u", params.username)
+                    .setQueryParameter("t", params.token)
+                    .setQueryParameter("s", params.salt)
+                    .setQueryParameter("v", params.apiVersion)
+                    .setQueryParameter("c", params.clientName)
+                    .build()
+                return@Interceptor chain.proceed(request.newBuilder().url(authedUrl).build())
+            }
+        }
+        chain.proceed(request)
+    }
+
+    /**
+     * Strips Subsonic auth query parameters (`u`, `t`, `s`, `p`) on any redirect hop
+     * whose host/port differ from the original request URL or that downgrades HTTPS
+     * to HTTP, preventing credential leakage on cross-origin redirects.
+     */
+    val subsonicRedirectGuard = okhttp3.Interceptor { chain ->
+        val request = chain.request()
+        val url = request.url
+        val hasAuthParams = url.queryParameter("t") != null ||
+            url.queryParameter("s") != null ||
+            url.queryParameter("p") != null
+        if (!hasAuthParams) {
+            return@Interceptor chain.proceed(request)
+        }
+        val original = chain.call().request().url
+        val sameOrigin = url.host.equals(original.host, ignoreCase = true) &&
+            url.port == original.port &&
+            (url.isHttps || !original.isHttps)
+        if (sameOrigin) {
+            return@Interceptor chain.proceed(request)
+        }
+        val strippedUrl = url.newBuilder()
+            .removeAllQueryParameters("u")
+            .removeAllQueryParameters("t")
+            .removeAllQueryParameters("s")
+            .removeAllQueryParameters("p")
+            .build()
+        chain.proceed(request.newBuilder().url(strippedUrl).build())
+    }
+
     private val baseClient: OkHttpClient = OkHttpClient.Builder()
         .dns(SecureDns)
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -213,6 +275,8 @@ object Http {
     val client: OkHttpClient = baseClient.newBuilder()
         .addInterceptor(webDavInterceptor)
         .addInterceptor(jellyfinInterceptor)
+        .addInterceptor(subsonicInterceptor)
         .addNetworkInterceptor(jellyfinRedirectGuard)
+        .addNetworkInterceptor(subsonicRedirectGuard)
         .build()
 }

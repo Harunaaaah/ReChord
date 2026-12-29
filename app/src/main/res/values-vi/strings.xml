@@ -2088,6 +2088,14 @@
     <string name="jellyfin_server_url_hint">https://jellyfin.example.com</string>
     <string name="jellyfin_disconnect">Ngắt kết nối</string>
     <string name="jellyfin_test_failed">Không thể kết nối: %1$s</string>
+    <string name="subsonic">OpenSubsonic</string>
+    <string name="subsonic_subtitle">Nhạc trên máy chủ Subsonic / Navidrome của bạn</string>
+    <string name="subsonic_not_configured">Kết nối máy chủ trong Nguồn</string>
+    <string name="subsonic_empty">Không tìm thấy tệp âm thanh trên máy chủ Subsonic. Kiểm tra máy chủ trong Nguồn.</string>
+    <string name="subsonic_description">Kết nối ReChord với máy chủ Subsonic hoặc OpenSubsonic (Navidrome, Gonic, v.v.) để duyệt và phát trực tiếp tệp âm thanh gốc của bạn.</string>
+    <string name="subsonic_server_url_hint">https://navidrome.example.com</string>
+    <string name="subsonic_disconnect">Ngắt kết nối</string>
+    <string name="subsonic_test_failed">Không thể kết nối: %1$s</string>
     <string name="built_in_dac_mode_title">Nhận diện giắc tai nghe</string>
     <string name="built_in_dac_mode_auto">Tự động</string>
     <string name="built_in_dac_mode_jack">Giắc</string>

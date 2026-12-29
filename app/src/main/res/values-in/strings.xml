@@ -2148,6 +2148,14 @@
     <string name="jellyfin_server_url_hint">https://jellyfin.example.com</string>
     <string name="jellyfin_disconnect">Putuskan</string>
     <string name="jellyfin_test_failed">Gagal terhubung: %1$s</string>
+    <string name="subsonic">OpenSubsonic</string>
+    <string name="subsonic_subtitle">Musik di server Subsonic / Navidrome Anda</string>
+    <string name="subsonic_not_configured">Hubungkan server di Sumber</string>
+    <string name="subsonic_empty">Tidak ada file audio ditemukan di server Subsonic. Periksa server di Sumber.</string>
+    <string name="subsonic_description">Hubungkan ReChord ke server Subsonic atau OpenSubsonic (Navidrome, Gonic, dll.) untuk menjelajahi dan memutar file audio asli Anda secara langsung.</string>
+    <string name="subsonic_server_url_hint">https://navidrome.example.com</string>
+    <string name="subsonic_disconnect">Putuskan</string>
+    <string name="subsonic_test_failed">Tidak dapat terhubung: %1$s</string>
     <string name="built_in_dac_mode_title">Deteksi jack headphone</string>
     <string name="built_in_dac_mode_auto">Otomatis</string>
     <string name="built_in_dac_mode_jack">Jack</string>

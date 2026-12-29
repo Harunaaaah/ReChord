@@ -174,6 +174,16 @@ internal class LocalLibraryViewModelDelegate(
                 .debounce(300)
                 .collect { reloadRemoteDetail(com.music.bitchord.data.jellyfin.JellyfinConfig.BROWSE_ID) }
         }
+        scope.launch {
+            combine(
+                AppSettings.subsonicUrl,
+                AppSettings.subsonicUsername,
+                AppSettings.subsonicPassword,
+            ) { fields -> fields.toList() }
+                .drop(1)
+                .debounce(300)
+                .collect { reloadRemoteDetail(com.music.bitchord.data.subsonic.SubsonicConfig.BROWSE_ID) }
+        }
     }
 
     private data class RemoteLibrary(
@@ -196,6 +206,11 @@ internal class LocalLibraryViewModelDelegate(
             RemoteLibrary(
                 R.string.jellyfin_empty,
                 com.music.bitchord.data.jellyfin.JellyfinRepository::getSongs,
+            )
+        com.music.bitchord.data.subsonic.SubsonicConfig.BROWSE_ID ->
+            RemoteLibrary(
+                R.string.subsonic_empty,
+                com.music.bitchord.data.subsonic.SubsonicRepository::getSongs,
             )
         else -> null
     }

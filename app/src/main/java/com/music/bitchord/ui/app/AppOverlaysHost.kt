@@ -68,6 +68,7 @@ import com.music.bitchord.data.settings.LocalMusicSort
 import com.music.bitchord.data.settings.SongSort
 import com.music.bitchord.data.jellyfin.JellyfinRepository
 import com.music.bitchord.data.smb.SmbRepository
+import com.music.bitchord.data.subsonic.SubsonicRepository
 import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.data.sources.SourceRegistry
 import com.music.bitchord.data.webdav.WebDavRepository
@@ -718,6 +719,41 @@ private fun AppServerAndUploadDialogs(shell: AppShellState) {
             },
             onSave = { modals.showJellyfinEditor = false },
             onDismiss = { modals.showJellyfinEditor = false },
+        )
+    }
+
+    if (modals.showSubsonicEditor) {
+        ServerEditorHost(
+            hazeState = shell.hazeState,
+            title = stringResource(R.string.subsonic),
+            description = stringResource(R.string.subsonic_description),
+            fields = listOf(
+                FieldConfig(
+                    initial = AppSettings.subsonicUrl.value,
+                    placeholder = stringResource(R.string.subsonic_server_url_hint),
+                    keyboardType = KeyboardType.Uri,
+                ),
+                FieldConfig(
+                    initial = AppSettings.subsonicUsername.value,
+                    placeholder = stringResource(R.string.username),
+                ),
+                FieldConfig(
+                    initial = "",
+                    placeholder = stringResource(R.string.password),
+                    keyboardType = KeyboardType.Password,
+                    isPassword = true,
+                ),
+            ),
+            canSubmit = { it[0].isNotBlank() && it[1].isNotBlank() && it[2].isNotBlank() },
+            testFailedRes = R.string.subsonic_test_failed,
+            onTest = { (url, username, password) ->
+                SubsonicRepository.testConnection(url.trim(), username.trim(), password)
+            },
+            onSaveSuspend = { (url, username, password) ->
+                SubsonicRepository.signInAndSave(url.trim(), username.trim(), password)
+            },
+            onSave = { modals.showSubsonicEditor = false },
+            onDismiss = { modals.showSubsonicEditor = false },
         )
     }
 

@@ -140,8 +140,8 @@ class DiscordRPC(
         val details = sanitizePresenceField(songTitleWithRate)
         val state = sanitizePresenceField(song.artist)
 
-        // Never leak a personal Jellyfin server hostname/artwork URL to Discord.
-        val primaryArtworkUrl = if (song.videoId.startsWith("jellyfin:")) {
+        // Never leak a personal Jellyfin or Subsonic server hostname/artwork URL to Discord.
+        val primaryArtworkUrl = if (song.videoId.startsWith("jellyfin:") || song.videoId.startsWith("subsonic:")) {
             null
         } else {
             song.artworkAt(ART_PX)

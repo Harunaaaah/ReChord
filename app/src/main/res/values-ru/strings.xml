@@ -2233,6 +2233,14 @@
     <string name="jellyfin_server_url_hint">https://jellyfin.example.com</string>
     <string name="jellyfin_disconnect">Отключить</string>
     <string name="jellyfin_test_failed">Не удалось подключиться: %1$s</string>
+    <string name="subsonic">OpenSubsonic</string>
+    <string name="subsonic_subtitle">Музыка на сервере Subsonic / Navidrome</string>
+    <string name="subsonic_not_configured">Подключите сервер в разделе Источники</string>
+    <string name="subsonic_empty">На сервере Subsonic не найдено аудиофайлов. Проверьте сервер в разделе Источники.</string>
+    <string name="subsonic_description">Подключите ReChord к серверу Subsonic или OpenSubsonic (Navidrome, Gonic и др.), чтобы напрямую просматривать и воспроизводить исходные аудиофайлы.</string>
+    <string name="subsonic_server_url_hint">https://navidrome.example.com</string>
+    <string name="subsonic_disconnect">Отключить</string>
+    <string name="subsonic_test_failed">Не удалось подключиться: %1$s</string>
     <string name="built_in_dac_mode_title">Определение разъёма наушников</string>
     <string name="built_in_dac_mode_auto">Авто</string>
     <string name="built_in_dac_mode_jack">Разъём</string>

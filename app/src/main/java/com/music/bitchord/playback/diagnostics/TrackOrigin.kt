@@ -35,7 +35,7 @@ internal object TrackOrigin {
     }
 
     fun isRemoteDirectFile(mediaId: String, mediaItem: MediaItem?): Boolean {
-        if (mediaId.startsWith("smb:") || mediaId.startsWith("webdav:") || mediaId.startsWith("jellyfin:")) {
+        if (mediaId.startsWith("smb:") || mediaId.startsWith("webdav:") || mediaId.startsWith("jellyfin:") || mediaId.startsWith("subsonic:")) {
             return true
         }
         val uri = mediaItem?.localConfiguration?.uri
@@ -58,6 +58,7 @@ internal object TrackOrigin {
         isLocalPlayback(mediaId, mediaItem) -> "local file"
         mediaId.startsWith("webdav:") -> "WebDAV"
         mediaId.startsWith("jellyfin:") -> "Jellyfin"
+        mediaId.startsWith("subsonic:") -> "Subsonic"
         isRemoteDirectFile(mediaId, mediaItem) -> "SMB"
         else -> "online"
     }

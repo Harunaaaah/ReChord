@@ -176,6 +176,7 @@ internal class AppChromeModals {
     var showWebDavEditor by mutableStateOf(false)
     var showSmbEditor by mutableStateOf(false)
     var showJellyfinEditor by mutableStateOf(false)
+    var showSubsonicEditor by mutableStateOf(false)
     var showDiscordLogin by mutableStateOf(false)
     var showSpotifyLogin by mutableStateOf(false)
     var showQobuzAccount by mutableStateOf(false)
@@ -555,6 +556,8 @@ internal fun LocalDetailSyncEffects(
     val smbHost by AppSettings.smbHost.collectAsStateWithLifecycle()
     val jellyfinUrl by AppSettings.jellyfinUrl.collectAsStateWithLifecycle()
     val jellyfinUserId by AppSettings.jellyfinUserId.collectAsStateWithLifecycle()
+    val subsonicUrl by AppSettings.subsonicUrl.collectAsStateWithLifecycle()
+    val subsonicUsername by AppSettings.subsonicUsername.collectAsStateWithLifecycle()
     val openImportedPlaylist = topDetail?.browseId?.let { id ->
         localPlaylists.firstOrNull { it.browseId == id }
     }
@@ -594,6 +597,11 @@ internal fun LocalDetailSyncEffects(
     LaunchedEffect(jellyfinUrl, jellyfinUserId) {
         if (topDetail?.browseId == com.music.bitchord.data.jellyfin.JellyfinConfig.BROWSE_ID) {
             viewModel.reloadLocalDetail(com.music.bitchord.data.jellyfin.JellyfinConfig.BROWSE_ID)
+        }
+    }
+    LaunchedEffect(subsonicUrl, subsonicUsername) {
+        if (topDetail?.browseId == com.music.bitchord.data.subsonic.SubsonicConfig.BROWSE_ID) {
+            viewModel.reloadLocalDetail(com.music.bitchord.data.subsonic.SubsonicConfig.BROWSE_ID)
         }
     }
 }
