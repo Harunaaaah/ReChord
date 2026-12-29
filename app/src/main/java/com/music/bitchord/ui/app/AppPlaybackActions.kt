@@ -68,7 +68,7 @@ import com.music.bitchord.playback.toMediaItem
 import com.music.bitchord.playback.toSong
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.SearchSource
-import com.music.bitchord.ui.components.BrowseTarget
+import com.music.bitchord.ui.components.dialogs.BrowseTarget
 import com.music.bitchord.ui.navigation.AppRoute
 import com.music.bitchord.ui.navigation.SearchTap
 import com.music.bitchord.ui.navigation.searchTapFor

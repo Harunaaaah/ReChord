@@ -202,23 +202,23 @@ class AudioTelemetryHardeningTest {
     fun usbDeviceCapabilityFormattingIsHumanReadable() {
         assertEquals(
             "PCM 24-bit / 96 kHz",
-            com.music.bitchord.ui.components.formatUsbCapability("PCM24 / 96000 Hz"),
+            com.music.bitchord.ui.components.dialogs.formatUsbCapability("PCM24 / 96000 Hz"),
         )
         assertEquals(
             "PCM 16-bit / 48 kHz",
-            com.music.bitchord.ui.components.formatUsbCapability("PCM16 / 48000 Hz"),
+            com.music.bitchord.ui.components.dialogs.formatUsbCapability("PCM16 / 48000 Hz"),
         )
         assertEquals(
             "PCM 24-bit / 192 kHz",
-            com.music.bitchord.ui.components.formatUsbCapability("PCM24 / 192000 Hz"),
+            com.music.bitchord.ui.components.dialogs.formatUsbCapability("PCM24 / 192000 Hz"),
         )
         assertEquals(
             "Float 32-bit / 176.4 kHz",
-            com.music.bitchord.ui.components.formatUsbCapability("Float32 / 176400 Hz"),
+            com.music.bitchord.ui.components.dialogs.formatUsbCapability("Float32 / 176400 Hz"),
         )
         assertEquals(
             "PCM 24-bit / 44.1 kHz",
-            com.music.bitchord.ui.components.formatUsbCapability("PCM24 / 44100 Hz"),
+            com.music.bitchord.ui.components.dialogs.formatUsbCapability("PCM24 / 44100 Hz"),
         )
     }
 }

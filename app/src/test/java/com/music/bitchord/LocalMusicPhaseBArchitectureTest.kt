@@ -6,9 +6,9 @@ import com.music.bitchord.data.EmbeddedArtDiskCache
 import com.music.bitchord.data.settings.LibraryViewType
 import com.music.bitchord.data.settings.LocalMusicSort
 import com.music.bitchord.data.settings.LocalMusicViewPrefs
-import com.music.bitchord.ui.screens.LocalFolderTab
-import com.music.bitchord.ui.screens.computeDetailListLayoutSpec
-import com.music.bitchord.ui.screens.restoreLocalFolderState
+import com.music.bitchord.ui.screens.local.LocalFolderTab
+import com.music.bitchord.ui.screens.detail.computeDetailListLayoutSpec
+import com.music.bitchord.ui.screens.local.restoreLocalFolderState
 import java.io.File
 import java.nio.file.Files
 import org.junit.Assert.assertEquals

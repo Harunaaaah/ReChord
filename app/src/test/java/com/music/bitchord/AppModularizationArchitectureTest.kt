@@ -23,7 +23,7 @@ class AppModularizationArchitectureTest {
     @Test
     fun settingsSheetStaysUnderLineBudget() {
         assertLineBudget(
-            relativePath = "src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt",
+            relativePath = "src/main/java/com/music/bitchord/ui/screens/settings/SettingsSheet.kt",
             maxLines = MAX_SETTINGS_SHEET_LINES,
         )
     }
@@ -31,7 +31,7 @@ class AppModularizationArchitectureTest {
     @Test
     fun detailScreenStaysUnderLineBudget() {
         assertLineBudget(
-            relativePath = "src/main/java/com/music/bitchord/ui/screens/DetailScreen.kt",
+            relativePath = "src/main/java/com/music/bitchord/ui/screens/detail/DetailScreen.kt",
             maxLines = MAX_DETAIL_SCREEN_LINES,
         )
     }
@@ -48,9 +48,9 @@ class AppModularizationArchitectureTest {
     fun wave2ModularizedFilesStayUnderLineBudgets() {
         assertLineBudget("src/main/java/com/music/bitchord/ui/app/AppPageHost.kt", MAX_APP_PAGE_HOST_LINES)
         assertLineBudget("src/main/java/com/music/bitchord/data/settings/AppSettings.kt", MAX_APP_SETTINGS_LINES)
-        assertLineBudget("src/main/java/com/music/bitchord/ui/screens/SettingsAudioSections.kt", MAX_SETTINGS_SECTION_LINES)
-        assertLineBudget("src/main/java/com/music/bitchord/ui/screens/SettingsGeneralSections.kt", MAX_SETTINGS_SECTION_LINES)
-        assertLineBudget("src/main/java/com/music/bitchord/ui/screens/DetailHeaders.kt", MAX_DETAIL_HEADERS_LINES)
+        assertLineBudget("src/main/java/com/music/bitchord/ui/screens/settings/SettingsAudioSections.kt", MAX_SETTINGS_SECTION_LINES)
+        assertLineBudget("src/main/java/com/music/bitchord/ui/screens/settings/SettingsGeneralSections.kt", MAX_SETTINGS_SECTION_LINES)
+        assertLineBudget("src/main/java/com/music/bitchord/ui/screens/detail/DetailHeaders.kt", MAX_DETAIL_HEADERS_LINES)
         assertRepoLineBudget("sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/NowPlayingScreen.kt", MAX_NOW_PLAYING_SCREEN_LINES)
         assertRepoLineBudget("sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/lyrics/PlayerLyrics.kt", MAX_PLAYER_LYRICS_LINES)
         assertRepoLineBudget("sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/controls/PlayerControls.kt", MAX_PLAYER_CONTROLS_LINES)
@@ -85,7 +85,7 @@ class AppModularizationArchitectureTest {
 
     @Test
     fun settingsPrimitivesHasNoGodPrefsCollector() {
-        val file = resolveAppFile("src/main/java/com/music/bitchord/ui/screens/SettingsPrimitives.kt")
+        val file = resolveAppFile("src/main/java/com/music/bitchord/ui/screens/settings/SettingsPrimitives.kt")
         val content = file.readText()
         assertFalse(
             "SettingsPrimitives must not reintroduce rememberSettingsPrefs() god-object collecting all app settings at root.",
@@ -118,22 +118,22 @@ class AppModularizationArchitectureTest {
             "src/main/java/com/music/bitchord/ui/app/AppNowPlayingHost.kt",
             "src/main/java/com/music/bitchord/ui/app/AppActionMenus.kt",
             "src/main/java/com/music/bitchord/ui/app/AppOverlaysHost.kt",
-            "src/main/java/com/music/bitchord/ui/screens/SettingsPrimitives.kt",
-            "src/main/java/com/music/bitchord/ui/screens/SettingsChoicePages.kt",
-            "src/main/java/com/music/bitchord/ui/screens/SettingsAudioSections.kt",
-            "src/main/java/com/music/bitchord/ui/screens/SettingsDownloadsSection.kt",
-            "src/main/java/com/music/bitchord/ui/screens/SettingsPlaybackSection.kt",
-            "src/main/java/com/music/bitchord/ui/screens/SettingsUsbDacSection.kt",
-            "src/main/java/com/music/bitchord/ui/screens/SettingsGeneralSections.kt",
-            "src/main/java/com/music/bitchord/ui/screens/SettingsAppearanceSection.kt",
-            "src/main/java/com/music/bitchord/ui/screens/SettingsLocalAndPerfSection.kt",
-            "src/main/java/com/music/bitchord/ui/screens/SettingsDialogsHost.kt",
-            "src/main/java/com/music/bitchord/ui/screens/DetailHeaders.kt",
-            "src/main/java/com/music/bitchord/ui/screens/DetailReleaseHeader.kt",
-            "src/main/java/com/music/bitchord/ui/screens/DetailArtistHeader.kt",
-            "src/main/java/com/music/bitchord/ui/screens/DetailHeaderComponents.kt",
-            "src/main/java/com/music/bitchord/ui/screens/DetailRowsAndShelves.kt",
-            "src/main/java/com/music/bitchord/ui/screens/DetailContentList.kt",
+            "src/main/java/com/music/bitchord/ui/screens/settings/SettingsPrimitives.kt",
+            "src/main/java/com/music/bitchord/ui/screens/settings/SettingsChoicePages.kt",
+            "src/main/java/com/music/bitchord/ui/screens/settings/SettingsAudioSections.kt",
+            "src/main/java/com/music/bitchord/ui/screens/settings/SettingsDownloadsSection.kt",
+            "src/main/java/com/music/bitchord/ui/screens/settings/SettingsPlaybackSection.kt",
+            "src/main/java/com/music/bitchord/ui/screens/settings/SettingsUsbDacSection.kt",
+            "src/main/java/com/music/bitchord/ui/screens/settings/SettingsGeneralSections.kt",
+            "src/main/java/com/music/bitchord/ui/screens/settings/SettingsAppearanceSection.kt",
+            "src/main/java/com/music/bitchord/ui/screens/settings/SettingsLocalAndPerfSection.kt",
+            "src/main/java/com/music/bitchord/ui/screens/settings/SettingsDialogsHost.kt",
+            "src/main/java/com/music/bitchord/ui/screens/detail/DetailHeaders.kt",
+            "src/main/java/com/music/bitchord/ui/screens/detail/DetailReleaseHeader.kt",
+            "src/main/java/com/music/bitchord/ui/screens/detail/DetailArtistHeader.kt",
+            "src/main/java/com/music/bitchord/ui/screens/detail/DetailHeaderComponents.kt",
+            "src/main/java/com/music/bitchord/ui/screens/detail/DetailRowsAndShelves.kt",
+            "src/main/java/com/music/bitchord/ui/screens/detail/DetailContentList.kt",
             "src/main/java/com/music/bitchord/ui/MainViewModelEngagement.kt",
             "src/main/java/com/music/bitchord/ui/MainViewModelPlaylists.kt",
             "src/main/java/com/music/bitchord/ui/MainViewModelDetailLoader.kt",

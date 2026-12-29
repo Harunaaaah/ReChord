@@ -68,11 +68,11 @@ import com.music.bitchord.data.settings.SongSort
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.components.optimizedHazeEffect
 import com.music.bitchord.ui.icons.BitChordIcons
-import com.music.bitchord.ui.screens.LocalFolderState
-import com.music.bitchord.ui.screens.LocalFolderTab
-import com.music.bitchord.ui.screens.LocalMusicDialogRequests
+import com.music.bitchord.ui.screens.local.LocalFolderState
+import com.music.bitchord.ui.screens.local.LocalFolderTab
+import com.music.bitchord.ui.screens.local.LocalMusicDialogRequests
 import com.music.bitchord.ui.screens.isArtistShelfCards
-import com.music.bitchord.ui.screens.releaseYear
+import com.music.bitchord.ui.screens.detail.releaseYear
 import com.music.bitchord.ui.screens.shelfItemArtist
 import com.music.bitchord.ui.screens.shelfItemReleaseYear
 import com.music.bitchord.ui.screens.shelfItemTrackCount

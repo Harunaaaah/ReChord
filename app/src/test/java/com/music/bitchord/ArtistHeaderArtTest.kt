@@ -2,7 +2,7 @@ package com.music.bitchord
 
 import com.music.bitchord.data.canvas.AppleArtistArt
 import com.music.bitchord.data.canvas.ArtistSignature
-import com.music.bitchord.ui.screens.artistHeaderArtUrl
+import com.music.bitchord.ui.screens.detail.artistHeaderArtUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

@@ -10,6 +10,9 @@ import com.music.bitchord.playback.audio.bitperfect.usb.UsbdacTelemetry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
+import com.music.bitchord.ui.components.dialogs.bitExactVerdict
+import com.music.bitchord.ui.components.dialogs.directStatusText
+import com.music.bitchord.ui.components.dialogs.mqaPassthroughText
 
 class AudioPipelineVerdictTest {
 

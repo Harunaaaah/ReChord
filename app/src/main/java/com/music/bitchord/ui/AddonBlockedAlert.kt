@@ -7,7 +7,7 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.AudioQuality
 import com.music.bitchord.data.sources.SourceRegistry
-import com.music.bitchord.ui.components.InfoAlert
+import com.music.bitchord.ui.components.dialogs.InfoAlert
 import dev.chrisbanes.haze.HazeState
 
 /**

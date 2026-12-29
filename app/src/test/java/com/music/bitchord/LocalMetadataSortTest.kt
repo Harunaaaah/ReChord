@@ -16,7 +16,7 @@ import com.music.bitchord.data.sortedForDetailPage
 import com.music.bitchord.data.sortedForLibrary
 import com.music.bitchord.data.sortedLocalGroups
 import com.music.bitchord.download.Downloads
-import com.music.bitchord.ui.screens.sortedForDetail
+import com.music.bitchord.ui.screens.detail.sortedForDetail
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull

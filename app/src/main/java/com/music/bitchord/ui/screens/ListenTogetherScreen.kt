@@ -50,7 +50,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import com.music.bitchord.ui.components.DacVolumeKeys
-import com.music.bitchord.ui.components.IosSwitch
+import com.music.bitchord.ui.components.chrome.IosSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -97,6 +97,15 @@ import com.music.bitchord.data.listentogether.ServerConnectionState
 import com.music.bitchord.data.listentogether.ServerUrlError
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.music.bitchord.ui.screens.local.label
+import com.music.bitchord.ui.screens.settings.Badge
+import com.music.bitchord.ui.screens.settings.GROUP_INSET
+import com.music.bitchord.ui.screens.settings.ICON_SIZE
+import com.music.bitchord.ui.screens.settings.ROW_INSET
+import com.music.bitchord.ui.screens.settings.RowDivider
+import com.music.bitchord.ui.screens.settings.SettingsGroup
+import com.music.bitchord.ui.screens.settings.SettingsPageTitle
+import com.music.bitchord.ui.screens.settings.SettingsRow
 
 internal fun ServerUrlError.toMessageRes(): Int = when (this) {
     ServerUrlError.Whitespace -> R.string.listen_together_err_whitespace

@@ -63,7 +63,7 @@ import com.music.bitchord.playback.PlayerReads
 import com.music.bitchord.playback.QueueScreenUndo
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.SearchSource
-import com.music.bitchord.ui.components.BottomTab
+import com.music.bitchord.ui.components.chrome.BottomTab
 import com.music.bitchord.ui.components.QueueActionNotice
 import com.music.bitchord.ui.components.VolumeHud
 import com.music.bitchord.ui.navigation.AppDestination
@@ -76,8 +76,8 @@ import com.music.bitchord.ui.replay.rememberReplayState
 import com.music.bitchord.ui.replay.year.ReplayYear
 import com.music.bitchord.ui.replay.year.rememberReplayYear
 import com.music.bitchord.ui.screens.ReplayYearBadge
-import com.music.bitchord.ui.screens.detailSortKey
-import com.music.bitchord.ui.screens.songSortForBrowseId
+import com.music.bitchord.ui.screens.detail.detailSortKey
+import com.music.bitchord.ui.screens.detail.songSortForBrowseId
 import com.music.bitchord.ui.theme.SystemBarIcons
 import com.music.bitchord.ui.theme.rememberArtworkPalette
 import kotlinx.coroutines.delay

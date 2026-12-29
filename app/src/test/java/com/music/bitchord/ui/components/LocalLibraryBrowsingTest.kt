@@ -10,6 +10,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import com.music.bitchord.data.LocalAlphabet
 import java.util.Locale
+import com.music.bitchord.ui.screens.local.LocalFolderState
+import com.music.bitchord.ui.screens.local.LocalFolderTab
+import com.music.bitchord.ui.screens.local.label
+import com.music.bitchord.ui.screens.local.localLetterPositions
 
 class LocalLibraryBrowsingTest {
     @Test fun sortChoiceIsIndependentForEveryLocalView() {

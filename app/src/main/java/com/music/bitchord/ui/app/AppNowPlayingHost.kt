@@ -105,13 +105,13 @@ import com.music.bitchord.playback.toggleShuffle
 import com.music.bitchord.playback.undoQueueEdit
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.components.DacVolumeKeys
-import com.music.bitchord.ui.components.HeldContextMenu
-import com.music.bitchord.ui.components.IosMenuPopover
-import com.music.bitchord.ui.components.LocalOpenAudioSettings
+import com.music.bitchord.ui.components.chrome.HeldContextMenu
+import com.music.bitchord.ui.components.chrome.IosMenuPopover
+import com.music.bitchord.ui.components.dialogs.LocalOpenAudioSettings
 import com.music.bitchord.ui.components.LongPressOrigin
 import com.music.bitchord.ui.components.MenuAnchor
 import com.music.bitchord.ui.components.QueueActionNoticeHost
-import com.music.bitchord.ui.components.horizontalSafeInsets
+import com.music.bitchord.ui.components.chrome.horizontalSafeInsets
 import com.music.bitchord.ui.navigation.AppRoute
 import com.music.bitchord.ui.player.controls.LocalPlayerDock
 import com.music.bitchord.ui.player.MusicVideoEngine
@@ -122,7 +122,7 @@ import com.music.bitchord.ui.player.controls.PlayerDock
 import com.music.bitchord.ui.player.panels.QueueBulkAction
 import com.music.bitchord.ui.player.panels.QueueSongPreview
 import com.music.bitchord.ui.replay.ReplayStoryPage
-import com.music.bitchord.ui.screens.SettingsCategory
+import com.music.bitchord.ui.screens.settings.SettingsCategory
 import com.music.bitchord.ui.utils.guardSheetFromContentTouches
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource

@@ -78,23 +78,23 @@ import com.music.bitchord.sharedui.resources.search_hint
 import com.music.bitchord.sharedui.resources.search_library_hint
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.SearchSource
-import com.music.bitchord.ui.components.BottomFadeScrim
-import com.music.bitchord.ui.components.BottomTab
-import com.music.bitchord.ui.components.BrowseTarget
+import com.music.bitchord.ui.components.chrome.BottomFadeScrim
+import com.music.bitchord.ui.components.chrome.BottomTab
+import com.music.bitchord.ui.components.dialogs.BrowseTarget
 import com.music.bitchord.ui.components.FLOATING_BAR_MAX_WIDTH
-import com.music.bitchord.ui.components.FloatingBarsTapGuard
-import com.music.bitchord.ui.components.FloatingBottomBar
-import com.music.bitchord.ui.components.FrostedTopBar
-import com.music.bitchord.ui.components.GlassNavBar
-import com.music.bitchord.ui.components.MiniPlayer
-import com.music.bitchord.ui.components.NAV_BAR_LIFT
+import com.music.bitchord.ui.components.chrome.FloatingBarsTapGuard
+import com.music.bitchord.ui.components.chrome.FloatingBottomBar
+import com.music.bitchord.ui.components.chrome.FrostedTopBar
+import com.music.bitchord.ui.components.chrome.GlassNavBar
+import com.music.bitchord.ui.components.chrome.MiniPlayer
+import com.music.bitchord.ui.components.chrome.NAV_BAR_LIFT
 import com.music.bitchord.ui.components.QueueActionNoticeHost
 import com.music.bitchord.ui.components.SearchField
-import com.music.bitchord.ui.components.TopBarAccountButton
-import com.music.bitchord.ui.components.TopBarDownloadButton
-import com.music.bitchord.ui.components.TopFadeBlur
-import com.music.bitchord.ui.components.floatingBarInsets
-import com.music.bitchord.ui.components.horizontalSafeInsets
+import com.music.bitchord.ui.components.chrome.TopBarAccountButton
+import com.music.bitchord.ui.components.dialogs.TopBarDownloadButton
+import com.music.bitchord.ui.components.chrome.TopFadeBlur
+import com.music.bitchord.ui.components.chrome.floatingBarInsets
+import com.music.bitchord.ui.components.chrome.horizontalSafeInsets
 import com.music.bitchord.ui.components.menuAnchor
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
@@ -102,7 +102,7 @@ import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.ui.navigation.AppRoute
 import com.music.bitchord.ui.player.controls.PlayerDock
 import com.music.bitchord.ui.player.automix.rememberMiniAutoMixArtwork
-import com.music.bitchord.ui.screens.sortedForDetail
+import com.music.bitchord.ui.screens.detail.sortedForDetail
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -437,7 +437,7 @@ private fun AppTopBarActions(
         libraryShowAllHasItems = liveLibraryShowAllItems.isNotEmpty(),
         hasActiveArtistShelf = detailActiveShelf != null,
         activeArtistShelfHasItems = detailActiveShelf?.items?.isNotEmpty() == true ||
-            (detailActiveShelf?.moreBrowseId == com.music.bitchord.ui.screens.ARTIST_ALL_SONGS_SHELF_ID && releaseSongs.isNotEmpty()),
+            (detailActiveShelf?.moreBrowseId == com.music.bitchord.ui.screens.detail.ARTIST_ALL_SONGS_SHELF_ID && releaseSongs.isNotEmpty()),
         isReleaseDetail = isReleaseDetail,
         isLocalDetail = isLocalDetail,
         isLocalArtistDetail = isLocalArtistDetail,
@@ -511,9 +511,9 @@ private fun AppTopBarActions(
                         val localMusicLayout by AppSettings.localMusicLayout.collectAsStateWithLifecycle()
                         val id = activeLocalPage.browseId
                         val isHub = id == "local:all" && localMusicLayout == com.music.bitchord.data.settings.LocalMusicLayout.HUB
-                        val activeTab = com.music.bitchord.ui.screens.LocalFolderTab.fromCategoryBrowseId(id)
+                        val activeTab = com.music.bitchord.ui.screens.local.LocalFolderTab.fromCategoryBrowseId(id)
                             ?: shell.localFolderStates[id]?.tab
-                            ?: com.music.bitchord.ui.screens.LocalFolderTab.SONGS
+                            ?: com.music.bitchord.ui.screens.local.LocalFolderTab.SONGS
                         !isHub && activeTab.sortOptions.isNotEmpty()
                     } else {
                         true

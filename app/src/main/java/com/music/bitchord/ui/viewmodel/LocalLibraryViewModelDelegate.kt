@@ -97,7 +97,7 @@ internal class LocalLibraryViewModelDelegate(
                 onIndexedLocalSongsUpdated(songs)
                 val currentStack = releasePages.all()
                 fun isLocalRootPage(id: String) =
-                    id == "local:all" || com.music.bitchord.ui.screens.LocalFolderTab.fromCategoryBrowseId(id) != null
+                    id == "local:all" || com.music.bitchord.ui.screens.local.LocalFolderTab.fromCategoryBrowseId(id) != null
                 if (currentStack.any { isLocalRootPage(it.browseId) || LocalGroups.folderOf(it.browseId) == "local:all" }) {
                     val updatedStack = withContext(Dispatchers.Default) {
                         currentStack.map { page ->
@@ -329,7 +329,7 @@ internal class LocalLibraryViewModelDelegate(
         )
     }
 
-    fun openLocalCategory(tab: com.music.bitchord.ui.screens.LocalFolderTab, title: String) {
+    fun openLocalCategory(tab: com.music.bitchord.ui.screens.local.LocalFolderTab, title: String) {
         val id = tab.categoryBrowseId()
         val currentSongs = com.music.bitchord.data.LocalLibraryIndex.songs.value
         val page = DetailPage(
@@ -344,7 +344,7 @@ internal class LocalLibraryViewModelDelegate(
             val top = stack.lastOrNull()?.browseId
             when {
                 top == id -> stack
-                top?.startsWith(com.music.bitchord.ui.screens.LocalFolderTab.CATEGORY_PREFIX) == true ->
+                top?.startsWith(com.music.bitchord.ui.screens.local.LocalFolderTab.CATEGORY_PREFIX) == true ->
                     stack.dropLast(1) + page
                 else -> stack + page
             }
@@ -536,7 +536,7 @@ internal class LocalLibraryViewModelDelegate(
             browseId == "local:downloads" ->
                 nonEmpty(Downloads.getDownloadedSongs(app)) { "No downloaded tracks" }
             browseId == CACHE_FOLDER_BROWSE_ID -> cachedSongsState()
-            browseId == "local:all" || com.music.bitchord.ui.screens.LocalFolderTab.fromCategoryBrowseId(browseId) != null -> {
+            browseId == "local:all" || com.music.bitchord.ui.screens.local.LocalFolderTab.fromCategoryBrowseId(browseId) != null -> {
                 val mode = AppSettings.localMusicScanMode.value
                 if (mode == com.music.bitchord.data.settings.LocalMusicScanMode.NOT_CONFIGURED) {
                     UiState.Success(emptyList())

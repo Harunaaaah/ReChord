@@ -49,7 +49,7 @@ import com.music.bitchord.auth.QobuzAuth
 import com.music.bitchord.auth.QobuzLoginScreen
 import com.music.bitchord.auth.SpotifyLoginScreen
 import com.music.bitchord.data.sources.qobuz.QobuzClient
-import com.music.bitchord.ui.screens.QobuzAccountDialog
+import com.music.bitchord.ui.screens.integrations.QobuzAccountDialog
 import com.music.bitchord.auth.WebSessionMode
 import com.music.bitchord.auth.YtMusicLoginScreen
 import com.music.bitchord.data.AppUpdateChecker
@@ -80,22 +80,22 @@ import com.music.bitchord.playback.syncEditedSongMetadataInPlayer
 import com.music.bitchord.playback.syncEditedSongsMetadataInPlayer
 import com.music.bitchord.ui.AddonBlockedAlert
 import com.music.bitchord.ui.MainViewModel
-import com.music.bitchord.ui.components.AccountProfileSelector
-import com.music.bitchord.ui.components.AudioPipelineDialog
-import com.music.bitchord.ui.components.BackgroundPlaybackNoticeHost
-import com.music.bitchord.ui.components.ChoiceAlert
-import com.music.bitchord.ui.components.ConfirmationAlert
+import com.music.bitchord.ui.components.dialogs.AccountProfileSelector
+import com.music.bitchord.ui.components.dialogs.AudioPipelineDialog
+import com.music.bitchord.ui.components.dialogs.BackgroundPlaybackNoticeHost
+import com.music.bitchord.ui.components.dialogs.ChoiceAlert
+import com.music.bitchord.ui.components.dialogs.ConfirmationAlert
 import com.music.bitchord.ui.components.DacVolumeHud
 import com.music.bitchord.ui.components.DacVolumeKeys
-import com.music.bitchord.ui.components.FieldConfig
-import com.music.bitchord.ui.components.FixedVolumeAlert
-import com.music.bitchord.ui.components.InfoAlert
-import com.music.bitchord.ui.components.ListenBrainzTokenAlert
-import com.music.bitchord.ui.components.LyricsSourcesDialog
-import com.music.bitchord.ui.components.ServerEditorHost
-import com.music.bitchord.ui.components.TranslationLanguageDialog
-import com.music.bitchord.ui.components.UpdateAvailableDialog
-import com.music.bitchord.ui.components.WebDavConflictAlert
+import com.music.bitchord.ui.components.dialogs.FieldConfig
+import com.music.bitchord.ui.components.dialogs.FixedVolumeAlert
+import com.music.bitchord.ui.components.dialogs.InfoAlert
+import com.music.bitchord.ui.components.dialogs.ListenBrainzTokenAlert
+import com.music.bitchord.ui.components.dialogs.LyricsSourcesDialog
+import com.music.bitchord.ui.components.dialogs.ServerEditorHost
+import com.music.bitchord.ui.components.dialogs.TranslationLanguageDialog
+import com.music.bitchord.ui.components.dialogs.UpdateAvailableDialog
+import com.music.bitchord.ui.components.dialogs.WebDavConflictAlert
 import com.music.bitchord.ui.navigation.AppRoute
 import com.music.bitchord.ui.onboarding.OnboardingScreen
 import com.music.bitchord.ui.replay.ReplayShareSheet
@@ -103,14 +103,14 @@ import com.music.bitchord.ui.replay.ReplayState
 import com.music.bitchord.ui.replay.ReplayStories
 import com.music.bitchord.ui.replay.year.ReplayYear
 import com.music.bitchord.ui.replay.year.ReplayYearHost
-import com.music.bitchord.ui.screens.BulkSourceImportDialog
-import com.music.bitchord.ui.screens.DiscordDialogHost
-import com.music.bitchord.ui.screens.DriveBackupAlertsHost
-import com.music.bitchord.ui.screens.LocalMusicEffectsAndDialogs
+import com.music.bitchord.ui.screens.integrations.BulkSourceImportDialog
+import com.music.bitchord.ui.screens.integrations.DiscordDialogHost
+import com.music.bitchord.ui.screens.integrations.DriveBackupAlertsHost
+import com.music.bitchord.ui.screens.local.LocalMusicEffectsAndDialogs
 import com.music.bitchord.ui.screens.PartyServerEditor
-import com.music.bitchord.ui.screens.SignatureApiEditor
-import com.music.bitchord.ui.screens.SourceEditorAlert
-import com.music.bitchord.ui.screens.SpotifyCanvasAuthScreen
+import com.music.bitchord.ui.screens.integrations.SignatureApiEditor
+import com.music.bitchord.ui.screens.integrations.SourceEditorAlert
+import com.music.bitchord.ui.screens.integrations.SpotifyCanvasAuthScreen
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -428,9 +428,9 @@ private fun AppUpdateAndSortDialogs(
         val isDownloadRelease = browseId != null &&
             com.music.bitchord.download.Downloads.recordIdOf(browseId) != null
         val sortKey = browseId?.let {
-            com.music.bitchord.ui.screens.detailSortKey(it, activeArtistShelf, isLocalArtistDetail)
+            com.music.bitchord.ui.screens.detail.detailSortKey(it, activeArtistShelf, isLocalArtistDetail)
         }
-        val isAllArtistSongsShelf = activeArtistShelf?.moreBrowseId == com.music.bitchord.ui.screens.ARTIST_ALL_SONGS_SHELF_ID
+        val isAllArtistSongsShelf = activeArtistShelf?.moreBrowseId == com.music.bitchord.ui.screens.detail.ARTIST_ALL_SONGS_SHELF_ID
         BackHandler { shell.songSortMenuOpen = false }
         FrostedSortMenu(
             hazeState = shell.hazeState,
@@ -1056,7 +1056,7 @@ private fun AppSourceAndSystemDialogs(
 
     if (modals.showSpeedPitch) {
         BackHandler { modals.showSpeedPitch = false }
-        com.music.bitchord.ui.components.SpeedPitchDialog(
+        com.music.bitchord.ui.components.dialogs.SpeedPitchDialog(
             onDismiss = { modals.showSpeedPitch = false },
         )
     }

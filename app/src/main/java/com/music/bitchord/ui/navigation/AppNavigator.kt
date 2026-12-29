@@ -4,8 +4,8 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import com.music.bitchord.data.model.HomeShelf
-import com.music.bitchord.ui.screens.SettingsCategory
-import com.music.bitchord.ui.screens.SettingsChoiceKind
+import com.music.bitchord.ui.screens.settings.SettingsCategory
+import com.music.bitchord.ui.screens.settings.SettingsChoiceKind
 
 /**
  * A page pushed over the tabs: Settings and every page under it, and the

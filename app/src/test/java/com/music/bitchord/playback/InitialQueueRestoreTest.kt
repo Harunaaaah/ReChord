@@ -17,7 +17,7 @@ import com.music.bitchord.playback.queue.prepareInitialRestore
 import com.music.bitchord.playback.queue.saveQueueSnapshot
 import com.music.bitchord.playback.queue.saveQueueSnapshotImmediately
 import com.music.bitchord.playback.queue.startInitialRestore
-import com.music.bitchord.ui.components.popoverPanelCompositingStrategy
+import com.music.bitchord.ui.components.chrome.popoverPanelCompositingStrategy
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope

@@ -249,7 +249,7 @@ fun ReplayStories(
             .background(Color.Black)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .windowInsetsPadding(com.music.bitchord.ui.components.horizontalSafeInsets),
+            .windowInsetsPadding(com.music.bitchord.ui.components.chrome.horizontalSafeInsets),
         contentAlignment = Alignment.Center,
     ) {
         StoryFrame {

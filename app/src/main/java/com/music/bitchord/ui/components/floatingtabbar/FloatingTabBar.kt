@@ -113,12 +113,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.ui.components.GlassSpring
-import com.music.bitchord.ui.components.GlassMotion
-import com.music.bitchord.ui.components.LocalGlassExport
+import com.music.bitchord.ui.components.chrome.GlassSpring
+import com.music.bitchord.ui.components.chrome.GlassMotion
+import com.music.bitchord.ui.components.chrome.LocalGlassExport
 import com.music.bitchord.ui.components.backdrop.backdrops.layerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.rememberLayerBackdrop
-import com.music.bitchord.ui.components.isGlassSupported
+import com.music.bitchord.ui.components.chrome.isGlassSupported
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import kotlin.math.roundToInt

@@ -12,10 +12,10 @@ import com.music.bitchord.ui.app.applicableLibrarySortSpecs
 import com.music.bitchord.ui.app.applicableSongSortSpecs
 import com.music.bitchord.ui.app.filterApplicableLocalSorts
 import com.music.bitchord.ui.app.resolveDetailTopBarFlags
-import com.music.bitchord.ui.screens.LocalFolderTab
-import com.music.bitchord.ui.screens.detailSortKey
-import com.music.bitchord.ui.screens.filterArtistShelfItems
-import com.music.bitchord.ui.screens.sortArtistShelfItems
+import com.music.bitchord.ui.screens.local.LocalFolderTab
+import com.music.bitchord.ui.screens.detail.detailSortKey
+import com.music.bitchord.ui.screens.detail.filterArtistShelfItems
+import com.music.bitchord.ui.screens.detail.sortArtistShelfItems
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

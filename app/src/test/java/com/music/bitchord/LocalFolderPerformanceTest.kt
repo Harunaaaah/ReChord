@@ -8,7 +8,7 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.SongSort
 import com.music.bitchord.data.sortedForDetailPage
 import com.music.bitchord.data.sortedForFolder
-import com.music.bitchord.ui.screens.resolveDisplayedDetailTracks
+import com.music.bitchord.ui.screens.detail.resolveDisplayedDetailTracks
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

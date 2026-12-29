@@ -42,7 +42,9 @@ import com.music.bitchord.ui.components.MessageState
 import com.music.bitchord.ui.components.ROW_DIVIDER_INSET
 import com.music.bitchord.ui.components.SongRow
 import com.music.bitchord.ui.components.songListSkeleton
-import com.music.bitchord.ui.components.topBarContentPadding
+import com.music.bitchord.ui.components.chrome.topBarContentPadding
+import com.music.bitchord.ui.screens.local.LocalFastScrollBar
+import com.music.bitchord.ui.screens.local.label
 
 /**
  * What the account has been listening to, most recent first.

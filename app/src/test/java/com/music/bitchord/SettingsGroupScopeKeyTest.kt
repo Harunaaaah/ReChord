@@ -1,7 +1,7 @@
 package com.music.bitchord
 
-import com.music.bitchord.ui.screens.SettingsGroupScope
-import com.music.bitchord.ui.screens.SettingsSearch
+import com.music.bitchord.ui.screens.settings.SettingsGroupScope
+import com.music.bitchord.ui.screens.settings.SettingsSearch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test

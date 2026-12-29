@@ -3,6 +3,7 @@ package com.music.bitchord.ui.screens
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.music.bitchord.ui.screens.detail.nextArtFailedState
 
 class DetailHeaderArtStateTest {
 

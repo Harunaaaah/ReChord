@@ -1156,7 +1156,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun openLocalGroup(group: LocalGroup) = localDelegate.openLocalGroup(group)
 
     /** Opens a Walkman Hub category (`local:cat:<TAB>`) on the navigation stack. */
-    fun openLocalCategory(tab: com.music.bitchord.ui.screens.LocalFolderTab, title: String) =
+    fun openLocalCategory(tab: com.music.bitchord.ui.screens.local.LocalFolderTab, title: String) =
         localDelegate.openLocalCategory(tab, title)
 
     /** Renames an open page in place — a device playlist, whose title is the store's. */

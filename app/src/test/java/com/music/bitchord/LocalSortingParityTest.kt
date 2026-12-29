@@ -12,7 +12,7 @@ import com.music.bitchord.data.sortedForDetailPage
 import com.music.bitchord.data.sortedForFolder
 import com.music.bitchord.data.sortedForLibrary
 import com.music.bitchord.data.sortedLocalGroups
-import com.music.bitchord.ui.screens.localLetterPositionsExplicit
+import com.music.bitchord.ui.screens.local.localLetterPositionsExplicit
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer

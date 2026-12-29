@@ -14,9 +14,10 @@ import com.music.bitchord.R
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.listentogether.ServerConnectionState
 import com.music.bitchord.data.listentogether.ServerUrlValidationResult
-import com.music.bitchord.ui.components.AddonEditorAlert
+import com.music.bitchord.ui.components.dialogs.AddonEditorAlert
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
+import com.music.bitchord.ui.screens.settings.description
 
 /**
  * The party server's address, on the card an addon is added with.

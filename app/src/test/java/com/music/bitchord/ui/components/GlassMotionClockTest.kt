@@ -3,6 +3,7 @@ package com.music.bitchord.ui.components
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.music.bitchord.ui.components.chrome.GlassMotionClock
 
 class GlassMotionClockTest {
     @Test fun navigationFreezeExpiresWithoutASettledCallback() {

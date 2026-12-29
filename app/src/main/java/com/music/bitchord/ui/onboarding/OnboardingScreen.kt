@@ -163,7 +163,7 @@ fun OnboardingScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
-                .windowInsetsPadding(com.music.bitchord.ui.components.horizontalSafeInsets)
+                .windowInsetsPadding(com.music.bitchord.ui.components.chrome.horizontalSafeInsets)
                 .imePadding(),
         ) { shown ->
             OnboardingPage {

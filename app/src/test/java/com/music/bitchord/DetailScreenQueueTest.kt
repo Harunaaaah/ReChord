@@ -7,10 +7,10 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.playback.QueueCoordinator
 import com.music.bitchord.playback.QueueCoordinator.asQueueEntry
 import com.music.bitchord.playback.QueueSource
-import com.music.bitchord.ui.screens.matching
-import com.music.bitchord.ui.screens.resolveDetailTrackPlayback
-import com.music.bitchord.ui.screens.sortedForDetail
-import com.music.bitchord.ui.screens.songSortForBrowseId
+import com.music.bitchord.ui.screens.detail.matching
+import com.music.bitchord.ui.screens.detail.resolveDetailTrackPlayback
+import com.music.bitchord.ui.screens.detail.sortedForDetail
+import com.music.bitchord.ui.screens.detail.songSortForBrowseId
 import com.music.bitchord.data.settings.SongSort
 import org.junit.Assert.assertEquals
 import org.junit.Test

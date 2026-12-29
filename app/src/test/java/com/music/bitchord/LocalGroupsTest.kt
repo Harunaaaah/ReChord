@@ -9,8 +9,8 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.LocalMusicSort
 import com.music.bitchord.download.DownloadedCollection
 import com.music.bitchord.download.Downloads
-import com.music.bitchord.ui.components.shareDisplayName
-import com.music.bitchord.ui.components.uniqueStagedShareName
+import com.music.bitchord.ui.components.local.shareDisplayName
+import com.music.bitchord.ui.components.local.uniqueStagedShareName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -432,7 +432,7 @@ class LocalGroupsTest {
             song("3", "Song Two", artist = "Artist", album = null),
         )
         val albums = LocalGroups.albumsOf("local:all", tracks, emptyList())
-        val catalogue = com.music.bitchord.ui.screens.localArtistAppleCatalogue(tracks, albums)
+        val catalogue = com.music.bitchord.ui.screens.detail.localArtistAppleCatalogue(tracks, albums)
         assertEquals(listOf("Album One", "Song One", "Song Two"), catalogue)
     }
 
@@ -453,20 +453,20 @@ class LocalGroupsTest {
     fun primaryArtistForArtworkLookup_stripsFeaturedAndGenericCredits() {
         assertEquals(
             "Tyler, The Creator",
-            com.music.bitchord.ui.screens.primaryArtistForArtworkLookup("Tyler, The Creator feat. Rex Orange County"),
+            com.music.bitchord.ui.screens.detail.primaryArtistForArtworkLookup("Tyler, The Creator feat. Rex Orange County"),
         )
         assertEquals(
             "Daft Punk",
-            com.music.bitchord.ui.screens.primaryArtistForArtworkLookup("Daft Punk; Pharrell Williams"),
+            com.music.bitchord.ui.screens.detail.primaryArtistForArtworkLookup("Daft Punk; Pharrell Williams"),
         )
         assertEquals(
             "Kendrick Lamar",
-            com.music.bitchord.ui.screens.primaryArtistForArtworkLookup("Kendrick Lamar / SZA"),
+            com.music.bitchord.ui.screens.detail.primaryArtistForArtworkLookup("Kendrick Lamar / SZA"),
         )
-        assertEquals("AC/DC", com.music.bitchord.ui.screens.primaryArtistForArtworkLookup("AC/DC"))
-        assertEquals("Lil Nas X", com.music.bitchord.ui.screens.primaryArtistForArtworkLookup("Lil Nas X"))
-        assertEquals("", com.music.bitchord.ui.screens.primaryArtistForArtworkLookup("Various Artists"))
-        assertEquals("", com.music.bitchord.ui.screens.primaryArtistForArtworkLookup("Unknown Artist"))
+        assertEquals("AC/DC", com.music.bitchord.ui.screens.detail.primaryArtistForArtworkLookup("AC/DC"))
+        assertEquals("Lil Nas X", com.music.bitchord.ui.screens.detail.primaryArtistForArtworkLookup("Lil Nas X"))
+        assertEquals("", com.music.bitchord.ui.screens.detail.primaryArtistForArtworkLookup("Various Artists"))
+        assertEquals("", com.music.bitchord.ui.screens.detail.primaryArtistForArtworkLookup("Unknown Artist"))
     }
 
     @Test
@@ -476,7 +476,7 @@ class LocalGroupsTest {
             song("2", "02. EARFQUAKE", artist = "Tyler, The Creator", album = "IGOR"),
             song("3", "99.9%", artist = "KAYTRANADA", album = "99.9%"),
         )
-        val catalogue = com.music.bitchord.ui.screens.localArtistAppleCatalogue(tracks, emptyList())
+        val catalogue = com.music.bitchord.ui.screens.detail.localArtistAppleCatalogue(tracks, emptyList())
         assertTrue("IGOR'S THEME" in catalogue)
         assertTrue("EARFQUAKE" in catalogue)
         assertTrue("99.9%" in catalogue)

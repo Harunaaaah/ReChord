@@ -18,7 +18,7 @@ import com.music.bitchord.data.settings.LocalMusicSort
 import com.music.bitchord.data.sortedLocalGroups
 import com.music.bitchord.playback.resolve.measure
 import com.music.bitchord.ui.app.cacheFolderSortOptions
-import com.music.bitchord.ui.screens.LocalFolderTab
+import com.music.bitchord.ui.screens.local.LocalFolderTab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

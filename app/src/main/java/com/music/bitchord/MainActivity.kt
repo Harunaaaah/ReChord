@@ -95,19 +95,19 @@ import com.music.bitchord.ui.app.rememberAppShellState
 import com.music.bitchord.ui.app.rememberBackfilledPlayerSong
 import com.music.bitchord.ui.app.rememberDownloadStarter
 import com.music.bitchord.ui.app.rememberMediaPermissionStarter
-import com.music.bitchord.ui.components.LocalAppBackdrop
-import com.music.bitchord.ui.components.LocalLiquidGlassEnabled
+import com.music.bitchord.ui.components.chrome.LocalAppBackdrop
+import com.music.bitchord.ui.components.chrome.LocalLiquidGlassEnabled
 import com.music.bitchord.ui.components.backdrop.backdrops.LayerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.snapshotBackdropSource
 import com.music.bitchord.ui.components.handleDacVolumeKey
-import com.music.bitchord.ui.components.isGlassSupported
-import com.music.bitchord.ui.components.topBarContentPadding
+import com.music.bitchord.ui.components.chrome.isGlassSupported
+import com.music.bitchord.ui.components.chrome.topBarContentPadding
 import com.music.bitchord.ui.navigation.AppRoute
 import com.music.bitchord.ui.performance.resolvePerformanceRefreshRate
 import com.music.bitchord.ui.rememberIsForeground
-import com.music.bitchord.ui.screens.rememberLocalPlaylistExportLauncher
-import com.music.bitchord.ui.screens.rememberLocalPlaylistImportLauncher
+import com.music.bitchord.ui.screens.local.rememberLocalPlaylistExportLauncher
+import com.music.bitchord.ui.screens.local.rememberLocalPlaylistImportLauncher
 import com.music.bitchord.ui.theme.BitChordTheme
 import com.music.bitchord.ui.utils.rememberIosOverscrollFactory
 
