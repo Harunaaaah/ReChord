@@ -82,7 +82,12 @@ object SubsonicConfig {
         host to port
     }.getOrNull()
 
-    fun hostOf(url: String): String? = hostPortOf(url)?.first
+    /** Normalized mount base path (e.g. `""` or `"/navidrome"`) for scoping auth interceptors. */
+    fun basePathOf(url: String): String = runCatching {
+        val uri = URI(normalizeUrl(url))
+        val raw = uri.rawPath.orEmpty().trimEnd('/')
+        if (raw.isEmpty() || raw == "/") "" else raw
+    }.getOrDefault("")
 
     /** Normalized `scheme://host:port` origin for binding saved credentials safely. */
     fun originOf(url: String): String? {
@@ -229,7 +234,7 @@ fun SubsonicAuth.updateFromUrl(url: String, username: String?, password: String?
     val cleanUser = username?.trim()?.takeIf { it.isNotEmpty() }
     val cleanPass = password?.takeIf { it.isNotEmpty() }
     if (hostPort == null || cleanUser == null || cleanPass == null) {
-        update(host = null, port = null, isHttps = true, username = null, password = null)
+        update(host = null, port = null, isHttps = true, username = null, password = null, basePath = "")
     } else {
         update(
             host = hostPort.first,
@@ -237,6 +242,7 @@ fun SubsonicAuth.updateFromUrl(url: String, username: String?, password: String?
             isHttps = isHttps,
             username = cleanUser,
             password = cleanPass,
+            basePath = SubsonicConfig.basePathOf(normalized),
         )
     }
 }

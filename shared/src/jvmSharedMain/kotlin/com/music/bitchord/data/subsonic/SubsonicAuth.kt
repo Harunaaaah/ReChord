@@ -12,6 +12,9 @@ import java.security.SecureRandom
  * on every Subsonic edit. Stored as a single immutable snapshot so concurrent
  * server switches can never pair one server's origin with another's password.
  *
+ * Credentials are scoped to `scheme + host + port + basePath/rest/` so sibling
+ * apps behind the same reverse proxy origin never receive Subsonic auth params.
+ *
  * Implements standard Subsonic/OpenSubsonic salted MD5 token authentication
  * (`t = md5(password + salt)` with a fresh cryptographically random salt per
  * request) so plaintext passwords are never sent over the wire or baked into
@@ -38,16 +41,12 @@ object SubsonicAuth {
         val isHttps: Boolean,
         val host: String,
         val port: Int,
+        val basePath: String,
         val username: String,
         val password: String,
     )
 
     @Volatile private var state: Credentials? = null
-
-    val isHttps: Boolean? get() = state?.isHttps
-    val host: String? get() = state?.host
-    val port: Int? get() = state?.port
-    val username: String? get() = state?.username
 
     fun update(
         host: String?,
@@ -55,15 +54,18 @@ object SubsonicAuth {
         isHttps: Boolean = true,
         username: String?,
         password: String?,
+        basePath: String = "",
     ) {
         val cleanHost = host?.trim()?.removePrefix("[")?.removeSuffix("]")?.takeIf { it.isNotEmpty() }
         val cleanUser = username?.trim()?.takeIf { it.isNotEmpty() }
         val cleanPass = password?.takeIf { it.isNotEmpty() }
+        val cleanBasePath = normalizeBasePath(basePath)
         state = if (cleanHost != null && port != null && port in 1..65535 && cleanUser != null && cleanPass != null) {
             Credentials(
                 isHttps = isHttps,
                 host = cleanHost,
                 port = port,
+                basePath = cleanBasePath,
                 username = cleanUser,
                 password = cleanPass,
             )
@@ -100,12 +102,19 @@ object SubsonicAuth {
     )
 
     /**
-     * Atomically checks `scheme + host + port` against the saved server origin and
-     * returns fresh salted auth parameters, or `null` if the target does not match.
+     * Atomically checks `scheme + host + port` (and optional [requestEncodedPath]
+     * against `<basePath>/rest/`) and returns fresh salted auth parameters, or
+     * `null` if the target does not match the configured server.
      */
-    fun authParamsFor(requestHost: String, requestPort: Int, requestIsHttps: Boolean): AuthParams? {
+    fun authParamsFor(
+        requestHost: String,
+        requestPort: Int,
+        requestIsHttps: Boolean,
+        requestEncodedPath: String? = null,
+    ): AuthParams? {
         val current = state ?: return null
         if (!matches(current, requestHost, requestPort, requestIsHttps)) return null
+        if (requestEncodedPath != null && !matchesRestPath(current.basePath, requestEncodedPath)) return null
         return computeAuthParams(current.username, current.password)
     }
 
@@ -113,6 +122,17 @@ object SubsonicAuth {
     fun shouldAuthorize(requestHost: String, requestPort: Int, requestIsHttps: Boolean): Boolean {
         val current = state ?: return false
         return matches(current, requestHost, requestPort, requestIsHttps)
+    }
+
+    private fun normalizeBasePath(raw: String): String {
+        val trimmed = raw.trim().trimEnd('/')
+        if (trimmed.isEmpty() || trimmed == "/") return ""
+        return if (trimmed.startsWith("/")) trimmed else "/$trimmed"
+    }
+
+    private fun matchesRestPath(basePath: String, encodedPath: String): Boolean {
+        val expectedPrefix = "$basePath/rest/"
+        return encodedPath.startsWith(expectedPrefix, ignoreCase = false)
     }
 
     private fun matches(

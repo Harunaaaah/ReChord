@@ -106,6 +106,12 @@ class SubsonicConfigTest {
         assertNull(SubsonicCoilAuth.authorizeUrl("https://evil.example.com:4533/rest/getCoverArt?id=al-1"))
         // Already authenticated URL must not be rewritten.
         assertNull(SubsonicCoilAuth.authorizeUrl("https://nas.example.com:4533/rest/getCoverArt?id=al-1&t=existing"))
+
+        // Reverse-proxy mount path isolation: sibling app with /rest/ must not receive credentials.
+        SubsonicAuth.updateFromUrl("https://proxy.example.com/music", username = "alice", password = "secret")
+        assertNotNull(SubsonicCoilAuth.authorizeUrl("https://proxy.example.com/music/rest/getCoverArt?id=al-1"))
+        assertNull(SubsonicCoilAuth.authorizeUrl("https://proxy.example.com/otherapp/rest/getCoverArt?id=al-1"))
+        assertNull(SubsonicCoilAuth.authorizeUrl("https://proxy.example.com/rest/getCoverArt?id=al-1"))
     }
 
     @Test

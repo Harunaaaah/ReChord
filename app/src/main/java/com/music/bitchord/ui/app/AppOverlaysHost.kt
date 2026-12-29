@@ -723,9 +723,9 @@ private fun AppServerAndUploadDialogs(shell: AppShellState) {
     }
 
     if (modals.showSubsonicEditor) {
-        val savedUrl = AppSettings.subsonicUrl.value
-        val savedUser = AppSettings.subsonicUsername.value
-        val savedPass = AppSettings.subsonicPassword.value
+        val savedUrl by AppSettings.subsonicUrl.collectAsStateWithLifecycle()
+        val savedUser by AppSettings.subsonicUsername.collectAsStateWithLifecycle()
+        val savedPass by AppSettings.subsonicPassword.collectAsStateWithLifecycle()
         fun resolvePassword(url: String, username: String, typed: String): String {
             if (typed.isNotEmpty()) return typed
             // Reuse the saved password only when the normalized URL and username still match,

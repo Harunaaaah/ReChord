@@ -180,21 +180,20 @@ object Http {
 
     /**
      * Attaches Subsonic/OpenSubsonic salted token auth query parameters (`u`, `t`, `s`, `v`, `c`)
-     * to `/rest/` requests aimed at the configured server origin.
+     * to `<basePath>/rest/` requests aimed at the configured server origin and mount path.
      *
-     * Restricting injection to `/rest/` paths prevents attaching Subsonic credentials to
-     * sibling apps hosted behind the same reverse proxy origin.
+     * Matching the exact configured `<basePath>/rest/` prefix prevents sending Subsonic
+     * credentials to sibling apps behind the same reverse proxy origin.
      */
     private val subsonicInterceptor = okhttp3.Interceptor { chain ->
         val request = chain.request()
         val url = request.url
-        if (url.queryParameter("t") == null &&
-            url.encodedPath.contains("/rest/")
-        ) {
+        if (url.queryParameter("t") == null) {
             val params = com.music.bitchord.data.subsonic.SubsonicAuth.authParamsFor(
-                url.host,
-                url.port,
-                url.isHttps,
+                requestHost = url.host,
+                requestPort = url.port,
+                requestIsHttps = url.isHttps,
+                requestEncodedPath = url.encodedPath,
             )
             if (params != null) {
                 val authedUrl = url.newBuilder()

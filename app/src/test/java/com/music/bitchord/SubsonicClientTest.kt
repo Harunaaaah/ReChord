@@ -129,6 +129,22 @@ class SubsonicClientTest {
     }
 
     @Test
+    fun listAudioSongs_stopsImmediatelyWhenSearch3RepeatsSamePage() = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            val baseUrl = server.url("").toString().trimEnd('/')
+            val repeatedPage = (0 until 500).joinToString(",") { """{"id":"dup-$it","title":"Track $it"}""" }
+
+            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"subsonic-response":{"status":"ok","searchResult3":{"song":[$repeatedPage]}}}"""))
+            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"subsonic-response":{"status":"ok","searchResult3":{"song":[$repeatedPage]}}}"""))
+
+            val songs = SubsonicClient.listAudioSongs(baseUrl, "alice", "secret").getOrThrow()
+            assertEquals(500, songs.size)
+            assertEquals(2, server.requestCount)
+        }
+    }
+
+    @Test
     fun listAudioSongs_fallsBackToAlbumList2WhenSearch3Empty() = runBlocking {
         MockWebServer().use { server ->
             server.start()

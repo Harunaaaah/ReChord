@@ -5,7 +5,13 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.sources.cleartextPermitted
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -31,6 +37,8 @@ object SubsonicClient {
     private const val PAGE_SIZE = 500
     private const val MAX_ITEMS = 25_000
     private const val MAX_PLAYLISTS = 200
+    private const val DETAIL_CONCURRENCY = 4
+    private const val TRANSIENT_RETRY_BACKOFF_MS = 250L
     private const val MAX_SMALL_BODY_BYTES = 1 * 1024 * 1024
     private const val MAX_PAGE_BODY_BYTES = 16 * 1024 * 1024
 
@@ -134,6 +142,7 @@ object SubsonicClient {
         val maxAttempt = if (retryOnTransient) 1 else 0
         for (attempt in 0..maxAttempt) {
             coroutineContext.ensureActive()
+            if (attempt > 0) delay(TRANSIENT_RETRY_BACKOFF_MS)
             try {
                 val request = Request.Builder().url(url).get().build()
                 client.newCall(request).execute().use { response ->
@@ -260,12 +269,17 @@ object SubsonicClient {
             )
             val songs = body.searchResult3?.song.orEmpty()
             if (songs.isEmpty()) break
+            var addedInPage = 0
             for (item in songs) {
                 if (collected.size >= MAX_ITEMS) break
                 val id = item.id?.trim()?.takeIf { it.isNotEmpty() } ?: continue
                 if (!seenIds.add(id)) continue
-                mapSong(normalizedBaseUrl, item)?.let(collected::add)
+                if (mapSong(normalizedBaseUrl, item)?.let(collected::add) == true) {
+                    addedInPage++
+                }
             }
+            // Stop immediately if a server ignores `songOffset` and repeats the same page.
+            if (addedInPage == 0) break
             offset += songs.size
             if (songs.size < PAGE_SIZE) break
         }
@@ -301,37 +315,57 @@ object SubsonicClient {
             )
             val albums = listBody.albumList2?.album.orEmpty()
             if (albums.isEmpty()) break
-            for (album in albums) {
-                if (collected.size >= MAX_ITEMS) break
-                coroutineContext.ensureActive()
-                val albumId = album.id?.trim()?.takeIf { it.isNotEmpty() } ?: continue
-                val albumUrl = buildEndpointUrl(
-                    normalizedBaseUrl = normalizedBaseUrl,
-                    endpoint = "getAlbum.view",
-                    username = username,
-                    password = password,
-                    extraParams = mapOf("id" to albumId),
-                )
-                val albumBody = executeJsonRequest(
-                    client = Http.client,
-                    url = albumUrl,
-                    maxBytes = MAX_SMALL_BODY_BYTES,
-                    retryOnTransient = true,
-                )
-                val tracks = albumBody.album?.song.orEmpty()
-                for (item in tracks) {
+            val semaphore = Semaphore(DETAIL_CONCURRENCY)
+            val albumTracks = coroutineScope {
+                albums.map { album ->
+                    async {
+                        val albumId = album.id?.trim()?.takeIf { it.isNotEmpty() } ?: return@async emptyList()
+                        semaphore.withPermit {
+                            coroutineContext.ensureActive()
+                            val albumUrl = buildEndpointUrl(
+                                normalizedBaseUrl = normalizedBaseUrl,
+                                endpoint = "getAlbum.view",
+                                username = username,
+                                password = password,
+                                extraParams = mapOf("id" to albumId),
+                            )
+                            val albumBody = try {
+                                executeJsonRequest(
+                                    client = Http.client,
+                                    url = albumUrl,
+                                    maxBytes = MAX_SMALL_BODY_BYTES,
+                                    retryOnTransient = true,
+                                )
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: SubsonicApiException) {
+                                throw e
+                            } catch (_: Exception) {
+                                return@withPermit emptyList()
+                            }
+                            albumBody.album?.song.orEmpty().mapNotNull { item ->
+                                mapSong(
+                                    baseUrl = normalizedBaseUrl,
+                                    item = item,
+                                    fallbackAlbumName = album.name,
+                                    fallbackAlbumArtist = album.artist,
+                                    fallbackCoverArt = album.coverArt,
+                                )
+                            }
+                        }
+                    }
+                }.awaitAll()
+            }
+            var addedInPage = 0
+            for (tracks in albumTracks) {
+                for (song in tracks) {
                     if (collected.size >= MAX_ITEMS) break
-                    val id = item.id?.trim()?.takeIf { it.isNotEmpty() } ?: continue
-                    if (!seenIds.add(id)) continue
-                    mapSong(
-                        baseUrl = normalizedBaseUrl,
-                        item = item,
-                        fallbackAlbumName = album.name,
-                        fallbackAlbumArtist = album.artist,
-                        fallbackCoverArt = album.coverArt,
-                    )?.let(collected::add)
+                    if (!seenIds.add(song.videoId)) continue
+                    collected.add(song)
+                    addedInPage++
                 }
             }
+            if (addedInPage == 0) break
             albumOffset += albums.size
             if (albums.size < PAGE_SIZE) break
         }
@@ -415,25 +449,32 @@ object SubsonicClient {
                 retryOnTransient = true,
             )
             val summaries = listBody.playlists?.playlist.orEmpty().take(MAX_PLAYLISTS)
-            val resolved = ArrayList<SubsonicPlaylist>(summaries.size)
-            for (summary in summaries) {
-                coroutineContext.ensureActive()
-                val plId = summary.id?.trim()?.takeIf { it.isNotEmpty() } ?: continue
-                val detail = getPlaylistSongs(normalized, cleanUser, password, plId).getOrNull() ?: continue
-                val coverUrl = summary.coverArt?.trim()?.takeIf { it.isNotEmpty() }
-                    ?.let { SubsonicConfig.coverArtUrl(normalized, it) }
-                    ?: detail.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl
-                resolved.add(
-                    SubsonicPlaylist(
-                        id = plId,
-                        name = summary.name?.trim()?.takeIf { it.isNotEmpty() } ?: "Playlist",
-                        comment = summary.comment?.trim()?.takeIf { it.isNotEmpty() },
-                        coverArtUrl = coverUrl,
-                        songs = detail,
-                    ),
-                )
+            val semaphore = Semaphore(DETAIL_CONCURRENCY)
+            coroutineScope {
+                summaries.map { summary ->
+                    async {
+                        val plId = summary.id?.trim()?.takeIf { it.isNotEmpty() } ?: return@async null
+                        val detail = if (summary.songCount == 0) {
+                            emptyList()
+                        } else {
+                            semaphore.withPermit {
+                                coroutineContext.ensureActive()
+                                getPlaylistSongs(normalized, cleanUser, password, plId).getOrNull()
+                            } ?: return@async null
+                        }
+                        val coverUrl = summary.coverArt?.trim()?.takeIf { it.isNotEmpty() }
+                            ?.let { SubsonicConfig.coverArtUrl(normalized, it) }
+                            ?: detail.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl
+                        SubsonicPlaylist(
+                            id = plId,
+                            name = summary.name?.trim()?.takeIf { it.isNotEmpty() } ?: "Playlist",
+                            comment = summary.comment?.trim()?.takeIf { it.isNotEmpty() },
+                            coverArtUrl = coverUrl,
+                            songs = detail,
+                        )
+                    }
+                }.awaitAll().filterNotNull()
             }
-            resolved
         }.onFailure { if (it is CancellationException) throw it }
     }
 
@@ -589,6 +630,7 @@ object SubsonicClient {
         @SerialName("name") val name: String? = null,
         @SerialName("comment") val comment: String? = null,
         @SerialName("coverArt") val coverArt: String? = null,
+        @SerialName("songCount") val songCount: Int? = null,
     )
 
     @Serializable

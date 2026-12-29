@@ -15,7 +15,7 @@ enum class TrackMutationTarget {
 
 /**
  * True when a raw [videoId] string is a valid YouTube Music identifier rather than
- * a local/SMB/WebDAV URI, internal `local:` id, or unresolved Spotify placeholder.
+ * a local/SMB/WebDAV/Jellyfin/Subsonic URI, internal `local:` id, or unresolved Spotify placeholder.
  */
 fun String.isYouTubeVideoId(): Boolean =
     isNotBlank() &&
@@ -32,8 +32,8 @@ fun String.isYouTubeVideoId(): Boolean =
 
 /**
  * True for tracks that do not represent a real YouTube Music video id:
- * device/SAF files, SMB/WebDAV network shares, split `.cue` tracks, internal
- * `local:` placeholders, and unresolved/missing Spotify placeholders.
+ * device/SAF files, SMB/WebDAV/Jellyfin/Subsonic remote libraries, split `.cue`
+ * tracks, internal `local:` placeholders, and unresolved/missing Spotify placeholders.
  */
 fun Song.isNonYouTubeTrack(): Boolean =
     !videoId.isYouTubeVideoId() ||

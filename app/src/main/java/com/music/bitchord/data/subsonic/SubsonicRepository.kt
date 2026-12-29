@@ -7,6 +7,7 @@ import com.music.bitchord.data.settings.AppSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,20 +16,30 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Subsonic / OpenSubsonic library exposed as [Song] rows, shaped like the
  * on-device, WebDAV, SMB, and Jellyfin libraries so the same Songs / Artists /
  * Albums / Playlists views can draw it.
  *
- * Also synchronizes track favorites (`star.view` / `unstar.view` /
- * `getStarred2.view`) and server playlists (`getPlaylists.view`) directly with
- * the connected Subsonic / Navidrome server. Errors are never cached.
+ * Synchronizes track favorites (`star.view` / `unstar.view` / `getStarred2.view`)
+ * and server playlists (`getPlaylists.view`) directly with the connected server.
+ * All in-memory collection updates are serialized and guarded by a session
+ * generation counter so disconnecting or switching servers can never be
+ * overwritten by stale in-flight responses.
  */
 object SubsonicRepository {
 
     private val sessionMutex = Mutex()
+    private val stateLock = Any()
     private val mutationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val sessionGeneration = AtomicLong(0L)
+    private val mutationCounter = AtomicLong(0L)
+    private val latestStarSeq = ConcurrentHashMap<String, Long>()
+    private var collectionsJob: Job? = null
 
     private val _starredSongs = MutableStateFlow<List<Song>>(emptyList())
     val starredSongs: StateFlow<List<Song>> = _starredSongs.asStateFlow()
@@ -42,12 +53,6 @@ object SubsonicRepository {
 
     private val _playlists = MutableStateFlow<List<SubsonicClient.SubsonicPlaylist>>(emptyList())
     val playlists: StateFlow<List<SubsonicClient.SubsonicPlaylist>> = _playlists.asStateFlow()
-
-    fun isConfigured(): Boolean = SubsonicConfig.isConfigured(
-        url = AppSettings.subsonicUrl.value,
-        username = AppSettings.subsonicUsername.value,
-        password = AppSettings.subsonicPassword.value,
-    )
 
     fun isStarred(song: Song): Boolean = song.videoId in _starredIds.value
 
@@ -71,11 +76,9 @@ object SubsonicRepository {
         val username = AppSettings.subsonicUsername.value
         val password = AppSettings.subsonicPassword.value
         if (!SubsonicConfig.isConfigured(url, username, password)) return emptyList()
+        val gen = sessionGeneration.get()
         val songs = SubsonicClient.getStarredSongs(url, username, password).getOrThrow()
-        _starredSongs.value = songs
-        val ids = songs.mapTo(HashSet(songs.size)) { it.videoId }
-        _starredIds.value = ids
-        _starredIdsCompose.value = ids
+        commitStarredIfCurrent(gen, songs)
         return songs
     }
 
@@ -90,7 +93,8 @@ object SubsonicRepository {
     /**
      * Toggles a track's starred state optimistically in memory and persists it
      * to the Subsonic server via `star.view` / `unstar.view`. Reverts local
-     * state if the server rejects or cannot be reached.
+     * state only if this toggle is still the newest mutation for [song] within
+     * the same server session.
      */
     fun toggleStar(song: Song) {
         val songId = SubsonicConfig.songIdOf(song.videoId) ?: return
@@ -99,20 +103,31 @@ object SubsonicRepository {
         val password = AppSettings.subsonicPassword.value
         if (!SubsonicConfig.isConfigured(url, username, password)) return
 
-        val wasStarred = song.videoId in _starredIds.value
-        val targetStarred = !wasStarred
-        applyStarredLocally(song, targetStarred)
+        val gen = sessionGeneration.get()
+        val seq = mutationCounter.incrementAndGet()
+        val wasStarred: Boolean
+        val targetStarred: Boolean
+        synchronized(stateLock) {
+            if (sessionGeneration.get() != gen) return
+            latestStarSeq[songId] = seq
+            wasStarred = song.videoId in _starredIds.value
+            targetStarred = !wasStarred
+            applyStarredLocked(song, targetStarred)
+        }
 
         mutationScope.launch {
             val result = SubsonicClient.setStarred(url, username, password, songId, targetStarred)
             if (result.isFailure) {
-                // Roll back optimistic state when the server mutation fails.
-                applyStarredLocally(song, wasStarred)
+                synchronized(stateLock) {
+                    if (sessionGeneration.get() == gen && latestStarSeq[songId] == seq) {
+                        applyStarredLocked(song, wasStarred)
+                    }
+                }
             }
         }
     }
 
-    private fun applyStarredLocally(song: Song, starred: Boolean) {
+    private fun applyStarredLocked(song: Song, starred: Boolean) {
         if (starred) {
             val next = _starredIds.value + song.videoId
             _starredIds.value = next
@@ -128,20 +143,35 @@ object SubsonicRepository {
         }
     }
 
+    private fun commitStarredIfCurrent(gen: Long, songs: List<Song>) {
+        synchronized(stateLock) {
+            if (sessionGeneration.get() != gen) return
+            _starredSongs.value = songs
+            val ids = songs.mapTo(HashSet(songs.size)) { it.videoId }
+            _starredIds.value = ids
+            _starredIdsCompose.value = ids
+        }
+    }
+
     private fun refreshCollectionsAsync(url: String, username: String, password: String) {
-        mutationScope.launch {
-            try {
-                SubsonicClient.getStarredSongs(url, username, password).onSuccess { starred ->
-                    _starredSongs.value = starred
-                    val ids = starred.mapTo(HashSet(starred.size)) { it.videoId }
-                    _starredIds.value = ids
-                    _starredIdsCompose.value = ids
+        val gen = sessionGeneration.get()
+        synchronized(stateLock) {
+            collectionsJob?.cancel()
+            collectionsJob = mutationScope.launch {
+                try {
+                    SubsonicClient.getStarredSongs(url, username, password).onSuccess { starred ->
+                        commitStarredIfCurrent(gen, starred)
+                    }
+                    SubsonicClient.listPlaylists(url, username, password).onSuccess { lists ->
+                        synchronized(stateLock) {
+                            if (sessionGeneration.get() == gen) {
+                                _playlists.value = lists
+                            }
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
                 }
-                SubsonicClient.listPlaylists(url, username, password).onSuccess { lists ->
-                    _playlists.value = lists
-                }
-            } catch (e: CancellationException) {
-                throw e
             }
         }
     }
@@ -176,6 +206,7 @@ object SubsonicRepository {
             val cleanUser = username.trim()
             SubsonicClient.ping(cleanUrl, cleanUser, password)
                 .getOrElse { return@withContext Result.failure(it) }
+            clearCollectionsLocked()
             AppSettings.saveSubsonicSession(
                 url = cleanUrl,
                 username = cleanUser,
@@ -188,7 +219,17 @@ object SubsonicRepository {
 
     suspend fun disconnect() {
         sessionMutex.withLock {
+            clearCollectionsLocked()
             AppSettings.clearSubsonic()
+        }
+    }
+
+    private fun clearCollectionsLocked() {
+        synchronized(stateLock) {
+            sessionGeneration.incrementAndGet()
+            collectionsJob?.cancel()
+            collectionsJob = null
+            latestStarSeq.clear()
             _starredSongs.value = emptyList()
             _starredIds.value = emptySet()
             _starredIdsCompose.value = emptySet()

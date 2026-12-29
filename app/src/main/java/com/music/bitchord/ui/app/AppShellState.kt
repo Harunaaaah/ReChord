@@ -558,6 +558,7 @@ internal fun LocalDetailSyncEffects(
     val jellyfinUserId by AppSettings.jellyfinUserId.collectAsStateWithLifecycle()
     val subsonicUrl by AppSettings.subsonicUrl.collectAsStateWithLifecycle()
     val subsonicUsername by AppSettings.subsonicUsername.collectAsStateWithLifecycle()
+    val subsonicPassword by AppSettings.subsonicPassword.collectAsStateWithLifecycle()
     val openImportedPlaylist = topDetail?.browseId?.let { id ->
         localPlaylists.firstOrNull { it.browseId == id }
     }
@@ -599,9 +600,13 @@ internal fun LocalDetailSyncEffects(
             viewModel.reloadLocalDetail(com.music.bitchord.data.jellyfin.JellyfinConfig.BROWSE_ID)
         }
     }
-    LaunchedEffect(subsonicUrl, subsonicUsername) {
-        if (topDetail?.browseId == com.music.bitchord.data.subsonic.SubsonicConfig.BROWSE_ID) {
-            viewModel.reloadLocalDetail(com.music.bitchord.data.subsonic.SubsonicConfig.BROWSE_ID)
+    LaunchedEffect(subsonicUrl, subsonicUsername, subsonicPassword) {
+        val openId = topDetail?.browseId ?: return@LaunchedEffect
+        val isSubsonicPage = openId == com.music.bitchord.data.subsonic.SubsonicConfig.BROWSE_ID ||
+            openId == com.music.bitchord.data.subsonic.SubsonicConfig.STARRED_BROWSE_ID ||
+            com.music.bitchord.data.subsonic.SubsonicConfig.playlistIdOf(openId) != null
+        if (isSubsonicPage) {
+            viewModel.reloadLocalDetail(openId)
         }
     }
 }

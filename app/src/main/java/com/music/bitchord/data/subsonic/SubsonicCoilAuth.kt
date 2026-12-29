@@ -41,16 +41,19 @@ class SubsonicCoilAuth : Interceptor {
         }
 
         /**
-         * Returns [url] with Subsonic auth query params attached if it targets a
-         * `/rest/` endpoint on the configured server origin and does not already
-         * carry a `t` parameter; returns `null` otherwise.
+         * Returns [url] with Subsonic auth query params attached if it targets the
+         * configured server's `<basePath>/rest/` prefix and does not already carry
+         * a `t` parameter; returns `null` otherwise.
          */
         fun authorizeUrl(url: String): String? {
             val httpUrl = url.toHttpUrlOrNull() ?: return null
             if (httpUrl.queryParameter("t") != null) return null
-            if (!httpUrl.encodedPath.contains("/rest/")) return null
-            val params = SubsonicAuth.authParamsFor(httpUrl.host, httpUrl.port, httpUrl.isHttps)
-                ?: return null
+            val params = SubsonicAuth.authParamsFor(
+                requestHost = httpUrl.host,
+                requestPort = httpUrl.port,
+                requestIsHttps = httpUrl.isHttps,
+                requestEncodedPath = httpUrl.encodedPath,
+            ) ?: return null
             return httpUrl.newBuilder()
                 .setQueryParameter("u", params.username)
                 .setQueryParameter("t", params.token)
