@@ -1,5 +1,6 @@
 package com.music.bitchord.data
 
+import com.music.bitchord.rust.ReChordNative
 import java.util.Locale
 
 /**
@@ -31,6 +32,8 @@ internal object LocalGenreSplitter {
         ) {
             return listOf(trimmed)
         }
+
+        ReChordNative.splitGenresList(trimmed)?.let { return it }
 
         val parts = GENRE_DELIM_REGEX.split(trimmed)
         val result = ArrayList<String>(parts.size)

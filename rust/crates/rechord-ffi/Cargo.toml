@@ -1,0 +1,26 @@
+[package]
+name = "rechord-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "rechord_core"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+default = []
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+jni.workspace = true
+rechord-library = { path = "../rechord-library" }
+rechord-store = { path = "../rechord-store" }
+rechord-tags = { path = "../rechord-tags" }
+thiserror.workspace = true
+uniffi.workspace = true

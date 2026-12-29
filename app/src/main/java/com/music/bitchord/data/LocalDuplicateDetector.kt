@@ -2,10 +2,12 @@ package com.music.bitchord.data
 
 import androidx.compose.runtime.Immutable
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.rust.ReChordNative
 import java.text.Normalizer
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
+import uniffi.rechord_core.FfiDuplicateCandidate
 
 /**
  * Pure, stateless duplicate audio file detector for Local Music scans.
@@ -77,6 +79,48 @@ internal object LocalDuplicateDetector {
         dismissedSignatures: Set<String> = emptySet(),
     ): List<DuplicateGroup> {
         if (songs.size < 2) return emptyList()
+
+        if (ReChordNative.isAvailable) {
+            val songByKey = HashMap<String, Song>(songs.size)
+            val candidates = ArrayList<FfiDuplicateCandidate>(songs.size)
+            for (song in songs) {
+                val key = LocalLibraryIndex.songStableKey(song)
+                songByKey.putIfAbsent(key, song)
+                candidates.add(
+                    FfiDuplicateCandidate(
+                        stableKey = key,
+                        videoId = song.videoId,
+                        title = song.title,
+                        artist = song.artist,
+                        album = song.albumName,
+                        localPath = song.localPath,
+                        localUri = song.localUri,
+                        localFormat = song.localFormat,
+                        durationSec = parseDurationSeconds(song.durationText)?.takeIf { it > 0 },
+                        sizeBytes = song.normalizedFileSizeBytes(),
+                        sampleRateHz = song.normalizedSampleRateHz(),
+                        bitsPerSample = song.normalizedBitsPerSample(),
+                        dateAddedSec = song.normalizedDateAddedSeconds(),
+                        isCueClip = song.clipStartMs != null || song.clipEndMs != null,
+                    ),
+                )
+            }
+            val rustGroups = ReChordNative.findDuplicates(candidates, dismissedSignatures.toList())
+            if (rustGroups != null) {
+                return rustGroups.mapNotNull { g ->
+                    val keep = songByKey[g.recommendedKeepKey] ?: return@mapNotNull null
+                    val dups = g.duplicateKeys.mapNotNull { songByKey[it] }
+                    if (dups.isEmpty()) return@mapNotNull null
+                    DuplicateGroup(
+                        signature = g.signature,
+                        title = keep.title.trim().ifEmpty { keep.normalizedFilename() },
+                        artist = keep.artist.trim(),
+                        recommendedKeep = keep,
+                        duplicates = dups,
+                    )
+                }
+            }
+        }
 
         val seenPhysical = HashSet<String>(songs.size)
         val seenStableKeys = HashSet<String>(songs.size)

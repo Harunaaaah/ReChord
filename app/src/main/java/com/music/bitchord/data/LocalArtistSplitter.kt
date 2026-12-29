@@ -1,6 +1,7 @@
 package com.music.bitchord.data
 
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.rust.ReChordNative
 import java.util.Locale
 
 /**
@@ -122,6 +123,10 @@ internal object LocalArtistSplitter {
         ) {
             return listOf(trimmed)
         }
+
+        ReChordNative.splitArtistsList(trimmed, libraryProtected.toList())
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { return it }
 
         // 1. Mask protected atomic names (longest first) at token boundaries.
         val placeholders = ArrayList<String>()

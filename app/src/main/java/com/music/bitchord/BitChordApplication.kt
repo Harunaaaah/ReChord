@@ -221,8 +221,9 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         cacheInit.join()
         backgroundInit.join()
         // Non-critical stats, search history, version-bump image cache clear,
-        // and orphan cleanup run completely off the startup critical path.
+        // Rust SQLite migration, and orphan cleanup run completely off the startup critical path.
         CoroutineScope(Dispatchers.IO).launch {
+            com.music.bitchord.data.ReChordStoreBridge.initAsync(this@BitChordApplication)
             SearchHistory.init(this@BitChordApplication)
             com.music.bitchord.data.stats.TimeOfDayTasteStore.init(this@BitChordApplication)
             com.music.bitchord.data.stats.PersistentTasteStore.init(this@BitChordApplication)
@@ -348,6 +349,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         com.music.bitchord.data.spotify.SpotifyImporter.trimMemory()
         com.music.bitchord.data.YtMusicRepository.trimMemory()
         SourceRegistry.trimMemory()
+        com.music.bitchord.data.ReChordStoreBridge.trimMemory()
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =

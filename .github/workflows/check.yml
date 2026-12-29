@@ -35,6 +35,13 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Set up Rust (host for :rustCore bindings & tests)
+        uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> target
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/develop' && github.ref != 'refs/heads/main' }}
@@ -52,7 +59,7 @@ jobs:
       - run: chmod +x gradlew
 
       - name: Run shared & app unit tests
-        run: ./gradlew :shared:jvmTest :sharedUi:jvmTest :app:testDevDebugUnitTest --build-cache --parallel --max-workers=4
+        run: ./gradlew :rustCore:testDebugUnitTest :shared:jvmTest :sharedUi:jvmTest :app:testDevDebugUnitTest --build-cache --parallel --max-workers=4
 
       - name: Upload test reports on failure
         if: failure()
@@ -77,6 +84,13 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
+
+      - name: Set up Rust (host for :rustCore bindings & tests)
+        uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> target
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -106,13 +120,36 @@ jobs:
             tv/build/reports/tests/
           if-no-files-found: ignore
 
+  rust:
+    name: Rust Core Tests & Clippy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> target
+
+      - name: Run Rust unit tests
+        run: cargo test --manifest-path rust/Cargo.toml
+
+      - name: Run Rust clippy
+        run: cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
+
   gate:
     name: Compile & Unit Tests
-    needs: [android, tv]
+    needs: [android, tv, rust]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Require both test jobs
+      - name: Require all test jobs
         run: |
           test "${{ needs.android.result }}" = "success"
           test "${{ needs.tv.result }}" = "success"
+          test "${{ needs.rust.result }}" = "success"

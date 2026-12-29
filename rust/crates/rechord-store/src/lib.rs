@@ -1,0 +1,961 @@
+pub mod migrate;
+pub mod schema;
+
+use std::path::Path;
+use std::sync::Mutex;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+pub const MAX_REMOTE_TAG_ENTRIES: i64 = 20_000;
+
+#[derive(Debug, Error)]
+pub enum StoreError {
+    #[error("sqlite error: {0}")]
+    Sqlite(#[from] rusqlite::Error),
+    #[error("io error: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("json error: {0}")]
+    Json(#[from] serde_json::Error),
+    #[error("store lock poisoned")]
+    LockPoisoned,
+    #[error("sqlite integrity check failed")]
+    IntegrityCheckFailed,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LocalTrackRecord {
+    pub stable_key: String,
+    pub source_key: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub album_artist: String,
+    pub genre: String,
+    pub year: Option<i32>,
+    pub release_date_key: Option<i32>,
+    pub duration_ms: i64,
+    pub sample_rate_hz: Option<i32>,
+    pub bits_per_sample: Option<i32>,
+    pub date_added_sec: Option<i64>,
+    pub last_modified_ms: i64,
+    pub size_bytes: i64,
+    pub folder_path: String,
+    pub cover_signature: String,
+    pub artwork_revision: i32,
+    pub tag_schema_version: i32,
+    pub song_json: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LocalRejectedRecord {
+    pub file_key: String,
+    pub modified_ms: i64,
+    pub size_bytes: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LocalIndexMeta {
+    pub source_key: String,
+    pub media_store_signature: Option<String>,
+    pub cue_signature: String,
+    pub cue_expansion_json: Option<String>,
+    pub updated_at_ms: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RemoteTagRecord {
+    pub entry_key: String,
+    pub size_bytes: i64,
+    pub last_modified_ms: i64,
+    pub schema_version: i32,
+    pub etag: Option<String>,
+    pub tags_json: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PlayHistoryEntry {
+    pub track_key: String,
+    pub play_count: i64,
+    pub last_played_ms: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrackSortOrder {
+    TitleAsc,
+    TitleDesc,
+    ArtistAsc,
+    AlbumAsc,
+    DateAddedDesc,
+    DateModifiedDesc,
+    DurationDesc,
+}
+
+pub struct ReChordStore {
+    conn: Mutex<Connection>,
+}
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+impl ReChordStore {
+    pub fn open<P: AsRef<Path>>(path: P) -> Result<Self, StoreError> {
+        if let Some(parent) = path.as_ref().parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent)?;
+            }
+        }
+        let conn = Connection::open(path)?;
+        schema::apply_migrations(&conn)?;
+        Ok(Self {
+            conn: Mutex::new(conn),
+        })
+    }
+
+    pub fn open_in_memory() -> Result<Self, StoreError> {
+        let conn = Connection::open_in_memory()?;
+        schema::apply_migrations(&conn)?;
+        Ok(Self {
+            conn: Mutex::new(conn),
+        })
+    }
+
+    pub(crate) fn with_conn<T, F>(&self, f: F) -> Result<T, StoreError>
+    where
+        F: FnOnce(&mut Connection) -> Result<T, StoreError>,
+    {
+        let mut guard = self.conn.lock().map_err(|_| StoreError::LockPoisoned)?;
+        f(&mut guard)
+    }
+
+    pub fn quick_check(&self) -> Result<bool, StoreError> {
+        self.with_conn(|conn| {
+            let status: String = conn.query_row("PRAGMA quick_check;", [], |r| r.get(0))?;
+            Ok(status.eq_ignore_ascii_case("ok"))
+        })
+    }
+
+    pub fn has_migration(&self, name: &str) -> Result<bool, StoreError> {
+        self.with_conn(|conn| {
+            let found: Option<i64> = conn
+                .query_row(
+                    "SELECT completed_at_ms FROM migrations_log WHERE migration_name = ?1",
+                    params![name],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            Ok(found.is_some())
+        })
+    }
+
+    /// Shrinks SQLite's in-process page cache and performs a passive WAL checkpoint.
+    pub fn trim_memory(&self) -> Result<(), StoreError> {
+        self.with_conn(|conn| {
+            conn.execute_batch("PRAGMA shrink_memory; PRAGMA wal_checkpoint(PASSIVE);")?;
+            Ok(())
+        })
+    }
+
+    /// Durably checkpoints WAL to the main DB file before destructive filesystem renames.
+    pub fn checkpoint_durable(&self) -> Result<(), StoreError> {
+        self.with_conn(|conn| {
+            conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
+            Ok(())
+        })
+    }
+
+    // ---- KV Blobs (snapshots, custom orders, history blobs, AI filter cache) ----
+
+    pub fn get_kv_blob(
+        &self,
+        namespace: &str,
+        item_key: &str,
+    ) -> Result<Option<String>, StoreError> {
+        self.with_conn(|conn| {
+            let payload: Option<String> = conn
+                .query_row(
+                    "SELECT payload_json FROM kv_blobs WHERE namespace = ?1 AND item_key = ?2",
+                    params![namespace, item_key],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            if payload.is_some() {
+                let _ = conn.execute(
+                    "UPDATE kv_blobs SET last_accessed_ms = ?3 WHERE namespace = ?1 AND item_key = ?2",
+                    params![namespace, item_key, now_ms()],
+                );
+            }
+            Ok(payload)
+        })
+    }
+
+    pub fn put_kv_blob(
+        &self,
+        namespace: &str,
+        item_key: &str,
+        schema_version: i32,
+        payload_json: &str,
+    ) -> Result<(), StoreError> {
+        if namespace.trim().is_empty() || item_key.trim().is_empty() || payload_json.trim().is_empty()
+        {
+            return Ok(());
+        }
+        let ts = now_ms();
+        let size_bytes = payload_json.len() as i64;
+        self.with_conn(|conn| {
+            conn.execute(
+                r#"
+                INSERT INTO kv_blobs (namespace, item_key, schema_version, payload_json, size_bytes, updated_at_ms, last_accessed_ms)
+                VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
+                ON CONFLICT(namespace, item_key) DO UPDATE SET
+                    schema_version = excluded.schema_version,
+                    payload_json = excluded.payload_json,
+                    size_bytes = excluded.size_bytes,
+                    updated_at_ms = excluded.updated_at_ms,
+                    last_accessed_ms = excluded.last_accessed_ms
+                "#,
+                params![namespace, item_key, schema_version, payload_json, size_bytes, ts],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn put_kv_blob_if_newer(
+        &self,
+        namespace: &str,
+        item_key: &str,
+        schema_version: i32,
+        payload_json: &str,
+        updated_at_ms: i64,
+    ) -> Result<(), StoreError> {
+        if namespace.trim().is_empty() || item_key.trim().is_empty() || payload_json.trim().is_empty()
+        {
+            return Ok(());
+        }
+        let size_bytes = payload_json.len() as i64;
+        self.with_conn(|conn| {
+            conn.execute(
+                r#"
+                INSERT INTO kv_blobs (namespace, item_key, schema_version, payload_json, size_bytes, updated_at_ms, last_accessed_ms)
+                VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
+                ON CONFLICT(namespace, item_key) DO UPDATE SET
+                    schema_version = excluded.schema_version,
+                    payload_json = excluded.payload_json,
+                    size_bytes = excluded.size_bytes,
+                    updated_at_ms = excluded.updated_at_ms,
+                    last_accessed_ms = excluded.last_accessed_ms
+                WHERE excluded.updated_at_ms > kv_blobs.updated_at_ms
+                "#,
+                params![namespace, item_key, schema_version, payload_json, size_bytes, updated_at_ms],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn delete_kv_blob(&self, namespace: &str, item_key: &str) -> Result<(), StoreError> {
+        self.with_conn(|conn| {
+            conn.execute(
+                "DELETE FROM kv_blobs WHERE namespace = ?1 AND item_key = ?2",
+                params![namespace, item_key],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn clear_kv_namespace(&self, namespace: &str) -> Result<(), StoreError> {
+        self.with_conn(|conn| {
+            conn.execute("DELETE FROM kv_blobs WHERE namespace = ?1", params![namespace])?;
+            Ok(())
+        })
+    }
+
+    pub fn prune_kv_namespace_bytes(
+        &self,
+        namespace: &str,
+        max_bytes: i64,
+    ) -> Result<u32, StoreError> {
+        if max_bytes <= 0 {
+            return Ok(0);
+        }
+        self.with_conn(|conn| {
+            let mut total: i64 = conn.query_row(
+                "SELECT COALESCE(SUM(size_bytes), 0) FROM kv_blobs WHERE namespace = ?1",
+                params![namespace],
+                |r| r.get(0),
+            )?;
+            if total <= max_bytes {
+                return Ok(0);
+            }
+            let mut stmt = conn.prepare(
+                "SELECT item_key, size_bytes FROM kv_blobs WHERE namespace = ?1 ORDER BY last_accessed_ms ASC",
+            )?;
+            let rows: Vec<(String, i64)> = stmt
+                .query_map(params![namespace], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<Result<Vec<_>, _>>()?;
+            drop(stmt);
+
+            let tx = conn.transaction()?;
+            let mut evicted = 0u32;
+            for (key, sz) in rows {
+                if total <= max_bytes {
+                    break;
+                }
+                tx.execute(
+                    "DELETE FROM kv_blobs WHERE namespace = ?1 AND item_key = ?2",
+                    params![namespace, key],
+                )?;
+                total -= sz;
+                evicted += 1;
+            }
+            tx.commit()?;
+            Ok(evicted)
+        })
+    }
+
+    // ---- Local Library Index & FTS5 Search ----
+
+    pub fn clear_local_library(&self, source_key: Option<&str>) -> Result<(), StoreError> {
+        self.with_conn(|conn| {
+            let tx = conn.transaction()?;
+            if let Some(src) = source_key {
+                tx.execute("DELETE FROM local_tracks_fts WHERE source_key = ?1", params![src])?;
+                tx.execute("DELETE FROM local_tracks WHERE source_key = ?1", params![src])?;
+                tx.execute("DELETE FROM local_rejected_files WHERE source_key = ?1", params![src])?;
+                tx.execute("DELETE FROM local_index_meta WHERE source_key = ?1", params![src])?;
+            } else {
+                tx.execute("DELETE FROM local_tracks_fts", [])?;
+                tx.execute("DELETE FROM local_tracks", [])?;
+                tx.execute("DELETE FROM local_rejected_files", [])?;
+                tx.execute("DELETE FROM local_index_meta", [])?;
+            }
+            tx.commit()?;
+            Ok(())
+        })
+    }
+
+    pub fn replace_local_library(
+        &self,
+        meta: &LocalIndexMeta,
+        tracks: &[LocalTrackRecord],
+        rejected: &[LocalRejectedRecord],
+    ) -> Result<(), StoreError> {
+        self.with_conn(|conn| {
+            let tx = conn.transaction()?;
+            tx.execute(
+                "DELETE FROM local_tracks_fts WHERE source_key = ?1",
+                params![meta.source_key],
+            )?;
+            tx.execute(
+                "DELETE FROM local_tracks WHERE source_key = ?1",
+                params![meta.source_key],
+            )?;
+            tx.execute(
+                "DELETE FROM local_rejected_files WHERE source_key = ?1",
+                params![meta.source_key],
+            )?;
+
+            tx.execute(
+                r#"
+                INSERT INTO local_index_meta (source_key, media_store_signature, cue_signature, cue_expansion_json, updated_at_ms)
+                VALUES (?1, ?2, ?3, ?4, ?5)
+                ON CONFLICT(source_key) DO UPDATE SET
+                    media_store_signature = excluded.media_store_signature,
+                    cue_signature = excluded.cue_signature,
+                    cue_expansion_json = excluded.cue_expansion_json,
+                    updated_at_ms = excluded.updated_at_ms
+                "#,
+                params![
+                    meta.source_key,
+                    meta.media_store_signature,
+                    meta.cue_signature,
+                    meta.cue_expansion_json,
+                    meta.updated_at_ms
+                ],
+            )?;
+
+            {
+                let mut stmt = tx.prepare(
+                    r#"
+                    INSERT OR REPLACE INTO local_tracks (
+                        source_key, stable_key, title, artist, album, album_artist, genre,
+                        year, release_date_key, duration_ms, sample_rate_hz, bits_per_sample,
+                        date_added_sec, last_modified_ms, size_bytes, folder_path,
+                        cover_signature, artwork_revision, tag_schema_version, song_json
+                    ) VALUES (
+                        ?1, ?2, ?3, ?4, ?5, ?6, ?7,
+                        ?8, ?9, ?10, ?11, ?12,
+                        ?13, ?14, ?15, ?16,
+                        ?17, ?18, ?19, ?20
+                    )
+                    "#,
+                )?;
+                let mut fts_stmt = tx.prepare(
+                    "INSERT INTO local_tracks_fts (source_key, stable_key, title, artist, album, album_artist, genre, folder_path) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                )?;
+                for t in tracks {
+                    stmt.execute(params![
+                        meta.source_key,
+                        t.stable_key,
+                        t.title,
+                        t.artist,
+                        t.album,
+                        t.album_artist,
+                        t.genre,
+                        t.year,
+                        t.release_date_key,
+                        t.duration_ms,
+                        t.sample_rate_hz,
+                        t.bits_per_sample,
+                        t.date_added_sec,
+                        t.last_modified_ms,
+                        t.size_bytes,
+                        t.folder_path,
+                        t.cover_signature,
+                        t.artwork_revision,
+                        t.tag_schema_version,
+                        t.song_json,
+                    ])?;
+                    fts_stmt.execute(params![
+                        meta.source_key,
+                        t.stable_key,
+                        t.title,
+                        t.artist,
+                        t.album,
+                        t.album_artist,
+                        t.genre,
+                        t.folder_path,
+                    ])?;
+                }
+            }
+
+            {
+                let mut rej_stmt = tx.prepare(
+                    "INSERT OR REPLACE INTO local_rejected_files (source_key, file_key, modified_ms, size_bytes) VALUES (?1, ?2, ?3, ?4)",
+                )?;
+                for r in rejected {
+                    rej_stmt.execute(params![
+                        meta.source_key,
+                        r.file_key,
+                        r.modified_ms,
+                        r.size_bytes
+                    ])?;
+                }
+            }
+
+            tx.commit()?;
+            Ok(())
+        })
+    }
+
+    pub fn count_local_tracks(&self, source_key: &str) -> Result<i64, StoreError> {
+        self.with_conn(|conn| {
+            let c: i64 = conn.query_row(
+                "SELECT COUNT(*) FROM local_tracks WHERE source_key = ?1",
+                params![source_key],
+                |r| r.get(0),
+            )?;
+            Ok(c)
+        })
+    }
+
+    pub fn query_local_tracks_page(
+        &self,
+        source_key: &str,
+        order: TrackSortOrder,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Vec<String>, StoreError> {
+        let order_clause = match order {
+            TrackSortOrder::TitleAsc => "title COLLATE NOCASE ASC, stable_key ASC",
+            TrackSortOrder::TitleDesc => "title COLLATE NOCASE DESC, stable_key DESC",
+            TrackSortOrder::ArtistAsc => {
+                "artist COLLATE NOCASE ASC, album COLLATE NOCASE ASC, title COLLATE NOCASE ASC, stable_key ASC"
+            }
+            TrackSortOrder::AlbumAsc => {
+                "album COLLATE NOCASE ASC, title COLLATE NOCASE ASC, stable_key ASC"
+            }
+            TrackSortOrder::DateAddedDesc => {
+                "COALESCE(date_added_sec, 0) DESC, title COLLATE NOCASE ASC, stable_key ASC"
+            }
+            TrackSortOrder::DateModifiedDesc => {
+                "last_modified_ms DESC, title COLLATE NOCASE ASC, stable_key ASC"
+            }
+            TrackSortOrder::DurationDesc => {
+                "duration_ms DESC, title COLLATE NOCASE ASC, stable_key ASC"
+            }
+        };
+        let sql = format!(
+            "SELECT song_json FROM local_tracks WHERE source_key = ?1 ORDER BY {order_clause} LIMIT ?2 OFFSET ?3"
+        );
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare(&sql)?;
+            let rows = stmt
+                .query_map(params![source_key, limit.max(0), offset.max(0)], |r| {
+                    r.get::<_, String>(0)
+                })?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(rows)
+        })
+    }
+
+    pub fn search_local_tracks_fts(
+        &self,
+        source_key: &str,
+        raw_query: &str,
+        limit: i64,
+    ) -> Result<Vec<String>, StoreError> {
+        let trimmed = raw_query.trim();
+        if trimmed.is_empty() {
+            return Ok(Vec::new());
+        }
+        let clamped_limit = limit.clamp(1, 500);
+        let fts_query = build_fts_prefix_query(trimmed);
+        self.with_conn(|conn| {
+            let mut rows = if !fts_query.is_empty() {
+                let mut stmt = conn.prepare(
+                    r#"
+                    SELECT t.song_json
+                    FROM local_tracks_fts f
+                    JOIN local_tracks t
+                      ON t.source_key = f.source_key AND t.stable_key = f.stable_key
+                    WHERE f.source_key = ?1 AND local_tracks_fts MATCH ?2
+                    ORDER BY bm25(local_tracks_fts), t.stable_key ASC
+                    LIMIT ?3
+                    "#,
+                )?;
+                let res = stmt
+                    .query_map(params![source_key, fts_query, clamped_limit], |r| {
+                        r.get::<_, String>(0)
+                    })?
+                    .collect::<Result<Vec<_>, _>>()?;
+                res
+            } else {
+                Vec::new()
+            };
+            // Substring fallback for mid-word CJK queries (e.g. "駆ける" in "夜に駆ける") where
+            // unicode61 indexes contiguous CJK characters as a single token.
+            if rows.is_empty() {
+                let escaped = trimmed
+                    .replace('\\', "\\\\")
+                    .replace('%', "\\%")
+                    .replace('_', "\\_");
+                let pattern = format!("%{escaped}%");
+                let mut stmt = conn.prepare(
+                    r#"
+                    SELECT song_json
+                    FROM local_tracks
+                    WHERE source_key = ?1 AND (
+                        title LIKE ?2 ESCAPE '\' COLLATE NOCASE OR
+                        artist LIKE ?2 ESCAPE '\' COLLATE NOCASE OR
+                        album LIKE ?2 ESCAPE '\' COLLATE NOCASE OR
+                        album_artist LIKE ?2 ESCAPE '\' COLLATE NOCASE OR
+                        genre LIKE ?2 ESCAPE '\' COLLATE NOCASE OR
+                        folder_path LIKE ?2 ESCAPE '\' COLLATE NOCASE
+                    )
+                    ORDER BY title COLLATE NOCASE ASC, stable_key ASC
+                    LIMIT ?3
+                    "#,
+                )?;
+                rows = stmt
+                    .query_map(params![source_key, pattern, clamped_limit], |r| {
+                        r.get::<_, String>(0)
+                    })?
+                    .collect::<Result<Vec<_>, _>>()?;
+            }
+            Ok(rows)
+        })
+    }
+
+    // ---- Remote Tag Cache (SMB / WebDAV bounded 20k LRU) ----
+
+    pub fn get_remote_tag(
+        &self,
+        provider: &str,
+        entry_key: &str,
+        size_bytes: i64,
+        last_modified_ms: i64,
+        schema_version: i32,
+        etag: Option<&str>,
+    ) -> Result<Option<String>, StoreError> {
+        self.with_conn(|conn| {
+            let row: Option<(i64, i64, i32, Option<String>, String)> = conn
+                .query_row(
+                    r#"
+                    SELECT size_bytes, last_modified_ms, schema_version, etag, tags_json
+                    FROM remote_tag_cache
+                    WHERE provider = ?1 AND entry_key = ?2
+                    "#,
+                    params![provider, entry_key],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+                )
+                .optional()?;
+            let Some((sz, mtime, ver, stored_etag, json)) = row else {
+                return Ok(None);
+            };
+            if sz != size_bytes
+                || mtime != last_modified_ms
+                || ver != schema_version
+                || stored_etag.as_deref() != etag
+            {
+                return Ok(None);
+            }
+            let _ = conn.execute(
+                "UPDATE remote_tag_cache SET last_accessed_ms = ?3 WHERE provider = ?1 AND entry_key = ?2",
+                params![provider, entry_key, now_ms()],
+            );
+            Ok(Some(json))
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn put_remote_tag(
+        &self,
+        provider: &str,
+        entry_key: &str,
+        size_bytes: i64,
+        last_modified_ms: i64,
+        schema_version: i32,
+        etag: Option<&str>,
+        tags_json: &str,
+    ) -> Result<(), StoreError> {
+        let ts = now_ms();
+        self.with_conn(|conn| {
+            conn.execute(
+                r#"
+                INSERT INTO remote_tag_cache (
+                    provider, entry_key, size_bytes, last_modified_ms, schema_version, etag, tags_json, last_accessed_ms
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                ON CONFLICT(provider, entry_key) DO UPDATE SET
+                    size_bytes = excluded.size_bytes,
+                    last_modified_ms = excluded.last_modified_ms,
+                    schema_version = excluded.schema_version,
+                    etag = excluded.etag,
+                    tags_json = excluded.tags_json,
+                    last_accessed_ms = excluded.last_accessed_ms
+                "#,
+                params![
+                    provider,
+                    entry_key,
+                    size_bytes,
+                    last_modified_ms,
+                    schema_version,
+                    etag,
+                    tags_json,
+                    ts
+                ],
+            )?;
+            let count: i64 = conn.query_row(
+                "SELECT COUNT(*) FROM remote_tag_cache WHERE provider = ?1",
+                params![provider],
+                |r| r.get(0),
+            )?;
+            if count > MAX_REMOTE_TAG_ENTRIES {
+                let excess = count - MAX_REMOTE_TAG_ENTRIES;
+                conn.execute(
+                    r#"
+                    DELETE FROM remote_tag_cache
+                    WHERE provider = ?1 AND entry_key IN (
+                        SELECT entry_key FROM remote_tag_cache
+                        WHERE provider = ?1
+                        ORDER BY last_accessed_ms ASC
+                        LIMIT ?2
+                    )
+                    "#,
+                    params![provider, excess],
+                )?;
+            }
+            Ok(())
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn put_remote_tag_if_absent(
+        &self,
+        provider: &str,
+        entry_key: &str,
+        size_bytes: i64,
+        last_modified_ms: i64,
+        schema_version: i32,
+        etag: Option<&str>,
+        tags_json: &str,
+    ) -> Result<(), StoreError> {
+        let ts = now_ms();
+        self.with_conn(|conn| {
+            conn.execute(
+                r#"
+                INSERT OR IGNORE INTO remote_tag_cache (
+                    provider, entry_key, size_bytes, last_modified_ms, schema_version, etag, tags_json, last_accessed_ms
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                "#,
+                params![
+                    provider,
+                    entry_key,
+                    size_bytes,
+                    last_modified_ms,
+                    schema_version,
+                    etag,
+                    tags_json,
+                    ts
+                ],
+            )?;
+            Ok(())
+        })
+    }
+
+    // ---- Local Play History ----
+
+    pub fn record_local_play(&self, track_key: &str, played_at_ms: i64) -> Result<(), StoreError> {
+        if track_key.trim().is_empty() {
+            return Ok(());
+        }
+        self.with_conn(|conn| {
+            conn.execute(
+                r#"
+                INSERT INTO local_play_history (track_key, play_count, last_played_ms)
+                VALUES (?1, 1, ?2)
+                ON CONFLICT(track_key) DO UPDATE SET
+                    play_count = play_count + 1,
+                    last_played_ms = MAX(last_played_ms, excluded.last_played_ms)
+                "#,
+                params![track_key, played_at_ms],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn recent_local_plays(&self, limit: i64) -> Result<Vec<PlayHistoryEntry>, StoreError> {
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT track_key, play_count, last_played_ms FROM local_play_history ORDER BY last_played_ms DESC LIMIT ?1",
+            )?;
+            let rows = stmt
+                .query_map(params![limit.clamp(1, 2000)], |r| {
+                    Ok(PlayHistoryEntry {
+                        track_key: r.get(0)?,
+                        play_count: r.get(1)?,
+                        last_played_ms: r.get(2)?,
+                    })
+                })?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(rows)
+        })
+    }
+
+    pub fn most_played_local(&self, limit: i64) -> Result<Vec<PlayHistoryEntry>, StoreError> {
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT track_key, play_count, last_played_ms FROM local_play_history WHERE play_count > 0 ORDER BY play_count DESC, last_played_ms DESC LIMIT ?1",
+            )?;
+            let rows = stmt
+                .query_map(params![limit.clamp(1, 2000)], |r| {
+                    Ok(PlayHistoryEntry {
+                        track_key: r.get(0)?,
+                        play_count: r.get(1)?,
+                        last_played_ms: r.get(2)?,
+                    })
+                })?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(rows)
+        })
+    }
+
+    pub fn clear_local_play_history(&self) -> Result<(), StoreError> {
+        self.with_conn(|conn| {
+            conn.execute("DELETE FROM local_play_history", [])?;
+            Ok(())
+        })
+    }
+}
+
+/// Sanitizes arbitrary user search input into safe FTS5 prefix tokens (`"tok"*`),
+/// splitting on punctuation (e.g. `AC/DC` -> `"AC"* "DC"*`, `Don't` -> `"Don"* "t"*`)
+/// to match SQLite's `unicode61` tokenizer boundaries.
+pub fn build_fts_prefix_query(raw: &str) -> String {
+    let mut parts = Vec::new();
+    let mut current = String::new();
+    for ch in raw.chars() {
+        if ch.is_alphanumeric() {
+            current.push(ch);
+        } else if !current.is_empty() {
+            parts.push(format!("\"{current}\"*"));
+            current.clear();
+        }
+    }
+    if !current.is_empty() {
+        parts.push(format!("\"{current}\"*"));
+    }
+    parts.join(" ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::tempdir;
+
+    fn sample_track(id: &str, title: &str, artist: &str, album: &str) -> LocalTrackRecord {
+        LocalTrackRecord {
+            stable_key: id.to_string(),
+            source_key: "all".to_string(),
+            title: title.to_string(),
+            artist: artist.to_string(),
+            album: album.to_string(),
+            album_artist: artist.to_string(),
+            genre: "Electronic".to_string(),
+            year: Some(2024),
+            release_date_key: Some(20240501),
+            duration_ms: 210_000,
+            sample_rate_hz: Some(96_000),
+            bits_per_sample: Some(24),
+            date_added_sec: Some(1_700_000_000),
+            last_modified_ms: 1_700_000_000_000,
+            size_bytes: 42_000_000,
+            folder_path: "/storage/emulated/0/Music/FLAC".to_string(),
+            cover_signature: "cov1".to_string(),
+            artwork_revision: 1,
+            tag_schema_version: 9,
+            song_json: format!(r#"{{"videoId":"{id}","title":"{title}"}}"#),
+        }
+    }
+
+    #[test]
+    fn fts_search_and_paged_queries_work() {
+        let store = ReChordStore::open_in_memory().unwrap();
+        let meta = LocalIndexMeta {
+            source_key: "all".to_string(),
+            media_store_signature: Some("sig1".to_string()),
+            cue_signature: String::new(),
+            cue_expansion_json: None,
+            updated_at_ms: 1234,
+        };
+        let tracks = vec![
+            sample_track("k1", "Midnight City", "M83", "Hurry Up"),
+            sample_track("k2", "夜に駆ける", "YOASOBI", "THE BOOK"),
+            sample_track("k3", "Around the World", "Daft Punk", "Homework"),
+        ];
+        store.replace_local_library(&meta, &tracks, &[]).unwrap();
+        assert_eq!(store.count_local_tracks("all").unwrap(), 3);
+
+        let page = store
+            .query_local_tracks_page("all", TrackSortOrder::TitleAsc, 2, 0)
+            .unwrap();
+        assert_eq!(page.len(), 2);
+        assert!(page[0].contains("Around the World"));
+
+        let hits = store.search_local_tracks_fts("all", "daft", 10).unwrap();
+        assert_eq!(hits.len(), 1);
+        assert!(hits[0].contains("k3"));
+
+        let cjk_hits = store.search_local_tracks_fts("all", "YOASOBI", 10).unwrap();
+        assert_eq!(cjk_hits.len(), 1);
+        assert!(cjk_hits[0].contains("k2"));
+    }
+
+    #[test]
+    fn kv_blobs_and_lru_pruning_work() {
+        let store = ReChordStore::open_in_memory().unwrap();
+        store.put_kv_blob("library_snapshot", "u1", 1, r#"{"a":111111}"#).unwrap();
+        store.put_kv_blob("library_snapshot", "u2", 1, r#"{"b":222222}"#).unwrap();
+        assert_eq!(
+            store.get_kv_blob("library_snapshot", "u1").unwrap().as_deref(),
+            Some(r#"{"a":111111}"#)
+        );
+        let evicted = store.prune_kv_namespace_bytes("library_snapshot", 15).unwrap();
+        assert_eq!(evicted, 1);
+    }
+
+    #[test]
+    fn legacy_json_migration_is_idempotent_and_backs_up() {
+        let dir = tempdir().unwrap();
+        let files_dir = dir.path().join("files");
+        let liked_dir = files_dir.join("liked_order");
+        std::fs::create_dir_all(&liked_dir).unwrap();
+        let legacy_file = liked_dir.join("acct1.json");
+        std::fs::write(&legacy_file, r#"{"schema":1,"videoIds":["v1","v2"]}"#).unwrap();
+
+        let store = ReChordStore::open(dir.path().join("rechord.db")).unwrap();
+        let r1 = migrate::migrate_legacy_json_dir(&store, &files_dir, None).unwrap();
+        assert_eq!(r1.migrated_files, 1);
+        assert!(!legacy_file.exists());
+        assert!(liked_dir.join("acct1.json.bak").exists());
+        assert!(store
+            .get_kv_blob("liked_order", "acct1")
+            .unwrap()
+            .unwrap()
+            .contains("v2"));
+
+        // Second run is a no-op
+        let r2 = migrate::migrate_legacy_json_dir(&store, &files_dir, None).unwrap();
+        assert_eq!(r2.migrated_files, 0);
+        store.trim_memory().unwrap();
+    }
+
+    #[test]
+    fn multi_source_fts_punctuation_and_cjk_substrings_work() {
+        let store = ReChordStore::open_in_memory().unwrap();
+        let meta_a = LocalIndexMeta {
+            source_key: "src_a".to_string(),
+            media_store_signature: None,
+            cue_signature: String::new(),
+            cue_expansion_json: None,
+            updated_at_ms: 1,
+        };
+        let meta_b = LocalIndexMeta {
+            source_key: "src_b".to_string(),
+            media_store_signature: None,
+            cue_signature: String::new(),
+            cue_expansion_json: None,
+            updated_at_ms: 2,
+        };
+        let mut t1 = sample_track("shared_id", "Back in Black", "AC/DC", "Back in Black");
+        t1.source_key = "src_a".to_string();
+        let mut t2 = sample_track("cjk_id", "夜に駆ける", "YOASOBI", "THE BOOK");
+        t2.source_key = "src_a".to_string();
+        let mut t3 = sample_track("shared_id", "Don't Stop Me Now", "Queen", "Jazz");
+        t3.source_key = "src_b".to_string();
+
+        store.replace_local_library(&meta_a, &[t1, t2], &[]).unwrap();
+        store.replace_local_library(&meta_b, &[t3], &[]).unwrap();
+
+        // Replacing src_b must NOT wipe src_a's rows or FTS entries.
+        assert_eq!(store.count_local_tracks("src_a").unwrap(), 2);
+        assert_eq!(store.count_local_tracks("src_b").unwrap(), 1);
+        assert_eq!(store.search_local_tracks_fts("src_a", "AC/DC", 10).unwrap().len(), 1);
+        assert_eq!(store.search_local_tracks_fts("src_a", "駆ける", 10).unwrap().len(), 1);
+        assert_eq!(store.search_local_tracks_fts("src_b", "Don't", 10).unwrap().len(), 1);
+
+        // Newer fallback timestamp replaces stale row, while older timestamp does not clobber live row.
+        store.put_kv_blob_if_newer("liked_order", "acct1", 1, r#"{"schema":1,"videoIds":["old"]}"#, 100).unwrap();
+        assert!(store.get_kv_blob("liked_order", "acct1").unwrap().unwrap().contains("old"));
+        store.put_kv_blob_if_newer("liked_order", "acct1", 1, r#"{"schema":1,"videoIds":["newer_fallback"]}"#, 200).unwrap();
+        assert!(store.get_kv_blob("liked_order", "acct1").unwrap().unwrap().contains("newer_fallback"));
+        store.put_kv_blob_if_newer("liked_order", "acct1", 1, r#"{"schema":1,"videoIds":["stale_legacy"]}"#, 150).unwrap();
+        assert!(store.get_kv_blob("liked_order", "acct1").unwrap().unwrap().contains("newer_fallback"));
+
+        store.clear_local_library(Some("src_a")).unwrap();
+        assert_eq!(store.count_local_tracks("src_a").unwrap(), 0);
+        assert_eq!(store.search_local_tracks_fts("src_a", "AC/DC", 10).unwrap().len(), 0);
+        assert_eq!(store.count_local_tracks("src_b").unwrap(), 1);
+    }
+
+    #[test]
+    fn play_history_tracks_recents_and_counts() {
+        let store = ReChordStore::open_in_memory().unwrap();
+        store.record_local_play("t1", 100).unwrap();
+        store.record_local_play("t2", 200).unwrap();
+        store.record_local_play("t1", 300).unwrap();
+
+        let recent = store.recent_local_plays(10).unwrap();
+        assert_eq!(recent[0].track_key, "t1");
+        assert_eq!(recent[0].play_count, 2);
+
+        let most = store.most_played_local(10).unwrap();
+        assert_eq!(most[0].track_key, "t1");
+        assert_eq!(most[1].track_key, "t2");
+    }
+}

@@ -3,13 +3,14 @@
 Standards: [RECHORD-STANDARDS.md](docs/RECHORD-STANDARDS.md) · Upstream syncs: [UPSTREAM-SYNC-POLICY.md](docs/UPSTREAM-SYNC-POLICY.md).
 
 ## Architecture Map
-- **Modules:** `:shared` (KMP domain/Ktor), `:sharedUi` (CMP UI), `:app` (Phone/Tablet/DAP/Car, `dev`/`prod`), `:tv`, `:wearos`, `native/` + `app/src/main/cpp/` (C++17 USB/FFmpeg/DSP/Oboe), `backend/` (Go), `web/` (TS/React), `rechord-api/` (Node 20).
+- **Modules:** `:shared` (KMP domain/Ktor), `:sharedUi` (CMP UI), `:rustCore` + `rust/` (Rust `librechord_core.so` via UniFFI/JNI: SQLite WAL+FTS5 store, tags, scanner/splitters/dedup), `:app` (Phone/Tablet/DAP/Car, `dev`/`prod`), `:tv`, `:wearos`, `native/` + `app/src/main/cpp/` (C++17 USB/FFmpeg/DSP/Oboe), `backend/` (Go), `web/` (TS/React), `rechord-api/` (Node 20).
 - **App (`app/src/main/java/com/music/bitchord/`):** `auth`, `data`, `download`, `playback`, `ui`, `wear`, `widget`.
 - **Pattern:** Immutable `StateFlow` holders/repos + Jetpack Compose (M3) + Media3 `PlaybackService` (no Hilt/Koin, Room, or XML screens).
 
 ## Token-Safe Build & Verification Commands
-Delegate Gradle/CI to `flash_lite` (`gradle-ci-scout`) with `--console=plain --quiet` (`--offline` when cached; combine tasks; Windows PowerShell: `--build-cache --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx4096m" "-Dkotlin.daemon.jvm.options=-Xmx4096m"`, quote dotted `-P` flags like `"-Pbitchord.bundleWear=false"`):
-- Shared JVM: `./gradlew :shared:jvmTest :sharedUi:jvmTest --console=plain --quiet`
+Delegate Gradle/CI to `flash_lite` (`gradle-ci-scout`) with `--console=plain --quiet` (`--offline` when cached; combine tasks; Windows PowerShell: `--build-cache --no-parallel --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx6144m" "-Dkotlin.daemon.jvm.options=-Xmx4096m"`, run `:app` and `:tv` sequentially so R8/Kotlin daemons never OOM or GC-thrash, quote dotted `-P` flags like `"-Pbitchord.bundleWear=false"`):
+- Rust Core: `cargo test --manifest-path rust/Cargo.toml` and `cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings`
+- Shared JVM & RustCore: `./gradlew :rustCore:testDebugUnitTest :shared:jvmTest :sharedUi:jvmTest --console=plain --quiet`
 - Unit test: `./gradlew :app:testDevDebugUnitTest --tests "com.music.bitchord.<ClassOrTest>" --console=plain --quiet`
 - Locales (all 20 catalogs): `./gradlew :app:testDevDebugUnitTest --tests "com.music.bitchord.LocaleStringsTest" --console=plain --quiet`
 - Compile: `./gradlew :app:compileDevDebugKotlin --console=plain --quiet` (+ `:tv:compileDevDebugKotlin` when shared/`BuildConfig` affects TV)

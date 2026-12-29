@@ -11,6 +11,8 @@ on:
       - 'shared/**'
       - 'sharedUi/**'
       - 'native/**'
+      - 'rust/**'
+      - 'rustCore/**'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
       - 'gradle.properties'
@@ -40,6 +42,18 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Set up Rust (ARM64 Android target)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> target
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --version 4.1.2 --locked
 
       - uses: gradle/actions/setup-gradle@v4
         with:

@@ -6,6 +6,7 @@ import android.provider.OpenableColumns
 import com.music.bitchord.R
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.durationMillis
+import com.music.bitchord.rust.ReChordNative
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -52,6 +53,25 @@ internal object PlaylistFileParser {
 
     /** Parses [content] using [fileName] extension hint or content sniffing. */
     fun parse(content: String, fileName: String? = null): ParsedPlaylist {
+        ReChordNative.parsePlaylist(content, fileName)?.let { parsed ->
+            return ParsedPlaylist(
+                title = parsed.title,
+                entries = parsed.entries.map { e ->
+                    Entry(
+                        location = e.location,
+                        title = e.title,
+                        artist = e.artist,
+                        trackNumber = e.trackNumber,
+                        clipStartMs = e.clipStartMs,
+                        clipEndMs = e.clipEndMs,
+                    )
+                },
+                albumArtist = parsed.albumArtist,
+                year = parsed.year,
+                releaseDate = parsed.releaseDate,
+                genre = parsed.genre,
+            )
+        }
         val cleaned = content.removePrefix("\uFEFF")
         val ext = fileName?.substringAfterLast('.', "")?.lowercase(Locale.ROOT).orEmpty()
         val trimmed = cleaned.trimStart()

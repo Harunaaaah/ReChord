@@ -25,6 +25,7 @@ import java.util.concurrent.ConcurrentHashMap
 object CustomPlaylistOrderStore {
     private const val TAG = "CustomPlaylistOrderStore"
     private const val DIR_NAME = "playlist_order"
+    private const val KV_NAMESPACE = "custom_playlist_order"
     private const val SCHEMA = 1
 
     private val lock = Any()
@@ -95,22 +96,75 @@ object CustomPlaylistOrderStore {
     fun read(context: Context, listener: String, browseId: String): List<String>? {
         val cacheKey = cacheKey(listener, browseId)
         memory[cacheKey]?.let { return it.takeIf(List<String>::isNotEmpty) }
+        ReChordStoreBridge.awaitMigrationOffMainThread()
         return synchronized(lock) {
             memory[cacheKey]?.let { return@synchronized it.takeIf(List<String>::isNotEmpty) }
+            val keyHash = hashKey(cacheKey)
             val file = fileFor(context, cacheKey)
-            if (!file.exists()) {
-                memory[cacheKey] = emptyList()
+            val backupFile = backupFileFor(file)
+            val store = ReChordStoreBridge.store(context)
+
+            // File-wins-if-present invariant (H2): an existing `.json` is unmigrated or newer fallback.
+            if (file.exists()) {
+                val readResult = runCatching {
+                    val raw = AtomicFile(file).readFully().decodeToString()
+                    val stored = json.decodeFromString<StoredPlaylistOrder>(raw)
+                    val keys = if (stored.schema == SCHEMA) stored.trackKeys.filter(String::isNotBlank) else emptyList()
+                    if (store != null && keys.isNotEmpty()) {
+                        if (runCatching { store.putKvBlob(KV_NAMESPACE, keyHash, SCHEMA, raw) }.isSuccess) {
+                            runCatching { file.renameTo(backupFile) }
+                        }
+                    }
+                    keys
+                }.onFailure { Log.w(TAG, "Failed to read custom playlist order", it) }
+                if (readResult.isSuccess) {
+                    val parsed = readResult.getOrDefault(emptyList())
+                    memory[cacheKey] = parsed
+                    return@synchronized parsed.takeIf(List<String>::isNotEmpty)
+                }
+            }
+
+            if (store != null) {
+                var storeError = false
+                val fromRust = try {
+                    store.getKvBlob(KV_NAMESPACE, keyHash)
+                } catch (t: Throwable) {
+                    storeError = true
+                    Log.w(TAG, "Failed to read custom playlist order from Rust store", t)
+                    null
+                }
+                if (fromRust != null) {
+                    val parsed = runCatching {
+                        val stored = json.decodeFromString<StoredPlaylistOrder>(fromRust)
+                        if (stored.schema == SCHEMA) stored.trackKeys.filter(String::isNotBlank) else emptyList()
+                    }.getOrDefault(emptyList())
+                    memory[cacheKey] = parsed
+                    return@synchronized parsed.takeIf(List<String>::isNotEmpty)
+                }
+                if (!storeError && ReChordStoreBridge.isMigrationSettled()) {
+                    memory[cacheKey] = emptyList()
+                }
                 return@synchronized null
             }
-            val parsed = runCatching {
-                val bytes = AtomicFile(file).readFully()
-                val stored = json.decodeFromString<StoredPlaylistOrder>(bytes.decodeToString())
-                if (stored.schema == SCHEMA) stored.trackKeys.filter(String::isNotBlank) else emptyList()
-            }.onFailure {
-                Log.w(TAG, "Failed to read custom playlist order", it)
-            }.getOrDefault(emptyList())
-            memory[cacheKey] = parsed
-            parsed.takeIf(List<String>::isNotEmpty)
+
+            // SQLite unavailable (M2): fall back to `.json.bak`.
+            if (backupFile.exists()) {
+                val parsed = runCatching {
+                    val raw = AtomicFile(backupFile).readFully().decodeToString()
+                    val stored = json.decodeFromString<StoredPlaylistOrder>(raw)
+                    if (stored.schema == SCHEMA) stored.trackKeys.filter(String::isNotBlank) else emptyList()
+                }.onFailure { Log.w(TAG, "Failed to read custom playlist order backup", it) }.getOrNull()
+                if (parsed != null) {
+                    memory[cacheKey] = parsed
+                    return@synchronized parsed.takeIf(List<String>::isNotEmpty)
+                }
+                return@synchronized null
+            }
+
+            if (ReChordStoreBridge.isMigrationSettled()) {
+                memory[cacheKey] = emptyList()
+            }
+            null
         }
     }
 
@@ -125,13 +179,29 @@ object CustomPlaylistOrderStore {
                 clearLocked(context, cacheKey)
                 return@synchronized true
             }
+            val payload = json.encodeToString(StoredPlaylistOrder(SCHEMA, keys))
+            val keyHash = hashKey(cacheKey)
             val file = fileFor(context, cacheKey)
+            val store = ReChordStoreBridge.store(context)
+            val savedToRust = if (store != null) {
+                runCatching {
+                    store.putKvBlob(KV_NAMESPACE, keyHash, SCHEMA, payload)
+                    if (file.exists()) runCatching { AtomicFile(file).delete() }
+                    true
+                }.getOrDefault(false)
+            } else {
+                false
+            }
+            if (savedToRust) {
+                memory[cacheKey] = keys
+                return@synchronized true
+            }
+            if (store != null) runCatching { store.deleteKvBlob(KV_NAMESPACE, keyHash) }
             val atomic = AtomicFile(file)
             var stream: java.io.FileOutputStream? = null
             try {
                 file.parentFile?.mkdirs()
                 stream = atomic.startWrite()
-                val payload = json.encodeToString(StoredPlaylistOrder(SCHEMA, keys))
                 stream.write(payload.encodeToByteArray())
                 atomic.finishWrite(stream)
                 memory[cacheKey] = keys
@@ -158,18 +228,29 @@ object CustomPlaylistOrderStore {
 
     private fun clearLocked(context: Context, cacheKey: String) {
         memory[cacheKey] = emptyList()
+        runCatching {
+            ReChordStoreBridge.store(context)?.deleteKvBlob(KV_NAMESPACE, hashKey(cacheKey))
+        }
         val file = fileFor(context, cacheKey)
         if (file.exists()) {
             runCatching { AtomicFile(file).delete() }
                 .onFailure { Log.w(TAG, "Failed to delete custom playlist order", it) }
         }
+        val backup = backupFileFor(file)
+        if (backup.exists()) {
+            runCatching { backup.delete() }
+        }
     }
+
+    private fun backupFileFor(file: File): File = File("${file.path}.bak")
 
     private fun cacheKey(listener: String, browseId: String): String = "$listener|$browseId"
 
-    private fun fileFor(context: Context, cacheKey: String): File {
+    private fun hashKey(cacheKey: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(cacheKey.encodeToByteArray())
-        val hex = digest.joinToString("") { "%02x".format(it) }
-        return File(File(context.filesDir, DIR_NAME), "$hex.json")
+        return digest.joinToString("") { "%02x".format(it) }
     }
+
+    private fun fileFor(context: Context, cacheKey: String): File =
+        File(File(context.filesDir, DIR_NAME), "${hashKey(cacheKey)}.json")
 }

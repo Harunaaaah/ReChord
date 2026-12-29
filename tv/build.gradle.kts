@@ -269,6 +269,15 @@ android {
             all {
                 it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2)
                     .coerceIn(1, 2)
+                it.dependsOn(":rustCore:buildRustHostLib")
+                val rustLibDir = rootProject.file("rust/target/debug").absolutePath
+                val existingLib = System.getProperty("java.library.path").orEmpty()
+                it.systemProperty("jna.library.path", rustLibDir)
+                val sep = System.getProperty("path.separator")
+                it.systemProperty(
+                    "java.library.path",
+                    if (existingLib.isBlank()) rustLibDir else "$rustLibDir$sep$existingLib",
+                )
             }
         }
     }
@@ -393,6 +402,7 @@ val usbdacAar: File = run {
 dependencies {
     implementation(project(":shared"))
     implementation(project(":sharedUi"))
+    implementation(project(":rustCore"))
     implementation(files(usbdacAar))
 
     // ---- Compose (Material 3) ----
@@ -556,6 +566,7 @@ dependencies {
     implementation("com.google.android.gms:play-services-auth:21.3.0")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("net.java.dev.jna:jna:5.17.0")
     // Android's org.json is a stub in JVM unit tests, so stored playlist JSON
     // would read back as empty instead of exercising the real parser.
     testImplementation("org.json:json:20240303")

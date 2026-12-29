@@ -34,6 +34,7 @@ val androidSdk: String? = file("local.properties")
     ?: System.getenv("ANDROID_SDK_ROOT")
 
 if (androidSdk != null && file(androidSdk).isDirectory) {
+    include(":rustCore")
     include(":app")
     include(":tv")
     include(":wearos")

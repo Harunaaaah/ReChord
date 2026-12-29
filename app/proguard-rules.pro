@@ -96,3 +96,9 @@
 -dontwarn org.conscrypt.**
 -dontwarn com.android.org.conscrypt.**
 -dontwarn io.github.muntashirakon.adb.**
+
+# ---- Rust Core (UniFFI / JNA) ------------------------------------------------
+-keep class com.sun.jna.** { *; }
+-keep class * implements com.sun.jna.** { *; }
+-keep class uniffi.rechord_core.** { *; }
+-dontwarn java.awt.**

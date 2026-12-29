@@ -1,5 +1,6 @@
 package com.music.bitchord.data
 
+import com.music.bitchord.rust.ReChordNative
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileDescriptor
@@ -89,6 +90,8 @@ object FastAudioTagReader {
         codec: String? = null,
         isLossless: Boolean? = null,
     ): Boolean {
+        ReChordNative.isHiRes(extension, sampleRateHz, bitsPerSample, codec, isLossless)
+            ?.let { return it }
         val ext = extension?.lowercase(Locale.ROOT)?.trimStart('.')
         if (ext != null && ext in DSD_EXTENSIONS) return true
         if (codec?.equals("DSD", ignoreCase = true) == true) return true
@@ -1501,6 +1504,9 @@ object FastAudioTagReader {
      */
     internal fun repairByteSwappedUtf16Ascii(text: String): String {
         if (text.length < 3) return text
+        if (ReChordNative.isAvailable) {
+            return ReChordNative.repairUtf16Ascii(text)
+        }
         var asciiCount = 0
         for (i in 0 until text.length) {
             val code = text[i].code
@@ -2540,7 +2546,8 @@ object FastAudioTagReader {
         )
 
     internal fun parseYear(raw: String?): Int? {
-        val text = raw?.trim() ?: return null
+        val text = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if (ReChordNative.isAvailable) return ReChordNative.parseYearValue(text)
         val match = YEAR_REGEX.find(text) ?: return null
         return match.value.toIntOrNull()?.takeIf { it in 1000..2999 }
     }

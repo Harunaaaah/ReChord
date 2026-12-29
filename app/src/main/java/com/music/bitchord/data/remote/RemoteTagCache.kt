@@ -2,10 +2,12 @@ package com.music.bitchord.data.remote
 
 import android.content.Context
 import com.music.bitchord.data.FastAudioTagReader
+import com.music.bitchord.data.ReChordStoreBridge
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.encodeToStream
@@ -82,8 +84,10 @@ internal class RemoteTagCache(private val cacheFileName: String) {
     }
     private val mapSerializer = MapSerializer(String.serializer(), CachedEntry.serializer())
 
+    private val providerKey: String = cacheFileName.removeSuffix("_tag_cache.json").removeSuffix(".json")
     private val lock = Any()
     private val writeLock = Any()
+    @Volatile private var appContext: Context? = null
     @Volatile private var cacheFile: File? = null
     private var loaded = false
     private var dirty = false
@@ -92,6 +96,7 @@ internal class RemoteTagCache(private val cacheFileName: String) {
 
     fun init(context: Context) {
         synchronized(lock) {
+            appContext = context.applicationContext ?: context
             cacheFile = File(context.cacheDir, cacheFileName)
         }
     }
@@ -102,6 +107,7 @@ internal class RemoteTagCache(private val cacheFileName: String) {
             loaded = false
             dirty = false
             saving = false
+            appContext = null
             cacheFile = file
         }
     }
@@ -148,6 +154,24 @@ internal class RemoteTagCache(private val cacheFileName: String) {
         etag: String? = null,
     ): FastAudioTagReader.FastTags? =
         synchronized(lock) {
+            val rustStore = appContext?.let { ReChordStoreBridge.store(it) }
+            if (rustStore != null) {
+                val raw = runCatching {
+                    rustStore.getRemoteTag(
+                        providerKey,
+                        id,
+                        size,
+                        lastModifiedMs,
+                        FastAudioTagReader.SCHEMA_VERSION,
+                        etag,
+                    )
+                }.getOrNull()
+                if (raw != null) {
+                    return@synchronized runCatching {
+                        json.decodeFromString(CachedEntry.serializer(), raw).toFastTags()
+                    }.getOrNull()
+                }
+            }
             ensureLoadedLocked()
             val hit = entries[id] ?: return@synchronized null
             if (hit.size != size ||
@@ -194,6 +218,23 @@ internal class RemoteTagCache(private val cacheFileName: String) {
                 codec = tags?.codec,
                 isLossless = tags?.isLossless,
             )
+            val rustStore = appContext?.let { ReChordStoreBridge.store(it) }
+            if (rustStore != null) {
+                val writtenToRust = runCatching {
+                    val encoded = json.encodeToString(CachedEntry.serializer(), entry)
+                    rustStore.putRemoteTag(
+                        providerKey,
+                        id,
+                        size,
+                        lastModifiedMs,
+                        FastAudioTagReader.SCHEMA_VERSION,
+                        etag,
+                        encoded,
+                    )
+                    true
+                }.getOrDefault(false)
+                if (writtenToRust) return@synchronized
+            }
             entries[id] = entry
             val iter = entries.entries.iterator()
             while (entries.size > MAX_ENTRIES && iter.hasNext()) {
