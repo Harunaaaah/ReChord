@@ -1,6 +1,8 @@
 package com.music.bitchord.ui.player
 
 import com.music.bitchord.data.settings.NowPlayingLayout
+import com.music.bitchord.ui.player.layouts.poster.posterSuppressesOriginalTransition
+import com.music.bitchord.ui.player.layouts.poster.posterTransitionWindowSegment
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

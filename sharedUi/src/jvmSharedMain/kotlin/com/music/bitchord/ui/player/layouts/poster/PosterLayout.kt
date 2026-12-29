@@ -1,0 +1,218 @@
+/*
+ * Vinyl (black) and Poster skin concepts inspired by Mochy Music by @realidkroo
+ * (https://github.com/realidkroo/Mochy-Music, GPL-3.0).
+ * Licensed under the GNU General Public License v3.0 (see LICENSE and NOTICE).
+ */
+package com.music.bitchord.ui.player.layouts.poster
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.ui.player.PlayerDock
+import com.music.bitchord.ui.player.PlayerSettings
+import com.music.bitchord.ui.player.layouts.common.BACKDROP_BASE
+import com.music.bitchord.ui.player.layouts.common.LayoutCoverColors
+import com.music.bitchord.ui.player.layouts.common.LayoutDockAnchor
+import com.music.bitchord.ui.player.layouts.common.LayoutDockCover
+import com.music.bitchord.ui.player.layouts.common.LayoutFrame
+import com.music.bitchord.ui.player.layouts.common.LayoutPlayerArgs
+import com.music.bitchord.ui.player.layouts.common.LayoutThemeBackdrop
+import com.music.bitchord.ui.player.layouts.common.LayoutTrackSwipe
+import com.music.bitchord.ui.player.layouts.common.LocalAutoMixSkinBinding
+import com.music.bitchord.ui.player.layouts.common.NeighborCovers
+import com.music.bitchord.ui.player.layouts.common.PANE_COVER_CORNER
+import com.music.bitchord.ui.player.layouts.common.PortraitMeasures
+import com.music.bitchord.ui.player.layouts.common.backdropTint
+import com.music.bitchord.ui.player.layouts.common.drawSlidingBackdrop
+import com.music.bitchord.ui.player.layouts.common.rememberBackdropTone
+import com.music.bitchord.ui.player.layouts.common.rememberLayoutDockAnchor
+import com.music.bitchord.ui.player.layouts.common.rememberLayoutInsets
+import com.music.bitchord.ui.player.layouts.common.rememberLayoutTrackSwipe
+import com.music.bitchord.ui.player.layouts.common.rememberLayoutTransport
+import com.music.bitchord.ui.player.layouts.common.rememberNeighborCovers
+import com.music.bitchord.ui.player.layouts.common.rememberSliding
+import com.music.bitchord.ui.player.layouts.common.roundDockCover
+import com.music.bitchord.ui.player.layouts.common.swipeIdentity
+import com.music.bitchord.ui.player.rememberPlayerOpenSettled
+import com.music.bitchord.ui.rememberIsForeground
+
+/** How many of its own widths the cover travels when the song changes. */
+internal const val POSTER_STRIDE = 1f
+
+/** How strongly the cover's blurred colours show over the Solid theme's background. */
+private const val SOLID_COLOR_OPACITY = 0.36f
+
+/** Where the title sits on screen, for the lyrics to land on as they shrink into it. */
+internal val LocalPosterTitleTarget = compositionLocalOf<(() -> LayoutCoordinates?)?> { null }
+
+/** The song's cover full-bleed, cut along a curved rim that is also the seek bar. */
+@Composable
+internal fun PosterLayout(player: LayoutPlayerArgs) {
+    val autoMix = rememberPosterAutoMixState(player)
+    val args = remember(player, autoMix.mixPulse) {
+        player.copy(quality = { PosterQualityOrMixingSlot(autoMix.mixPulse, player.quality) })
+    }
+    val swipe = rememberLayoutTrackSwipe(
+        args.song, args.previousSong, args.nextSong,
+        // While AutoMix blends the songs, their covers must not slide as well.
+        animate = args.onMainPane && !args.reduceAnimation && !autoMix.suppressOriginalTransition,
+        lift = false,
+    )
+    val openSettled = rememberPlayerOpenSettled(args.dock)
+    val covers = rememberNeighborCovers(args, openSettled)
+    val anchor = rememberLayoutDockAnchor(args)
+    val poster = rememberPosterState(args, swipe, covers, anchor, autoMix, openSettled)
+    val transport = rememberLayoutTransport(args, swipe, announceSkips = !autoMix.suppressOriginalTransition)
+    val insets = rememberLayoutInsets()
+    val measures = remember { PortraitMeasures() }
+    val titleTarget = remember { mutableStateOf<LayoutCoordinates?>(null) }
+
+    LayoutFrame(
+        args = args,
+        anchor = anchor,
+        cover = covers.model(0),
+        backdrop = posterBackdrop(args, swipe, covers),
+        dockCover = { PosterDockCover(args, poster) },
+        insets = insets,
+        behind = {
+            LayoutThemeBackdrop(args, swipe, covers, poster.showsNeighbors) {
+                LayoutCoverColors(args, swipe, covers, poster.showsNeighbors, opacity = SOLID_COLOR_OPACITY, fadesOut = true)
+            }
+        },
+    ) {
+        CompositionLocalProvider(LocalPosterTitleTarget provides { titleTarget.value }) {
+            if (args.landscape) PosterLandscape(args, poster, transport, insets) { titleTarget.value = it }
+            else PosterPortrait(args, poster, transport, measures) { titleTarget.value = it }
+        }
+    }
+}
+
+/** What the cover, its curved rim and the flying cover need to know about one another. */
+@Stable
+internal class PosterState(
+    val swipe: LayoutTrackSwipe,
+    val covers: NeighborCovers,
+    val anchor: LayoutDockAnchor,
+    val autoMix: PosterAutoMixState,
+    val rim: PosterRimShape,
+    val visualizer: PosterVisualizerLevels,
+    val visualizerOn: Boolean,
+    private val sliding: State<Boolean>,
+) {
+    /** Whether a neighbouring cover is in view. */
+    val showsNeighbors: Boolean get() = sliding.value
+}
+
+/** The measurements of the rim the cover rests with, for the flying cover to match. */
+@Stable
+internal class PosterRimShape {
+    var curveHeight by mutableStateOf<Dp?>(null)
+    var seekFooter by mutableStateOf(POSTER_SEEK_FOOTER)
+
+    /** How far the landscape cover runs past the safe area, to the edge of the screen. */
+    var leftBleed by mutableIntStateOf(0)
+}
+
+@Composable
+private fun rememberPosterState(
+    args: LayoutPlayerArgs,
+    swipe: LayoutTrackSwipe,
+    covers: NeighborCovers,
+    anchor: LayoutDockAnchor,
+    autoMix: PosterAutoMixState,
+    openSettled: Boolean,
+): PosterState {
+    val wanted by PlayerSettings.posterVisualizer.collectAsStateWithLifecycle()
+    val visualizerOn = wanted && rememberIsForeground() && openSettled && !args.preview &&
+        args.onMainPane && !args.showingVideo
+    return PosterState(
+        swipe = swipe,
+        covers = covers,
+        anchor = anchor,
+        autoMix = autoMix,
+        rim = remember { PosterRimShape() },
+        visualizer = rememberPosterVisualizer(visualizerOn, args.isPlaying, args.reduceAnimation),
+        visualizerOn = visualizerOn,
+        sliding = swipe.rememberSliding(args.song),
+    )
+}
+
+/** The cover's colour from corner to corner; a swipe blends in the next cover's. */
+@Composable
+private fun posterBackdrop(args: LayoutPlayerArgs, swipe: LayoutTrackSwipe, covers: NeighborCovers): Modifier {
+    val tone = rememberBackdropTone(covers.tone, args, swipe)
+    return Modifier.drawWithCache {
+        fun shade(color: Color): Brush {
+            val tint = backdropTint(color)
+            return Brush.linearGradient(
+                0f to lerp(BACKDROP_BASE, tint, 0.26f),
+                0.37f to lerp(BACKDROP_BASE, tint, 0.49f),
+                1f to lerp(BACKDROP_BASE, tint, 0.12f),
+            )
+        }
+        val shown = if (swipe.isSwipeCommittedPending(args.song.swipeIdentity)) covers.tone else tone.value
+        val current = shade(shown)
+        val previous = shade(covers.previousTone(shown))
+        val next = shade(covers.nextTone(shown))
+        onDrawBehind { drawSlidingBackdrop(current, previous, next, swipe.artworkOffset(args.song)) }
+    }
+}
+
+/** The cover flying between the mini player and the poster, its rim curving as it grows. */
+@Composable
+private fun PosterDockCover(args: LayoutPlayerArgs, poster: PosterState) {
+    val toPoster = args.onMainPane
+    val rim = poster.rim
+    val binding = LocalAutoMixSkinBinding.current?.takeIf { toPoster && !args.preview }?.copy(
+        currentCoverModel = poster.covers.model(0),
+        onArtworkState = null,
+        canvasPair = null,
+    )
+    CompositionLocalProvider(LocalAutoMixSkinBinding provides binding) {
+        LayoutDockCover(
+            poster.anchor, poster.covers.model(0), args.song.videoId,
+            leftBleed = { if (toPoster && args.landscape) rim.leftBleed.toFloat() else 0f },
+            allowAutoMix = toPoster && !args.preview,
+            mask = if (toPoster) Modifier.rimMask(poster.anchor.dock, rim, args.landscape) else Modifier,
+        ) { dock ->
+            roundDockCover(
+                dock,
+                corner = if (toPoster) 0.dp else PANE_COVER_CORNER,
+                opacity = 1f - poster.anchor.coverAlpha(),
+            )
+        }
+    }
+}
+
+private fun Modifier.rimMask(dock: PlayerDock?, rim: PosterRimShape, landscape: Boolean): Modifier = drawWithCache {
+    val mask = Path()
+    val gutter = 42.dp.toPx()
+    val footer = rim.seekFooter.toPx()
+    val curveHeight = rim.curveHeight?.toPx()
+    val leftBleed = rim.leftBleed.toFloat()
+    onDrawWithContent {
+        val curved = ((dock?.openFraction() ?: 1f) / 0.85f).coerceIn(0f, 1f)
+        mask.rewind()
+        if (landscape) mask.addPosterSidewaysMask(size, gutter * curved, leftBleed * curved)
+        else mask.addPosterMask(size, footer * curved, curved, curveHeight)
+        clipPath(mask) { this@onDrawWithContent.drawContent() }
+    }
+}
