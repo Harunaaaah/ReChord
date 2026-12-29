@@ -416,15 +416,6 @@ internal class BitPerfectAudioSink(
         }
     }
 
-    private var decodedJumps = 0
-
-    private fun noteDecodedJump(jumpUs: Long, toUs: Long) {
-        if (!DiagnosticLog.worthLogging(++decodedJumps)) return
-        com.music.bitchord.data.AppDiagnostics.recordPlayback(
-            "decoded audio jumped by ${jumpUs / 1_000} ms to ${toUs / 1_000_000} s in the stream (count $decodedJumps)",
-        )
-    }
-
     /**
      * Everything that can play has played. A sample-rate converter reads ahead, so it may still
      * hold the last frames until more input or the end of the stream lets it finish them.
@@ -433,6 +424,15 @@ internal class BitPerfectAudioSink(
         confirmedWireFrames >= acceptedWireFrames && !wire.hasRemaining() &&
             (!pcm.hasPlayableFrames ||
                 (converter != null && !endOfStream && convertedSourceFrame >= pcm.playableEnd))
+
+    private var decodedJumps = 0
+
+    private fun noteDecodedJump(jumpUs: Long, toUs: Long) {
+        if (!DiagnosticLog.worthLogging(++decodedJumps)) return
+        com.music.bitchord.data.AppDiagnostics.recordPlayback(
+            "decoded audio jumped by ${jumpUs / 1_000} ms to ${toUs / 1_000_000} s in the stream (count $decodedJumps)",
+        )
+    }
 
     /**
      * Moves a faulted stream to the next candidate: the device is fenced at its

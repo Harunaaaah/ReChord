@@ -39,7 +39,25 @@ object SubsonicRepository {
     private val sessionGeneration = AtomicLong(0L)
     private val mutationCounter = AtomicLong(0L)
     private val latestStarSeq = ConcurrentHashMap<String, Long>()
+    private val starOverrides = LinkedHashMap<String, StarOverride>()
+    private var lastCommittedEpoch = 0L
     private var collectionsJob: Job? = null
+
+    private data class StarOverride(
+        val song: Song,
+        val starred: Boolean,
+        val seq: Long,
+        val inFlight: Boolean,
+    )
+
+    internal data class StarMutation(
+        val song: Song,
+        val songId: String,
+        val gen: Long,
+        val seq: Long,
+        val wasStarred: Boolean,
+        val targetStarred: Boolean,
+    )
 
     private val _starredSongs = MutableStateFlow<List<Song>>(emptyList())
     val starredSongs: StateFlow<List<Song>> = _starredSongs.asStateFlow()
@@ -77,8 +95,9 @@ object SubsonicRepository {
         val password = AppSettings.subsonicPassword.value
         if (!SubsonicConfig.isConfigured(url, username, password)) return emptyList()
         val gen = sessionGeneration.get()
+        val epochBefore = nextRefreshEpoch()
         val songs = SubsonicClient.getStarredSongs(url, username, password).getOrThrow()
-        commitStarredIfCurrent(gen, songs)
+        commitStarredIfCurrent(gen, epochBefore, songs)
         return songs
     }
 
@@ -103,26 +122,64 @@ object SubsonicRepository {
         val password = AppSettings.subsonicPassword.value
         if (!SubsonicConfig.isConfigured(url, username, password)) return
 
-        val gen = sessionGeneration.get()
-        val seq = mutationCounter.incrementAndGet()
-        val wasStarred: Boolean
-        val targetStarred: Boolean
-        synchronized(stateLock) {
-            if (sessionGeneration.get() != gen) return
-            latestStarSeq[songId] = seq
-            wasStarred = song.videoId in _starredIds.value
-            targetStarred = !wasStarred
-            applyStarredLocked(song, targetStarred)
-        }
+        val mutation = beginOptimisticStar(song, songId) ?: return
 
         mutationScope.launch {
-            val result = SubsonicClient.setStarred(url, username, password, songId, targetStarred)
-            if (result.isFailure) {
-                synchronized(stateLock) {
-                    if (sessionGeneration.get() == gen && latestStarSeq[songId] == seq) {
-                        applyStarredLocked(song, wasStarred)
-                    }
-                }
+            val succeeded = try {
+                SubsonicClient.setStarred(url, username, password, songId, mutation.targetStarred).isSuccess
+            } catch (e: CancellationException) {
+                finishOptimisticStar(mutation, succeeded = false)
+                throw e
+            }
+            finishOptimisticStar(mutation, succeeded = succeeded)
+        }
+    }
+
+    internal fun beginOptimisticStar(song: Song, songId: String): StarMutation? {
+        val gen = sessionGeneration.get()
+        val seq = mutationCounter.incrementAndGet()
+        synchronized(stateLock) {
+            if (sessionGeneration.get() != gen) return null
+            latestStarSeq[songId] = seq
+            val wasStarred = song.videoId in _starredIds.value
+            val targetStarred = !wasStarred
+            starOverrides[song.videoId] = StarOverride(
+                song = song,
+                starred = targetStarred,
+                seq = seq,
+                inFlight = true,
+            )
+            applyStarredLocked(song, targetStarred)
+            return StarMutation(
+                song = song,
+                songId = songId,
+                gen = gen,
+                seq = seq,
+                wasStarred = wasStarred,
+                targetStarred = targetStarred,
+            )
+        }
+    }
+
+    internal fun finishOptimisticStar(mutation: StarMutation, succeeded: Boolean) {
+        synchronized(stateLock) {
+            if (sessionGeneration.get() != mutation.gen) return
+            if (latestStarSeq[mutation.songId] != mutation.seq) return
+            if (succeeded) {
+                starOverrides[mutation.song.videoId] = StarOverride(
+                    song = mutation.song,
+                    starred = mutation.targetStarred,
+                    seq = mutationCounter.incrementAndGet(),
+                    inFlight = false,
+                )
+            } else {
+                starOverrides[mutation.song.videoId] = StarOverride(
+                    song = mutation.song,
+                    starred = mutation.wasStarred,
+                    seq = mutationCounter.incrementAndGet(),
+                    inFlight = false,
+                )
+                applyStarredLocked(mutation.song, mutation.wasStarred)
             }
         }
     }
@@ -143,11 +200,34 @@ object SubsonicRepository {
         }
     }
 
-    private fun commitStarredIfCurrent(gen: Long, songs: List<Song>) {
+    internal fun currentSessionGeneration(): Long = sessionGeneration.get()
+
+    internal fun nextRefreshEpoch(): Long = mutationCounter.incrementAndGet()
+
+    internal fun commitStarredIfCurrent(gen: Long, epochBefore: Long, songs: List<Song>) {
         synchronized(stateLock) {
-            if (sessionGeneration.get() != gen) return
-            _starredSongs.value = songs
-            val ids = songs.mapTo(HashSet(songs.size)) { it.videoId }
+            if (sessionGeneration.get() != gen || epochBefore < lastCommittedEpoch) return
+            lastCommittedEpoch = epochBefore
+            // Drop completed overrides that finished before this refresh started.
+            val iter = starOverrides.entries.iterator()
+            while (iter.hasNext()) {
+                val entry = iter.next().value
+                if (!entry.inFlight && entry.seq <= epochBefore) iter.remove()
+            }
+            // Merge server list with any in-flight or post-epoch local toggles so neither
+            // the user's fresh tap nor the rest of the server's starred list is lost.
+            val merged = songs.toMutableList()
+            val ids = songs.mapTo(HashSet(songs.size + starOverrides.size)) { it.videoId }
+            for (override in starOverrides.values) {
+                if (override.starred) {
+                    if (ids.add(override.song.videoId)) {
+                        merged.add(0, override.song)
+                    }
+                } else if (ids.remove(override.song.videoId)) {
+                    merged.removeAll { it.videoId == override.song.videoId }
+                }
+            }
+            _starredSongs.value = merged
             _starredIds.value = ids
             _starredIdsCompose.value = ids
         }
@@ -159,8 +239,9 @@ object SubsonicRepository {
             collectionsJob?.cancel()
             collectionsJob = mutationScope.launch {
                 try {
+                    val epochBefore = nextRefreshEpoch()
                     SubsonicClient.getStarredSongs(url, username, password).onSuccess { starred ->
-                        commitStarredIfCurrent(gen, starred)
+                        commitStarredIfCurrent(gen, epochBefore, starred)
                     }
                     SubsonicClient.listPlaylists(url, username, password).onSuccess { lists ->
                         synchronized(stateLock) {
@@ -224,12 +305,14 @@ object SubsonicRepository {
         }
     }
 
-    private fun clearCollectionsLocked() {
+    internal fun clearCollectionsLocked() {
         synchronized(stateLock) {
             sessionGeneration.incrementAndGet()
             collectionsJob?.cancel()
             collectionsJob = null
             latestStarSeq.clear()
+            starOverrides.clear()
+            lastCommittedEpoch = 0L
             _starredSongs.value = emptyList()
             _starredIds.value = emptySet()
             _starredIdsCompose.value = emptySet()

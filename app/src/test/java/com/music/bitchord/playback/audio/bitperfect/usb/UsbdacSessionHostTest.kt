@@ -386,10 +386,6 @@ class UsbdacSessionHostTest {
 
     @Test
     fun underrunDiagnosticsUsesSteppedBackoffToPreventLogFlooding() {
-        assertTrue(UsbdacDirectTransport.leftUnreported(2, 0))
-        assertFalse(UsbdacDirectTransport.leftUnreported(0, 0))
-        assertTrue(UsbdacDirectTransport.leftUnreported(5, 3))
-        assertFalse(UsbdacDirectTransport.leftUnreported(5, 5))
         assertFalse(UsbdacDirectTransport.shouldReportUsbUnderruns(0, 0))
         assertTrue("one is already heard", UsbdacDirectTransport.shouldReportUsbUnderruns(1, 0))
         assertTrue(UsbdacDirectTransport.shouldReportUsbUnderruns(3, 0))

@@ -87,4 +87,16 @@ class SubsonicAuthTest {
         assertTrue(song.isDirectFilePlayback)
         assertFalse(song.videoId.isYouTubeVideoId())
     }
+
+    @Test
+    fun isSameRestMount_rejectsCrossAppRedirectsOnSameOrigin() {
+        assertTrue(SubsonicAuth.isSameRestMount("/music/rest/stream", "/music/rest/stream"))
+        assertTrue(SubsonicAuth.isSameRestMount("/music/rest/getCoverArt", "/music/rest/other"))
+        assertTrue(SubsonicAuth.isSameRestMount("/rest/stream", "/rest/stream"))
+        assertFalse(SubsonicAuth.isSameRestMount("/music/rest/stream", "/otherapp/rest/stream"))
+        assertFalse(SubsonicAuth.isSameRestMount("/music/rest/stream", "/rest/stream"))
+        assertFalse(SubsonicAuth.isSameRestMount("/rest/stream", "/other/login"))
+        assertTrue(SubsonicAuth.isSameRestMount("/rest/music/rest/stream", "/rest/music/rest/stream"))
+        assertFalse(SubsonicAuth.isSameRestMount("/rest/music/rest/stream", "/rest/other/rest/stream"))
+    }
 }

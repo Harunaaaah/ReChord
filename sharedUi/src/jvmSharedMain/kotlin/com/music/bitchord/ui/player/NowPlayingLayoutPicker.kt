@@ -152,7 +152,8 @@ fun NowPlayingLayoutPicker(
         artworkUnavailable = false
         val fallbackUrl = youTubeThumbnailFallback(previewArtworkBase)
         var useFallback = false
-        while (isActive && !artworkLoaded) {
+        var retries = 0
+        while (isActive && !artworkLoaded && retries < MAX_ARTWORK_RETRIES) {
             val url = if (useFallback) fallbackUrl else previewArtworkBase
             if (url != null) {
                 val result = try {
@@ -176,7 +177,8 @@ fun NowPlayingLayoutPicker(
             } else {
                 useFallback = false
                 artworkUnavailable = true
-                delay(ARTWORK_RETRY_MS)
+                retries++
+                if (retries < MAX_ARTWORK_RETRIES) delay(ARTWORK_RETRY_MS)
             }
         }
     }
@@ -458,6 +460,7 @@ private val PORTRAIT_PREVIEW_RATIO = STAGE_SHORT_SIDE / STAGE_LONG_SIDE
 private val LANDSCAPE_PREVIEW_RATIO = STAGE_LONG_SIDE / STAGE_SHORT_SIDE
 private const val PREVIEW_CAPTURE_DELAY_MS = 1200L
 private const val ARTWORK_RETRY_MS = 1000L
+private const val MAX_ARTWORK_RETRIES = 4
 private val NoPreviewCacheChanges = MutableStateFlow(0L)
 private val PreviewCardShape = RoundedCornerShape(22.dp)
 

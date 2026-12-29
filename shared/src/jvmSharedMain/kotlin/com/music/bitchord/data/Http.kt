@@ -211,8 +211,9 @@ object Http {
 
     /**
      * Strips Subsonic auth query parameters (`u`, `t`, `s`, `p`) on any redirect hop
-     * whose host/port differ from the original request URL or that downgrades HTTPS
-     * to HTTP, preventing credential leakage on cross-origin redirects.
+     * whose host/port differ from the original request URL, that leaves the original
+     * `<basePath>/rest/` mount prefix, or that downgrades HTTPS to HTTP, preventing
+     * credential leakage on cross-origin or cross-app redirects.
      */
     val subsonicRedirectGuard = okhttp3.Interceptor { chain ->
         val request = chain.request()
@@ -226,7 +227,11 @@ object Http {
         val original = chain.call().request().url
         val sameOrigin = url.host.equals(original.host, ignoreCase = true) &&
             url.port == original.port &&
-            (url.isHttps || !original.isHttps)
+            (url.isHttps || !original.isHttps) &&
+            com.music.bitchord.data.subsonic.SubsonicAuth.isSameRestMount(
+                original.encodedPath,
+                url.encodedPath,
+            )
         if (sameOrigin) {
             return@Interceptor chain.proceed(request)
         }

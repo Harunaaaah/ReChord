@@ -89,7 +89,7 @@ object SubsonicConfig {
         if (raw.isEmpty() || raw == "/") "" else raw
     }.getOrDefault("")
 
-    /** Normalized `scheme://host:port` origin for binding saved credentials safely. */
+    /** Normalized `scheme://host:port<basePath>` origin for binding saved credentials safely. */
     fun originOf(url: String): String? {
         val normalized = normalizeUrl(url)
         val isHttps = when {
@@ -98,13 +98,14 @@ object SubsonicConfig {
             else -> return null
         }
         val (host, port) = hostPortOfRaw(normalized) ?: return null
-        return "${if (isHttps) "https" else "http"}://$host:$port"
+        val basePath = basePathOf(normalized)
+        return "${if (isHttps) "https" else "http"}://$host:$port$basePath"
     }
 
     /**
-     * Whether [savedOrigin] authorizes [url]. Matches exact `scheme://host:port`
-     * origins so a backup import replacing `subsonic_url` never sends the old
-     * server's credentials to a different server.
+     * Whether [savedOrigin] authorizes [url]. Matches exact `scheme://host:port<basePath>`
+     * origins so a backup import replacing `subsonic_url` (or its reverse-proxy mount path)
+     * never sends the old server's credentials to a different server or sibling app.
      */
     fun matchesSavedOrigin(url: String, savedOrigin: String?): Boolean {
         val current = originOf(url) ?: return false

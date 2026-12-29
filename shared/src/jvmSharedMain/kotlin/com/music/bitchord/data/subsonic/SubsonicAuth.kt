@@ -124,6 +124,18 @@ object SubsonicAuth {
         return matches(current, requestHost, requestPort, requestIsHttps)
     }
 
+    /**
+     * Returns true when a redirect target stays within the original request's
+     * `<basePath>/rest/` mount prefix so sibling apps on the same reverse-proxy
+     * origin never receive Subsonic auth query parameters on redirect.
+     */
+    fun isSameRestMount(originalEncodedPath: String, targetEncodedPath: String): Boolean {
+        val restIdx = originalEncodedPath.lastIndexOf("/rest/")
+        if (restIdx < 0) return true
+        val mountPrefix = originalEncodedPath.substring(0, restIdx + "/rest/".length)
+        return targetEncodedPath.startsWith(mountPrefix, ignoreCase = false)
+    }
+
     private fun normalizeBasePath(raw: String): String {
         val trimmed = raw.trim().trimEnd('/')
         if (trimmed.isEmpty() || trimmed == "/") return ""

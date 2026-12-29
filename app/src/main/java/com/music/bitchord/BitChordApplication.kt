@@ -322,6 +322,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             // Only drop live animated-cover stills and widget fallback bitmaps once the UI is
             // backgrounded (or onLowMemory) so foreground gestures and widgets never flash blank.
             com.music.bitchord.ui.player.trimSharedUiPlayerCaches()
+            com.music.bitchord.ui.player.LayoutPreviewDiskCache.trimMemory()
             com.music.bitchord.widget.MediaWidget.trimMemory()
             com.music.bitchord.widget.MediaWidgetPill.trimMemory()
             com.music.bitchord.data.LocalArtwork.trimMemory()

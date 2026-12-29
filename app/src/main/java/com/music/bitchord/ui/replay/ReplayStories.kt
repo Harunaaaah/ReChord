@@ -158,10 +158,11 @@ fun ReplayStories(
         label = "replayControls",
     )
     val current by remember(pages) { derivedStateOf { pagerState.settledPage.coerceIn(pages.indices) } }
-    // One clock per card: changing page creates a fresh 0f clock, so a
-    // skipped-to card always starts its full duration and never inherits the
-    // skipped card's remaining time. Holding keeps this clock and resumes it.
-    val progress = remember(current) { Animatable(0f) }
+    var restartTick by remember { mutableStateOf(0) }
+    // One clock per card: changing page (or tapping back on page 0) creates a
+    // fresh 0f clock, so a skipped-to card always starts its full duration and
+    // never inherits the skipped card's remaining time. Holding keeps this clock.
+    val progress = remember(current, restartTick) { Animatable(0f) }
 
     /**
      * Where a tap sends the story.
@@ -188,6 +189,10 @@ fun ReplayStories(
             val lastPage = pagerState.pageCount - 1
             if (lastPage < 0) return@launch
             val next = target.coerceIn(0, lastPage)
+            if (next == current && !pagerState.isScrollInProgress) {
+                restartTick++
+                return@launch
+            }
             if (animate) pagerState.animateScrollToPage(next) else pagerState.scrollToPage(next)
         }
     }
@@ -202,7 +207,7 @@ fun ReplayStories(
         goTo(currentPage + if (forward) 1 else -1, animate = false)
     }
 
-    LaunchedEffect(current, pages, held, paused) {
+    LaunchedEffect(current, restartTick, pages, held, paused) {
         if (held || paused) return@LaunchedEffect
         // On the final slide: animate progress to 1f then close the replay.
         if (current == pages.lastIndex) {

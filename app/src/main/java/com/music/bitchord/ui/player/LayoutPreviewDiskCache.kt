@@ -16,11 +16,14 @@ import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -31,7 +34,7 @@ fun rememberLayoutPreviewCache(): LayoutPreviewCache {
     return remember(context) { LayoutPreviewDiskCache.of(context) }
 }
 
-private class LayoutPreviewDiskCache(context: Context) : LayoutPreviewCache {
+internal class LayoutPreviewDiskCache(context: Context) : LayoutPreviewCache {
     private val directory = File(context.cacheDir, DIR_NAME)
     private val memory = object : LruCache<String, ImageBitmap>(MEMORY_BUDGET_BYTES) {
         override fun sizeOf(key: String, value: ImageBitmap): Int =
@@ -51,7 +54,6 @@ private class LayoutPreviewDiskCache(context: Context) : LayoutPreviewCache {
         decode(file)?.let { bitmap ->
             val image = bitmap.asImageBitmap()
             memory.put(key, image)
-            _changes.update { it + 1 }
             image
         }
     }
@@ -64,7 +66,6 @@ private class LayoutPreviewDiskCache(context: Context) : LayoutPreviewCache {
             val image = bitmap.asImageBitmap()
             memory.put(key, image)
             rememberLatest(slot, key)
-            _changes.update { it + 1 }
             image
         }
     }
@@ -79,8 +80,14 @@ private class LayoutPreviewDiskCache(context: Context) : LayoutPreviewCache {
             val target = fileFor(key)
             val temp = File(directory, "${target.name}.tmp")
             try {
+                val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    Bitmap.CompressFormat.WEBP_LOSSY
+                } else {
+                    @Suppress("DEPRECATION")
+                    Bitmap.CompressFormat.WEBP
+                }
                 val written = FileOutputStream(temp).use { out ->
-                    scaled.asAndroidBitmap().compress(Bitmap.CompressFormat.WEBP, WEBP_QUALITY, out)
+                    scaled.asAndroidBitmap().compress(format, WEBP_QUALITY, out)
                 }
                 if (!written) {
                     temp.delete()
@@ -190,9 +197,35 @@ private class LayoutPreviewDiskCache(context: Context) : LayoutPreviewCache {
 
     companion object {
         @Volatile private var instance: LayoutPreviewDiskCache? = null
+        private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         fun of(context: Context): LayoutPreviewDiskCache = instance ?: synchronized(this) {
             instance ?: LayoutPreviewDiskCache(context).also { instance = it }
+        }
+
+        /** Drops in-memory preview bitmaps under memory pressure; disk cache stays intact. */
+        fun trimMemory() {
+            instance?.let { cache ->
+                cache.memory.evictAll()
+                cache.latest.clear()
+            }
+        }
+
+        /** Clears both in-memory and disk layout previews (Settings → Clear image cache). */
+        fun clearAllAsync(context: Context) {
+            val dir = File(context.applicationContext.cacheDir, DIR_NAME)
+            instance?.let { cache ->
+                cache.memory.evictAll()
+                cache.latest.clear()
+            }
+            cleanupScope.launch {
+                runCatching { dir.deleteRecursively() }
+                instance?.let { cache ->
+                    cache.memory.evictAll()
+                    cache.latest.clear()
+                    cache._changes.update { it + 1 }
+                }
+            }
         }
 
         const val DIR_NAME = "theme"

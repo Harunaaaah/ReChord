@@ -477,6 +477,7 @@ internal fun StorageSettingsSection(
                     val loader = SingletonImageLoader.get(context)
                     loader.memoryCache?.clear()
                     loader.diskCache?.clear()
+                    com.music.bitchord.ui.player.LayoutPreviewDiskCache.clearAllAsync(context)
                     Toast.makeText(context, context.getString(R.string.image_cache_cleared), Toast.LENGTH_SHORT).show()
                 },
             )

@@ -68,8 +68,9 @@ class SubsonicConfigTest {
         assertFalse(SubsonicAuth.shouldAuthorize("nas.example.com", 4534, requestIsHttps = true))
         assertFalse(SubsonicAuth.shouldAuthorize("other.example.com", 4533, requestIsHttps = true))
 
-        assertEquals("https://nas.example.com:4533", SubsonicConfig.originOf("https://nas.example.com:4533/navidrome"))
-        assertEquals("http://nas.example.com:4533", SubsonicConfig.originOf("http://nas.example.com:4533/navidrome"))
+        assertEquals("https://nas.example.com:4533/navidrome", SubsonicConfig.originOf("https://nas.example.com:4533/navidrome"))
+        assertEquals("http://nas.example.com:4533/navidrome", SubsonicConfig.originOf("http://nas.example.com:4533/navidrome"))
+        assertEquals("https://nas.example.com:4533", SubsonicConfig.originOf("https://nas.example.com:4533/"))
 
         SubsonicAuth.updateFromUrl("", username = null, password = null)
         assertFalse(SubsonicAuth.shouldAuthorize("nas.example.com", 4533, requestIsHttps = true))
@@ -118,6 +119,8 @@ class SubsonicConfigTest {
     fun matchesSavedOrigin_requiresExactSchemeHostAndPort() {
         assertTrue(SubsonicConfig.matchesSavedOrigin("https://nas.example.com:4533", "https://nas.example.com:4533"))
         assertTrue(SubsonicConfig.matchesSavedOrigin("https://nas.example.com", "https://nas.example.com:443"))
+        assertTrue(SubsonicConfig.matchesSavedOrigin("https://proxy.example.com/music", "https://proxy.example.com:443/music"))
+        assertFalse(SubsonicConfig.matchesSavedOrigin("https://proxy.example.com/otherapp", "https://proxy.example.com:443/music"))
         assertFalse(SubsonicConfig.matchesSavedOrigin("http://nas.example.com:4533", "https://nas.example.com:4533"))
         assertFalse(SubsonicConfig.matchesSavedOrigin("https://other.example.com:4533", "https://nas.example.com:4533"))
         assertFalse(SubsonicConfig.matchesSavedOrigin("https://nas.example.com:4533", null))
