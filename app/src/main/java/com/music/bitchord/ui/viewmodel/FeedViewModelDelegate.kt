@@ -448,9 +448,13 @@ internal class FeedViewModelDelegate(
             withContext(Dispatchers.IO) {
                 com.music.bitchord.data.stats.PersistentTasteStore.switchListener(identity)
             }
-            val stored = withContext(Dispatchers.IO) {
-                readTopPicksJson()?.let(TopPicks::decode)
-            }?.takeIf { it.listener == identity && it.revision >= 2 && it.picks.isNotEmpty() }
+            val stored = if (rebuild) {
+                null
+            } else {
+                withContext(Dispatchers.IO) {
+                    readTopPicksJson()?.let(TopPicks::decode)
+                }?.takeIf { it.listener == identity && it.revision >= 2 && it.picks.isNotEmpty() }
+            }
             if (identity != listenerKey()) return@launch
             stored?.let { AppleArtistPhotos.seed(it.photos) }
             if (stored != null) {
@@ -472,6 +476,10 @@ internal class FeedViewModelDelegate(
                 _topPicksLoading.value = false
                 return@launch
             }
+            // Pull-to-refresh (`rebuild`) and stale-slot reloads already have a full
+            // carousel on screen, so passing them through `appendFeaturedCards` would
+            // keep every old card and discard the freshly built picks.
+            val replaceExisting = rebuild || stored != null
             val retained = _topPicks.value.orEmpty().isNotEmpty()
             _topPicksLoading.value = !retained
             var latest = emptyList<TopPick>()
@@ -485,7 +493,7 @@ internal class FeedViewModelDelegate(
             val result = try {
                 buildTopPicks { cards ->
                     latest = cards
-                    if (!_topPicksLoading.value && identity == listenerKey()) {
+                    if (!_topPicksLoading.value && !replaceExisting && identity == listenerKey()) {
                         _topPicks.value = TopPicks.appendFeaturedCards(_topPicks.value.orEmpty(), cards)
                     }
                 }
@@ -499,7 +507,11 @@ internal class FeedViewModelDelegate(
                 if (_topPicks.value == null) _topPicks.value = emptyList()
                 return@launch
             }
-            val picks = TopPicks.appendFeaturedCards(_topPicks.value.orEmpty(), built)
+            val picks = resolveTopPicksUpdate(
+                current = _topPicks.value.orEmpty(),
+                incoming = built,
+                replaceExisting = replaceExisting,
+            )
             _topPicks.value = picks
             if (result?.complete != true) return@launch
             topPicksSlotShown = slot
@@ -653,25 +665,49 @@ internal class FeedViewModelDelegate(
     }
 
     private suspend fun refreshHome(identity: String?) = coroutineScope {
+        val generation = homeLoadGeneration.incrementAndGet()
         val tasteReady = async(Dispatchers.IO) {
             com.music.bitchord.data.stats.PersistentTasteStore.switchListener(identity)
         }
         val recent = if (signedIn.value) async { YtMusicRepository.homeRecentlyPlayed() } else null
+        val supplements = YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.map { browseId ->
+            async { YtMusicRepository.homeSupplement(browseId) }
+        }
         if (topPicksJob?.isActive != true) loadTopPicks(identity, rebuild = true)
+        var homeReplaced = false
         YtMusicRepository.home().onSuccess { feed ->
             tasteReady.await()
-            if (identity != listenerKey()) return@onSuccess
-            homeContinuation = feed.continuation
-            homeSeenTitles.clear()
+            if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
             val blocked = SessionTasteFeedback.blockedArtistKeys()
-            lastObservedBlockedKeys = blocked
+            val candidateSeen = HashSet<String>()
             val shelves = feed.shelves.withoutRepeatsOf(emptyList())
-                .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
+                .filter { candidateSeen.add(it.title.lowercase(Locale.ROOT)) }
                 .mapNotNull { filterBlockedHomeShelf(it, blocked) }
-            if (shelves.isNotEmpty()) _home.value = UiState.Success(shelves.map(TopPicks::diversifyQuickPicks))
+            if (shelves.isNotEmpty()) {
+                homeContinuation = feed.continuation
+                homeSeenTitles.clear()
+                homeSeenTitles.addAll(candidateSeen)
+                prependedShelfTitles.clear()
+                lastObservedBlockedKeys = blocked
+                _home.value = UiState.Success(shelves.map(TopPicks::diversifyQuickPicks))
+                homeReplaced = true
+            }
         }
         recent?.await()?.onSuccess { shelf ->
-            if (identity == listenerKey()) shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
+            if (isCurrentHomeLoad(identity, generation)) shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
+        }
+        if (homeReplaced) {
+            supplements.forEach { request ->
+                request.await().onSuccess { shelves ->
+                    tasteReady.await()
+                    if (isCurrentHomeLoad(identity, generation)) publishHomeShelves(shelves)
+                }
+            }
+        } else {
+            supplements.forEach { it.cancel() }
+        }
+        if (isCurrentHomeLoad(identity, generation)) {
+            _homePendingShelves.value = 0
         }
     }
 
@@ -702,6 +738,31 @@ internal class FeedViewModelDelegate(
         const val TOP_PICKS_KEY = "v5"
         const val TOP_PICKS_SCHEMA = 5
         const val MAX_TOP_PICKS_BYTES = 4L * 1024L * 1024L
+    }
+}
+
+/**
+ * Merges freshly built Top Picks into the currently displayed carousel:
+ * - On an explicit rebuild (pull-to-refresh / dirty taste) or stale-slot reload,
+ *   replaces recommendation cards with [incoming] while preserving any live
+ *   [TopPickKind.CONTINUE_LISTENING] entry (and keeping [current] intact if
+ *   [incoming] is empty, e.g. offline).
+ * - On incremental cold-start loading, delegates to [TopPicks.appendFeaturedCards]
+ *   so already-visible cards stay in place while slower sources finish.
+ */
+internal fun resolveTopPicksUpdate(
+    current: List<TopPick>,
+    incoming: List<TopPick>,
+    replaceExisting: Boolean,
+): List<TopPick> {
+    if (incoming.isEmpty()) return current
+    if (!replaceExisting) return TopPicks.appendFeaturedCards(current, incoming)
+    val continueCards = current.filter { it.kind == TopPickKind.CONTINUE_LISTENING }
+    val incomingHasContinue = incoming.any { it.kind == TopPickKind.CONTINUE_LISTENING }
+    return if (continueCards.isEmpty() || incomingHasContinue) {
+        incoming
+    } else {
+        continueCards + incoming
     }
 }
 
