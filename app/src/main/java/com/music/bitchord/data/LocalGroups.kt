@@ -5,7 +5,7 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.LocalMusicSort
 import com.music.bitchord.download.DownloadedCollection
 import com.music.bitchord.download.Downloads
-import java.text.Normalizer
+import com.music.bitchord.rust.ReChordNative
 import java.util.Locale
 
 /**
@@ -65,22 +65,12 @@ object LocalGroups {
     private const val GENRE = "genre"
     private const val YEAR = "year"
 
-    private val VARIOUS_ARTISTS_ALIASES = setOf(
-        "various artists",
-        "various",
-        "va",
-        "v.a.",
-        "v.a",
-    )
-
     /**
      * Normalizes an explicit `ALBUMARTIST` tag, collapsing common compilation aliases
      * (`Various Artists`, `various artists`, `Various`, `VA`, `V.A.`) into [VARIOUS_ARTISTS].
      */
-    fun normalizeAlbumArtist(raw: String?): String? {
-        val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        return if (trimmed.lowercase(Locale.ROOT) in VARIOUS_ARTISTS_ALIASES) VARIOUS_ARTISTS else trimmed
-    }
+    fun normalizeAlbumArtist(raw: String?): String? =
+        ReChordNative.normalizeAlbumArtist(raw)
 
     /**
      * Resolves the display credit for a single album's tracks (Poweramp / UAPP / HiBy standard):
@@ -607,10 +597,10 @@ object LocalGroups {
         alreadySorted: Boolean = false,
     ) = LocalGroup(
         browseId = directoryPageId(folderId, path),
-        title = path.externalRoot(volumeLabels, externalFallback)?.takeIf { path == it.first }?.second
+        title = LocalGroupPaths.externalRoot(path, volumeLabels, externalFallback)?.takeIf { path == it.first }?.second
             ?: path.substringAfterLast('/').ifBlank { path },
-        subtitle = if (path.externalRoot(volumeLabels, externalFallback)?.first == path) ""
-            else path.substringBeforeLast('/', "").readablePath(volumeLabels, externalFallback),
+        subtitle = if (LocalGroupPaths.externalRoot(path, volumeLabels, externalFallback)?.first == path) ""
+            else LocalGroupPaths.readablePath(path.substringBeforeLast('/', ""), volumeLabels, externalFallback),
         thumbnailUrl = bestCover(songs),
         type = BrowseType.PLAYLIST,
         songs = if (alreadySorted) songs else songs.sortedForFolder(),
@@ -906,18 +896,10 @@ object LocalGroups {
         )
     }
 
-    private val VOLUME_ID_REGEX = Regex("(?i)[0-9a-f]{4}-[0-9a-f]{4}")
-    private val MULTI_SPACE_REGEX = Regex("\\s+")
-
     private fun normalizeAlbumTitle(albumName: String?): String? =
-        albumName?.trim()?.takeIf { it.isNotEmpty() }?.replace(MULTI_SPACE_REGEX, " ")?.lowercase(Locale.ROOT)
+        ReChordNative.normalizeAlbumTitle(albumName)
 
-    private fun Song.albumRoot(): String =
-        directory()?.let { path ->
-            if (LocalArtworkDecoration.isDiscSubfolderName(path.substringAfterLast('/'))) {
-                path.substringBeforeLast('/', path)
-            } else path
-        }.orEmpty()
+    private fun Song.albumRoot(): String = LocalGroupPaths.albumRootOf(this)
 
     /**
      * Computes stable release keys for [songs]:
@@ -1036,27 +1018,19 @@ object LocalGroups {
             .mapKeys { it.key!! }
         if (byDir.isEmpty()) return emptyList()
 
-        // Group directories by their storage volume root so internal, SAF, and SD/USB stay separate.
-        fun volumeRootOf(dir: String): String {
-            if (dir == "/storage/emulated/0" || dir.startsWith("/storage/emulated/0/")) return "/storage/emulated/0"
-            dir.safRoot()?.let { return it.first }
-            dir.externalRoot(volumeLabels, externalFallback)?.let { return it.first }
-            return "/"
-        }
-
         val roots = mutableListOf<LocalGroup>()
-        val byVolume = byDir.entries.groupBy { volumeRootOf(it.key) }
+        val byVolume = byDir.entries.groupBy { LocalGroupPaths.volumeRootOf(it.key, volumeLabels, externalFallback) }
         for ((volRoot, entries) in byVolume) {
             val allInVol = entries.flatMap { it.value }
             val dirPaths = entries.map { it.key }
             // Find the deepest common prefix inside this volume, then list its immediate children
             // if no audio lives directly in that prefix; otherwise list the prefix itself.
-            val common = deepestCommonDir(dirPaths, volRoot)
+            val common = LocalGroupPaths.deepestCommonDir(dirPaths, volRoot)
             val directAtCommon = byDir[common].orEmpty()
-            val childDirs = immediateChildDirPaths(common, dirPaths)
+            val childDirs = LocalGroupPaths.immediateChildDirPaths(common, dirPaths)
             if (directAtCommon.isEmpty() && childDirs.isNotEmpty()) {
                 for (childPath in childDirs) {
-                    val recursive = songsUnderDir(childPath, byDir)
+                    val recursive = LocalGroupPaths.songsUnderDir(childPath, byDir)
                     roots += folderNodeGroup(folderId, childPath, recursive, volumeLabels, externalFallback, alreadySorted = true)
                 }
             } else {
@@ -1088,13 +1062,13 @@ object LocalGroups {
             }
         }
         val directSongs = byDir[norm].orEmpty().sortedForFolder(sameDirectory = true)
-        val childPaths = immediateChildDirPaths(norm, byDir.keys)
-        val allRecursive = if (childPaths.isEmpty()) directSongs else songsUnderDir(norm, byDir)
+        val childPaths = LocalGroupPaths.immediateChildDirPaths(norm, byDir.keys)
+        val allRecursive = if (childPaths.isEmpty()) directSongs else LocalGroupPaths.songsUnderDir(norm, byDir)
         val childGroups = childPaths.map { child ->
-            folderNodeGroup(folderId, child, songsUnderDir(child, byDir), volumeLabels, externalFallback, alreadySorted = true)
+            folderNodeGroup(folderId, child, LocalGroupPaths.songsUnderDir(child, byDir), volumeLabels, externalFallback, alreadySorted = true)
         }.sortedWith { a, b -> LocalAlphabet.compareNaturalIgnoreCase(a.title, b.title) }
 
-        val breadcrumbs = buildBreadcrumbs(norm, volumeLabels, externalFallback, internalLabel)
+        val breadcrumbs = LocalGroupPaths.breadcrumbsForPath(norm, volumeLabels, externalFallback, internalLabel)
         val title = breadcrumbs.lastOrNull()?.second
             ?: norm.substringAfterLast('/').ifEmpty { norm }
         return FolderTreeNode(
@@ -1117,88 +1091,8 @@ object LocalGroups {
         volumeLabels: Map<String, String> = emptyMap(),
         externalFallback: String = "External Storage",
         internalLabel: String = "Internal Storage",
-    ): List<Pair<String, String>> {
-        val norm = dirPath.replace('\\', '/').trimEnd('/').ifEmpty { "/" }
-        return buildBreadcrumbs(norm, volumeLabels, externalFallback, internalLabel)
-    }
-
-    private fun songsUnderDir(dirPath: String, byDir: Map<String, List<Song>>): List<Song> {
-        val prefix = if (dirPath == "/") "/" else "$dirPath/"
-        var matchedDirs = 0
-        var singleList: List<Song>? = null
-        val out = ArrayList<Song>()
-        for ((d, list) in byDir) {
-            if (d == dirPath || d.startsWith(prefix)) {
-                matchedDirs++
-                if (matchedDirs == 1) {
-                    singleList = list
-                } else {
-                    if (matchedDirs == 2) out.addAll(singleList!!)
-                    out.addAll(list)
-                }
-            }
-        }
-        return when (matchedDirs) {
-            0 -> emptyList()
-            1 -> singleList!!.sortedForFolder(sameDirectory = true)
-            else -> out.sortedForFolder(sameDirectory = false)
-        }
-    }
-
-    private fun immediateChildDirPaths(parent: String, allDirs: Collection<String>): List<String> {
-        val prefix = if (parent == "/") "/" else "$parent/"
-        val children = LinkedHashSet<String>()
-        for (d in allDirs) {
-            if (d.startsWith(prefix) && d.length > prefix.length) {
-                val remainder = d.substring(prefix.length)
-                val seg = remainder.substringBefore('/')
-                if (seg.isNotEmpty()) {
-                    children += if (parent == "/") "/$seg" else "$parent/$seg"
-                }
-            }
-        }
-        return children.toList()
-    }
-
-    private fun deepestCommonDir(paths: List<String>, floor: String): String {
-        if (paths.isEmpty()) return floor
-        if (paths.size == 1) return paths.first()
-        val split = paths.map { it.trimEnd('/').split('/').filter(String::isNotEmpty) }
-        val minLen = split.minOf { it.size }
-        val common = mutableListOf<String>()
-        for (i in 0 until minLen) {
-            val seg = split[0][i]
-            if (split.all { it[i] == seg }) common += seg else break
-        }
-        val candidate = if (common.isEmpty()) "/" else "/" + common.joinToString("/")
-        return if (candidate.length < floor.length && paths.all { it == floor || it.startsWith("$floor/") }) floor else candidate
-    }
-
-    private fun buildBreadcrumbs(
-        dirPath: String,
-        volumeLabels: Map<String, String>,
-        externalFallback: String,
-        internalLabel: String = "Internal Storage",
-    ): List<Pair<String, String>> {
-        val crumbs = mutableListOf<Pair<String, String>>()
-        val (volRoot, volLabel) = when {
-            dirPath == "/storage/emulated/0" || dirPath.startsWith("/storage/emulated/0/") ->
-                "/storage/emulated/0" to internalLabel
-            else -> dirPath.safRoot()
-                ?: dirPath.externalRoot(volumeLabels, externalFallback)
-                ?: ("/" to "/")
-        }
-        crumbs += volRoot to volLabel
-        val rel = dirPath.removePrefix(volRoot).trim('/')
-        if (rel.isNotEmpty()) {
-            var acc = volRoot.trimEnd('/')
-            for (seg in rel.split('/')) {
-                acc = "$acc/$seg"
-                crumbs += acc to seg
-            }
-        }
-        return crumbs
-    }
+    ): List<Pair<String, String>> =
+        LocalGroupPaths.breadcrumbsForPath(dirPath, volumeLabels, externalFallback, internalLabel)
 
     private fun folderNodeGroup(
         folderId: String,
@@ -1210,56 +1104,9 @@ object LocalGroups {
     ): LocalGroup = folder(folderId, path, songs, volumeLabels, externalFallback, alreadySorted = alreadySorted)
 
     /** The directory a device file sits in, or null when its path isn't known. */
-    internal fun directoryOf(song: Song): String? = song.directory()
+    internal fun directoryOf(song: Song): String? = LocalGroupPaths.directoryOf(song)
 
-    private fun Song.directory(): String? =
-        localPath?.replace('\\', '/')?.substringBeforeLast('/', "")?.takeIf { it.isNotEmpty() }
-
-    /**
-     * `/storage/emulated/0/Music/Rock` as `Music/Rock`: the volume is the same
-     * for nearly everything on a phone and reads as noise. A memory card keeps
-     * its name, since that is exactly what tells its folders apart.
-     */
-    private fun String.readablePath(volumeLabels: Map<String, String>, externalFallback: String): String {
-        if (startsWith("/storage/emulated/0")) return removePrefix("/storage/emulated/0").trimStart('/')
-        safRoot()?.let { (root, label) ->
-            return listOf(label, removePrefix(root).trimStart('/')).filter { it.isNotBlank() }.joinToString(" / ")
-        }
-        externalRoot(volumeLabels, externalFallback)?.let { (root, label) ->
-            return listOf(label, removePrefix(root).trimStart('/')).filter { it.isNotBlank() }.joinToString(" / ")
-        }
-        return if (startsWith("/storage/")) removePrefix("/storage/") else trimStart('/')
-    }
-
-    /** Virtual SAF mount root (`/saf/<label>`) for non-POSIX DocumentProviders. */
-    private fun String.safRoot(): Pair<String, String>? {
-        if (!startsWith("/saf/")) return null
-        val rootName = removePrefix("/saf/").substringBefore('/').trim()
-        if (rootName.isEmpty()) return null
-        return "/saf/$rootName" to rootName
-    }
-
-    /** Only the presentation changes; page IDs and song paths retain the actual volume root. */
-    private fun String.externalRoot(volumeLabels: Map<String, String>, externalFallback: String): Pair<String, String>? {
-        val root = volumeLabels.keys.filter { startsWith(it.trimEnd('/') + "/") || this == it.trimEnd('/') }
-            .maxByOrNull { it.length }
-            ?: run {
-                val prefix = when {
-                    startsWith("/storage/") -> "/storage/"
-                    startsWith("/mnt/media_rw/") -> "/mnt/media_rw/"
-                    else -> return null
-                }
-                val segment = removePrefix(prefix).substringBefore('/')
-                if (!VOLUME_ID_REGEX.matches(segment)) return null
-                prefix + segment
-            }
-        val lastSegment = root.substringAfterLast('/')
-        val label = volumeLabels[root]?.trim().orEmpty()
-            .takeUnless { it.isBlank() || it.equals(lastSegment, ignoreCase = true) ||
-                VOLUME_ID_REGEX.matches(it) }
-            ?: externalFallback
-        return root to label
-    }
+    private fun Song.directory(): String? = LocalGroupPaths.directoryOf(this)
 }
 
 /**
@@ -1299,11 +1146,8 @@ class SearchTerm(raw: String) {
     }
 }
 
-private val COMBINING_MARKS = Regex("\\p{M}+")
-
 /** [text] without its accents: "Beyoncé" becomes "Beyonce". */
-internal fun foldAccents(text: String): String =
-    Normalizer.normalize(text, Normalizer.Form.NFD).replace(COMBINING_MARKS, "")
+internal fun foldAccents(text: String): String = ReChordNative.foldAccents(text)
 
 /** A group's songs by title, in the same alphabet the library's own title sort uses. */
 private fun List<Song>.sortedByTitle(): List<Song> {

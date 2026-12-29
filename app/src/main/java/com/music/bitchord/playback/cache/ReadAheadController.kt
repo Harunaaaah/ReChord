@@ -17,6 +17,8 @@ import com.music.bitchord.data.sources.SourceStream
 import com.music.bitchord.data.sources.TrackMatcher
 import com.music.bitchord.download.Downloads
 import com.music.bitchord.playback.AudioCache
+import com.music.bitchord.playback.AutoMixVisualFeed
+import com.music.bitchord.playback.AutoMixVisualPhase
 import com.music.bitchord.playback.DirectSourceGate
 import com.music.bitchord.playback.MusicOnlyPlayback
 import com.music.bitchord.playback.OriginalVersion
@@ -56,6 +58,9 @@ internal class ReadAheadController(
         val upgradeLengthSlackMs: Long
         fun isBlending(): Boolean
         fun isSwappingVersion(): Boolean
+        fun memoryUnderPressure(): Boolean = false
+        fun isAutoMixArtworkArmedFor(mediaId: String): Boolean = false
+        fun prefetchNextArtwork(item: MediaItem) {}
         fun swapVersion(replacement: MediaItem)
         fun cancelStaleUpgrade()
         fun lookForBetterCopy(player: ExoPlayer)
@@ -75,6 +80,12 @@ internal class ReadAheadController(
 
     /** The upcoming ids read-ahead was last asked to warm, so an unchanged queue isn't asked again. */
     private var preferredPrefetchRequest: List<String>? = null
+
+    /** Last next-track id whose pre-end URL warm ran, keyed to prevent duplicate triggers on 500ms ticks. */
+    private var preEndUrlWarmedId: String? = null
+
+    /** Last next-track id whose pre-end cover art warm ran. */
+    private var preEndArtworkWarmedId: String? = null
 
     private var foreignCachePurgeJob: Job? = null
 
@@ -395,6 +406,7 @@ internal class ReadAheadController(
         }
         val nextIndex = exoPlayer.nextMediaItemIndex
         val next = nextIndex.takeIf { it != C.INDEX_UNSET }?.let(exoPlayer::getMediaItemAt)
+        drivePreEndNextTrackPrefetch(exoPlayer, next)
         DirectSourceGate.retain(audible + listOfNotNull(next?.mediaId))
         val keepDirect = AudioCache.directPrefetchMediaId()?.let { it in audible } == true
         if (DirectSourceGate.onPlaying(audible) && !keepDirect) AudioCache.cancelDirect()
@@ -429,9 +441,58 @@ internal class ReadAheadController(
         if (live.isPlaying) prefetchAround(live)
     }
 
+    /**
+     * Pre-warms the next track's stream URL and cover art ~18 seconds before the current track ends,
+     * honoring offline mode, metered network limits, low-RAM memory pressure, and AutoMix artwork
+     * deduplication. Runs on [driveDirectWindow]'s existing 500 ms tick with zero extra coroutines.
+     */
+    private fun drivePreEndNextTrackPrefetch(exoPlayer: ExoPlayer, next: MediaItem?) {
+        if (!exoPlayer.isPlaying || next == null) return
+        if (exoPlayer.nextMediaItemIndex == exoPlayer.currentMediaItemIndex) return
+        val durationMs = exoPlayer.duration
+        if (durationMs == C.TIME_UNSET) return
+        if (!NextTrackPrefetchPolicy.isInPreEndWindow(exoPlayer.currentPosition, durationMs)) return
+
+        val nextId = next.mediaId
+        if (nextId.isBlank()) return
+        val offline = AudioCache.isOffline()
+        val directFile = nerdStats.isDirectFilePlayback(nextId, next)
+        val needsVideoConversion = MusicOnlyPlayback.wants(next)
+
+        if (!DirectSourceGate.isActive() &&
+            NextTrackPrefetchPolicy.shouldPrefetchStreamUrl(
+                isOffline = offline,
+                isDirectFile = directFile,
+                needsVideoConversion = needsVideoConversion,
+                alreadyWarmedForId = preEndUrlWarmedId == nextId || preferredPrefetchRequest?.firstOrNull() == nextId,
+            )
+        ) {
+            preEndUrlWarmedId = nextId
+            prefetchAround(exoPlayer)
+        }
+
+        val artUrl = next.mediaMetadata.artworkUri?.toString()
+            ?: next.toSong().thumbnailUrl
+        val autoMixArmedSame = host.isAutoMixArtworkArmedFor(nextId)
+        if (NextTrackPrefetchPolicy.shouldPrefetchCoverArt(
+                artworkUrl = artUrl,
+                isOffline = offline,
+                isMetered = AppSettings.meteredConnection.value == true,
+                isUnderMemoryPressure = host.memoryUnderPressure(),
+                isAutoMixArmedForSameTrack = autoMixArmedSame,
+                alreadyPrefetchedForId = preEndArtworkWarmedId == nextId,
+            )
+        ) {
+            preEndArtworkWarmedId = nextId
+            host.prefetchNextArtwork(next)
+        }
+    }
+
     /** Stops both rendition selection and byte read-ahead, and makes resume retry. */
     fun cancelPrefetch() {
         preferredPrefetchRequest = null
+        preEndUrlWarmedId = null
+        preEndArtworkWarmedId = null
         AudioCache.cancel()
     }
 

@@ -4,6 +4,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
 import uniffi.rechord_core.CmafFlacSession
+import uniffi.rechord_core.FfiBreadcrumb
 import uniffi.rechord_core.FfiCoverArtSpec
 import uniffi.rechord_core.FfiDashPlan
 import uniffi.rechord_core.FfiDirectoryScanResult
@@ -543,6 +544,73 @@ object ReChordNative {
     fun replayPrimaryArtist(credit: String): String? {
         requireLoaded()
         return uniffi.rechord_core.replayPrimaryArtist(credit)
+    }
+
+    fun foldAccents(text: String): String {
+        requireLoaded()
+        return uniffi.rechord_core.foldAccentsText(text)
+    }
+
+    fun normalizeAlbumArtist(raw: String?): String? {
+        requireLoaded()
+        return uniffi.rechord_core.normalizeAlbumArtistName(raw)
+    }
+
+    fun normalizeAlbumTitle(raw: String?): String? {
+        requireLoaded()
+        return uniffi.rechord_core.normalizeAlbumTitleName(raw)
+    }
+
+    fun deepestCommonDirectory(paths: List<String>, floor: String): String {
+        requireLoaded()
+        return uniffi.rechord_core.deepestCommonDirectory(paths, floor)
+    }
+
+    fun immediateChildDirectories(parent: String, allDirs: List<String>): List<String> {
+        requireLoaded()
+        return uniffi.rechord_core.immediateChildDirectories(parent, allDirs)
+    }
+
+    fun buildDirectoryBreadcrumbs(
+        dirPath: String,
+        volumeLabels: Map<String, String>,
+        externalFallback: String,
+        internalLabel: String,
+    ): List<FfiBreadcrumb> {
+        requireLoaded()
+        return uniffi.rechord_core.buildDirectoryBreadcrumbs(
+            dirPath,
+            volumeLabels,
+            externalFallback,
+            internalLabel,
+        )
+    }
+
+    fun formatReadableDirectoryPath(
+        dirPath: String,
+        volumeLabels: Map<String, String>,
+        externalFallback: String,
+    ): String {
+        requireLoaded()
+        return uniffi.rechord_core.formatReadableDirectoryPath(dirPath, volumeLabels, externalFallback)
+    }
+
+    fun resolveDirectoryVolumeRoot(
+        dirPath: String,
+        volumeLabels: Map<String, String>,
+        externalFallback: String,
+    ): String {
+        requireLoaded()
+        return uniffi.rechord_core.resolveDirectoryVolumeRoot(dirPath, volumeLabels, externalFallback)
+    }
+
+    fun resolveDirectoryExternalRoot(
+        dirPath: String,
+        volumeLabels: Map<String, String>,
+        externalFallback: String,
+    ): FfiBreadcrumb? {
+        requireLoaded()
+        return uniffi.rechord_core.resolveDirectoryExternalRoot(dirPath, volumeLabels, externalFallback)
     }
 
     inline fun <T> unwrapDownload(block: () -> T): T = try {

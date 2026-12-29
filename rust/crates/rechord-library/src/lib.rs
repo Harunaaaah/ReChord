@@ -1,4 +1,5 @@
 pub mod duplicate;
+pub mod groups;
 pub mod splitter;
 
 use std::collections::{HashMap, HashSet};

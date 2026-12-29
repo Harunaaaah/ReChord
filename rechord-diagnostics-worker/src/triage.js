@@ -1,4 +1,4 @@
-import { cleanSingleLine, detectReportFlags, neutralizeMentions } from "./diagnostics.js";
+import { cleanSingleLine, detectReportFlags, neutralizeMentions } from "./report-utils.js";
 
 const DISCORD_API_BASE = "https://discord.com/api/v10";
 const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";

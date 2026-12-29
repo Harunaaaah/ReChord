@@ -52,6 +52,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -70,17 +71,41 @@ import java.util.Locale
 @UnstableApi
 class TrackAnalyzer(private val context: Context, private val cache: AudioCache) {
 
-    private val tracker = BeatTracker(
-        modelPath = { AutomixModelStore.resolveOrEnqueue(context, BeatTracker.MODEL_ASSET) },
-        inferenceThreads = { AppSettings.automixPerformanceMode.value.inferenceThreads },
-    )
-    private val vocals = VocalTracker(
-        modelPath = { AutomixModelStore.resolveOrEnqueue(context, VocalTracker.MODEL_ASSET) },
-        inferenceThreads = { AppSettings.automixPerformanceMode.value.inferenceThreads },
-    )
+    private val trackerInitialized = AtomicBoolean(false)
+    private val vocalsInitialized = AtomicBoolean(false)
+
+    private val tracker: BeatTracker by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        trackerInitialized.set(true)
+        BeatTracker(
+            modelPath = { AutomixModelStore.resolveOrEnqueue(context, BeatTracker.MODEL_ASSET) },
+            inferenceThreads = { AppSettings.automixPerformanceMode.value.inferenceThreads },
+        )
+    }
+    private val vocals: VocalTracker by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        vocalsInitialized.set(true)
+        VocalTracker(
+            modelPath = { AutomixModelStore.resolveOrEnqueue(context, VocalTracker.MODEL_ASSET) },
+            inferenceThreads = { AppSettings.automixPerformanceMode.value.inferenceThreads },
+        )
+    }
+
+    /** True only after AutoMix AI actually touches the beat ONNX tracker. */
+    internal val isBeatTrackerInitialized: Boolean get() = trackerInitialized.get()
+
+    /** True only after AutoMix AI actually touches the vocal ONNX tracker. */
+    internal val isVocalTrackerInitialized: Boolean get() = vocalsInitialized.get()
+
+    private fun releaseBeatTrackerIfInitialized() {
+        if (trackerInitialized.get()) tracker.release()
+    }
+
+    private fun releaseVocalTrackerIfInitialized() {
+        if (vocalsInitialized.get()) vocals.release()
+    }
+
     private val sessionReleaser: () -> Unit = {
-        tracker.release()
-        vocals.release()
+        releaseBeatTrackerIfInitialized()
+        releaseVocalTrackerIfInitialized()
     }
 
     init {
@@ -205,7 +230,9 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
     }
 
     /** How many of the Smart mix models are held in memory now, for the memory report. */
-    val loadedModels: Int get() = listOf(tracker.isLoaded, vocals.isLoaded).count { it }
+    val loadedModels: Int
+        get() = (if (trackerInitialized.get() && tracker.isLoaded) 1 else 0) +
+            (if (vocalsInitialized.get() && vocals.isLoaded) 1 else 0)
 
     private val resultsLock = Any()
     private val results = object : LinkedHashMap<String, TrackAnalysis>(32, 0.75f, true) {
@@ -243,10 +270,12 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         evicted.forEach { restoreAttempted.remove(it) }
         // Release idle native ONNX sessions asynchronously so onTrimMemory() never blocks the
         // main thread waiting on OrtSession's write lock during active inference.
-        sourceResolutionScope.launch {
-            vocals.release()
-            if (AppSettings.automixPerformanceMode.value == AutomixPerformanceMode.EFFICIENT || isLowRamDevice) {
-                tracker.release()
+        if (vocalsInitialized.get() || trackerInitialized.get()) {
+            sourceResolutionScope.launch {
+                releaseVocalTrackerIfInitialized()
+                if (AppSettings.automixPerformanceMode.value == AutomixPerformanceMode.EFFICIENT || isLowRamDevice) {
+                    releaseBeatTrackerIfInitialized()
+                }
             }
         }
     }
@@ -686,8 +715,8 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
                 // transitions. Released the moment nothing is in flight; reloading costs under a
                 // second against an analysis that already takes several.
                 if (running.isEmpty()) {
-                    tracker.release()
-                    vocals.release()
+                    releaseBeatTrackerIfInitialized()
+                    releaseVocalTrackerIfInitialized()
                 }
             }
         }
@@ -1843,8 +1872,8 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         triedRenditions.clear()
         discarded.clear()
         AutomixModelStore.unregisterSessionReleaser(sessionReleaser)
-        tracker.release()
-        vocals.release()
+        releaseBeatTrackerIfInitialized()
+        releaseVocalTrackerIfInitialized()
     }
 
     private companion object {

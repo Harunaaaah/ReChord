@@ -64,6 +64,6 @@ class PlaybackArchitectureTest {
     }
 
     private companion object {
-        const val SERVICE_LINE_BUDGET = 2_550
+        const val SERVICE_LINE_BUDGET = 1_950
     }
 }

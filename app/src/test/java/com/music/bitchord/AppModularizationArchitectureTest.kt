@@ -59,6 +59,31 @@ class AppModularizationArchitectureTest {
     }
 
     @Test
+    fun wave3ModularizedFilesStayUnderLineBudgets() {
+        assertLineBudget("src/main/java/com/music/bitchord/playback/PlaybackService.kt", MAX_PLAYBACK_SERVICE_LINES)
+        assertLineBudget("src/main/java/com/music/bitchord/playback/CrossfadeController.kt", MAX_CROSSFADE_CONTROLLER_LINES)
+        assertLineBudget("src/main/java/com/music/bitchord/playback/audio/bitperfect/BitPerfectOutput.kt", MAX_BITPERFECT_OUTPUT_LINES)
+        assertLineBudget("src/main/java/com/music/bitchord/playback/AudioCache.kt", MAX_AUDIO_CACHE_LINES)
+        assertLineBudget("src/main/java/com/music/bitchord/download/Downloads.kt", MAX_DOWNLOADS_LINES)
+        assertLineBudget("src/main/java/com/music/bitchord/data/LocalGroups.kt", MAX_LOCAL_GROUPS_LINES)
+        assertLineBudget("src/main/java/com/music/bitchord/data/PlaylistSnapshotCache.kt", MAX_PLAYLIST_SNAPSHOT_CACHE_LINES)
+        assertRepoLineBudget(
+            "shared/src/commonMain/kotlin/com/music/bitchord/playback/smart/TransitionPlanner.kt",
+            MAX_TRANSITION_PLANNER_LINES,
+        )
+    }
+
+    @Test
+    fun bitPerfectOutputDelegatesAllSharedPreferencesToDacCapabilityStore() {
+        val file = resolveAppFile("src/main/java/com/music/bitchord/playback/audio/bitperfect/BitPerfectOutput.kt")
+        val content = file.readText()
+        assertFalse(
+            "BitPerfectOutput must route all SharedPreferences lookups through DacCapabilityStore.",
+            content.contains("getSharedPreferences("),
+        )
+    }
+
+    @Test
     fun settingsPrimitivesHasNoGodPrefsCollector() {
         val file = resolveAppFile("src/main/java/com/music/bitchord/ui/screens/SettingsPrimitives.kt")
         val content = file.readText()
@@ -124,6 +149,27 @@ class AppModularizationArchitectureTest {
             "src/main/java/com/music/bitchord/ui/viewmodel/FeedViewModelDelegate.kt",
             "src/main/java/com/music/bitchord/ui/viewmodel/LocalLibraryViewModelDelegate.kt",
             "src/main/java/com/music/bitchord/ui/viewmodel/AccountSessionViewModelDelegate.kt",
+            "src/main/java/com/music/bitchord/playback/CrossfadeHost.kt",
+            "src/main/java/com/music/bitchord/playback/CrossfadePolicyHelpers.kt",
+            "src/main/java/com/music/bitchord/playback/CrossfadeAutoMixCoordinator.kt",
+            "src/main/java/com/music/bitchord/playback/CrossfadeRampEngine.kt",
+            "src/main/java/com/music/bitchord/playback/CrossfadeLoopMixBridge.kt",
+            "src/main/java/com/music/bitchord/playback/CrossfadeFilterRiders.kt",
+            "src/main/java/com/music/bitchord/playback/PlaybackServiceListeners.kt",
+            "src/main/java/com/music/bitchord/playback/PlaybackCrossfadeHost.kt",
+            "src/main/java/com/music/bitchord/playback/PlaybackServiceSessionWiring.kt",
+            "src/main/java/com/music/bitchord/playback/AudioCachePolicy.kt",
+            "src/main/java/com/music/bitchord/playback/AudioCachePrefetch.kt",
+            "src/main/java/com/music/bitchord/playback/cache/NextTrackPrefetchPolicy.kt",
+            "src/main/java/com/music/bitchord/playback/audio/bitperfect/DacCapabilityStore.kt",
+            "src/main/java/com/music/bitchord/playback/audio/bitperfect/BitPerfectStateHelpers.kt",
+            "src/main/java/com/music/bitchord/playback/audio/bitperfect/BitPerfectVolumePolicy.kt",
+            "src/main/java/com/music/bitchord/playback/audio/bitperfect/BitPerfectParkingAndLifecycle.kt",
+            "src/main/java/com/music/bitchord/download/DownloadManifestStore.kt",
+            "src/main/java/com/music/bitchord/download/DownloadIntegrityVerifier.kt",
+            "src/main/java/com/music/bitchord/download/DownloadQueueManager.kt",
+            "src/main/java/com/music/bitchord/data/LocalGroupPaths.kt",
+            "src/main/java/com/music/bitchord/data/PlaylistSnapshotStore.kt",
         )
         for (relative in expectedFiles) {
             val file = resolveAppFile(relative)
@@ -183,5 +229,13 @@ class AppModularizationArchitectureTest {
         const val MAX_PLAYER_CONTROLS_LINES = 400
         const val MAX_TV_NOW_PLAYING_PARTS_LINES = 600
         const val MAX_TV_DIALOGS_LINES = 500
+        const val MAX_PLAYBACK_SERVICE_LINES = 1_950
+        const val MAX_CROSSFADE_CONTROLLER_LINES = 1_900
+        const val MAX_BITPERFECT_OUTPUT_LINES = 2_350
+        const val MAX_AUDIO_CACHE_LINES = 1_900
+        const val MAX_DOWNLOADS_LINES = 2_050
+        const val MAX_LOCAL_GROUPS_LINES = 1_300
+        const val MAX_PLAYLIST_SNAPSHOT_CACHE_LINES = 1_650
+        const val MAX_TRANSITION_PLANNER_LINES = 950
     }
 }

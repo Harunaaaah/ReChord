@@ -1950,6 +1950,83 @@ pub fn extract_album_artist_subtitle(subtitle: Option<String>) -> Option<String>
     rechord_download::path_template::extract_album_artist_from_subtitle(subtitle.as_deref())
 }
 
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiBreadcrumb {
+    pub path: String,
+    pub label: String,
+}
+
+#[uniffi::export]
+pub fn fold_accents_text(text: String) -> String {
+    rechord_library::groups::fold_accents(&text)
+}
+
+#[uniffi::export]
+pub fn normalize_album_artist_name(raw: Option<String>) -> Option<String> {
+    rechord_library::groups::normalize_album_artist(raw.as_deref())
+}
+
+#[uniffi::export]
+pub fn normalize_album_title_name(raw: Option<String>) -> Option<String> {
+    rechord_library::groups::normalize_album_title(raw.as_deref())
+}
+
+#[uniffi::export]
+pub fn deepest_common_directory(paths: Vec<String>, floor: String) -> String {
+    rechord_library::groups::deepest_common_dir(&paths, &floor)
+}
+
+#[uniffi::export]
+pub fn immediate_child_directories(parent: String, all_dirs: Vec<String>) -> Vec<String> {
+    rechord_library::groups::immediate_child_dir_paths(&parent, &all_dirs)
+}
+
+#[uniffi::export]
+pub fn build_directory_breadcrumbs(
+    dir_path: String,
+    volume_labels: HashMap<String, String>,
+    external_fallback: String,
+    internal_label: String,
+) -> Vec<FfiBreadcrumb> {
+    rechord_library::groups::build_breadcrumbs(
+        &dir_path,
+        &volume_labels,
+        &external_fallback,
+        &internal_label,
+    )
+    .into_iter()
+    .map(|(path, label)| FfiBreadcrumb { path, label })
+    .collect()
+}
+
+#[uniffi::export]
+pub fn format_readable_directory_path(
+    dir_path: String,
+    volume_labels: HashMap<String, String>,
+    external_fallback: String,
+) -> String {
+    rechord_library::groups::readable_path(&dir_path, &volume_labels, &external_fallback)
+}
+
+#[uniffi::export]
+pub fn resolve_directory_volume_root(
+    dir_path: String,
+    volume_labels: HashMap<String, String>,
+    external_fallback: String,
+) -> String {
+    rechord_library::groups::resolve_volume_root(&dir_path, &volume_labels, &external_fallback)
+}
+
+#[uniffi::export]
+pub fn resolve_directory_external_root(
+    dir_path: String,
+    volume_labels: HashMap<String, String>,
+    external_fallback: String,
+) -> Option<FfiBreadcrumb> {
+    rechord_library::groups::resolve_external_root(&dir_path, &volume_labels, &external_fallback)
+        .map(|(path, label)| FfiBreadcrumb { path, label })
+}
+
 /// Zero-copy direct `ByteBuffer` JNI smoke bridge validating bounds-checked Float32 in-place
 /// processing (foundation for Phase 2 real-time `rechord-dsp`).
 ///

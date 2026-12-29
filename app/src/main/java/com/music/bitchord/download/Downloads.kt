@@ -94,33 +94,33 @@ sealed interface DownloadState {
  */
 object Downloads {
 
-    private const val TAG = "BitChord"
-    private const val KV_NAMESPACE = "downloads"
-    private const val KV_SCHEMA = 1
-    private const val KEY_MIGRATED_PREFS = "_migrated_prefs_v1"
-    private const val KEY_SAVED_METADATA = "downloaded_tracks_metadata"
-    private const val KEY_SAVED_COPIES = "downloaded_track_copies"
-    private const val KEY_SAVED_COLLECTIONS = "downloaded_collections"
-    private const val KEY_PENDING_JOBS = "pending_download_jobs_v1"
-    private const val RECOVERY_WORK = "download-recovery"
-    private const val RECOVERY_PERIODIC_WORK = "download-recovery-periodic"
+    internal const val TAG = "BitChord"
+    internal const val KV_NAMESPACE = "downloads"
+    internal const val KV_SCHEMA = 1
+    internal const val KEY_MIGRATED_PREFS = "_migrated_prefs_v1"
+    internal const val KEY_SAVED_METADATA = "downloaded_tracks_metadata"
+    internal const val KEY_SAVED_COPIES = "downloaded_track_copies"
+    internal const val KEY_SAVED_COLLECTIONS = "downloaded_collections"
+    internal const val KEY_PENDING_JOBS = "pending_download_jobs_v1"
+    internal const val RECOVERY_WORK = "download-recovery"
+    internal const val RECOVERY_PERIODIC_WORK = "download-recovery-periodic"
 
     @Volatile
-    private var storeHandle: StoreHandle? = null
+    internal var storeHandle: StoreHandle? = null
     @Volatile
-    private var legacyPrefsFallback: SharedPreferences? = null
+    internal var legacyPrefsFallback: SharedPreferences? = null
     @Volatile
-    private var writesLocked: Boolean = false
-    private val json = Json { ignoreUnknownKeys = true }
-    private val serializer = MapSerializer(String.serializer(), String.serializer())
-    private val metadataSerializer = MapSerializer(String.serializer(), SavedSongMetadata.serializer())
-    private val copiesSerializer = MapSerializer(
+    internal var writesLocked: Boolean = false
+    internal val json = Json { ignoreUnknownKeys = true }
+    internal val serializer = MapSerializer(String.serializer(), String.serializer())
+    internal val metadataSerializer = MapSerializer(String.serializer(), SavedSongMetadata.serializer())
+    internal val copiesSerializer = MapSerializer(
         String.serializer(),
         kotlinx.serialization.builtins.ListSerializer(SavedCopy.serializer()),
     )
-    private val collectionSerializer = MapSerializer(String.serializer(), SavedCollection.serializer())
+    internal val collectionSerializer = MapSerializer(String.serializer(), SavedCollection.serializer())
 
-    private val _active = MutableStateFlow<Map<String, DownloadState>>(emptyMap())
+    internal val _active = MutableStateFlow<Map<String, DownloadState>>(emptyMap())
     val active: StateFlow<Map<String, DownloadState>> = _active.asStateFlow()
 
     /**
@@ -137,7 +137,7 @@ object Downloads {
      * question instead — never pruned explicitly, since a stale id here is
      * harmless once it drops out of [active].
      */
-    private val _requested = MutableStateFlow<Map<String, Set<String>>>(emptyMap())
+    internal val _requested = MutableStateFlow<Map<String, Set<String>>>(emptyMap())
     val requested: StateFlow<Map<String, Set<String>>> = _requested.asStateFlow()
 
     /** Record that [videoIds] were asked for as [browseId]'s own release. */
@@ -146,21 +146,21 @@ object Downloads {
         _requested.update { it + (browseId to (it[browseId].orEmpty() + videoIds)) }
     }
 
-    private val pendingJobs = LinkedHashMap<String, PendingDownload>()
+    internal val pendingJobs = LinkedHashMap<String, PendingDownload>()
 
-    private val _saved = MutableStateFlow<Map<String, String>>(emptyMap())
+    internal val _saved = MutableStateFlow<Map<String, String>>(emptyMap())
 
     /** videoId to the primary uri of the file saved for it (derived view over [savedCopies]). */
     val saved: StateFlow<Map<String, String>> = _saved.asStateFlow()
 
-    private val _savedCopies = MutableStateFlow<Map<String, List<SavedCopy>>>(emptyMap())
+    internal val _savedCopies = MutableStateFlow<Map<String, List<SavedCopy>>>(emptyMap())
 
     /** videoId to every saved copy (supporting per-folder/per-playlist copies). */
     val savedCopies: StateFlow<Map<String, List<SavedCopy>>> = _savedCopies.asStateFlow()
 
-    private val _savedMetadata = MutableStateFlow<Map<String, SavedSongMetadata>>(emptyMap())
+    internal val _savedMetadata = MutableStateFlow<Map<String, SavedSongMetadata>>(emptyMap())
 
-    private val _collections = MutableStateFlow<Map<String, SavedCollection>>(emptyMap())
+    internal val _collections = MutableStateFlow<Map<String, SavedCollection>>(emptyMap())
 
     /**
      * The releases that were downloaded *as* releases, by the id they were asked
@@ -176,9 +176,10 @@ object Downloads {
     internal data class QueuedItem(val song: Song, val origin: DownloadOrigin? = null)
 
     /** Waiting, in the order asked for. Guarded by [lock]. */
-    private val pending = LinkedHashMap<String, QueuedItem>()
+    internal val pending = LinkedHashMap<String, QueuedItem>()
+    internal val fromCache = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
-    private val lock = Any()
+    internal val lock = Any()
 
     /**
      * The tracks taken off the queue and not yet finished, to the job fetching
@@ -191,7 +192,7 @@ object Downloads {
      * claiming the next track must not be able to step on another worker's.
      * Guarded by [lock].
      */
-    private val running = LinkedHashMap<String, Job?>()
+    internal val running = LinkedHashMap<String, Job?>()
 
     /**
      * Where the decision to accept a download is made.
@@ -203,18 +204,18 @@ object Downloads {
      * album is downloaded. Doing that between the tap and the frame that
      * acknowledges it is what made a batch feel like a freeze.
      */
-    private val enqueueScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    internal val enqueueScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Exposed so a regression test can prove enqueue never moves work back to Main. */
     internal val enqueueDispatcher: CoroutineDispatcher
         get() = enqueueScope.coroutineContext[ContinuationInterceptor] as CoroutineDispatcher
 
-    private enum class MigrationOutcome { USE_SQLITE, USE_PREFS, LOCK_WRITES }
+    internal enum class MigrationOutcome { USE_SQLITE, USE_PREFS, LOCK_WRITES }
 
-    private val startupGate = StartupGate()
+    internal val startupGate = StartupGate()
 
     @Volatile
-    private var initializedCleanly = false
+    internal var initializedCleanly = false
 
     internal fun markStartupScheduled() = startupGate.markScheduled()
 
@@ -244,170 +245,7 @@ object Downloads {
         }
     }
 
-    private fun initInternal(context: Context) {
-        val appCtx = context.applicationContext ?: context
-        appContext = appCtx
-        val legacyPrefs = appCtx.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE)
-        val store = ReChordStoreBridge.store(appCtx)
-        val outcome = when {
-            store != null -> migrateLegacyDownloadPrefs(legacyPrefs, store)
-            ReChordStoreBridge.dbFile(appCtx).isFile -> MigrationOutcome.LOCK_WRITES
-            else -> MigrationOutcome.USE_PREFS
-        }
-        when (outcome) {
-            MigrationOutcome.USE_SQLITE -> {
-                storeHandle = store
-                legacyPrefsFallback = null
-                writesLocked = false
-            }
-            MigrationOutcome.USE_PREFS -> {
-                storeHandle = null
-                legacyPrefsFallback = legacyPrefs
-                writesLocked = false
-            }
-            MigrationOutcome.LOCK_WRITES -> {
-                // Fail closed: database exists or marker read failed; never make emptied legacy
-                // prefs writable or overwrite SQLite records with empty state.
-                Log.w(TAG, "Downloads SQLite unavailable or marker check failed; locking writes for session")
-                storeHandle = null
-                legacyPrefsFallback = null
-                writesLocked = true
-                return
-            }
-        }
-
-        val kvMap: Map<String, String> = if (outcome == MigrationOutcome.USE_SQLITE && store != null) {
-            val loaded = runCatching {
-                store.getKvNamespace(KV_NAMESPACE).associate { it.itemKey to it.payloadJson }
-            }
-            if (loaded.isFailure) {
-                Log.w(TAG, "Failed to load downloads from SQLite; locking writes for session", loaded.exceptionOrNull() ?: IllegalStateException("SQLite load failed"))
-                // Fail closed: never overwrite saved download records with an empty map on SQLite read error.
-                storeHandle = null
-                legacyPrefsFallback = null
-                writesLocked = true
-                return
-            }
-            loaded.getOrThrow()
-        } else {
-            listOf(KEY_SAVED, KEY_SAVED_COPIES, KEY_SAVED_METADATA, KEY_SAVED_COLLECTIONS, KEY_PENDING_JOBS)
-                .mapNotNull { k -> legacyPrefs.getString(k, null)?.let { k to it } }
-                .toMap()
-        }
-
-        val loadedSaved = runCatching {
-            json.decodeFromString(serializer, kvMap[KEY_SAVED] ?: "{}")
-        }.getOrDefault(emptyMap())
-        val loadedCopies = runCatching {
-            json.decodeFromString(copiesSerializer, kvMap[KEY_SAVED_COPIES] ?: "{}")
-        }.getOrDefault(emptyMap())
-        val migratedCopies = migrateSavedCopies(loadedSaved, loadedCopies)
-        val loadedMetadata = runCatching {
-            json.decodeFromString(metadataSerializer, kvMap[KEY_SAVED_METADATA] ?: "{}")
-        }.getOrDefault(emptyMap())
-        val (auditedCopies, auditedMetadata) = pruneMismatchedDownloadLinks(migratedCopies, loadedMetadata)
-        _savedCopies.value = auditedCopies
-        _saved.value = derivePrimarySaved(auditedCopies)
-        _savedMetadata.value = auditedMetadata
-        if (auditedCopies != migratedCopies || auditedMetadata != loadedMetadata) {
-            val healedCount = migratedCopies.values.sumOf { it.size } - auditedCopies.values.sumOf { it.size }
-            Log.w(TAG, "self-healed $healedCount mismatched download link(s) on startup")
-            synchronized(recordLock) {
-                val activeStore = storeHandle
-                if (activeStore != null) {
-                    runCatching {
-                        activeStore.putKvBlobsBatch(
-                            KV_NAMESPACE,
-                            KV_SCHEMA,
-                            listOf(
-                                FfiKvWriteOp(KEY_SAVED, json.encodeToString(serializer, _saved.value)),
-                                FfiKvWriteOp(KEY_SAVED_COPIES, json.encodeToString(copiesSerializer, auditedCopies)),
-                                FfiKvWriteOp(KEY_SAVED_METADATA, json.encodeToString(metadataSerializer, auditedMetadata)),
-                            ),
-                        )
-                    }.onFailure { Log.w(TAG, "Failed to persist healed download records", it) }
-                } else {
-                    legacyPrefsFallback?.edit()
-                        ?.putString(KEY_SAVED, json.encodeToString(serializer, _saved.value))
-                        ?.putString(KEY_SAVED_COPIES, json.encodeToString(copiesSerializer, auditedCopies))
-                        ?.putString(KEY_SAVED_METADATA, json.encodeToString(metadataSerializer, auditedMetadata))
-                        ?.apply()
-                }
-            }
-        }
-        _collections.value = runCatching {
-            json.decodeFromString(collectionSerializer, kvMap[KEY_SAVED_COLLECTIONS] ?: "{}")
-        }.getOrDefault(emptyMap())
-
-        val restored = DownloadJobCodec.decode(kvMap[KEY_PENDING_JOBS])
-        if (restored.isNotEmpty()) {
-            synchronized(lock) {
-                pendingJobs.clear()
-                pending.clear()
-                restored.forEach { job ->
-                    pendingJobs[job.videoId] = job
-                    pending[job.videoId] = QueuedItem(job.toSong(), job.origin)
-                }
-            }
-            _active.update { active -> active + restored.associate { it.videoId to DownloadState.Queued } }
-            restored.forEach { DownloadSession.queued(it.toSong(), it.from, it.origin) }
-            scheduleRecovery(appCtx)
-            Log.d(TAG, "restored ${restored.size} pending download job(s)")
-        }
-        initializedCleanly = true
-    }
-
-    /**
-     * Copies legacy download JSON blobs out of `bitchord_settings.xml` into SQLite WAL,
-     * durably checkpoints SQLite BEFORE writing the migration marker and BEFORE removing
-     * only the keys that were confirmed imported. Returns false on any I/O failure so the
-     * caller stays on legacy prefs without writing partial SQLite state.
-     */
-    private fun migrateLegacyDownloadPrefs(legacyPrefs: SharedPreferences, store: StoreHandle): MigrationOutcome {
-        val markerCheck = runCatching { store.getKvBlob(KV_NAMESPACE, KEY_MIGRATED_PREFS) }
-        if (markerCheck.isFailure) return MigrationOutcome.LOCK_WRITES
-        if (markerCheck.getOrNull() != null) return MigrationOutcome.USE_SQLITE
-
-        val keys = listOf(
-            KEY_SAVED,
-            KEY_SAVED_COPIES,
-            KEY_SAVED_METADATA,
-            KEY_SAVED_COLLECTIONS,
-            KEY_PENDING_JOBS,
-        )
-        // While the marker is absent, the app never writes to SQLite, so legacy prefs are
-        // authoritative; overwriting any partial pre-marker rows recovers interrupted migrations.
-        val dataOps = ArrayList<FfiKvWriteOp>(keys.size)
-        val importedKeys = ArrayList<String>(keys.size)
-        for (k in keys) {
-            val raw = legacyPrefs.getString(k, null)
-            if (!raw.isNullOrBlank()) {
-                dataOps += FfiKvWriteOp(k, raw)
-                importedKeys += k
-            }
-        }
-        val markerCommitted = runCatching {
-            if (dataOps.isNotEmpty()) {
-                store.putKvBlobsBatch(KV_NAMESPACE, KV_SCHEMA, dataOps)
-                store.checkpointDurable()
-            }
-            store.putKvBlob(KV_NAMESPACE, KEY_MIGRATED_PREFS, KV_SCHEMA, "1")
-            true
-        }.onFailure { Log.w(TAG, "Failed to migrate legacy download prefs to SQLite", it) }
-            .getOrDefault(false)
-        if (!markerCommitted) return MigrationOutcome.USE_PREFS
-
-        // Once the marker is committed, SQLite is authoritative. Only delete legacy prefs keys
-        // if the post-marker durable checkpoint also succeeds.
-        if (importedKeys.isNotEmpty()) {
-            if (runCatching { store.checkpointDurable() }.isSuccess) {
-                val editor = legacyPrefs.edit()
-                importedKeys.forEach { editor.remove(it) }
-                editor.apply()
-            }
-        }
-        return MigrationOutcome.USE_SQLITE
-    }
+    private fun initInternal(context: Context) = initInternalImpl(context)
 
     internal fun hasPersistedJobs(): Boolean {
         startupGate.awaitReady()
@@ -420,7 +258,7 @@ object Downloads {
 
     /** When this process last asked for the service; 0 when that ask failed. */
     @Volatile
-    private var serviceStartRequestedAtMs = 0L
+    internal var serviceStartRequestedAtMs = 0L
 
     /**
      * Whether this process is already draining the queue, or has just asked to.
@@ -439,56 +277,10 @@ object Downloads {
         serviceStartRequestedAtMs = 0L
     }
 
-    private var appContext: Context? = null
+    internal var appContext: Context? = null
 
-    private fun persistPendingLocked() {
-        val encoded = DownloadJobCodec.encode(pendingJobs.values)
-        val store = storeHandle
-        if (store != null) {
-            runCatching {
-                store.putKvBlob(KV_NAMESPACE, KEY_PENDING_JOBS, KV_SCHEMA, encoded)
-                store.checkpointDurable()
-            }.onFailure { Log.w(TAG, "Failed to persist pending download jobs", it) }
-        } else {
-            legacyPrefsFallback?.edit()?.putString(KEY_PENDING_JOBS, encoded)?.commit()
-        }
-        // Nothing left to recover: stop the 15-minute safety net, or it would
-        // wake the app for the rest of the install after the first download.
-        if (pendingJobs.isEmpty()) {
-            appContext?.let { context ->
-                runCatching { WorkManager.getInstance(context).cancelUniqueWork(RECOVERY_PERIODIC_WORK) }
-            }
-        }
-    }
-
-    private fun scheduleRecovery(context: Context) {
-        runCatching {
-            val work = WorkManager.getInstance(context)
-            work.enqueueUniqueWork(
-                RECOVERY_WORK,
-                // REPLACE resets a stale backoff left by a previous process.
-                // KEEP would let a background start that Android refused keep
-                // the work delayed after the app is visible and able to start
-                // the download service again.
-                ExistingWorkPolicy.REPLACE,
-                OneTimeWorkRequestBuilder<DownloadRecoveryWorker>()
-                    // Recovery starts a foreground service. Expedited work is
-                    // allowed to do that on Android 12+; ordinary background
-                    // work is not. If the expedited quota is exhausted, the
-                    // OS falls back rather than dropping the job.
-                    .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-                    .setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.SECONDS)
-                    .build(),
-            )
-            work.enqueueUniquePeriodicWork(
-                RECOVERY_PERIODIC_WORK,
-                ExistingPeriodicWorkPolicy.KEEP,
-                PeriodicWorkRequestBuilder<DownloadRecoveryWorker>(15, TimeUnit.MINUTES).build(),
-            )
-        }.onFailure { Log.w(TAG, "could not schedule download recovery: ${it.message}") }
-    }
-
-    // ---- Asking -------------------------------------------------------------
+    internal fun persistPendingLocked() = persistPendingLockedImpl()
+    internal fun scheduleRecovery(context: Context) = scheduleRecoveryImpl(context)
 
     /**
      * Queue [song], and make sure something is draining the queue.
@@ -741,117 +533,15 @@ object Downloads {
         return map
     }
 
-    private fun enqueueNow(app: Context, song: Song, from: String?, origin: DownloadOrigin?) {
-        enqueueBatchNow(app, listOf(song), from, origin)
-    }
+    private fun enqueueNow(app: Context, song: Song, from: String?, origin: DownloadOrigin?) =
+        enqueueNowImpl(app, song, from, origin)
 
-    /**
-     * Enqueues [songs] in one batched pass: 1 saved-copy snapshot, 1 JSON persist/commit,
-     * 1 [DownloadSession] update, 1 WorkManager schedule, and 1 `startForegroundService` call.
-     *
-     * Avoids the `O(N^2)` SharedPreferences/JSON serialization and IPC storm that crashed
-     * large playlists (such as Spotify Liked Songs with thousands of tracks).
-     */
-    private fun enqueueBatchNow(
+    internal fun enqueueBatchNow(
         app: Context,
         songs: List<Song>,
         from: String?,
         origin: DownloadOrigin?,
-    ) {
-        if (songs.isEmpty()) return
-        if (!startupGate.awaitReady()) return
-        val uniqueSongs = LinkedHashMap<String, Song>(songs.size)
-        for (song in songs) uniqueSongs.putIfAbsent(song.videoId, song)
-
-        val currentCopies = _savedCopies.value
-        val displayNames = displayNamesByUri(currentCopies)
-        val currentMetadata = _savedMetadata.value
-        val wifiAllowed = AppSettings.downloadsAllowedNow
-
-        val wifiRefused = ArrayList<Song>()
-        val candidates = ArrayList<Song>(uniqueSongs.size)
-
-        for (song in uniqueSongs.values) {
-            val id = song.videoId
-            val targetFolder = targetFolderFor(song, origin)
-            // A track already on disk in any folder under the active storage location is never
-            // re-downloaded; if it matched under a different YouTube ID, alias it directly.
-            val existing = existingCopy(
-                song = song,
-                preferredFolder = targetFolder,
-                copies = currentCopies,
-                metadata = currentMetadata,
-            ) { DownloadStore.exists(app, it.toUri(), displayNames[it]) }
-            if (existing != null) {
-                adoptExistingCopy(song, existing, origin)
-                continue
-            }
-            // A copy straight out of the song cache spends no data, so the Wi-Fi
-            // rule has nothing to say about it.
-            if (!wifiAllowed && !servableFromCache(id)) {
-                val inFlight = _active.value[id]
-                if (inFlight !is DownloadState.Queued && inFlight !is DownloadState.Running) {
-                    wifiRefused.add(song)
-                }
-                continue
-            }
-            candidates.add(song)
-        }
-
-        if (wifiRefused.isNotEmpty()) {
-            DownloadSession.queuedBatch(wifiRefused, from, origin)
-            failBatch(wifiRefused.map { it.videoId }, WIFI_ONLY_REFUSAL)
-        }
-        if (candidates.isEmpty()) return
-
-        val newlyQueued = ArrayList<Song>(candidates.size)
-        synchronized(lock) {
-            for (song in candidates) {
-                val id = song.videoId
-                if (id in pending || id in running) continue
-                pending[id] = QueuedItem(song, origin)
-                pendingJobs[id] = PendingDownload.from(song, from, origin)
-                newlyQueued.add(song)
-            }
-            if (newlyQueued.isNotEmpty()) persistPendingLocked()
-        }
-        if (newlyQueued.isEmpty()) return
-
-        _active.update { active ->
-            val updated = LinkedHashMap<String, DownloadState>(active.size + newlyQueued.size)
-            updated.putAll(active)
-            for (song in newlyQueued) updated[song.videoId] = DownloadState.Queued
-            updated
-        }
-        DownloadSession.queuedBatch(newlyQueued, from, origin)
-        serviceStartRequestedAtMs = SystemClock.elapsedRealtime()
-        scheduleRecovery(app)
-
-        runCatching {
-            ContextCompat.startForegroundService(app, Intent(app, DownloadService::class.java))
-        }.onFailure {
-            serviceStartRequestedAtMs = 0L
-            Log.w(TAG, "could not start the download service: ${it.message}")
-            val ids = newlyQueued.map { it.videoId }
-            synchronized(lock) {
-                for (id in ids) pending.remove(id)
-            }
-            failBatch(ids, "Downloads can't start right now")
-        }
-    }
-
-    /**
-     * Tracks asked for from the Cached songs folder, which are saved from the
-     * cache's own complete copy when it holds one — see [AudioCache.completeCopyOf].
-     *
-     * Kept apart from every other download on purpose. Anywhere else the
-     * listener is asking for the Download quality setting, which can be a
-     * lossless file a source holds; from the folder they are asking for the
-     * song they already have, and taking that copy is instant and works
-     * offline. Any download still falls back to the cache when the network
-     * route fails — see [prepare].
-     */
-    private val fromCache = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    ) = enqueueBatchNowImpl(app, songs, from, origin)
 
     /** Marks [videoIds] as wanted from the song cache; see [fromCache]. Call before [enqueue]. */
     fun preferCachedCopy(videoIds: Collection<String>) {
@@ -866,45 +556,8 @@ object Downloads {
     fun servableFromCache(videoId: String): Boolean =
         videoId in fromCache && AudioCache.completeCopyOf(videoId)?.let(::cachedRoute) != null
 
-    /**
-     * Drop [videoId] from the queue, or stop it if it is one of the ones
-     * running.
-     *
-     * Dropping it from [running] is what makes this safe in the gap between a
-     * track being dequeued and its job existing: a cancel landing in that
-     * window finds no job to stop, but [onRunning] then finds the id it was
-     * told to run is no longer wanted, and stops it on arrival.
-     */
-    fun cancel(videoId: String) {
-        val job = synchronized(lock) {
-            pending.remove(videoId)
-            if (videoId !in running) return@synchronized null
-            running.remove(videoId)
-        }
-        job?.cancel()
-        clear(videoId)
-        // A download the user called off is not something they need reminding to
-        // check on, so it leaves the manager rather than sitting in it as a
-        // permanent "cancelled" row.
-        DownloadSession.forget(videoId)
-    }
+    fun cancel(videoId: String) = cancelImpl(videoId)
 
-    /**
-     * Fetch [songs] here and now, for a caller with no window to start
-     * [DownloadService] from: Android refuses a background job that, so
-     * [PlaylistSync] does the work inside the job itself instead.
-     *
-     * Claims the tracks in [running] rather than queueing them in [pending], so
-     * the service can't pick up a track only to have it die with this job. They
-     * still show in the manager, and [cancel] still stops them.
-     *
-     * Holds its caller until every track has settled, and cancelling the caller
-     * abandons what is unfinished without trace.
-     *
-     * @return the ids nobody needs to come back to: saved, called off by the
-     *   listener, or already in flight from a tap. A track that failed, or was
-     *   never reached, is not among them.
-     */
     internal suspend fun downloadNow(
         context: Context,
         songs: List<Song>,
@@ -912,108 +565,11 @@ object Downloads {
         origin: DownloadOrigin? = null,
         handledOut: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet(),
         stillAllowed: () -> Boolean = { AppSettings.downloadsAllowedNow },
-    ): Set<String> {
-        val handled = handledOut
-        val claimed = synchronized(lock) {
-            songs.filter { song ->
-                val id = song.videoId
-                if (id in pending || id in running) {
-                    // Do not mark an in-flight download from elsewhere as handled:
-                    // if it fails later, PlaylistSync must retry it on the next check.
-                    false
-                } else {
-                    running[id] = null
-                    true
-                }
-            }
-        }
-        claimed.forEach { song ->
-            _active.update { it + (song.videoId to DownloadState.Queued) }
-            DownloadSession.queued(song, from, origin)
-        }
-        val slots = Semaphore(BATCH_WORKERS)
-        try {
-            coroutineScope {
-                claimed.forEach { song ->
-                    launch {
-                        slots.withPermit {
-                            val id = song.videoId
-                            if (synchronized(lock) { id !in running }) {
-                                handled += id
-                                return@withPermit
-                            }
-                            if (!stillAllowed()) return@withPermit
-                            val job = launch { run(context, song, origin) }
-                            onRunning(id, job)
-                            job.join()
-                            val calledOff = synchronized(lock) { id !in running }
-                            if (calledOff || id in _saved.value) handled += id
-                        }
-                    }
-                }
-            }
-        } finally {
-            claimed.forEach { song ->
-                val id = song.videoId
-                onIdle(id)
-                val state = _active.value[id]
-                if (state is DownloadState.Queued || state is DownloadState.Running) {
-                    clear(id)
-                    DownloadSession.forget(id)
-                }
-            }
-        }
-        return handled
-    }
+    ): Set<String> = downloadNowImpl(context, songs, from, origin, handledOut, stillAllowed)
 
-    // ---- The record ---------------------------------------------------------
+    suspend fun savedUri(context: Context, videoId: String): Uri? = savedUriImpl(context, videoId)
 
-    /**
-     * The file saved for [videoId], or null — pruning the record if the file
-     * has been deleted from under it.
-     *
-     * Touches the filesystem, so call it off the main thread.
-     */
-    suspend fun savedUri(context: Context, videoId: String): Uri? = withContext(Dispatchers.IO) {
-        startupGate.awaitReady()
-        val copies = _savedCopies.value[videoId].orEmpty()
-        if (copies.isNotEmpty()) {
-            for (copy in copies) {
-                val uri = copy.uri.toUri()
-                if (DownloadStore.exists(context, uri, copy.displayName)) return@withContext uri
-                Log.d(TAG, "$videoId copy ${copy.uri} is gone; pruning it")
-                forgetCopy(videoId, copy.uri)
-            }
-            return@withContext null
-        }
-        val recorded = _saved.value[videoId] ?: return@withContext null
-        val uri = recorded.toUri()
-        if (DownloadStore.exists(context, uri)) return@withContext uri
-        Log.d(TAG, "$videoId was downloaded but the file is gone; forgetting it")
-        forget(videoId)
-        null
-    }
-
-    /**
-     * True when [uriString] names a `file://` path that is not there.
-     *
-     * Deliberately answers only for `file://`, and deliberately cheaply: this is
-     * called from [Song.toMediaItem], which runs on the main thread once per
-     * item for a whole queue. A `stat` is a few microseconds and safe at that
-     * rate; the `openFileDescriptor` a `content://` uri would need is a binder
-     * round trip, and three hundred of those while building a queue is a frame
-     * budget gone. Stale `content://` records are left to
-     * [PlaybackService.recoverFrom], which catches every scheme at the moment a
-     * read actually fails and costs nothing until then.
-     *
-     * False for anything unparseable, which keeps "I could not tell" out of the
-     * "the file is missing" answer — the caller drops a uri on a true here.
-     */
-    fun isMissingLocalFile(uriString: String): Boolean {
-        if (!uriString.startsWith("file://")) return false
-        val path = runCatching { uriString.toUri().path }.getOrNull() ?: return false
-        return !File(path).exists()
-    }
+    fun isMissingLocalFile(uriString: String): Boolean = isMissingLocalFileImpl(uriString)
 
     /**
      * As [savedUri], but synchronous and without a [Context] parameter — for
@@ -1040,157 +596,27 @@ object Downloads {
     )
 
     @Volatile
-    private var cachedCopiesIndex: CopiesUriIndex? = null
+    internal var cachedCopiesIndex: CopiesUriIndex? = null
 
     @Volatile
-    private var cachedSavedUriSet: Pair<Map<String, String>, Set<String>>? = null
+    internal var cachedSavedUriSet: Pair<Map<String, String>, Set<String>>? = null
 
-    internal fun copiesIndexFor(allCopies: Map<String, List<SavedCopy>>): CopiesUriIndex {
-        val existing = cachedCopiesIndex
-        if (existing != null && existing.sourceCopies === allCopies) return existing
-        val byUri = HashMap<String, MutableList<Pair<String, SavedCopy>>>(allCopies.size)
-        for ((id, list) in allCopies) {
-            for (copy in list) {
-                byUri.getOrPut(copy.uri) { mutableListOf() }.add(id to copy)
-            }
-        }
-        return CopiesUriIndex(allCopies, byUri).also { cachedCopiesIndex = it }
-    }
-
-    private fun savedUriSetFor(saved: Map<String, String>): Set<String> {
-        val existing = cachedSavedUriSet
-        if (existing != null && existing.first === saved) return existing.second
-        val uris = HashSet<String>(saved.size).apply { addAll(saved.values) }
-        cachedSavedUriSet = saved to uris
-        return uris
-    }
+    internal fun copiesIndexFor(allCopies: Map<String, List<SavedCopy>>): CopiesUriIndex =
+        copiesIndexForImpl(allCopies)
 
     fun verifiedSavedUri(
         videoId: String,
         expectedTitle: String? = null,
         expectedArtist: String? = null,
-    ): String? {
-        startupGate.awaitReady()
-        val meta = _savedMetadata.value[videoId]
-        val skipIdentityCheck = meta?.customTagged == true
-        val titleToCheck = expectedTitle?.takeIf { it.isNotBlank() } ?: meta?.title
-        val artistToCheck = expectedArtist?.takeIf { it.isNotBlank() } ?: meta?.artist
-        val allCopies = _savedCopies.value
-        val allMeta = _savedMetadata.value
-        val copiesIndex = copiesIndexFor(allCopies)
-        val copies = allCopies[videoId].orEmpty()
-        if (copies.isNotEmpty()) {
-            for (copy in copies) {
-                if (isMissingLocalFile(copy.uri)) {
-                    Log.d(TAG, "$videoId copy ${copy.uri} is gone; pruning it")
-                    forgetCopy(videoId, copy.uri)
-                    continue
-                }
-                if (isCorruptedDownloadPointer(
-                        videoId = videoId,
-                        uriString = copy.uri,
-                        expectedTitle = titleToCheck,
-                        expectedArtist = artistToCheck,
-                        displayName = copy.displayName,
-                        relativeFolder = copy.relativeFolder,
-                        customTagged = skipIdentityCheck,
-                        allCopies = allCopies,
-                        allMeta = allMeta,
-                        sharedCopiesForUri = copiesIndex.copiesByUri[copy.uri].orEmpty(),
-                    )
-                ) {
-                    Log.w(TAG, "$videoId copy ${copy.uri} mismatches '$titleToCheck'; unlinking pointer only")
-                    forgetCopy(videoId, copy.uri, removeAcrossAllIds = false)
-                    continue
-                }
-                return copy.uri
-            }
-            return null
-        }
-        val recorded = _saved.value[videoId] ?: return null
-        if (isMissingLocalFile(recorded)) {
-            Log.d(TAG, "$videoId was downloaded but the file is gone; forgetting it")
-            forget(videoId)
-            return null
-        }
-        if (isCorruptedDownloadPointer(
-                videoId = videoId,
-                uriString = recorded,
-                expectedTitle = titleToCheck,
-                expectedArtist = artistToCheck,
-                displayName = null,
-                relativeFolder = null,
-                customTagged = skipIdentityCheck,
-                allCopies = allCopies,
-                allMeta = allMeta,
-                sharedCopiesForUri = copiesIndex.copiesByUri[recorded].orEmpty(),
-            )
-        ) {
-            Log.w(TAG, "$videoId saved uri $recorded mismatches '$titleToCheck'; unlinking pointer only")
-            forgetCopy(videoId, recorded, removeAcrossAllIds = false)
-            return null
-        }
-        return recorded
-    }
+    ): String? = verifiedSavedUriImpl(videoId, expectedTitle, expectedArtist)
 
-    /**
-     * Verifies a [Song.localUri] carried on a row before playback binds it.
-     * Local-folder tracks not tracked in Downloads pass through once file existence
-     * is verified; downloaded tracks undergo full identity verification so a
-     * cross-linked download pointer cannot bypass [verifiedSavedUri].
-     */
     fun verifiedLocalUri(
         videoId: String,
         localUri: String,
         expectedTitle: String? = null,
         expectedArtist: String? = null,
-    ): String? {
-        if (isMissingLocalFile(localUri)) return null
-        startupGate.awaitReady()
-        val savedMap = _saved.value
-        val allCopies = _savedCopies.value
-        val allMeta = _savedMetadata.value
-        val copiesIndex = copiesIndexFor(allCopies)
-        val isTrackedDownload = videoId in savedMap ||
-            videoId in allCopies ||
-            videoId in allMeta ||
-            localUri in copiesIndex.copiesByUri ||
-            localUri in savedUriSetFor(savedMap) ||
-            extractOfflinePackageDir(decodePercentSafe(localUri.substringBefore('?').substringBefore('#'))) != null ||
-            localUri.contains("/files/downloads/", ignoreCase = true)
-        if (!isTrackedDownload) return localUri
-        val meta = allMeta[videoId]
-        val skipIdentityCheck = meta?.customTagged == true
-        val titleToCheck = expectedTitle?.takeIf { it.isNotBlank() } ?: meta?.title
-        val artistToCheck = expectedArtist?.takeIf { it.isNotBlank() } ?: meta?.artist
-        val copy = allCopies[videoId]?.firstOrNull { it.uri == localUri }
-        if (isCorruptedDownloadPointer(
-                videoId = videoId,
-                uriString = localUri,
-                expectedTitle = titleToCheck,
-                expectedArtist = artistToCheck,
-                displayName = copy?.displayName,
-                relativeFolder = copy?.relativeFolder,
-                customTagged = skipIdentityCheck,
-                allCopies = allCopies,
-                allMeta = allMeta,
-                sharedCopiesForUri = copiesIndex.copiesByUri[localUri].orEmpty(),
-            )
-        ) {
-            Log.w(TAG, "$videoId localUri $localUri mismatches '$titleToCheck'; unlinking pointer only")
-            forgetCopy(videoId, localUri, removeAcrossAllIds = false)
-            return null
-        }
-        return localUri
-    }
+    ): String? = verifiedLocalUriImpl(videoId, localUri, expectedTitle, expectedArtist)
 
-    /**
-     * Decides whether a tracked download pointer is corrupted and safe to unlink.
-     * Always checks [savedUriMatchesSong] first so legitimate video+catalogue aliases
-     * sharing one URI never unlink each other; only when the URI does NOT match this
-     * song's identity does it inspect [anotherIdMatchesUri] (even for customTagged rows)
-     * and artist-in-path mismatch checks.
-     */
     internal fun isCorruptedDownloadPointer(
         videoId: String,
         uriString: String,
@@ -1202,66 +628,11 @@ object Downloads {
         allCopies: Map<String, List<SavedCopy>>,
         allMeta: Map<String, SavedSongMetadata>,
         sharedCopiesForUri: List<Pair<String, SavedCopy>>? = null,
-    ): Boolean {
-        if (savedUriMatchesSong(
-                uriString = uriString,
-                expectedTitle = expectedTitle,
-                expectedArtist = expectedArtist,
-                displayName = displayName,
-                videoId = videoId,
-                relativeFolder = relativeFolder,
-            )
-        ) {
-            return false
-        }
-        if (anotherIdMatchesUri(
-                videoId = videoId,
-                uri = uriString,
-                copies = allCopies,
-                metadata = allMeta,
-                expectedTitle = expectedTitle,
-                expectedArtist = expectedArtist,
-                sharedCopiesForUri = sharedCopiesForUri,
-            )
-        ) {
-            return true
-        }
-        if (customTagged) return false
-        val fileName = extractFilenameForIdentity(uriString, displayName)
-        if (fileName.equals("playlist.m3u8", ignoreCase = true)) {
-            // An aliased video/catalogue pair can share an offline-hls/dash package
-            // named by the sibling id's hash; without a different-song owner above, keep it.
-            return false
-        }
-        return isClearWrongFileMismatch(
-            uriString = uriString,
-            expectedTitle = expectedTitle,
-            expectedArtist = expectedArtist,
-            displayName = displayName,
-            videoId = videoId,
-            relativeFolder = relativeFolder,
-            uriOwnedByAnotherId = { false },
-        )
-    }
+    ): Boolean = isCorruptedDownloadPointerImpl(
+        videoId, uriString, expectedTitle, expectedArtist, displayName, relativeFolder,
+        customTagged, allCopies, allMeta, sharedCopiesForUri,
+    )
 
-    private fun extractOfflinePackageDir(decodedUri: String): String? {
-        for (marker in listOf("/offline-hls/", "/offline-dash/")) {
-            val idx = decodedUri.indexOf(marker, ignoreCase = true)
-            if (idx >= 0) {
-                val dir = decodedUri.substring(idx + marker.length).substringBefore('/')
-                if (dir.isNotBlank()) return dir
-            }
-        }
-        return null
-    }
-
-    /**
-     * Checks whether a saved download's filename (or [displayName]) plausibly belongs to
-     * [expectedTitle]. Fails open on opaque URIs (unlabelled `content://`, raw `videoId`
-     * filenames, or blank titles) so legitimate downloads are never rejected, while
-     * catching cross-linked wrong-song pointers like GitHub issue #80 and mismatched
-     * offline-hls/offline-dash package directories.
-     */
     internal fun savedUriMatchesSong(
         uriString: String,
         expectedTitle: String?,
@@ -1269,88 +640,8 @@ object Downloads {
         displayName: String? = null,
         videoId: String? = null,
         relativeFolder: String? = null,
-    ): Boolean {
-        val title = expectedTitle?.trim().orEmpty()
-        if (title.isEmpty()) return true
-        val fileName = extractFilenameForIdentity(uriString, displayName) ?: return true
-        if (fileName.equals("playlist.m3u8", ignoreCase = true)) {
-            val decoded = decodePercentSafe(uriString.substringBefore('?').substringBefore('#'))
-            val dirName = extractOfflinePackageDir(decoded)
-            if (dirName != null && !videoId.isNullOrBlank()) {
-                return dirName.equals(offlinePackageDirName(videoId), ignoreCase = true)
-            }
-            return true
-        }
+    ): Boolean = savedUriMatchesSongImpl(uriString, expectedTitle, expectedArtist, displayName, videoId, relativeFolder)
 
-        val rawStem = stripAudioExtension(fileName).trim()
-        if (rawStem.isEmpty()) return true
-        if (!videoId.isNullOrBlank() && rawStem.equals(videoId, ignoreCase = true)) return true
-
-        val cleanedStem = rawStem
-            .replace(LEADING_TRACK_PREFIX_REGEX, "")
-            .replace(COLLISION_SUFFIX_REGEX, "")
-            .trim()
-        if (cleanedStem.isEmpty()) return true
-
-        val titleCoreRaw = stripTitlePackaging(title)
-        val compactCore = compactIdentity(titleCoreRaw)
-        val compactFull = compactIdentity(title)
-        val compactStem = compactIdentity(cleanedStem)
-        if (compactCore.isEmpty() || compactStem.isEmpty()) return true
-
-        if (compactStem.contains(compactCore)) return true
-        if (compactFull.isNotEmpty() && compactStem.contains(compactFull)) return true
-        if (compactStem.length >= 4 &&
-            compactStem.length * 4 >= compactCore.length * 3 &&
-            compactCore.contains(compactStem)
-        ) return true
-
-        // Handle UTF-8 filename truncation (either whole stem or the title segment after " - ").
-        if (compactCore.length >= 6) {
-            if (compactStem.length >= 6 && compactCore.startsWith(compactStem)) return true
-            for (segment in cleanedStem.split(" - ")) {
-                val segCompact = compactIdentity(segment)
-                if (segCompact.length >= 6 && compactCore.startsWith(segCompact)) return true
-            }
-        }
-
-        // Use ONLY core title tokens (excluding bracketed packaging like "(Official Audio)")
-        // and require a strict majority (> 50%) so single shared words like "Bad" in
-        // "Bad Guy" vs "Bad Habits" cannot pass.
-        val coreTokens = identityTokens(titleCoreRaw)
-        val significantTitleTokens = coreTokens.filterNot { it in IDENTITY_STOPWORDS }
-        val effectiveTitleTokens = significantTitleTokens.ifEmpty { coreTokens }.distinct()
-        if (effectiveTitleTokens.isEmpty()) return true
-
-        val stemTokens = identityTokens(cleanedStem).toSet()
-        if (significantTitleTokens.isNotEmpty()) {
-            val matched = effectiveTitleTokens.count { it in stemTokens }
-            if (matched * 2 > effectiveTitleTokens.size) return true
-        }
-        // Cross-script localized titles (e.g. file saved as "01 - LiSA - 紅蓮華.flac" or
-        // "{albumartist}/{album}/{title}" -> "LiSA/LEO-NiNE/紅蓮華.flac" while YouTube later
-        // returns romanized "Gurenge" by "LiSA"): if the artist matches the filename stem OR
-        // parent folder path AND the title & stem carry different scripts, accept safely.
-        val artistSearchScope = artistContextCompact(cleanedStem, relativeFolder, uriString)
-        if (!expectedArtist.isNullOrBlank() &&
-            artistAppearsInStem(expectedArtist, artistSearchScope) &&
-            hasDifferentScript(titleCoreRaw, cleanedStem, expectedArtist)
-        ) {
-            return true
-        }
-        return false
-    }
-
-    /**
-     * Decides whether a saved copy is unmistakably a cross-linked wrong-song file (safe to
-     * unlink automatically) vs. a legacy pre-update download whose title was edited by the user
-     * in the tag editor before [SavedSongMetadata.customTagged] existed.
-     *
-     * Returns true ONLY when the filename mismatches [expectedTitle] AND either:
-     *  - another saved `videoId` sharing this exact URI matches the filename, OR
-     *  - neither the filename stem nor its parent folder path names [expectedArtist]
-     *    (supporting `{albumartist}/{album}/{title}` templates as well as `Artist - Title`).
-     */
     internal fun isClearWrongFileMismatch(
         uriString: String,
         expectedTitle: String?,
@@ -1359,14 +650,8 @@ object Downloads {
         videoId: String? = null,
         relativeFolder: String? = null,
         uriOwnedByAnotherId: Boolean = false,
-    ): Boolean = isClearWrongFileMismatch(
-        uriString = uriString,
-        expectedTitle = expectedTitle,
-        expectedArtist = expectedArtist,
-        displayName = displayName,
-        videoId = videoId,
-        relativeFolder = relativeFolder,
-        uriOwnedByAnotherId = { uriOwnedByAnotherId },
+    ): Boolean = isClearWrongFileMismatchImpl(
+        uriString, expectedTitle, expectedArtist, displayName, videoId, relativeFolder, uriOwnedByAnotherId,
     )
 
     internal fun isClearWrongFileMismatch(
@@ -1377,287 +662,15 @@ object Downloads {
         videoId: String? = null,
         relativeFolder: String? = null,
         uriOwnedByAnotherId: () -> Boolean,
-    ): Boolean {
-        if (savedUriMatchesSong(uriString, expectedTitle, expectedArtist, displayName, videoId, relativeFolder)) {
-            return false
-        }
-        if (uriOwnedByAnotherId()) return true
-        val artist = expectedArtist?.trim().orEmpty()
-        if (artist.isEmpty()) return false
-        val fileName = extractFilenameForIdentity(uriString, displayName) ?: return false
-        val cleanedStem = stripAudioExtension(fileName)
-            .replace(LEADING_TRACK_PREFIX_REGEX, "")
-            .replace(COLLISION_SUFFIX_REGEX, "")
-            .trim()
-        // If the filename or parent folder path still names the same artist and no other
-        // videoId owns the URI, treat it as a legacy user-retitled file rather than unlinking.
-        val artistSearchScope = artistContextCompact(cleanedStem, relativeFolder, uriString)
-        return !artistAppearsInStem(artist, artistSearchScope)
-    }
+    ): Boolean = isClearWrongFileMismatchImpl(
+        uriString, expectedTitle, expectedArtist, displayName, videoId, relativeFolder, uriOwnedByAnotherId,
+    )
 
-    private fun artistContextCompact(cleanedStem: String, relativeFolder: String?, uriString: String): String {
-        val parts = StringBuilder(cleanedStem)
-        if (!relativeFolder.isNullOrBlank()) {
-            parts.append(' ').append(relativeFolder)
-        }
-        if (uriString.startsWith("file://", ignoreCase = true) || uriString.startsWith("/")) {
-            val decoded = decodePercentSafe(uriString.substringBefore('?').substringBefore('#'))
-            val parent = decoded.substringBeforeLast('/', missingDelimiterValue = "")
-            val parentSegments = parent.split('/').filter { it.isNotBlank() }.takeLast(2)
-            for (seg in parentSegments) {
-                parts.append(' ').append(seg)
-            }
-        }
-        return compactIdentity(parts.toString())
-    }
-
-    private fun anotherIdMatchesUri(
-        videoId: String,
-        uri: String,
-        copies: Map<String, List<SavedCopy>>,
-        metadata: Map<String, SavedSongMetadata>,
-        expectedTitle: String? = null,
-        expectedArtist: String? = null,
-        sharedCopiesForUri: List<Pair<String, SavedCopy>>? = null,
-    ): Boolean {
-        val wantTitleRaw = expectedTitle?.trim().orEmpty()
-        val wantArtistRaw = expectedArtist?.trim().orEmpty()
-        val wantTarget = if (wantTitleRaw.isNotEmpty()) {
-            TrackMatcher.Target(title = wantTitleRaw, artist = wantArtistRaw)
-        } else null
-        val candidates: Sequence<Pair<String, SavedCopy>> = if (sharedCopiesForUri != null) {
-            sharedCopiesForUri.asSequence()
-        } else {
-            copies.asSequence().mapNotNull { (otherId, list) ->
-                list.firstOrNull { it.uri == uri }?.let { otherId to it }
-            }
-        }
-        for ((otherId, otherCopy) in candidates) {
-            if (otherId == videoId) continue
-            val otherMeta = metadata[otherId] ?: continue
-            // A legitimate video+catalogue alias shares the same parsed recording title
-            // (handling "Artist - Song (Official Video)" <-> "Song") AND compatible artist
-            // credits (allowing channel names like "HanumankindVEVO" <-> "Hanumankind, Kalmi").
-            if (wantTarget != null && otherMeta.title.isNotBlank()) {
-                val stripChannel: (String) -> String = { raw ->
-                    raw.replace(Regex("""(?i)(?:\s*-\s*topic|\s*official|\s*vevo)$"""), "").trim()
-                }
-                val combinedArtist = listOf(
-                    otherMeta.artist,
-                    stripChannel(otherMeta.artist),
-                    wantArtistRaw,
-                    stripChannel(wantArtistRaw),
-                ).filter(String::isNotBlank).distinct().joinToString(", ")
-                val normalizedWantTarget = wantTarget.copy(artist = combinedArtist)
-                val otherSong = Song(
-                    videoId = otherId,
-                    title = otherMeta.title,
-                    artist = combinedArtist,
-                    thumbnailUrl = null,
-                    albumName = otherMeta.albumName,
-                )
-                val exactTitle = TrackMatcher.isExactTitleMatch(otherSong, normalizedWantTarget)
-                val artistsCompatible = !TrackMatcher.hasKnownArtist(wantArtistRaw) ||
-                    !TrackMatcher.hasKnownArtist(otherMeta.artist) ||
-                    TrackMatcher.sharesArtist(wantArtistRaw, otherMeta.artist) ||
-                    artistAppearsInStem(wantArtistRaw, compactIdentity(otherMeta.artist)) ||
-                    artistAppearsInStem(otherMeta.artist, compactIdentity(wantArtistRaw))
-                if (exactTitle && artistsCompatible) {
-                    continue
-                }
-            }
-            if (otherMeta.title.isNotBlank() &&
-                savedUriMatchesSong(
-                    otherCopy.uri,
-                    otherMeta.title,
-                    otherMeta.artist,
-                    otherCopy.displayName,
-                    videoId = otherId,
-                    relativeFolder = otherCopy.relativeFolder,
-                )
-            ) {
-                return true
-            }
-        }
-        return false
-    }
-
-    private fun artistAppearsInStem(expectedArtist: String, compactStem: String): Boolean {
-        val full = compactIdentity(expectedArtist)
-        if (full.length >= 2 && compactStem.contains(full)) return true
-        return expectedArtist.split(IDENTITY_ARTIST_SPLIT_REGEX)
-            .map(::compactIdentity)
-            .any { part -> part.length >= 2 && compactStem.contains(part) }
-    }
-
-    private fun hasDifferentScript(title: String, stem: String, artist: String): Boolean {
-        val titleScript = dominantLetterScript(title) ?: return false
-        // Compare against the title portion of the stem (excluding the artist prefix when present)
-        val stemWithoutArtist = stem.split(" - ")
-            .filterNot { seg ->
-                val compact = compactIdentity(seg)
-                compact.isNotEmpty() && artistAppearsInStem(artist, compact) && compact.length <= compactIdentity(artist).length + 4
-            }
-            .joinToString(" ")
-            .ifBlank { stem }
-        val stemScript = dominantLetterScript(stemWithoutArtist) ?: return false
-        return titleScript != stemScript
-    }
-
-    private fun dominantLetterScript(raw: String): Character.UnicodeScript? {
-        val counts = HashMap<Character.UnicodeScript, Int>()
-        raw.codePoints().forEach { cp ->
-            if (Character.isLetter(cp)) {
-                val script = when (val s = Character.UnicodeScript.of(cp)) {
-                    Character.UnicodeScript.HIRAGANA -> Character.UnicodeScript.KATAKANA
-                    else -> s
-                }
-                if (script != Character.UnicodeScript.COMMON && script != Character.UnicodeScript.INHERITED) {
-                    counts[script] = (counts[script] ?: 0) + 1
-                }
-            }
-        }
-        return counts.maxByOrNull { it.value }?.key
-    }
-
-    /**
-     * Non-destructively unlinks any `videoId -> SavedCopy` whose stored metadata clearly
-     * mismatches its filename (and either disagrees on artist too or belongs to another
-     * `videoId` sharing the URI), leaving files on disk, custom-tagged / legacy-retitled
-     * songs, and valid entries untouched.
-     */
     internal fun pruneMismatchedDownloadLinks(
         copies: Map<String, List<SavedCopy>>,
         metadata: Map<String, SavedSongMetadata>,
-    ): Pair<Map<String, List<SavedCopy>>, Map<String, SavedSongMetadata>> {
-        if (copies.isEmpty()) return copies to metadata
-        // Pre-index shared URIs once in O(N) so cold-start pruning never runs O(N^2) scans.
-        val copiesByUri = HashMap<String, MutableList<Pair<String, SavedCopy>>>(copies.size)
-        for ((id, list) in copies) {
-            for (copy in list) {
-                copiesByUri.getOrPut(copy.uri) { ArrayList(1) }.add(id to copy)
-            }
-        }
-        var changed = false
-        val nextCopies = LinkedHashMap<String, List<SavedCopy>>(copies.size)
-        val nextMetadata = LinkedHashMap<String, SavedSongMetadata>(metadata)
-
-        for ((id, list) in copies) {
-            val meta = metadata[id]
-            if (meta == null || meta.title.isBlank()) {
-                nextCopies[id] = list
-                continue
-            }
-            val kept = list.filterNot { copy ->
-                isCorruptedDownloadPointer(
-                    videoId = id,
-                    uriString = copy.uri,
-                    expectedTitle = meta.title,
-                    expectedArtist = meta.artist,
-                    displayName = copy.displayName,
-                    relativeFolder = copy.relativeFolder,
-                    customTagged = meta.customTagged,
-                    allCopies = copies,
-                    allMeta = metadata,
-                    sharedCopiesForUri = copiesByUri[copy.uri],
-                )
-            }
-            if (kept.size == list.size) {
-                nextCopies[id] = list
-                continue
-            }
-            changed = true
-            if (kept.isEmpty()) {
-                nextMetadata.remove(id)
-            } else {
-                nextCopies[id] = kept
-                if (kept.none { it.uri == meta.uri }) {
-                    nextMetadata[id] = meta.copy(uri = kept.first().uri)
-                }
-            }
-        }
-        return if (changed) nextCopies to nextMetadata else copies to metadata
-    }
-
-    private fun extractFilenameForIdentity(uriString: String, displayName: String?): String? {
-        if (!displayName.isNullOrBlank()) return displayName.trim()
-        val withoutQuery = uriString.substringBefore('?').substringBefore('#')
-        val decoded = decodePercentSafe(withoutQuery)
-        return when {
-            uriString.startsWith("file://", ignoreCase = true) || uriString.startsWith("/") -> {
-                decoded.substringAfterLast('/').trim().takeIf { it.isNotBlank() }
-            }
-            uriString.startsWith("content://", ignoreCase = true) -> {
-                val candidate = decoded.substringAfterLast('/').substringAfterLast(':').trim()
-                candidate.takeIf { it.isNotBlank() && IDENTITY_AUDIO_EXT_REGEX.containsMatchIn(it) }
-            }
-            else -> null
-        }
-    }
-
-    private fun stripAudioExtension(fileName: String): String {
-        val dot = fileName.lastIndexOf('.')
-        if (dot <= 0) return fileName
-        val ext = fileName.substring(dot + 1)
-        return if (ext.length in 2..5 && ext.all { it.isLetterOrDigit() }) fileName.substring(0, dot) else fileName
-    }
-
-    private fun stripTitlePackaging(title: String): String {
-        val noBrackets = title.replace(IDENTITY_BRACKET_REGEX, " ")
-        val head = noBrackets.substringBefore(" - ").trim()
-        return head.ifBlank { noBrackets.trim() }
-    }
-
-    private fun compactIdentity(raw: String): String {
-        val folded = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFKD)
-        val sb = StringBuilder(folded.length)
-        for (ch in folded) {
-            if (Character.getType(ch) == Character.NON_SPACING_MARK.toInt()) continue
-            if (Character.isLetterOrDigit(ch)) sb.append(ch.lowercaseChar())
-        }
-        return sb.toString()
-    }
-
-    private fun identityTokens(raw: String): List<String> {
-        val folded = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFKD)
-            .replace(IDENTITY_COMBINING_MARKS_REGEX, "")
-            .lowercase(java.util.Locale.ROOT)
-        return folded.split(IDENTITY_TOKEN_SPLIT_REGEX)
-            .filter { token -> token.length >= 2 || token.any { it.code > 127 && Character.isLetter(it) } }
-    }
-
-    private fun decodePercentSafe(raw: String): String {
-        if (!raw.contains('%')) return raw
-        val out = java.io.ByteArrayOutputStream(raw.length)
-        var i = 0
-        while (i < raw.length) {
-            val c = raw[i]
-            if (c == '%' && i + 2 < raw.length) {
-                val hi = Character.digit(raw[i + 1], 16)
-                val lo = Character.digit(raw[i + 2], 16)
-                if (hi >= 0 && lo >= 0) {
-                    out.write((hi shl 4) or lo)
-                    i += 3
-                    continue
-                }
-            }
-            out.write(c.toString().toByteArray(Charsets.UTF_8))
-            i++
-        }
-        return out.toString(Charsets.UTF_8.name())
-    }
-
-    private val IDENTITY_AUDIO_EXT_REGEX = Regex("""\.(webm|opus|m4a|mp4|mp3|flac|ogg|wav|aac|alac|wma|aiff|m3u8)$""", RegexOption.IGNORE_CASE)
-    private val LEADING_TRACK_PREFIX_REGEX = Regex("""^\d{1,4}\s*[-._)]\s*""")
-    private val COLLISION_SUFFIX_REGEX = Regex("""\s*\(\d+\)\s*$""")
-    private val IDENTITY_BRACKET_REGEX = Regex("""\s*[\(\[][^\)\]]*[\)\]]""")
-    private val IDENTITY_COMBINING_MARKS_REGEX = Regex("""\p{Mn}+""")
-    private val IDENTITY_TOKEN_SPLIT_REGEX = Regex("""[^\p{L}\p{N}]+""")
-    private val IDENTITY_ARTIST_SPLIT_REGEX = Regex("""\s*(?:,|;|/|、|・)\s*|\s+(?:&|and|x|with|feat\.?|ft\.?|featuring)\s+""", RegexOption.IGNORE_CASE)
-    private val IDENTITY_STOPWORDS = setOf(
-        "the", "and", "for", "of", "in", "on", "to", "at", "by", "my", "me", "is", "it",
-        "la", "le", "el", "de", "da", "do", "du", "un", "en", "et", "feat", "ft",
-    )
+    ): Pair<Map<String, List<SavedCopy>>, Map<String, SavedSongMetadata>> =
+        pruneMismatchedDownloadLinksImpl(copies, metadata)
 
     /** Whether any saved videoId outside [excludingIds] still references [uri]. */
     private fun isUriSharedOutside(
@@ -1845,7 +858,7 @@ object Downloads {
         }
     }
 
-    private fun forget(videoId: String) {
+    internal fun forget(videoId: String) {
         record(
             copies = { it - videoId },
             meta = { it - videoId },
@@ -1853,7 +866,7 @@ object Downloads {
         pruneEmptyCollections(setOf(videoId))
     }
 
-    private fun forgetCopy(videoId: String, uri: String, removeAcrossAllIds: Boolean = false) {
+    internal fun forgetCopy(videoId: String, uri: String, removeAcrossAllIds: Boolean = false) {
         val touchedIds = LinkedHashSet<String>().apply { add(videoId) }
         if (removeAcrossAllIds) {
             _savedCopies.value.forEach { (id, list) ->
@@ -2268,7 +1281,7 @@ object Downloads {
         return collections - toRemove.toSet()
     }
 
-    private fun pruneEmptyCollections(touchedVideoIds: Set<String>) {
+    internal fun pruneEmptyCollections(touchedVideoIds: Set<String>) {
         if (touchedVideoIds.isEmpty() || _collections.value.isEmpty()) return
         val onDisk = _saved.value
         val activeIds = _active.value.keys
@@ -2333,34 +1346,13 @@ object Downloads {
             .sortedBy { it.title.lowercase(Locale.ROOT) }
     }
 
-    private fun recordCollections(update: (Map<String, SavedCollection>) -> Map<String, SavedCollection>) {
-        synchronized(collectionLock) {
-            val map = update(_collections.value)
-            _collections.value = map
-            val encoded = json.encodeToString(collectionSerializer, map)
-            val store = storeHandle
-            if (store != null) {
-                runCatching {
-                    store.putKvBlob(KV_NAMESPACE, KEY_SAVED_COLLECTIONS, KV_SCHEMA, encoded)
-                }.onFailure { Log.w(TAG, "Failed to persist download collections", it) }
-            } else {
-                legacyPrefsFallback?.edit()?.putString(KEY_SAVED_COLLECTIONS, encoded)?.apply()
-            }
-        }
-    }
+    internal val collectionLock = Any()
+    internal val recordLock = Any()
 
-    private val collectionLock = Any()
+    internal fun recordCollections(update: (Map<String, SavedCollection>) -> Map<String, SavedCollection>) =
+        recordCollectionsImpl(update)
 
-    /**
-     * Record one file under every id it could be asked about.
-     *
-     * [asked] is the row the user tapped and [fetched] is what was actually
-     * downloaded, and for a music video those are two different tracks. Filing
-     * it under both is what lets the same song, found later through search,
-     * still know it is already on the device. A stale id costs nothing: the
-     * verification in [savedUri] prunes whichever one stops resolving.
-     */
-    private fun remember(
+    internal fun remember(
         asked: Song,
         fetched: Song,
         uri: Uri,
@@ -2369,165 +1361,18 @@ object Downloads {
         relativeFolder: String = "",
         collectionId: String? = null,
         displayName: String? = null,
-    ) {
-        val ids = setOf(asked.videoId, fetched.videoId)
-        val fileModifiedMillis = uri.takeIf { it.scheme == "file" }
-            ?.path
-            ?.let(::File)
-            ?.lastModified()
-            ?.takeIf { it > 0 }
-        val existingAdded = ids.firstNotNullOfOrNull { _savedMetadata.value[it]?.dateAddedSeconds }
-        val dateAddedSeconds = resolvedDownloadDates(existingAdded, fileModifiedMillis).first
-            ?: System.currentTimeMillis() / 1_000
-        val savedArtwork = uri.takeIf { it.scheme == "file" && it.lastPathSegment == "playlist.m3u8" }
-            ?.path?.let(::File)?.parentFile
-            ?.listFiles()?.firstOrNull { it.nameWithoutExtension == "cover" }
-            ?.let(Uri::fromFile)?.toString()
-        val album = fetched.albumName?.takeIf { it.isNotBlank() }
-            ?: asked.albumName?.takeIf { it.isNotBlank() }
-        val newCopy = SavedCopy(
-            uri = uri.toString(),
-            relativeFolder = relativeFolder.trim('/'),
-            collectionId = collectionId,
-            displayName = displayName,
-        )
-        val metaAsked = SavedSongMetadata(
-            videoId = asked.videoId,
-            title = asked.title,
-            artist = asked.artist,
-            thumbnailUrl = savedArtwork ?: artworkUri ?: asked.thumbnailUrl,
-            durationText = asked.durationText,
-            albumName = album,
-            uri = uri.toString(),
-            downloadFormat = downloadFormat,
-            dateAddedSeconds = dateAddedSeconds,
-            isExplicit = asked.isExplicit ?: fetched.isExplicit,
-        )
-        val metaFetched = SavedSongMetadata(
-            videoId = fetched.videoId,
-            title = fetched.title,
-            artist = fetched.artist,
-            thumbnailUrl = savedArtwork ?: artworkUri ?: fetched.thumbnailUrl,
-            durationText = fetched.durationText,
-            albumName = album,
-            uri = uri.toString(),
-            downloadFormat = downloadFormat,
-            dateAddedSeconds = dateAddedSeconds,
-            isExplicit = fetched.isExplicit ?: asked.isExplicit,
-        )
-        record(
-            copies = { current ->
-                val updated = current.toMutableMap()
-                ids.forEach { id ->
-                    val existing = updated[id].orEmpty().filterNot { it.uri == newCopy.uri }
-                    updated[id] = existing + newCopy
-                }
-                updated
-            },
-            meta = {
-                it + mapOf(asked.videoId to metaAsked, fetched.videoId to metaFetched)
-            },
-        )
-    }
+    ) = rememberImpl(asked, fetched, uri, downloadFormat, artworkUri, relativeFolder, collectionId, displayName)
 
-    private fun record(
+    internal fun record(
         copies: (Map<String, List<SavedCopy>>) -> Map<String, List<SavedCopy>>,
-        meta: (Map<String, SavedSongMetadata>) -> Map<String, SavedSongMetadata>,
-    ) {
-        synchronized(recordLock) {
-            val copiesMap = _savedCopies.updateAndGet(copies)
-            val savedMap = _saved.updateAndGet { derivePrimarySaved(copiesMap) }
-            val metaMap = _savedMetadata.updateAndGet(meta)
-            val savedJson = json.encodeToString(serializer, savedMap)
-            val copiesJson = json.encodeToString(copiesSerializer, copiesMap)
-            val metaJson = json.encodeToString(metadataSerializer, metaMap)
-            val store = storeHandle
-            if (store != null) {
-                runCatching {
-                    store.putKvBlobsBatch(
-                        KV_NAMESPACE,
-                        KV_SCHEMA,
-                        listOf(
-                            FfiKvWriteOp(KEY_SAVED, savedJson),
-                            FfiKvWriteOp(KEY_SAVED_COPIES, copiesJson),
-                            FfiKvWriteOp(KEY_SAVED_METADATA, metaJson),
-                        ),
-                    )
-                }.onFailure { Log.w(TAG, "Failed to persist download records", it) }
-            } else {
-                legacyPrefsFallback?.edit()
-                    ?.putString(KEY_SAVED, savedJson)
-                    ?.putString(KEY_SAVED_COPIES, copiesJson)
-                    ?.putString(KEY_SAVED_METADATA, metaJson)
-                    ?.apply()
-            }
-        }
-    }
+        meta: (Map<String, SavedSongMetadata>) -> Map<String, SavedSongMetadata> = { it },
+    ) = recordImpl(copies, meta)
 
-    private val recordLock = Any()
-
-    /**
-     * Propagates edited tag/artwork metadata into persisted download records so downloaded tracks
-     * reflect edits immediately without waiting for a rescan.
-     */
     internal fun updateSavedSongMetadata(updated: Song, includeArtwork: Boolean = false) =
-        updateSavedSongsMetadata(listOf(updated), includeArtwork = includeArtwork)
+        updateSavedSongMetadataImpl(updated, includeArtwork)
 
-    /** Batch-propagates edited tag (and optionally artwork) metadata into persisted download records in one write. */
-    internal fun updateSavedSongsMetadata(updatedSongs: Collection<Song>, includeArtwork: Boolean = false) {
-        if (updatedSongs.isEmpty()) return
-        val byVideoId = HashMap<String, Song>(updatedSongs.size)
-        val byLocalUri = HashMap<String, Song>(updatedSongs.size)
-        for (song in updatedSongs) {
-            byVideoId[song.videoId] = song
-            if (song.clipStartMs == null && !song.localUri.isNullOrBlank()) {
-                byLocalUri[song.localUri!!] = song
-            }
-        }
-        synchronized(recordLock) {
-            var anyChanged = false
-            val updatedMeta = _savedMetadata.updateAndGet { map ->
-                var localChanged = false
-                val next = map.mapValues { (k, meta) ->
-                    val updated = byVideoId[k] ?: byLocalUri[meta.uri]
-                    if (updated != null) {
-                        val titleOrArtistEdited = updated.title != meta.title || updated.artist != meta.artist
-                        val patched = meta.copy(
-                            title = updated.title,
-                            artist = updated.artist,
-                            albumName = updated.albumName,
-                            thumbnailUrl = if (includeArtwork) {
-                                updated.localAlbumArtwork ?: updated.thumbnailUrl
-                            } else {
-                                meta.thumbnailUrl
-                            },
-                            customTagged = meta.customTagged || titleOrArtistEdited,
-                        )
-                        if (patched != meta) localChanged = true
-                        patched
-                    } else {
-                        meta
-                    }
-                }
-                if (localChanged) {
-                    anyChanged = true
-                    next
-                } else {
-                    map
-                }
-            }
-            if (!anyChanged) return
-            val encoded = json.encodeToString(metadataSerializer, updatedMeta)
-            val store = storeHandle
-            if (store != null) {
-                runCatching {
-                    store.putKvBlob(KV_NAMESPACE, KEY_SAVED_METADATA, KV_SCHEMA, encoded)
-                }.onFailure { Log.w(TAG, "Failed to persist updated download metadata", it) }
-            } else {
-                legacyPrefsFallback?.edit()?.putString(KEY_SAVED_METADATA, encoded)?.apply()
-            }
-        }
-    }
+    internal fun updateSavedSongsMetadata(updatedSongs: Collection<Song>, includeArtwork: Boolean = false) =
+        updateSavedSongsMetadataImpl(updatedSongs, includeArtwork)
 
     /**
      * Extracts `(sampleRateHz, bitsPerSample)` from a persisted [downloadFormat] badge
@@ -2966,255 +1811,45 @@ object Downloads {
             }
         }
 
-    /**
-     * The offline package directories the records point at.
-     *
-     * A saved uri for an HLS or DASH download is `…/offline-hls/<name>/playlist.m3u8`,
-     * and its `<name>` is what must survive reclamation. Extracted from the
-     * record rather than from the manifests, because the record is the only
-     * thing that says a package is still wanted.
-     */
     internal fun referencedPackageNames(
         saved: Map<String, String> = _saved.value,
         copies: Map<String, List<SavedCopy>> = _savedCopies.value,
-    ): Set<String> {
-        val names = HashSet<String>()
-        val allUris = HashSet<String>(saved.values)
-        copies.values.forEach { list -> list.forEach { allUris += it.uri } }
-        for (uri in allUris) {
-            if (!uri.endsWith("/playlist.m3u8")) continue
-            val name = uri.substringBeforeLast('/').substringAfterLast('/')
-            if (name.isNotEmpty()) names += name
-        }
-        return names
-    }
+    ): Set<String> = referencedPackageNamesImpl(saved, copies)
 
-    /**
-     * Delete packages nothing points at; see [DownloadStore.orphanedPackages].
-     *
-     * Touches the filesystem, so it is called from a background thread at
-     * startup rather than from [init], which runs on the main thread.
-     */
-    internal suspend fun reclaimOrphanedPackages(context: Context) = withContext(Dispatchers.IO) {
-        if (!canReclaimOrphans()) return@withContext
-        runCatching { DownloadStore.reclaimOrphanedPackages(context, referencedPackageNames()) }
-            .onFailure { Log.w(TAG, "could not reclaim orphaned download packages: ${it.message}") }
-        runCatching { DownloadStore.reclaimStaleSafStaging(context) }
-            .onFailure { Log.w(TAG, "could not reclaim stale SAF download staging: ${it.message}") }
-        Unit
-    }
+    internal suspend fun reclaimOrphanedPackages(context: Context) = reclaimOrphanedPackagesImpl(context)
 
-    /** Artwork sidecars the track and collection records still name. */
     internal fun referencedArtworkNames(
         metadata: Map<String, SavedSongMetadata> = _savedMetadata.value,
         collections: Map<String, SavedCollection> = _collections.value,
-    ): Set<String> = (metadata.values.mapNotNull { it.thumbnailUrl } +
-        collections.values.mapNotNull { it.thumbnailUrl })
-        .asSequence()
-        .filter { it.startsWith("file:") }
-        .map { it.substringAfterLast('/') }
-        .filter { it.isNotBlank() }
-        .toSet()
+    ): Set<String> = referencedArtworkNamesImpl(metadata, collections)
 
-    internal suspend fun reclaimOrphanedArtwork(context: Context) = withContext(Dispatchers.IO) {
-        if (!canReclaimOrphans()) return@withContext
-        runCatching { MediaTagger.reclaimOrphanedArtwork(context, referencedArtworkNames()) }
-            .onFailure { Log.w(TAG, "could not reclaim orphaned artwork: ${it.message}") }
-        Unit
-    }
+    internal suspend fun reclaimOrphanedArtwork(context: Context) = reclaimOrphanedArtworkImpl(context)
 
-    private fun String.toUri(): Uri = Uri.parse(this)
+    internal fun String.toUri(): Uri = Uri.parse(this)
 
     // ---- Driven by DownloadService -----------------------------------------
 
-    /**
-     * The next track to fetch, or null when the queue is empty.
-     *
-     * Claims it as running under the same lock that removed it, so there is no
-     * instant where a track is in neither the queue nor the running slot and a
-     * [cancel] for it would quietly do nothing.
-     */
-    internal fun takeNext(): QueuedItem? = synchronized(lock) {
-        val entry = pending.entries.firstOrNull() ?: return null
-        pending.remove(entry.key)
-        running[entry.key] = null
-        entry.value
-    }
+    internal fun takeNext(): QueuedItem? = takeNextImpl()
 
-    /** Attach the job fetching [videoId], unless it has been cancelled meanwhile. */
-    internal fun onRunning(videoId: String, job: Job) {
-        val cancelled = synchronized(lock) {
-            if (videoId !in running) return@synchronized true
-            running[videoId] = job
-            false
-        }
-        if (cancelled) job.cancel()
-    }
+    internal fun onRunning(videoId: String, job: Job) = onRunningImpl(videoId, job)
 
-    /** [videoId] is finished, one way or another, and no longer holds a worker. */
-    internal fun onIdle(videoId: String) {
-        synchronized(lock) { running.remove(videoId) }
-    }
+    internal fun onIdle(videoId: String) = onIdleImpl(videoId)
 
-    /** Whether anything is still queued or in flight — see [DownloadService]'s workers. */
-    internal fun busy(): Boolean = synchronized(lock) { pending.isNotEmpty() || running.isNotEmpty() }
+    internal fun busy(): Boolean = busyImpl()
 
-    /**
-     * The service is gone, so nothing is running any more.
-     *
-     * Distinct from [onIdle], which is one worker reporting one finished track.
-     * This is the whole drain going away at once — every claim in [running] is
-     * void, and leaving one behind would have [enqueue] refuse that track
-     * forever as already in flight.
-     *
-     * A track with a durable job is put back in the queue rather than declared
-     * failed: a service can be destroyed by the system while the process stays
-     * alive, and until the platform takes the process too the next start must
-     * be able to drain that work. Its row stays queued and recovery is
-     * scheduled; discarding the journal here would make a normal shutdown
-     * indistinguishable from a completed download. Work without a durable job
-     * (see [downloadNow]) has nowhere to be restored from and is reported as
-     * interrupted as before.
-     */
-    internal fun onStopped(context: Context) {
-        val (recoverable, abandoned) = synchronized(lock) {
-            val ids = LinkedHashSet(pending.keys)
-            ids += running.keys
-            pending.clear()
-            running.clear()
-            // Restore the queue in the journal's order. pendingJobs is a
-            // LinkedHashMap and survives both this call and process death, so
-            // the restarted drain picks up where this one stopped rather than
-            // in whatever order the old workers happened to be holding.
-            val durable = recoverableDownloads(ids, pendingJobs)
-            durable.forEach { job -> pending[job.videoId] = QueuedItem(job.toSong(), job.origin) }
-            durable to (ids - durable.map { it.videoId }.toSet())
-        }
-        if (recoverable.isNotEmpty()) {
-            recoverable.forEach { job ->
-                _active.update { it + (job.videoId to DownloadState.Queued) }
-                DownloadSession.queued(job.toSong(), job.from, job.origin)
-            }
-            scheduleRecovery(context.applicationContext)
-            Log.d(TAG, "kept ${recoverable.size} interrupted download(s) for recovery")
-        }
-        abandoned.forEach { fail(it, "Download stopped — tap to retry") }
-    }
+    internal fun onStopped(context: Context) = onStoppedImpl(context)
 
-    /**
-     * Fetch one track, start to finish.
-     *
-     * Two halves, and the split is what lets a queue go at any speed: [prepare]
-     * decides where the bytes come from and [transfer] moves them. Everything
-     * that can go wrong past the point of reserving a destination has to
-     * unreserve it — a cancelled or failed download must not leave a partial
-     * file behind pretending to be a whole one, which is what
-     * [DownloadStore.Pending] exists to make hard to get wrong.
-     *
-     * Pinned to [Dispatchers.IO] here rather than trusted to arrive on it.
-     * Resolving a stream blocks on HTTP and runs YouTube's player JavaScript
-     * through Rhino, and [DownloadService] drives this from a main-thread scope
-     * so its notification work stays where it belongs — inheriting that would
-     * put every network call in the resolve on the main thread, where they
-     * don't fail loudly so much as fail *uniformly*: `NetworkOnMainThreadException`
-     * is caught by the same per-client `runCatching` that exists to tolerate a
-     * client being turned away, so every client appears to be refused and the
-     * whole thing reads as a network outage.
-     *
-     * Several of these run at once — see [DownloadService]. Nothing in here is
-     * shared between them but the two state flows, and both are written through
-     * atomic updates for exactly that reason.
-     */
     internal suspend fun run(
         context: Context,
         song: Song,
         origin: DownloadOrigin? = null,
-    ) = withContext(Dispatchers.IO) {
-        val id = song.videoId
-        _active.update { it + (id to DownloadState.Running(0f)) }
-        DownloadSession.running(id, 0f)
-
-        try {
-            val plan = prepare(context, song, origin)
-            DownloadSession.retitle(id, plan.track)
-            transfer(context, song, plan, origin)
-        } catch (e: CancellationException) {
-            if (serviceAlive || synchronized(lock) { id !in pendingJobs }) clear(id)
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "download failed for $id: ${e.message}", e)
-            fail(id, e.friendly())
-        }
-    }
+    ) = runImpl(context, song, origin)
 
     internal suspend fun prepare(
         context: Context,
         song: Song,
         origin: DownloadOrigin? = null,
-    ): Prepared = withContext(Dispatchers.IO) {
-        val track = song
-        val quality = AppSettings.downloadQuality.value
-        val targetFolder = targetFolderFor(track, origin)
-
-        // Record-first duplicate check: never re-download a song that already has a valid copy
-        // anywhere under the active storage location (same ID or same recording).
-        val currentCopies = _savedCopies.value
-        val displayNames = displayNamesByUri(currentCopies)
-        existingCopy(
-            song = song,
-            preferredFolder = targetFolder,
-            copies = currentCopies,
-            metadata = _savedMetadata.value,
-        ) { DownloadStore.exists(context, it.toUri(), displayNames[it]) }?.let { match ->
-            return@withContext Prepared(
-                videoId = song.videoId,
-                track = track,
-                route = null,
-                alreadyAt = match.copy.uri.toUri(),
-                alreadyFolder = match.copy.relativeFolder,
-                alreadyFormat = _savedMetadata.value[match.matchedVideoId]?.downloadFormat,
-                alreadyArtwork = _savedMetadata.value[match.matchedVideoId]?.thumbnailUrl,
-                alreadySameVideoId = match.sameVideoId,
-                alreadyDisplayName = match.copy.displayName,
-            )
-        }
-
-        LOSSLESS_EXTENSIONS.firstNotNullOfOrNull { extension ->
-            val targetPath = DownloadStore.pathFor(
-                song = track,
-                extension = extension,
-                explicitAlbumArtist = track.localAlbumArtist,
-                playlistTitle = origin?.takeIf { it.isPlaylist }?.title,
-                trackNumber = track.trackNumber,
-                isPlaylist = origin?.isPlaylist == true,
-            )
-            DownloadStore.existing(context, targetPath.fileName, targetPath.relativeFolder)
-        }?.takeIf { uri -> isOwnedDownload(song.videoId, uri.toString(), _saved.value, _savedCopies.value) }?.let { uri ->
-            return@withContext Prepared(song.videoId, track, route = null, alreadyAt = uri)
-        }
-
-        // Asked for from the Cached songs folder: the copy already on disk is
-        // the answer, if it is whole. See [fromCache].
-        if (fromCache.remove(song.videoId)) {
-            AudioCache.completeCopyOf(song.videoId)?.let(::cachedRoute)?.let { route ->
-                Log.d(TAG, "downloading ${song.videoId} from the song cache as .${route.extension}")
-                return@withContext Prepared(song.videoId, track, route = route, alreadyAt = null)
-            }
-        }
-        val route = try {
-            routeFor(context, track, quality)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // No connection, or nothing would resolve. A complete copy in the
-            // song cache is still the song, and better saved than refused.
-            AudioCache.completeCopyOf(song.videoId)?.let(::cachedRoute)
-                ?.also { Log.w(TAG, "${song.videoId} could not be fetched (${e.message}); saving the cached copy") }
-                ?: throw e
-        }
-        Log.d(TAG, "downloading ${song.videoId} as .${route.extension} (${route.describe}, ${quality.label})")
-        Prepared(song.videoId, track, route = route, alreadyAt = null)
-    }
+    ): Prepared = prepareImpl(context, song, origin)
 
     /**
      * What [prepare] worked out, ready for a transfer to be run against it.
@@ -3253,200 +1888,8 @@ object Downloads {
      * gigabytes, rare enough that a `StatFs` per write chunk is not the cost of
      * the download.
      */
-    private const val SPACE_RECHECK_BYTES = 8L * 1024 * 1024
+    internal const val SPACE_RECHECK_BYTES = 8L * 1024 * 1024
 
-    private suspend fun transfer(
-        context: Context,
-        song: Song,
-        plan: Prepared,
-        origin: DownloadOrigin? = null,
-    ) {
-        val id = song.videoId
-        val track = plan.track
-        val targetFolder = targetFolderFor(track, origin)
-
-        // Already there from a previous run or another folder — adopt it
-        // rather than writing a second copy beside it. When the same videoId
-        // already owns the copy, keep its original collection ownership intact.
-        plan.alreadyAt?.let { uri ->
-            if (!plan.alreadySameVideoId) {
-                remember(
-                    asked = song,
-                    fetched = track,
-                    uri = uri,
-                    downloadFormat = plan.alreadyFormat,
-                    artworkUri = plan.alreadyArtwork,
-                    relativeFolder = plan.alreadyFolder ?: targetFolder,
-                    collectionId = origin?.collectionId,
-                    displayName = plan.alreadyDisplayName ?: DownloadStore.displayNameOf(context, uri),
-                )
-            }
-            DownloadSession.done(id)
-            clear(id)
-            return
-        }
-        val route = plan.route ?: error("Nothing to download")
-
-        var pending: DownloadStore.Pending? = null
-        var lyrics: Deferred<LyricsTag.Embeddable?>? = null
-        var artwork: Deferred<MediaTagger.Artwork?>? = null
-        try {
-            coroutineScope {
-                // Started before the transfer rather than after it, so four lyric
-                // services are being raced while the bytes are already moving. Done
-                // after the commit instead, every download would pay the slowest of
-                // them in dead time — and it is a *suspending* wait, so it would sit
-                // in the one stretch of this function that has no way back: past the
-                // commit, [pending] is null and a cancellation there would abandon a
-                // finished file that nothing has recorded yet. Awaited below while
-                // there is still a pending destination to abort.
-                //
-                // [LyricsTag.forTrack] is contracted not to throw for anything but
-                // cancellation, and that contract is load-bearing here: this is a
-                // plain child of the scope, so a failure inside it would cancel the
-                // download it was only meant to decorate.
-                // HLS has no tag container, but its private offline package has
-                // sidecars for exactly the same lyrics and full-resolution cover.
-                if (route.taggable && (route.offlineHls != null || MediaTagger.carriesTags(route.extension))) {
-                    lyrics = async { LyricsTag.forTrack(track) }
-                    artwork = async { MediaTagger.artworkFor(context, track) }
-                }
-
-                val rendered = DownloadStore.pathFor(
-                    song = track,
-                    extension = route.extension,
-                    explicitAlbumArtist = track.localAlbumArtist,
-                    playlistTitle = origin?.takeIf { it.isPlaylist }?.title,
-                    trackNumber = track.trackNumber,
-                    isPlaylist = origin?.isPlaylist == true,
-                )
-                val name = rendered.fileName
-                val relativeFolder = rendered.relativeFolder
-                val alreadyThere = DownloadStore.existing(context, name, relativeFolder)
-                if (alreadyThere != null && isOwnedDownload(id, alreadyThere.toString(), _saved.value, _savedCopies.value)) {
-                    // Only this song's own earlier file may be adopted. Two
-                    // different recordings can sanitise to the same name.
-                    Log.d(TAG, "${rendered.relativePath} is already in Music; adopting it")
-                    remember(
-                        song,
-                        track,
-                        alreadyThere,
-                        relativeFolder = relativeFolder,
-                        collectionId = origin?.collectionId,
-                        displayName = DownloadStore.displayNameOf(context, alreadyThere),
-                    )
-                    DownloadSession.done(id)
-                    clear(id)
-                    return@coroutineScope
-                }
-
-                val manifest = route.offlineHls
-                if (manifest != null) {
-                    val onSegment: (Long, Long) -> Unit = { written, total ->
-                        val fraction = written.toFloat() / total
-                        _active.update { it + (id to DownloadState.Running(fraction)) }
-                        DownloadSession.running(id, fraction)
-                    }
-                    val savedUri = if (manifest.dash) {
-                        OfflineDash.save(
-                            context = context,
-                            id = id,
-                            url = manifest.url,
-                            headers = manifest.headers,
-                            onProgress = onSegment,
-                            lyrics = lyrics?.await(),
-                            artwork = artwork?.await(),
-                        )
-                    } else {
-                        OfflineHls.save(
-                            context = context,
-                            id = id,
-                            url = manifest.url,
-                            headers = manifest.headers,
-                            onProgress = onSegment,
-                            lyrics = lyrics?.await(),
-                            artwork = artwork?.await(),
-                        )
-                    }
-                    remember(
-                        song,
-                        track,
-                        savedUri,
-                        route.downloadFormat,
-                        relativeFolder = "",
-                        collectionId = origin?.collectionId,
-                    )
-                    DownloadSession.done(id)
-                    clear(id)
-                    Log.d(TAG, "saved offline ${if (manifest.dash) "DASH" else "HLS"} package for $name")
-                    return@coroutineScope
-                }
-
-                // Reservation and allocation happen together, so two workers
-                // finishing the same artist/title cannot choose one name.
-                val destination = DownloadStore.reserveAndBegin(context, name, route.mimeType, relativeFolder)
-                pending = destination
-                destination.openStream().use { sink ->
-                    var checkedAt = 0L
-                    route.write(sink) { written, total ->
-                        val fraction = written.toFloat() / total
-                        _active.update { it + (id to DownloadState.Running(fraction)) }
-                        DownloadSession.running(id, fraction)
-                        // The length is known here, so the remainder is exact
-                        // rather than estimated: this is the one place a doomed
-                        // transfer can be stopped with a real number to report.
-                        if (written - checkedAt >= SPACE_RECHECK_BYTES) {
-                            checkedAt = written
-                            DownloadStore.requireTransferSpace(
-                                context,
-                                (total - written).takeIf { it > 0 },
-                            )
-                        }
-                    }
-                }
-                val words = lyrics?.await()
-                val cover = artwork?.await()
-                // Publish only after metadata is part of the file. This keeps
-                // concurrent album workers from exposing untagged tracks.
-                MediaTagger.embed(
-                    context,
-                    destination.tagUri,
-                    track,
-                    route.extension,
-                    words,
-                    cover,
-                    albumArtist = DownloadPathTemplate.albumArtistFor(track),
-                )
-                val artworkUri = MediaTagger.persistArtwork(context, track.thumbnailUrl, cover)
-                val savedUri = destination.commit()
-                pending = null
-                remember(
-                    song,
-                    track,
-                    savedUri,
-                    route.downloadFormat,
-                    artworkUri,
-                    relativeFolder = relativeFolder,
-                    collectionId = origin?.collectionId,
-                    displayName = DownloadStore.displayNameOf(context, savedUri),
-                )
-                DownloadSession.done(id)
-                clear(id)
-                Log.d(TAG, "saved $name")
-            }
-        } catch (e: Throwable) {
-            pending?.abort()
-            throw e
-        } finally {
-            // Every exit needs this, not just the failing ones: the adopt-it
-            // path above returns with the lookup still in flight, and
-            // [coroutineScope] does not return while a child of it is running —
-            // so an unwaited job would hold the whole queue up for the length of
-            // a lyrics search per already-downloaded track.
-            lyrics?.cancel()
-            artwork?.cancel()
-        }
-    }
 
     /**
      * One resolved download: what to call the file, what to tell the store it
@@ -3481,674 +1924,12 @@ object Downloads {
         val dash: Boolean = false,
     )
 
-    /**
-     * Where this download's bytes are coming from.
-     *
-     * A row picked from a source — the Addons search, or anything queued from
-     * one — is fetched from that source first, as the row it is. Everything
-     * else, and a row whose source has nothing, is matched by title across the
-     * configured sources, and YouTube is what happens when none of them can
-     * serve it — see [SourceResolver.forDownload] for what "can" means, which
-     * is narrower here than it is for playback.
-     *
-     * Never YouTube for a source row, though. Its id is not a video id, so the
-     * resolve could only fail — and before this, that failure was what saved
-     * the playback cache's copy in its place, whatever that happened to be.
-     *
-     * @param quality read once by the caller and passed down, so that a setting
-     *   changed while this track is in the queue applies to the next one rather
-     *   than to the middle of this one. [Downloader.fetch] resolves again after
-     *   a mid-download refusal and has to ask for the same rung it started on.
-     */
-    private suspend fun routeFor(context: Context, track: Song, quality: DownloadQuality): Route {
-        val row = SourceRegistry.parseTrackKey(track.videoId)
-        row?.let { (configId, trackId) ->
-            fromRow(track, configId, trackId, quality)?.let { kept ->
-                sourceRoute(context, track, kept)?.let { return it }
-            }
-        }
-        fromSources(track, quality)?.let { kept ->
-            sourceRoute(context, track, kept)?.let { return it }
-        }
-        if (row != null) {
-            val name = SourceRegistry.config(row.first)?.displayName ?: "its source"
-            error("Couldn't download this song from $name — check that it's still connected")
-        }
-        // MediaStore.Audio refuses audio/webm on affected Android versions.
-        // Keep Opus for app-private downloads, but pin exported downloads to
-        // AAC-in-MP4 for both the initial resolve and any mid-transfer retry.
-        val requireM4a = AppSettings.downloadsUseVisibleStorage
-        val stream = StreamResolver.resolveForDownload(track.videoId, quality.maxKbps, requireM4a)
-        return Route(
-            extension = stream.downloadExtension,
-            mimeType = stream.downloadMimeType,
-            describe = "${stream.kbps}kbps ${stream.mimeType}",
-            downloadFormat = youtubeDownloadBadge(stream.downloadExtension, stream.kbps),
-            write = { sink, onProgress ->
-                Downloader.fetch(track.videoId, stream, quality.maxKbps, requireM4a, sink, onProgress)
-            },
-        )
-    }
 
-    /**
-     * A source's stream, with what [Downloader.probe] found at the end of it.
-     *
-     * The two travel together because the probe is what names the file. Read
-     * off the source's own label instead, a manifest was written into
-     * something called `.flac` — which is what a `.mpd` did until [OfflineDash]
-     * existed, and what the reference addon's extensionless HLS still did.
-     */
-    private class Kept(val stream: SourceStream, val probe: Downloader.Probe)
+    internal fun estimatedKbps(totalBytes: Long?, durationSec: Int?): Int? =
+        estimatedKbpsImpl(totalBytes, durationSec)
 
-    /** How to write [kept], or null when it can't be filed where downloads go. */
-    private fun sourceRoute(context: Context, track: Song, kept: Kept): Route? {
-        val stream = kept.stream
-        return when (val probe = kept.probe) {
-            is Downloader.Probe.File -> Route(
-                extension = probe.container.extension,
-                mimeType = probe.container.mimeType,
-                describe = stream.format.summary,
-                downloadFormat = stream.format.downloadBadge(),
-                write = { sink, onProgress ->
-                    Downloader.fetchDirect(stream.url, stream.headers, sink, onProgress)
-                },
-            )
-            is Downloader.Probe.Manifest -> {
-                val dash = probe.dash
-                val assembled = DownloadStore.storable(stream.format.codec)
-                    ?.takeIf { it.extension in ManifestFile.EXTENSIONS }
-                when {
-                    // A manifest's segments are joined back into one ordinary
-                    // file — see [ManifestFile] — exported or not, so a lossless
-                    // download is a `.flac` wherever it lands. Exports used to
-                    // decline manifests instead, which meant YouTube: Tidal
-                    // serves every lossless tier as a manifest, so an exporting
-                    // user heard FLAC and saved 131kbps AAC.
-                    assembled != null -> Route(
-                        extension = assembled.extension,
-                        mimeType = assembled.mimeType,
-                        describe = "${stream.format.summary} (assembled from ${if (dash) "DASH" else "HLS"})",
-                        downloadFormat = stream.format.downloadBadge(),
-                        write = { sink, onProgress ->
-                            ManifestFile.write(
-                                context.cacheDir, stream.url, stream.headers, dash,
-                                assembled.extension, sink, onProgress,
-                            )
-                        },
-                    )
-                    // Only a codec the assembler can't file gets this far, and
-                    // [keepable] has already kept it out of an export.
-                    AppSettings.downloadsUseVisibleStorage -> {
-                        Log.d(TAG, "can't export a ${stream.format.summary} manifest for ${track.videoId}")
-                        null
-                    }
-                    // DASH is saved *as* HLS — see [OfflineDash] for why — so
-                    // both kinds land as the same package and are named for
-                    // what was written rather than for what was fetched.
-                    else -> Route(
-                        extension = "m3u8",
-                        mimeType = "application/vnd.apple.mpegurl",
-                        describe = stream.format.summary,
-                        downloadFormat = offlinePackageBadge(dash),
-                        offlineHls = Manifest(stream.url, stream.headers, dash = dash),
-                        write = { sink, onProgress ->
-                            Downloader.fetchDirect(stream.url, stream.headers, sink, onProgress)
-                        },
-                    )
-                }
-            }
-        }
-    }
+    fun dismissFailure(videoId: String) = dismissFailureImpl(videoId)
 
-    /**
-     * A route that copies [copy] out of the song cache instead of fetching
-     * anything, or null when it cannot be filed where downloads go: exported
-     * downloads are pinned away from WebM for the same MediaStore reason
-     * [routeFor] gives.
-     */
-    private fun cachedRoute(copy: AudioCache.CompleteCopy): Route? {
-        if (copy.extension == "webm" && AppSettings.downloadsUseVisibleStorage) return null
-        return Route(
-            extension = copy.extension,
-            mimeType = copy.mimeType,
-            describe = "song cache, ${copy.length} bytes",
-            downloadFormat = if (copy.extension == "flac") "FLAC" else null,
-            write = { sink, onProgress -> AudioCache.copyOut(copy, sink, onProgress) },
-        )
-    }
-
-    /**
-     * The stream to keep for [track] from a configured source, with how to file
-     * it — or null, which is not a failure, just YouTube's turn.
-     *
-     * Usually a bit-exact one; not always. [SourceResolver.forDownload] falls
-     * back to the best lossy copy any enabled source holds when nothing has the
-     * recording losslessly, and only gives up on the sources entirely when what
-     * they offer would not beat YouTube's own AAC. Which of those happened is
-     * the resolver's business — from here it is a URL and a codec either way.
-     *
-     * Bounded, because a module search waits on every backend it has (see
-     * `ModuleSource.SEARCH_PATIENT_MS`) and does that once per query the matcher
-     * offers. The bound is handed *to* the resolver rather than wrapped round
-     * it: wrapped, running out of time threw away every answer already in hand
-     * along with the slow one, and a JioSaavn 320 found in the first second
-     * went to YouTube's Opus because an addon was still thinking.
-     *
-     * Whether a candidate can become a file at all is [keepable]'s question,
-     * and the resolver asks it of every candidate before one may win — see
-     * [SourceResolver.forDownload]'s `keep`.
-     *
-     * @param quality pinned by [run] for the whole of this track. Passed on to
-     *   the resolver rather than left to it, so that the twenty seconds this may
-     *   spend searching cannot be a window in which the setting changes and the
-     *   two halves of one decision disagree.
-     */
-    private suspend fun fromSources(track: Song, quality: DownloadQuality): Kept? {
-        val target = TrackMatcher.targetOf(track)
-        val probes = java.util.concurrent.ConcurrentHashMap<String, Downloader.Probe>()
-        // The resolver keeps to [SOURCE_LOOKUP_MS] on its own. This outer bound
-        // is only the backstop for a request that ignores cancellation, and
-        // landing on it is worth a line in the log, because it means the
-        // inner one didn't hold.
-        var timedOut = true
-        val stream = withTimeoutOrNull(SOURCE_LOOKUP_MS + LOOKUP_BACKSTOP_MS) {
-            try {
-                SourceResolver.forDownload(
-                    target,
-                    SourceResolver.requestForDownload(quality),
-                    keep = { candidate ->
-                        keepable(candidate, target.durationSec)
-                            ?.also { probes[it.stream.url] = it.probe }
-                            ?.stream
-                    },
-                    budgetMs = SOURCE_LOOKUP_MS,
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "source lookup failed for ${track.videoId}: ${e.message}")
-                null
-            }.also { timedOut = false }
-        }
-        if (timedOut) {
-            Log.w(TAG, "source lookup for ${track.videoId} overran its own budget; downloading it from YouTube")
-        }
-        stream ?: return null
-        return probes[stream.url]?.let { Kept(stream, it) }
-    }
-
-    /**
-     * [track] from the source it is a row of, as itself — see
-     * [SourceResolver.forDownloadOfRow] — or null to match it elsewhere.
-     */
-    private suspend fun fromRow(track: Song, configId: String, trackId: String, quality: DownloadQuality): Kept? {
-        val stream = try {
-            SourceResolver.forDownloadOfRow(
-                configId,
-                trackId,
-                track.sourceQuality,
-                SourceResolver.requestForDownload(quality),
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "row lookup failed for ${track.videoId}: ${e.message}")
-            null
-        }
-        if (stream == null) {
-            Log.d(TAG, "${track.videoId}: its own source has nothing to download; matching it elsewhere")
-            return null
-        }
-        return keepable(stream, TrackMatcher.targetOf(track).durationSec)
-    }
-
-    /**
-     * [stream] as something a download can keep, described by its bytes — or
-     * null when it can't be kept.
-     *
-     * Three things come out of the probe that the source's label couldn't be
-     * trusted with:
-     *
-     *  - **The container.** An addon's `aac` or `mp3` used to have no file
-     *    type to land in at all, so it went to YouTube — while JioSaavn, which
-     *    always says `mp4`, never did. That asymmetry was the whole of "with an
-     *    addon connected it still downloads JioSaavn or Opus".
-     *  - **Whether it is a manifest.** Labels lie about this one in particular;
-     *    see [Downloader.probe].
-     *  - **A codec and bitrate where the source stated neither.** Playback
-     *    accepts an undescribed stream and lets the decoder work it out. A
-     *    download has to name the file and judge it against YouTube first, so
-     *    the codec comes from the bytes and the bitrate from the file's length
-     *    over the track's — marked inferred, as an addon's tier-derived 320 is.
-     */
-    private suspend fun keepable(stream: SourceStream, durationSec: Int?): Kept? {
-        val probe = Downloader.probe(stream.url, stream.headers, stream.format.codec)
-        if (probe == null) {
-            Log.d(TAG, "${stream.format.summary}: not a file a download can keep; passing")
-            return null
-        }
-        val export = AppSettings.downloadsUseVisibleStorage
-        return when (probe) {
-            is Downloader.Probe.Manifest -> {
-                val assembles = DownloadStore.storable(stream.format.codec)?.extension in ManifestFile.EXTENSIONS
-                if (export && !assembles) {
-                    Log.d(TAG, "${stream.format.summary}: a manifest an export can't file; passing")
-                    return null
-                }
-                Kept(stream, probe)
-            }
-            is Downloader.Probe.File -> {
-                val container = probe.container
-                // MediaStore.Audio refuses audio/webm on affected Android
-                // versions — the same reason YouTube's route pins exports to AAC.
-                if (export && container == Downloader.Container.WEBM) {
-                    Log.d(TAG, "${stream.format.summary}: WebM can't be exported; passing")
-                    return null
-                }
-                val described = stream.format.copy(
-                    codec = container.codec ?: stream.format.codec ?: container.extension,
-                )
-                val measured = estimatedKbps(probe.totalBytes, stream.durationSec ?: durationSec)
-                    ?.takeIf { described.kbps == null && described.isLossless != true }
-                val format = if (measured != null) {
-                    described.copy(kbps = measured, kbpsInferred = true)
-                } else {
-                    described
-                }
-                Kept(stream.copy(format = format), probe)
-            }
-        }
-    }
-
-    /** A file's average bitrate from its size and running time, when both are known. */
-    internal fun estimatedKbps(totalBytes: Long?, durationSec: Int?): Int? {
-        if (totalBytes == null || durationSec == null || durationSec <= 0) return null
-        return (totalBytes * 8 / 1000 / durationSec).toInt().takeIf { it > 0 }
-    }
-
-    /** Back to "not downloaded" — used for success, where [saved] takes over, and for cancellation. */
-    private fun clear(videoId: String) {
-        synchronized(lock) {
-            pendingJobs.remove(videoId)
-            persistPendingLocked()
-        }
-        _active.update { it - videoId }
-    }
-
-    private fun fail(videoId: String, reason: String) {
-        failBatch(listOf(videoId), reason)
-    }
-
-    private fun failBatch(videoIds: Collection<String>, reason: String) {
-        if (videoIds.isEmpty()) return
-        synchronized(lock) {
-            var removedAny = false
-            for (id in videoIds) {
-                if (pendingJobs.remove(id) != null) removedAny = true
-            }
-            if (removedAny) persistPendingLocked()
-        }
-        val state = DownloadState.Failed(reason)
-        _active.update { active ->
-            val updated = LinkedHashMap<String, DownloadState>(active.size + videoIds.size)
-            updated.putAll(active)
-            for (id in videoIds) updated[id] = state
-            updated
-        }
-        DownloadSession.failedBatch(videoIds, reason)
-    }
-
-    /**
-     * A failure a user can read. The message on an [error] raised in this
-     * package is already written for them; anything else is a network fault
-     * with a class name for a message.
-     *
-     * [IllegalArgumentException] is in here because of one that wasn't: the
-     * media store throws it for a MIME type it won't accept, and for a while
-     * every download on this device failed that way and reported itself as a
-     * connection problem. The message it carries is not written for a user, but
-     * `Unsupported MIME type audio/webm` at least sends someone looking in the
-     * right direction.
-     */
-    private fun Exception.friendly(): String = storageFailureMessage(this) ?: when {
-        (this is IllegalStateException || this is IllegalArgumentException) &&
-            !message.isNullOrBlank() -> message!!
-        else -> "Download failed — check your connection"
-    }
-
-    /**
-     * How long the source lookup may hold a download up before it goes to
-     * YouTube regardless.
-     *
-     * **This has to clear `ModuleSource.SEARCH_PATIENT_MS`, and for a long time
-     * it didn't.** It was 20s against a patient window of 25s, which made the
-     * arithmetic decide the outcome: [SourceResolver.forDownload] asks every
-     * source with `waitForAll = true`, that flag buys each module the full 25s
-     * patient window, and this timeout fired five seconds before the window it
-     * was waiting on could even close. Every track whose modules were not
-     * unusually quick came back null — not "no source has it", but "nobody was
-     * asked for long enough" — and null here means YouTube. So a Lossless
-     * setting reliably produced YouTube's AAC, and it looked like a bulk-only
-     * fault because it *was* one: a single download runs with the engines to
-     * itself and lands inside 20s, while four workers sharing three interpreter
-     * engines per module (`QuickJsExecutor.ENGINES_PER_MODULE`) do not.
-     *
-     * Sized off what it actually bounds, therefore, rather than off the playback
-     * timeout it used to be matched to. One patient search is 25s, the matcher
-     * offers up to three queries (`TrackMatcher.queries` — the third only for a
-     * kana title, in the other script), and [streamBest] may then open up to
-     * `STREAM_ATTEMPTS` stream endpoints on the winner. Eighty-five seconds
-     * covers a slow-but-working index; it is still finite, because the
-     * alternative is the queue stalled per track on modules that simply do not
-     * have the recording.
-     *
-     * The comparison with playback is no longer the right one and is worth
-     * stating plainly: `PlaybackService.SUBSTITUTE_TIMEOUT_MS` is short because
-     * a listener is staring at a paused player. Nothing is waiting here, the
-     * answer becomes a permanent file, and re-fetching it later costs the whole
-     * download again.
-     *
-     * It bounds the lossy half of that lookup too, which is why
-     * [SourceResolver.forDownload] runs both halves at once rather than in
-     * turn: a fast source queued behind a slow one would spend this budget
-     * waiting for a module and never be asked.
-     *
-     * The resolver keeps to it itself (`budgetMs`), deciding on whatever has
-     * answered when it runs out — see [fromSources] for why that matters.
-     */
-    private const val SOURCE_LOOKUP_MS = 85_000L
-
-    /** How far past [SOURCE_LOOKUP_MS] the outer backstop in [fromSources] waits. */
-    private const val LOOKUP_BACKSTOP_MS = 15_000L
-
-    /**
-     * The extensions a file in Music can carry that say, on their own, that a
-     * lossless request has already been answered.
-     *
-     * `m4a` is deliberately absent even though an ALAC download is filed as
-     * one: an `.m4a` in this folder is just as likely to be the AAC a
-     * download at the High rung wrote, and there is nothing in the name to
-     * separate them. Guessing wrong there would answer a request for lossless
-     * with a transcode and never fetch the real thing.
-     */
-    private val LOSSLESS_EXTENSIONS = listOf("flac", "wav")
-
-    /**
-     * Why a download didn't start, when the reason is a setting rather than a
-     * fault.
-     *
-     * Names the switch, because a refusal that only says no leaves the user
-     * looking for a network problem that isn't there. Shared with the callers
-     * that show it as a toast so the two cannot drift apart.
-     */
-    internal const val WIFI_ONLY_REFUSAL = "Downloads are set to Wi-Fi only"
-
-    /** As `DownloadService.WORKERS`, whose reasoning is the same here. */
-    private const val BATCH_WORKERS = 4
-
-    /** Dropped when the sheet is reopened; a failure is worth showing once. */
-    fun dismissFailure(videoId: String) {
-        if (_active.value[videoId] is DownloadState.Failed) clear(videoId)
-    }
-
-    private const val KEY_SAVED = "downloaded_tracks"
+    internal const val BATCH_WORKERS = 4
+    internal const val KEY_SAVED = "downloaded_tracks"
 }
-
-/**
- * The badge of the stored offline package, not of the manifest it was fetched as.
- *
- * DASH is rewritten into the same `playlist.m3u8` + fMP4 package as HLS (see
- * [OfflineDash]), so calling that row "DASH" describes the origin rather than
- * the bytes on disk and contradicts what the app can actually open.
- */
-internal fun offlinePackageBadge(dash: Boolean): String {
-    @Suppress("UNUSED_PARAMETER")
-    val sourceWasDash = dash
-    return "HLS"
-}
-
-/** True when the id has a saved record whose file still exists. */
-internal fun alreadyDownloaded(saved: Map<String, String>, id: String, exists: (String) -> Boolean): Boolean =
-    saved[id]?.let(exists) == true
-
-/**
- * True only when [uri] is the file already recorded for [videoId]. A file with
- * the same sanitised artist/title but no record for this id belongs to a
- * different recording until proven otherwise.
- */
-internal fun isOwnedDownload(
-    videoId: String,
-    uri: String,
-    saved: Map<String, String>,
-    copies: Map<String, List<SavedCopy>> = emptyMap(),
-): Boolean = saved[videoId] == uri || copies[videoId].orEmpty().any { it.uri == uri }
-
-@kotlinx.serialization.Serializable
-data class DownloadOrigin(
-    val collectionId: String? = null,
-    val title: String? = null,
-    val isPlaylist: Boolean = false,
-)
-
-internal fun displayNamesByUri(
-    copies: Map<String, List<SavedCopy>>,
-): Map<String, String> = buildMap {
-    copies.values.forEach { list ->
-        list.forEach { copy ->
-            copy.displayName?.takeIf(String::isNotBlank)?.let { put(copy.uri, it) }
-        }
-    }
-}
-
-@kotlinx.serialization.Serializable
-data class SavedCopy(
-    val uri: String,
-    val relativeFolder: String = "",
-    val collectionId: String? = null,
-    val displayName: String? = null,
-)
-
-internal fun migrateSavedCopies(
-    saved: Map<String, String>,
-    persisted: Map<String, List<SavedCopy>>,
-): Map<String, List<SavedCopy>> {
-    if (saved.isEmpty()) return persisted
-    val merged = persisted.toMutableMap()
-    saved.forEach { (id, uri) ->
-        if (merged[id].isNullOrEmpty()) {
-            merged[id] = listOf(SavedCopy(uri = uri, relativeFolder = "", collectionId = null))
-        }
-    }
-    return merged
-}
-
-internal fun derivePrimarySaved(copies: Map<String, List<SavedCopy>>): Map<String, String> =
-    copies.mapNotNull { (id, list) -> list.firstOrNull()?.let { id to it.uri } }.toMap()
-
-@kotlinx.serialization.Serializable
-internal data class SavedSongMetadata(
-    val videoId: String,
-    val title: String,
-    val artist: String,
-    val thumbnailUrl: String? = null,
-    val durationText: String? = null,
-    /**
-     * What release this track is off, when the row it was downloaded from knew.
-     *
-     * Added after the fact and defaulted, so a record written before it existed
-     * still decodes — those entries come back with a null album and are filled
-     * in from the file's own tags instead, see LocalMediaRepository.
-     */
-    val albumName: String? = null,
-    val uri: String,
-    val downloadFormat: String? = null,
-    /** Stable creation time for downloads that MediaStore does not index. */
-    val dateAddedSeconds: Long? = null,
-    /** Set true when the user manually edited the track's title/artist tags without renaming the file. */
-    val customTagged: Boolean = false,
-    /** Explicit/clean edition flag when known at download time, guarding cross-videoId aliasing. */
-    val isExplicit: Boolean? = null,
-)
-
-/**
- * Dates for a downloaded file-backed row.
- *
- * Old metadata has no persisted creation time, so the file timestamp is the
- * only honest migration value. From then on the persisted value stays fixed,
- * while modified time continues to follow the file on disk.
- */
-internal fun resolvedDownloadDates(
-    persistedAddedSeconds: Long?,
-    fileModifiedMillis: Long?,
-): Pair<Long?, Long?> {
-    val modifiedSeconds = fileModifiedMillis?.takeIf { it > 0 }?.div(1_000)
-    return (persistedAddedSeconds ?: modifiedSeconds) to modifiedSeconds
-}
-
-/** Format labels used in ReChord's Downloads list. */
-internal fun StreamFormat.downloadBadge(): String? {
-    val resolvedCodec = codec?.trim().orEmpty()
-    val resolvedKbps = kbps
-    return when {
-        isDolbyAtmos -> "DOLBY"
-        resolvedCodec.equals("flac", ignoreCase = true) ||
-            resolvedCodec.equals("x-flac", ignoreCase = true) -> "FLAC"
-        resolvedCodec.equals("alac", ignoreCase = true) -> "ALAC"
-        resolvedCodec.equals("wav", ignoreCase = true) -> "WAV"
-        resolvedKbps != null && resolvedKbps > 0 && resolvedCodec.isNotEmpty() ->
-            "${resolvedCodec.uppercase(Locale.ROOT)} · $resolvedKbps kbps"
-        else -> null
-    }
-}
-
-/**
- * YouTube does not expose a named quality tier once the resolved file has been
- * saved, so retain the concrete codec/container choice and bitrate alongside
- * the download. This is display metadata only: the bytes are still the exact
- * WebM/Opus or MP4/AAC rendition returned by YouTube.
- */
-internal fun youtubeDownloadBadge(extension: String, kbps: Int): String? {
-    if (kbps <= 0) return null
-    val codec = if (extension.equals("m4a", ignoreCase = true)) "AAC" else "OPUS"
-    return "$codec · $kbps kbps"
-}
-
-/** Recover display metadata for private YouTube downloads made before it was persisted. */
-private fun legacyYoutubeDownloadBadge(context: Context, uri: Uri): String? {
-    if (!uri.lastPathSegment.orEmpty().substringBefore('?').endsWith(".webm", ignoreCase = true)) {
-        return null
-    }
-    val bitsPerSecond = runCatching {
-        val retriever = MediaMetadataRetriever()
-        try {
-            retriever.setDataSource(context, uri)
-            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toLongOrNull()
-        } finally {
-            retriever.release()
-        }
-    }.getOrNull() ?: return null
-    val kbps = ((bitsPerSecond + 500L) / 1_000L).toInt()
-    return youtubeDownloadBadge("webm", kbps)
-}
-
-/**
- * What a batch download was asked for as a whole.
- *
- * Built by whichever surface the tap came from — a release page's own download
- * button, a shelf card's menu — because that surface is the only thing that
- * knows the answer, and by the time the tracks reach the queue they are forty
- * unrelated rows. Null everywhere a single track is downloaded on its own,
- * which is the honest answer there: one song off an album is not the album.
- */
-data class DownloadTarget(
-    /**
-     * What this release is filed under: its browse id where it has one, so the
-     * same album downloaded twice is one entry rather than two.
-     */
-    val id: String,
-    val title: String,
-    val subtitle: String = "",
-    val thumbnailUrl: String? = null,
-    /** Playlists and albums are grouped alike but not billed alike. */
-    val playlist: Boolean = false,
-) {
-    fun toOrigin(): DownloadOrigin = DownloadOrigin(
-        collectionId = id,
-        title = title,
-        isPlaylist = playlist,
-    )
-}
-
-/**
- * A release the record says was downloaded whole, as it is written down.
- *
- * Only the tracks' ids, not the tracks: a [Song] is a wide row full of things
- * that go stale — like state, autoplay provenance, a resolved local path — and
- * a second copy of one per release is a second copy to keep in step. The songs
- * are looked up out of what the Downloads page already read off disk instead;
- * see [Downloads.collectionsAmong].
- */
-@kotlinx.serialization.Serializable
-data class SavedCollection(
-    val id: String,
-    val title: String,
-    val subtitle: String = "",
-    val thumbnailUrl: String? = null,
-    val playlist: Boolean = false,
-    /** In the order the page listed them, which is the order to play them in. */
-    val videoIds: List<String> = emptyList(),
-)
-
-/** A [SavedCollection] with its surviving tracks attached, ready to draw. */
-data class DownloadedCollection(
-    val id: String,
-    val title: String,
-    val subtitle: String,
-    val thumbnailUrl: String?,
-    val playlist: Boolean,
-    val songs: List<Song>,
-)
-
-
-/**
- * Whether [this], or anything it was caused by, is the filesystem saying the
- * destination is full.
- *
- * Worth telling apart from every other download failure: a full device is not a
- * connection problem, and reporting it as one sends the listener to check their
- * Wi-Fi while the answer is a storage setting. The message text is the only
- * signal that survives the layers between `write` and here — `IOException` does
- * not carry the errno — so the cause chain is walked looking for the forms
- * Linux and Android actually produce.
- */
-internal fun Throwable.isOutOfSpace(): Boolean {
-    var cause: Throwable? = this
-    val seen = HashSet<Throwable>()
-    while (cause != null && seen.add(cause)) {
-        val message = cause.message?.lowercase(Locale.ROOT).orEmpty()
-        if (message.contains("enospc") ||
-            message.contains("no space left") ||
-            message.contains("not enough space")
-        ) {
-            return true
-        }
-        cause = cause.cause
-    }
-    return false
-}
-
-/** What to tell the listener about [failure], or null when it is not a storage fault. */
-internal fun storageFailureMessage(failure: Throwable): String? =
-    if (failure.isOutOfSpace()) "Not enough free storage to finish this download" else null
-
-/** How long after asking for the service a recovery run still treats it as starting. */
-internal const val SERVICE_START_GRACE_MS = 15_000L
-
-/**
- * Whether a recovery run should stand down: the service is alive in this
- * process, or this process asked for it within [SERVICE_START_GRACE_MS] (its
- * onCreate may simply not have run yet). A failed ask clears the timestamp,
- * so a refused start never suppresses recovery.
- */
-internal fun shouldSkipRecovery(serviceAlive: Boolean, requestedAtMs: Long, nowMs: Long): Boolean =
-    serviceAlive || (requestedAtMs > 0L && nowMs - requestedAtMs in 0 until SERVICE_START_GRACE_MS)
