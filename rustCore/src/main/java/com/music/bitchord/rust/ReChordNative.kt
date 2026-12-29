@@ -14,10 +14,12 @@ import uniffi.rechord_core.FfiParsedPlaylist
 import uniffi.rechord_core.StoreHandle
 import uniffi.rechord_core.coreVersion
 import uniffi.rechord_core.findDuplicateTracks
+import uniffi.rechord_core.formatDuplicateSpecsLabel
 import uniffi.rechord_core.isHiResAudio
 import uniffi.rechord_core.parsePlaylistContent
 import uniffi.rechord_core.parseReleaseDate
 import uniffi.rechord_core.parseYear
+import uniffi.rechord_core.rankDuplicateCandidates
 import uniffi.rechord_core.readAudioTags
 import uniffi.rechord_core.repairSwappedUtf16Ascii
 import uniffi.rechord_core.scanDirectoryAudioFiles
@@ -28,8 +30,8 @@ import uniffi.rechord_core.writeAudioTags
 /**
  * Single entry point into ReChord's native Rust core (`librechord_core.so`).
  *
- * Lazily loads the native library so pure JVM unit tests without a host native library
- * fail closed safely instead of crashing class initialization.
+ * Rust is the sole source of truth across Android 8.0+ (API 26..36, arm64-v8a,
+ * armeabi-v7a, x86_64) and host JVM tests — no duplicate Kotlin fallbacks.
  */
 object ReChordNative {
     private val jniLoaded = AtomicBoolean(false)
@@ -51,13 +53,14 @@ object ReChordNative {
 
     fun ensureLoaded(): Boolean = loadResult
 
+    private fun requireLoaded() {
+        check(loadResult) { "ReChord native Rust core (librechord_core) failed to load" }
+    }
+
     fun versionOrNull(): String? =
         if (isAvailable) runCatching { coreVersion() }.getOrNull() else null
 
-    /**
-     * Opens (or returns the already-open) unified SQLite store at [dbFile].
-     * Never blocks callers if the native library is unavailable in isolated JVM tests.
-     */
+    /** Opens (or returns the already-open) unified SQLite store at [dbFile]. */
     fun openStore(dbFile: File): StoreHandle? {
         if (!isAvailable) return null
         val path = dbFile.absolutePath
@@ -73,6 +76,18 @@ object ReChordNative {
             appStorePath = path
             opened
         }
+    }
+
+    /** Opens an isolated SQLite store at [dbFile] without mutating the singleton app store. */
+    fun openIsolatedStore(dbFile: File): StoreHandle {
+        requireLoaded()
+        return StoreHandle.open(dbFile.absolutePath)
+    }
+
+    /** Opens an isolated in-memory SQLite store for unit tests. */
+    fun openInMemoryStore(): StoreHandle {
+        requireLoaded()
+        return StoreHandle.openInMemory()
     }
 
     fun currentStoreOrNull(): StoreHandle? = appStore
@@ -104,21 +119,23 @@ object ReChordNative {
         coverBytes: ByteArray? = null,
         coverMime: String? = null,
         replaceCover: Boolean = false,
-    ): Boolean =
-        if (isAvailable) {
-            runCatching {
-                writeAudioTags(path, tags, coverBytes, coverMime, replaceCover)
-                true
-            }.getOrDefault(false)
-        } else {
-            false
-        }
+    ): Boolean {
+        requireLoaded()
+        return runCatching {
+            writeAudioTags(path, tags, coverBytes, coverMime, replaceCover)
+            true
+        }.getOrDefault(false)
+    }
 
-    fun parsePlaylist(content: String, fileName: String? = null): FfiParsedPlaylist? =
-        if (isAvailable) runCatching { parsePlaylistContent(content, fileName) }.getOrNull() else null
+    fun parsePlaylist(content: String, fileName: String? = null): FfiParsedPlaylist {
+        requireLoaded()
+        return parsePlaylistContent(content, fileName)
+    }
 
-    fun repairUtf16Ascii(text: String): String =
-        if (isAvailable) runCatching { repairSwappedUtf16Ascii(text) }.getOrDefault(text) else text
+    fun repairUtf16Ascii(text: String): String {
+        requireLoaded()
+        return repairSwappedUtf16Ascii(text)
+    }
 
     fun isHiRes(
         ext: String?,
@@ -126,45 +143,61 @@ object ReChordNative {
         bitsPerSample: Int?,
         codec: String? = null,
         isLossless: Boolean? = null,
-    ): Boolean? =
-        if (isAvailable) {
-            runCatching { isHiResAudio(ext, sampleRateHz, bitsPerSample, codec, isLossless) }.getOrNull()
-        } else {
-            null
-        }
+    ): Boolean {
+        requireLoaded()
+        return isHiResAudio(ext, sampleRateHz, bitsPerSample, codec, isLossless)
+    }
 
-    fun parseDate(raw: String?): String? =
-        if (isAvailable) runCatching { parseReleaseDate(raw) }.getOrNull() else null
+    fun parseDate(raw: String?): String? {
+        requireLoaded()
+        return parseReleaseDate(raw)
+    }
 
-    fun parseYearValue(raw: String?): Int? =
-        if (isAvailable) runCatching { parseYear(raw) }.getOrNull() else null
+    fun parseYearValue(raw: String?): Int? {
+        requireLoaded()
+        return parseYear(raw)
+    }
 
-    fun splitArtistsList(raw: String, libraryProtected: List<String> = emptyList()): List<String>? =
-        if (isAvailable) runCatching { splitArtists(raw, libraryProtected) }.getOrNull() else null
+    fun splitArtistsList(
+        raw: String,
+        libraryProtected: List<String> = emptyList(),
+        knownSoloArtists: List<String> = emptyList(),
+    ): List<String> {
+        requireLoaded()
+        return splitArtists(raw, libraryProtected, knownSoloArtists)
+    }
 
-    fun splitGenresList(raw: String): List<String>? =
-        if (isAvailable) runCatching { splitGenres(raw) }.getOrNull() else null
+    fun splitGenresList(raw: String): List<String> {
+        requireLoaded()
+        return splitGenres(raw)
+    }
 
     fun findDuplicates(
         candidates: List<FfiDuplicateCandidate>,
         dismissedSignatures: List<String> = emptyList(),
-    ): List<FfiDuplicateGroup>? =
-        if (isAvailable) {
-            runCatching { findDuplicateTracks(candidates, dismissedSignatures) }.getOrNull()
-        } else {
-            null
-        }
+    ): List<FfiDuplicateGroup> {
+        requireLoaded()
+        return findDuplicateTracks(candidates, dismissedSignatures)
+    }
+
+    fun rankDuplicates(candidates: List<FfiDuplicateCandidate>): List<String> {
+        requireLoaded()
+        return rankDuplicateCandidates(candidates)
+    }
+
+    fun formatDuplicateSpecs(candidate: FfiDuplicateCandidate): String {
+        requireLoaded()
+        return formatDuplicateSpecsLabel(candidate)
+    }
 
     fun scanDirectories(
         roots: List<String>,
         excludedRoots: List<String>,
         existingRevisions: List<FfiFileRevision> = emptyList(),
-    ): FfiDirectoryScanResult? =
-        if (isAvailable) {
-            runCatching { scanDirectoryAudioFiles(roots, excludedRoots, existingRevisions) }.getOrNull()
-        } else {
-            null
-        }
+    ): FfiDirectoryScanResult {
+        requireLoaded()
+        return scanDirectoryAudioFiles(roots, excludedRoots, existingRevisions)
+    }
 
     /** Zero-copy Float32 direct `ByteBuffer` JNI smoke method (Phase 2 DSP bridge pattern). */
     fun applyGainDirectBuffer(buffer: ByteBuffer, sampleCount: Int, gain: Float): Boolean {

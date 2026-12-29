@@ -21,10 +21,18 @@ class ReChordNativeSmokeTest {
         assertNotNull(ver)
         assertTrue("Unexpected version: $ver", ver!!.startsWith("rechord-core/"))
 
-        // UniFFI artist + genre splitter parity check
+        // UniFFI artist + genre splitter parity check (including unlisted generic bands)
         assertEquals(
             listOf("Tyler, The Creator", "Kali Uchis"),
             ReChordNative.splitArtistsList("Tyler, The Creator feat. Kali Uchis"),
+        )
+        assertEquals(
+            listOf("Alex, The Astronaut", "KO/DA"),
+            ReChordNative.splitArtistsList("Alex, The Astronaut; KO/DA"),
+        )
+        assertEquals(
+            listOf("Lock, Stock & Barrel"),
+            ReChordNative.splitArtistsList("Lock, Stock & Barrel"),
         )
         assertEquals(
             listOf("R&B/Soul", "Electronic"),

@@ -169,4 +169,85 @@ class LocalArtistSplitterTest {
         val learned = LocalArtistSplitter.protectedNamesFromLibrary(library)
         assertEquals(emptySet<String>(), learned)
     }
+
+    @Test
+    fun genericStructuralRulesHandleUnlistedBandsWithoutHardcodedLists() {
+        // Unlisted tight initialism slashes stay intact; longer names split cleanly.
+        assertEquals(listOf("KO/DA"), LocalArtistSplitter.split("KO/DA"))
+        assertEquals(listOf("AC/DC", "Metallica"), LocalArtistSplitter.split("AC/DC/Metallica"))
+        assertEquals(listOf("Earth, Wind & Fire", "Chicago"), LocalArtistSplitter.split("Earth, Wind & Fire/Chicago"))
+        assertEquals(listOf("Sammy Davis, Jr.", "Frank & Dean"), LocalArtistSplitter.split("Sammy Davis, Jr., Frank & Dean"))
+        assertEquals(listOf("Bruno Mars", "Adele", "Sia & Zayn"), LocalArtistSplitter.split("Bruno Mars, Adele, Sia & Zayn"))
+        assertEquals(listOf("X/Y", "Guest"), LocalArtistSplitter.split("X/Y, Guest"))
+        assertEquals(listOf("IU", "SUGA"), LocalArtistSplitter.split("IU/SUGA"))
+
+        // Unlisted single-word + leading "The " epithets stay intact; multi-word collabs split.
+        assertEquals(listOf("Alex, The Astronaut"), LocalArtistSplitter.split("Alex, The Astronaut"))
+        assertEquals(listOf("Alex, The Astronaut", "Guest"), LocalArtistSplitter.split("Alex, The Astronaut, Guest"))
+        assertEquals(listOf("Bruno Mars", "The Weeknd"), LocalArtistSplitter.split("Bruno Mars, The Weeknd"))
+        assertEquals(listOf("Daft Punk", "The Weeknd"), LocalArtistSplitter.split("Daft Punk, The Weeknd"))
+
+        // Unlisted single-word Oxford '&' / 'and' band series stay intact; multi-word solo collabs split.
+        assertEquals(listOf("Lock, Stock & Barrel"), LocalArtistSplitter.split("Lock, Stock & Barrel"))
+        assertEquals(listOf("Lock, Stock & Barrel", "Guest"), LocalArtistSplitter.split("Lock, Stock & Barrel, Guest"))
+        assertEquals(
+            listOf("Bruno Mars", "Cardi B & Anderson .Paak"),
+            LocalArtistSplitter.split("Bruno Mars, Cardi B & Anderson .Paak"),
+        )
+        assertEquals(
+            listOf("Drake", "Future & Young Thug"),
+            LocalArtistSplitter.split("Drake, Future & Young Thug"),
+        )
+
+        // Unlisted reduplicated / echo names stay intact.
+        assertEquals(listOf("Now, Now"), LocalArtistSplitter.split("Now, Now"))
+        assertEquals(listOf("Echo, Echo", "Guest"), LocalArtistSplitter.split("Echo, Echo, Guest"))
+    }
+
+    @Test
+    fun librarySoloArtistsDisambiguateAmbiguousCollaborationsFromAtomicBands() {
+        val library = listOf(
+            track("1", "Drake", album = "Views"),
+            track("2", "The Weeknd", album = "After Hours"),
+            track("3", "Drake, The Weeknd", album = "Take Care"),
+            track("4", "Adele", album = "25"),
+            track("5", "Adele, Sia & Zayn", album = "Collab"),
+            track("6", "Tyler, The Creator", album = "IGOR"),
+            track("7", "Earth, Wind & Fire", album = "All 'N All"),
+        )
+        val hints = LocalArtistSplitter.libraryHints(library)
+        assertEquals(listOf("Drake", "The Weeknd"), LocalArtistSplitter.split("Drake, The Weeknd", hints))
+        assertEquals(listOf("Adele", "Sia & Zayn"), LocalArtistSplitter.split("Adele, Sia & Zayn", hints))
+        assertEquals(listOf("Drake", "Adele", "The Weeknd"), LocalArtistSplitter.split("Drake feat. Adele, The Weeknd", hints))
+        assertEquals(listOf("Drake", "Adele", "The Weeknd"), LocalArtistSplitter.split("Drake ft. Adele, The Weeknd", hints))
+        assertEquals(listOf("Tyler, The Creator"), LocalArtistSplitter.split("Tyler, The Creator", hints))
+        assertEquals(listOf("Earth, Wind & Fire"), LocalArtistSplitter.split("Earth, Wind & Fire", hints))
+
+        val artists = LocalGroups.artistsOf("local:all", library, albumArtists = false).map { it.title }
+        assertEquals(
+            listOf("Adele", "Drake", "Earth, Wind & Fire", "Sia & Zayn", "The Weeknd", "Tyler, The Creator"),
+            artists,
+        )
+    }
+
+    @Test
+    fun libraryLearningProtectsConsistentMultiTrackAlbumArtistEvenWithoutAlbumArtistTag() {
+        val library = listOf(
+            track("1", "Black Country, New Road", album = "Ants From Up There", albumArtist = null),
+            track("2", "Black Country, New Road", album = "Ants From Up There", albumArtist = null),
+            track("3", "Daft Punk", album = "Homework", albumArtist = null),
+            track("4", "Daft Punk, Pharrell Williams", album = "Collab EP", albumArtist = null),
+            track("5", "Daft Punk, Pharrell Williams", album = "Collab EP", albumArtist = null),
+        )
+        val learned = LocalArtistSplitter.protectedNamesFromLibrary(library)
+        assertEquals(setOf("Black Country, New Road"), learned)
+        assertEquals(
+            listOf("Black Country, New Road"),
+            LocalArtistSplitter.split("Black Country, New Road", learned),
+        )
+        assertEquals(
+            listOf("Daft Punk", "Pharrell Williams"),
+            LocalArtistSplitter.split("Daft Punk, Pharrell Williams", learned),
+        )
+    }
 }

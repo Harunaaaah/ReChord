@@ -1,10 +1,16 @@
 package com.music.bitchord.data
 
+import com.music.bitchord.data.model.EntityType
+import com.music.bitchord.data.model.SearchHistoryEntity
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.settings.SearchHistory
 import com.music.bitchord.rust.ReChordNative
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -102,6 +108,11 @@ class ReChordRustPhase1ParityTest {
         )
         store.replaceLocalLibrary(meta, tracks, emptyList())
         assertEquals(2L, store.countLocalTracks("all"))
+        assertEquals(2L, store.countAllLocalTracks())
+        val loadedLib = store.loadLocalLibrary()
+        assertNotNull(loadedLib)
+        assertEquals("all", loadedLib!!.meta.sourceKey)
+        assertEquals(2, loadedLib.tracks.size)
         assertEquals(1, store.searchLocalTracksFts("all", "daft", 10).size)
         assertEquals(1, store.searchLocalTracksFts("all", "YOASOBI", 10).size)
         val page = store.queryLocalTracksPage("all", FfiTrackSortOrder.TITLE_ASC, 1, 0)
@@ -172,5 +183,69 @@ class ReChordRustPhase1ParityTest {
         val groups = LocalDuplicateDetector.findDuplicates(listOf(mp3, flac))
         assertEquals(1, groups.size)
         assertEquals(flac, groups[0].recommendedKeep)
+        assertEquals("FLAC \u00B7 24-bit / 96 kHz", LocalDuplicateDetector.formatSpecsLabel(flac))
+        assertEquals("2024-05-17", FastAudioTagReader.parseReleaseDate("20240517"))
+
+        // Verify in-memory SQLite store separates play start vs counted play cleanly.
+        val memStore = ReChordNative.openInMemoryStore()
+        try {
+            memStore.recordLocalPlayStart("track:a", 1_000L)
+            memStore.recordLocalPlayStart("track:b", 2_000L)
+            memStore.recordLocalCountedPlay("track:a")
+            memStore.recordLocalCountedPlay("track:a")
+            assertEquals(listOf("track:b", "track:a"), memStore.recentLocalPlays(10).map { it.trackKey })
+            val most = memStore.mostPlayedLocal(10)
+            assertEquals(1, most.size)
+            assertEquals("track:a", most[0].trackKey)
+            assertEquals(2L, most[0].playCount)
+        } finally {
+            memStore.close()
+        }
+    }
+
+    @Test
+    fun searchHistoryReplaysPreLoadRecordWithoutErasingDiskHistory() = runBlocking {
+        val memStore = ReChordNative.openInMemoryStore()
+        try {
+            memStore.putKvBlob(
+                "search_history",
+                "recent",
+                1,
+                """[{"id":"q:existing","title":"Existing Query","subtitle":"","artworkUrl":null,"entityType":"TRACK"}]""",
+            )
+            val entered = CountDownLatch(1)
+            val gate = CountDownLatch(1)
+            val job = SearchHistory.initForTesting(memStore) {
+                entered.countDown()
+                gate.await(3, TimeUnit.SECONDS)
+            }
+            assertTrue(entered.await(3, TimeUnit.SECONDS))
+            SearchHistory.record(
+                SearchHistoryEntity(
+                    id = "q:early",
+                    title = "Early Search",
+                    subtitle = "",
+                    artworkUrl = null,
+                    entityType = EntityType.TRACK,
+                ),
+            )
+            gate.countDown()
+            job.join()
+            // Wait up to 5s for the post-replay persist coroutine on the single-lane IO dispatcher.
+            var persisted = ""
+            for (i in 0 until 500) {
+                persisted = memStore.getKvBlob("search_history", "recent").orEmpty()
+                if ("q:early" in persisted && "q:existing" in persisted) break
+                Thread.sleep(10)
+            }
+            assertEquals(listOf("q:early", "q:existing"), SearchHistory.recent.value.map { it.id })
+            assertTrue(
+                "Expected both early and existing queries persisted in SQLite",
+                "q:early" in persisted && "q:existing" in persisted,
+            )
+        } finally {
+            SearchHistory.clearTestStore()
+            memStore.close()
+        }
     }
 }

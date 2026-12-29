@@ -2,7 +2,9 @@ package com.music.bitchord.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.rust.ReChordNative
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -12,27 +14,30 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import uniffi.rechord_core.FfiPlayHistoryEntry
+import uniffi.rechord_core.StoreHandle
 
 /**
- * Lightweight persisted playback history for Local Music's Recently Played
- * (up to [RECENT_LIMIT]) and Most Played (up to [RECENT_LIMIT]) views.
- *
- * Keys tracks by [Song.localUri] (or [Song.videoId] for clipped `.cue` entries),
- * so resolving against the live library automatically drops deleted files and
- * picks up edited tags/artwork.
+ * Persisted playback history for Local Music's Recently Played (up to [RECENT_LIMIT])
+ * and Most Played (up to [RECENT_LIMIT]) views, stored solely in Rust SQLite
+ * (`local_play_history` table) with one-time migration from legacy SharedPreferences.
  */
 object LocalPlayHistory {
-    private const val PREFS = "local_play_history"
+    private const val LEGACY_PREFS = "local_play_history"
     private const val KEY_RECENT = "recent_v1"
     private const val KEY_COUNTS = "counts_v1"
     private const val MAX_COUNT_ENTRIES = 2_000
 
     private val lock = Any()
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
-    private var prefs: SharedPreferences? = null
+    private var activeStore: StoreHandle? = null
+    private var ownsActiveStore = false
+    private var legacyPrefs: SharedPreferences? = null
     private var persistGeneration = 0L
-    private var pendingRecent: List<String>? = null
-    private var pendingCounts: Map<String, Int>? = null
+    private var lastStartTsMs = 0L
+    private val pendingStarts = ArrayList<Pair<String, Long>>()
+    private val pendingCounted = ArrayList<String>()
+    private var pendingSnapshotSync = false
     private var flushScheduled = false
     private var initStarted = false
     private var pendingDiskClear = false
@@ -52,10 +57,53 @@ object LocalPlayHistory {
             loadGen = persistGeneration
         }
         ioScope.launch {
-            val store = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val diskRecent = parseRecent(store.getString(KEY_RECENT, null))
-            val diskCounts = parseCounts(store.getString(KEY_COUNTS, null))
-            finishColdStartLoad(store, loadGen, diskRecent, diskCounts)
+            ReChordStoreBridge.awaitMigrationOffMainThread()
+            val store = ReChordStoreBridge.store(appContext)
+            val prefs = appContext.getSharedPreferences(LEGACY_PREFS, Context.MODE_PRIVATE)
+            var diskRecent = store?.let { s ->
+                runCatching { s.recentLocalPlays(RECENT_LIMIT.toLong()).map { it.trackKey } }
+                    .getOrDefault(emptyList())
+            }.orEmpty()
+            var diskCounts = store?.let { s ->
+                runCatching {
+                    s.mostPlayedLocal(MAX_COUNT_ENTRIES.toLong())
+                        .associate { it.trackKey to it.playCount.toInt() }
+                }.getOrDefault(emptyMap())
+            }.orEmpty()
+
+            // One-time import from legacy SharedPreferences whenever legacy keys still exist
+            // (retries automatically if an earlier import failed, merging with any existing SQLite rows).
+            if (prefs.contains(KEY_RECENT) || prefs.contains(KEY_COUNTS)) {
+                val legacyRecent = parseLegacyRecent(prefs.getString(KEY_RECENT, null))
+                val legacyCounts = parseLegacyCounts(prefs.getString(KEY_COUNTS, null))
+                if (legacyRecent.isNotEmpty() || legacyCounts.isNotEmpty()) {
+                    var mergedRecent = legacyRecent
+                    for (k in diskRecent.asReversed()) mergedRecent = addRecent(mergedRecent, k, RECENT_LIMIT)
+                    val mergedCounts = LinkedHashMap<String, Int>(legacyCounts.size + diskCounts.size)
+                    mergedCounts.putAll(legacyCounts)
+                    for ((k, v) in diskCounts) {
+                        mergedCounts[k] = maxOf(mergedCounts[k] ?: 0, v)
+                    }
+                    diskRecent = mergedRecent
+                    diskCounts = mergedCounts
+                    if (store != null) {
+                        val batch = buildBatchEntries(mergedRecent, mergedCounts)
+                        if (runCatching { store.upsertLocalPlayHistoryBatch(batch) }.isSuccess) {
+                            runCatching { prefs.edit().remove(KEY_RECENT).remove(KEY_COUNTS).apply() }
+                        }
+                    }
+                } else {
+                    runCatching { prefs.edit().remove(KEY_RECENT).remove(KEY_COUNTS).apply() }
+                }
+            }
+            finishColdStartLoad(
+                store = store,
+                ownsStore = false,
+                prefs = prefs,
+                loadGen = loadGen,
+                diskRecent = diskRecent,
+                diskCounts = diskCounts,
+            )
         }
     }
 
@@ -66,10 +114,16 @@ object LocalPlayHistory {
     ): kotlinx.coroutines.Job {
         val loadGen: Long
         synchronized(lock) {
+            if (ownsActiveStore) {
+                runCatching { activeStore?.close() }
+            }
             initStarted = true
-            prefs = null
-            pendingRecent = null
-            pendingCounts = null
+            activeStore = null
+            ownsActiveStore = false
+            legacyPrefs = null
+            pendingStarts.clear()
+            pendingCounted.clear()
+            pendingSnapshotSync = false
             flushScheduled = false
             pendingDiskClear = false
             _recentKeys.value = emptyList()
@@ -77,30 +131,47 @@ object LocalPlayHistory {
             loadGen = ++persistGeneration
         }
         return ioScope.launch {
+            val testStore = ReChordNative.openInMemoryStore()
             val (diskRecent, diskCounts) = if (diskLoader != null) {
                 diskLoader()
             } else {
-                parseRecent(testPrefs.getString(KEY_RECENT, null)) to
-                    parseCounts(testPrefs.getString(KEY_COUNTS, null))
+                parseLegacyRecent(testPrefs.getString(KEY_RECENT, null)) to
+                    parseLegacyCounts(testPrefs.getString(KEY_COUNTS, null))
             }
-            finishColdStartLoad(testPrefs, loadGen, diskRecent, diskCounts)
+            if (diskRecent.isNotEmpty() || diskCounts.isNotEmpty()) {
+                runCatching { testStore.upsertLocalPlayHistoryBatch(buildBatchEntries(diskRecent, diskCounts)) }
+            }
+            finishColdStartLoad(
+                store = testStore,
+                ownsStore = true,
+                prefs = testPrefs,
+                loadGen = loadGen,
+                diskRecent = diskRecent,
+                diskCounts = diskCounts,
+            )
         }
     }
 
     private fun finishColdStartLoad(
-        store: SharedPreferences,
+        store: StoreHandle?,
+        ownsStore: Boolean,
+        prefs: SharedPreferences?,
         loadGen: Long,
         diskRecent: List<String>,
         diskCounts: Map<String, Int>,
     ) {
         synchronized(lock) {
-            prefs = store
+            activeStore = store
+            ownsActiveStore = ownsStore
+            legacyPrefs = prefs
             if (persistGeneration != loadGen) {
                 // clear() ran while cold-start IO load was in flight: keep pendingDiskClear = true
-                // and let scheduleFlushLocked() atomically wipe disk + persist any post-clear plays.
-                if (_recentKeys.value.isNotEmpty()) pendingRecent = _recentKeys.value
-                if (_playCounts.value.isNotEmpty()) pendingCounts = _playCounts.value
-                if (pendingDiskClear || pendingRecent != null || pendingCounts != null) {
+                // and let scheduleFlushLocked() atomically wipe SQLite + legacy prefs and persist
+                // any post-clear plays.
+                if (_recentKeys.value.isNotEmpty() || _playCounts.value.isNotEmpty()) {
+                    pendingSnapshotSync = true
+                }
+                if (pendingDiskClear || pendingSnapshotSync || pendingStarts.isNotEmpty() || pendingCounted.isNotEmpty()) {
                     scheduleFlushLocked()
                 }
             } else {
@@ -113,7 +184,6 @@ object LocalPlayHistory {
                     acc
                 }
                 _recentKeys.value = mergedRecent
-                if (preInitRecent.isNotEmpty()) persistRecentLocked(mergedRecent)
 
                 val preInitCounts = _playCounts.value
                 val mergedCounts = if (preInitCounts.isEmpty()) {
@@ -125,7 +195,11 @@ object LocalPlayHistory {
                     combined
                 }
                 _playCounts.value = mergedCounts
-                if (preInitCounts.isNotEmpty()) persistCountsLocked(mergedCounts)
+
+                if (preInitRecent.isNotEmpty() || preInitCounts.isNotEmpty()) {
+                    pendingSnapshotSync = true
+                    scheduleFlushLocked()
+                }
             }
         }
     }
@@ -137,7 +211,11 @@ object LocalPlayHistory {
             val updated = addRecent(_recentKeys.value, key, RECENT_LIMIT)
             if (updated == _recentKeys.value) return
             _recentKeys.value = updated
-            persistRecentLocked(updated)
+            val ts = nextTimestampLocked()
+            if (activeStore != null) {
+                pendingStarts.add(key to ts)
+                scheduleFlushLocked()
+            }
         }
     }
 
@@ -147,7 +225,10 @@ object LocalPlayHistory {
         synchronized(lock) {
             val updated = incrementCount(_playCounts.value, key, MAX_COUNT_ENTRIES)
             _playCounts.value = updated
-            persistCountsLocked(updated)
+            if (activeStore != null) {
+                pendingCounted.add(key)
+                scheduleFlushLocked()
+            }
         }
     }
 
@@ -155,12 +236,13 @@ object LocalPlayHistory {
     fun clear() {
         synchronized(lock) {
             persistGeneration++
-            pendingRecent = null
-            pendingCounts = null
+            pendingStarts.clear()
+            pendingCounted.clear()
+            pendingSnapshotSync = false
             pendingDiskClear = true
             _recentKeys.value = emptyList()
             _playCounts.value = emptyMap()
-            if (prefs != null) scheduleFlushLocked()
+            if (activeStore != null || legacyPrefs != null) scheduleFlushLocked()
         }
     }
 
@@ -265,16 +347,31 @@ object LocalPlayHistory {
         return map
     }
 
-    private fun persistRecentLocked(keys: List<String>) {
-        if (prefs == null) return
-        pendingRecent = keys
-        scheduleFlushLocked()
+    private fun nextTimestampLocked(): Long {
+        val now = System.currentTimeMillis()
+        lastStartTsMs = if (now > lastStartTsMs) now else lastStartTsMs + 1L
+        return lastStartTsMs
     }
 
-    private fun persistCountsLocked(counts: Map<String, Int>) {
-        if (prefs == null) return
-        pendingCounts = counts
-        scheduleFlushLocked()
+    private fun buildBatchEntries(
+        recent: List<String>,
+        counts: Map<String, Int>,
+    ): List<FfiPlayHistoryEntry> {
+        val now = System.currentTimeMillis()
+        val recentTs = HashMap<String, Long>(recent.size)
+        recent.forEachIndexed { idx, key ->
+            recentTs[key] = (now - idx.toLong()).coerceAtLeast(1L)
+        }
+        val allKeys = LinkedHashSet<String>(recent.size + counts.size)
+        allKeys.addAll(recent)
+        allKeys.addAll(counts.keys)
+        return allKeys.map { key ->
+            FfiPlayHistoryEntry(
+                trackKey = key,
+                playCount = (counts[key] ?: 0).toLong(),
+                lastPlayedMs = recentTs[key] ?: 0L,
+            )
+        }
     }
 
     private fun scheduleFlushLocked() {
@@ -282,53 +379,89 @@ object LocalPlayHistory {
         flushScheduled = true
         ioScope.launch {
             while (true) {
-                val (store, gen, clearDisk, recent, counts) = synchronized(lock) {
+                val batch = synchronized(lock) {
                     val clr = pendingDiskClear
-                    val r = pendingRecent
-                    val c = pendingCounts
+                    val syncSnapshot = pendingSnapshotSync
+                    // When a full snapshot sync is queued, snapshotEntries already includes all
+                    // current recentKeys and playCounts; drop incremental starts/counted to avoid
+                    // double-counting plays in SQLite.
+                    val starts = if (!syncSnapshot && pendingStarts.isNotEmpty()) ArrayList(pendingStarts) else emptyList()
+                    val counted = if (!syncSnapshot && pendingCounted.isNotEmpty()) ArrayList(pendingCounted) else emptyList()
                     pendingDiskClear = false
-                    pendingRecent = null
-                    pendingCounts = null
-                    if (!clr && r == null && c == null) {
+                    pendingSnapshotSync = false
+                    pendingStarts.clear()
+                    pendingCounted.clear()
+                    if (!clr && !syncSnapshot && starts.isEmpty() && counted.isEmpty()) {
                         flushScheduled = false
                         return@launch
                     }
-                    FlushBatch(prefs, persistGeneration, clr, r, c)
+                    FlushBatch(
+                        store = activeStore,
+                        prefs = legacyPrefs,
+                        gen = persistGeneration,
+                        clearDisk = clr,
+                        snapshotEntries = if (syncSnapshot) buildBatchEntries(_recentKeys.value, _playCounts.value) else null,
+                        starts = starts,
+                        counted = counted,
+                    )
                 }
-                if (store == null) continue
+                // Run all SQLite & SharedPreferences I/O outside `lock` so callers never stall on disk I/O.
+                // This coroutine runs on a single-lane serial dispatcher, so any concurrent clear()
+                // increments `persistGeneration` and schedules a subsequent clear batch.
                 runCatching {
-                    val editor = store.edit()
-                    if (clearDisk) {
-                        editor.remove(KEY_RECENT)
-                        editor.remove(KEY_COUNTS)
+                    if (batch.clearDisk) {
+                        if (synchronized(lock) { persistGeneration == batch.gen }) {
+                            batch.store?.clearLocalPlayHistory()
+                            batch.prefs?.edit()?.remove(KEY_RECENT)?.remove(KEY_COUNTS)?.apply()
+                        }
                     }
-                    if (recent != null) {
-                        val array = JSONArray()
-                        recent.forEach { array.put(it) }
-                        editor.putString(KEY_RECENT, array.toString())
+                    if (!batch.snapshotEntries.isNullOrEmpty()) {
+                        if (synchronized(lock) { persistGeneration == batch.gen }) {
+                            batch.store?.upsertLocalPlayHistoryBatch(batch.snapshotEntries)
+                        }
                     }
-                    if (counts != null) {
-                        val obj = JSONObject()
-                        counts.forEach { (k, v) -> if (v > 0) obj.put(k, v) }
-                        editor.putString(KEY_COUNTS, obj.toString())
+                    if (batch.starts.isNotEmpty() || batch.counted.isNotEmpty()) {
+                        if (synchronized(lock) { persistGeneration == batch.gen }) {
+                            for ((k, ts) in batch.starts) {
+                                batch.store?.recordLocalPlayStart(k, ts)
+                            }
+                            for (k in batch.counted) {
+                                batch.store?.recordLocalCountedPlay(k)
+                            }
+                        }
                     }
-                    synchronized(lock) {
-                        if (persistGeneration == gen) editor.apply()
+                }.onFailure { err ->
+                    Log.w("LocalPlayHistory", "Failed to flush play history to SQLite: ${err::class.simpleName}")
+                    // Keep clear/snapshot pending and exit only when no newer generation (e.g. a
+                    // concurrent clear()) superseded this batch — avoids busy-spinning on persistent
+                    // SQLite errors while ensuring a newer clear() still runs immediately.
+                    val superseded = synchronized(lock) {
+                        if (persistGeneration != batch.gen) {
+                            true
+                        } else {
+                            if (batch.clearDisk) pendingDiskClear = true
+                            pendingSnapshotSync = true
+                            flushScheduled = false
+                            false
+                        }
                     }
+                    if (!superseded) return@launch
                 }
             }
         }
     }
 
     private data class FlushBatch(
-        val store: SharedPreferences?,
+        val store: StoreHandle?,
+        val prefs: SharedPreferences?,
         val gen: Long,
         val clearDisk: Boolean,
-        val recent: List<String>?,
-        val counts: Map<String, Int>?,
+        val snapshotEntries: List<FfiPlayHistoryEntry>?,
+        val starts: List<Pair<String, Long>>,
+        val counted: List<String>,
     )
 
-    private fun parseRecent(raw: String?): List<String> {
+    private fun parseLegacyRecent(raw: String?): List<String> {
         if (raw.isNullOrBlank()) return emptyList()
         return runCatching {
             val arr = JSONArray(raw)
@@ -338,7 +471,7 @@ object LocalPlayHistory {
         }.getOrDefault(emptyList())
     }
 
-    private fun parseCounts(raw: String?): Map<String, Int> {
+    private fun parseLegacyCounts(raw: String?): Map<String, Int> {
         if (raw.isNullOrBlank()) return emptyMap()
         return runCatching {
             val obj = JSONObject(raw)

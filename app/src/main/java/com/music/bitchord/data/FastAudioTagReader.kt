@@ -77,8 +77,6 @@ object FastAudioTagReader {
         return true to origRate
     }
 
-    private val DSD_EXTENSIONS = setOf("dsf", "dff")
-
     /**
      * Hi-Res rule: lossless format/codec AND (bit depth > 16-bit OR sample rate > 44.1 kHz).
      * DSD (`dsf`/`dff`) is always Hi-Res. Lossy formats never get the badge.
@@ -89,17 +87,7 @@ object FastAudioTagReader {
         bitsPerSample: Int?,
         codec: String? = null,
         isLossless: Boolean? = null,
-    ): Boolean {
-        ReChordNative.isHiRes(extension, sampleRateHz, bitsPerSample, codec, isLossless)
-            ?.let { return it }
-        val ext = extension?.lowercase(Locale.ROOT)?.trimStart('.')
-        if (ext != null && ext in DSD_EXTENSIONS) return true
-        if (codec?.equals("DSD", ignoreCase = true) == true) return true
-        if (!AudioFileFormats.isLossless(ext, codec, isLossless)) return false
-        val highBitDepth = bitsPerSample != null && bitsPerSample > 16
-        val highSampleRate = sampleRateHz != null && sampleRateHz > 44_100
-        return highBitDepth || highSampleRate
-    }
+    ): Boolean = ReChordNative.isHiRes(extension, sampleRateHz, bitsPerSample, codec, isLossless)
 
     private const val MAX_HEADER_BYTES = 512 * 1024
 
@@ -1504,20 +1492,7 @@ object FastAudioTagReader {
      */
     internal fun repairByteSwappedUtf16Ascii(text: String): String {
         if (text.length < 3) return text
-        if (ReChordNative.isAvailable) {
-            return ReChordNative.repairUtf16Ascii(text)
-        }
-        var asciiCount = 0
-        for (i in 0 until text.length) {
-            val code = text[i].code
-            if ((code and 0xFF) != 0) return text
-            val hi = code ushr 8
-            if (hi in 0x20..0x7E) asciiCount++
-            else if (hi !in 0xA0..0xFF) return text
-        }
-        if (asciiCount < 2) return text
-        val chars = CharArray(text.length) { idx -> (text[idx].code ushr 8).toChar() }
-        return String(chars)
+        return ReChordNative.repairUtf16Ascii(text)
     }
 
     private fun decodeId3Text(
@@ -2547,9 +2522,7 @@ object FastAudioTagReader {
 
     internal fun parseYear(raw: String?): Int? {
         val text = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        if (ReChordNative.isAvailable) return ReChordNative.parseYearValue(text)
-        val match = YEAR_REGEX.find(text) ?: return null
-        return match.value.toIntOrNull()?.takeIf { it in 1000..2999 }
+        return ReChordNative.parseYearValue(text)
     }
 
     /**
@@ -2559,30 +2532,7 @@ object FastAudioTagReader {
      */
     internal fun parseReleaseDate(raw: String?): String? {
         val text = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        FULL_DATE_REGEX.find(text)?.let { m ->
-            val y = m.groupValues[1].toIntOrNull()
-            val mo = m.groupValues[2].toIntOrNull()
-            val d = m.groupValues[3].toIntOrNull()
-            if (y != null && y in 1000..2999 && mo != null && mo in 1..12 && d != null && d in 1..31) {
-                return "%04d-%02d-%02d".format(Locale.ROOT, y, mo, d)
-            }
-        }
-        COMPACT_DATE_REGEX.find(text)?.let { m ->
-            val y = m.groupValues[1].toIntOrNull()
-            val mo = m.groupValues[2].toIntOrNull()
-            val d = m.groupValues[3].toIntOrNull()
-            if (y != null && y in 1000..2999 && mo != null && mo in 1..12 && d != null && d in 1..31) {
-                return "%04d-%02d-%02d".format(Locale.ROOT, y, mo, d)
-            }
-        }
-        YEAR_MONTH_REGEX.find(text)?.let { m ->
-            val y = m.groupValues[1].toIntOrNull()
-            val mo = m.groupValues[2].toIntOrNull()
-            if (y != null && y in 1000..2999 && mo != null && mo in 1..12) {
-                return "%04d-%02d".format(Locale.ROOT, y, mo)
-            }
-        }
-        return parseYear(text)?.let { "%04d".format(Locale.ROOT, it) }
+        return ReChordNative.parseDate(text)
     }
 
     internal fun resolveId3ReleaseDate(
@@ -2737,10 +2687,6 @@ object FastAudioTagReader {
         return -1
     }
 
-    private val YEAR_REGEX = Regex("\\b(1\\d{3}|2\\d{3})\\b")
-    private val FULL_DATE_REGEX = Regex("(?<!\\d)(1\\d{3}|2\\d{3})[-/.](\\d{1,2})[-/.](\\d{1,2})(?!\\d)")
-    private val COMPACT_DATE_REGEX = Regex("(?<!\\d)(1\\d{3}|2\\d{3})(0[1-9]|1[0-2])(0[1-9]|[12]\\d|3[01])(?!\\d)")
-    private val YEAR_MONTH_REGEX = Regex("(?<!\\d)(1\\d{3}|2\\d{3})[-/.](\\d{1,2})(?!\\d)")
     private val ID3_GENRE_PAREN_PREFIX = Regex("^\\((\\d+|RX|CR)\\)(?:\\((?:\\d+|RX|CR)\\))*\\s*", RegexOption.IGNORE_CASE)
 
     private val MPEG1_SAMPLE_RATES = intArrayOf(44_100, 48_000, 32_000)

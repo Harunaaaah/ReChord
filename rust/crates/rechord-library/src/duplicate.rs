@@ -274,6 +274,83 @@ fn rank_quality(items: Vec<Candidate>) -> Vec<Candidate> {
     probed_or_lossy
 }
 
+/// Ranks `inputs` from highest to lowest audio quality using the exact same deterministic
+/// quality order as `find_duplicates`, returning `stable_key`s in ranked order.
+pub fn rank_candidates(inputs: Vec<DuplicateCandidateInput>) -> Vec<String> {
+    let candidates: Vec<Candidate> = inputs
+        .into_iter()
+        .map(|input| {
+            let physical_id = canonical_physical_identity(&input);
+            Candidate {
+                input,
+                physical_id,
+                artist_unknown: false,
+            }
+        })
+        .collect();
+    rank_quality(candidates)
+        .into_iter()
+        .map(|c| c.input.stable_key)
+        .collect()
+}
+
+fn display_format_label(c: &DuplicateCandidateInput) -> String {
+    if let Some(raw) = c
+        .local_format
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        return raw.to_ascii_uppercase();
+    }
+    let file_name = c
+        .local_path
+        .as_deref()
+        .or(c.local_uri.as_deref())
+        .map(|p| p.replace('\\', "/"))
+        .and_then(|p| p.rsplit('/').next().map(str::to_string))
+        .unwrap_or_default();
+    if let Some((_, ext)) = file_name.rsplit_once('.') {
+        let trimmed = ext.trim();
+        if !trimmed.is_empty() && trimmed.len() <= 6 {
+            return trimmed.to_ascii_uppercase();
+        }
+    }
+    "AUDIO".to_string()
+}
+
+fn format_sample_rate_khz(hz: i32) -> String {
+    if hz % 1_000 == 0 {
+        format!("{} kHz", hz / 1_000)
+    } else {
+        format!("{:.1} kHz", hz as f64 / 1_000.0)
+    }
+}
+
+/// Formats a concise audio-quality summary line (e.g. `FLAC · 24-bit / 96 kHz` or `MP3 · 320 kbps`).
+pub fn format_specs_label(c: &DuplicateCandidateInput) -> String {
+    let mut parts = Vec::with_capacity(3);
+    parts.push(display_format_label(c));
+
+    let bps = c.bits_per_sample.filter(|&v| v > 0);
+    let sr = c.sample_rate_hz.filter(|&v| v > 0);
+    let tier = format_tier(c);
+    if tier >= 2 && (bps.is_some() || sr.is_some()) {
+        let sr_text = sr.map(format_sample_rate_khz);
+        match (bps, sr_text) {
+            (Some(b), Some(s)) => parts.push(format!("{b}-bit / {s}")),
+            (None, Some(s)) => parts.push(s),
+            (Some(b), None) => parts.push(format!("{b}-bit")),
+            (None, None) => {}
+        }
+    } else if let Some(kbps) = estimated_bitrate_kbps(c) {
+        parts.push(format!("{kbps} kbps"));
+    } else if let Some(hz) = sr {
+        parts.push(format_sample_rate_khz(hz));
+    }
+    parts.join(" \u{00B7} ")
+}
+
 fn are_sizes_within_ratio(a: Option<i64>, b: Option<i64>) -> bool {
     let (Some(sa), Some(sb)) = (a.filter(|&v| v > 0), b.filter(|&v| v > 0)) else {
         return false;

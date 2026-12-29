@@ -5,144 +5,127 @@ import com.music.bitchord.rust.ReChordNative
 import java.util.Locale
 
 /**
- * Pure, deterministic multi-artist splitter matching Poweramp / UAPP / HiBy behavior:
+ * Multi-artist splitter backed solely by Rust (`rechord-library::splitter`).
  *
- * - Protects known atomic artists containing commas or slashes (`Tyler, The Creator`,
- *   `Earth, Wind & Fire`, `AC/DC`, `K/DA`, etc.) AND any exact `ALBUMARTIST` string
- *   present in the user's library.
- * - Protects name suffixes after commas (`, Jr.`, `, Sr.`, `, Inc.`, `, II`, `, III`, `, The`).
- * - Splits collaboration credits on `;`, `|`, `\\`, ` / `, `//`, `\u0000`, `/`,
- *   CJK/full-width punctuation (`、`, `，`, `；`, `／`), spaced bullets (` • `),
- *   `feat.`/`ft.`/`featuring`, and smart `, ` while deduplicating case-insensitively
- *   and preserving display order.
+ * Uses universal structural rules (tight initialism slashes, comma suffixes and
+ * single-word `"The <Epithet>"` names, single-word ampersand band series, and
+ * reduplicated echo names) plus data-driven library learning from `ALBUMARTIST`,
+ * consistent folder-scoped multi-track album credits, and known standalone solo
+ * artists — with zero hardcoded artist lists.
  */
 internal object LocalArtistSplitter {
 
-    private val BUILT_IN_ATOMIC_ARTISTS = listOf(
-        "Crosby, Stills, Nash & Young",
-        "Crosby, Stills & Nash",
-        "Tyler, The Creator",
-        "Earth, Wind & Fire",
-        "Blood, Sweat & Tears",
-        "Emerson, Lake & Palmer",
-        "Peter, Paul & Mary",
-        "Black Country, New Road",
-        "Daryl Hall & John Oates",
-        "Booker T. & the M.G.'s",
-        "Sly & the Family Stone",
-        "Tom Petty and the Heartbreakers",
-        "Huey Lewis & the News",
-        "Gladys Knight & the Pips",
-        "Bob Marley & the Wailers",
-        "King Gizzard & the Lizard Wizard",
-        "Nick Cave & the Bad Seeds",
-        "Me First and the Gimme Gimmes",
-        "KC and the Sunshine Band",
-        "Florence + The Machine",
-        "Florence and the Machine",
-        "The Mamas & the Papas",
-        "Hootie & the Blowfish",
-        "Siouxsie and the Banshees",
-        "Echo & the Bunnymen",
-        "Simon & Garfunkel",
-        "Kool & The Gang",
-        "Mike + The Mechanics",
-        "Tears for Fears",
-        "Mumford & Sons",
-        "Belle and Sebastian",
-        "Above & Beyond",
-        "Chase & Status",
-        "Hall & Oates",
-        "Iron & Wine",
-        "Tegan and Sara",
-        "Portugal. The Man",
-        "Now, Now",
-        "Yoko Shimomura, ACE",
-        "M/A/R/R/S",
-        "AC/DC",
-        "D/A/D",
-        "K/DA",
-        "B/W",
-        "P/A",
-        "24/7",
-        "9/11",
-        "N/A",
+    /** Precomputed per-library hints kept in O(1) lookup sets so FFI calls stay O(|raw|). */
+    data class LibraryHints(
+        val protectedNames: List<String> = emptyList(),
+        val knownSoloLower: Set<String> = emptySet(),
     )
 
-    private val HARD_DELIM_REGEX = Regex(
-        """(?i)(?:\u0000|\s*;\s*|\s*\|\s*|\s*\\\\\s*|\s*[\u3001\uFF0C\uFF1B\uFF0F]\s*|\s*(?<!\S)\u2022(?!\S)\s*|\s*//\s*|\s+/\s+|\s*\(\s*(?:feat\.?|ft\.?|featuring)\s+|\s*\[\s*(?:feat\.?|ft\.?|featuring)\s+|\s+\b(?:feat(?:\.|\b)|ft(?:\.|\b)|featuring\b)\s+)""",
+    private val FEAT_WORD_REGEX = Regex("""(?i)\b(?:featuring|feat|ft)(?:\.\s*|\s+)(?=[^\s,;)\]])""")
+    private val SOLO_CANDIDATE_SPLIT_REGEX = Regex(
+        """(?i)(?:\u0000|[;,|/\\\u3001\uFF0C\uFF1B\uFF0F\u2022]|\b(?:featuring|feat|ft)(?:\.\s*|\s+)(?=[^\s,;)\]]))""",
     )
+    private val AMP_AND_SPLIT_REGEX = Regex("""(?i)\s*(?:&|\band\b)\s*""")
 
-    private val COMMA_SUFFIX_REGEX = Regex(
-        """(?i)^(?:the|jr\.?|sr\.?|inc\.?|ltd\.?|llc|ii|iii|iv|esq\.?)$""",
-    )
-
-    private val PLACEHOLDER_START = '\uE000'
-    private val PLACEHOLDER_END = '\uE001'
+    private fun hasHardMultiValueDelimiter(raw: String): Boolean =
+        ';' in raw || '|' in raw ||
+            "\\\\" in raw ||
+            '\u0000' in raw ||
+            '\u3001' in raw || '\uFF0C' in raw || '\uFF1B' in raw || '\uFF0F' in raw ||
+            " \u2022 " in raw ||
+            " / " in raw || "//" in raw ||
+            FEAT_WORD_REGEX.containsMatchIn(raw)
 
     /**
-     * Learns additional atomic artist names from the library's explicit `ALBUMARTIST` tags
-     * so obscure comma/slash-containing artists are automatically protected once tagged.
+     * Extracts both protected atomic artist names and known standalone solo artist names
+     * from [songs] in a single pass so ambiguous collaborations (`"Drake, The Weeknd"`,
+     * `"Adele, Sia & Zayn"`) split cleanly whenever any constituent is credited solo in
+     * the library while atomic bands stay intact.
      */
-    fun protectedNamesFromLibrary(songs: List<Song>): Set<String> {
-        if (songs.isEmpty()) return emptySet()
-        val out = LinkedHashSet<String>()
+    fun libraryHints(songs: List<Song>): LibraryHints {
+        if (songs.isEmpty()) return LibraryHints()
+        val protectedOut = LinkedHashSet<String>()
+        val standaloneLower = LinkedHashSet<String>()
+        val albumArtistCounts = HashMap<String, HashMap<String, Int>>()
+
         for (song in songs) {
-            val raw = LocalGroups.normalizeAlbumArtist(song.localAlbumArtist) ?: continue
-            if (raw.equals(LocalGroups.VARIOUS_ARTISTS, ignoreCase = true)) continue
-            // Only learn names that actually contain `,` or `/` and are not already multi-value.
-            if ((',' in raw || '/' in raw) && ';' !in raw && '|' !in raw &&
-                "\\\\" !in raw &&
-                '\u3001' !in raw && '\uFF0C' !in raw && '\uFF1B' !in raw && '\uFF0F' !in raw &&
-                " \u2022 " !in raw &&
-                !raw.contains("feat.", ignoreCase = true) &&
-                !raw.contains("ft.", ignoreCase = true) &&
-                !raw.contains("featuring", ignoreCase = true)
+            val albumArtist = LocalGroups.normalizeAlbumArtist(song.localAlbumArtist)
+            if (albumArtist != null &&
+                !albumArtist.equals(LocalGroups.VARIOUS_ARTISTS, ignoreCase = true)
             ) {
-                out.add(raw)
+                if ((',' in albumArtist || '/' in albumArtist) && !hasHardMultiValueDelimiter(albumArtist)) {
+                    protectedOut.add(albumArtist)
+                } else if (',' !in albumArtist && '/' !in albumArtist && !hasHardMultiValueDelimiter(albumArtist)) {
+                    standaloneLower.add(albumArtist.lowercase(Locale.ROOT))
+                }
+            }
+
+            val artist = song.artist.trim()
+            if (artist.isEmpty()) continue
+            if (',' !in artist && '/' !in artist && !hasHardMultiValueDelimiter(artist)) {
+                standaloneLower.add(artist.lowercase(Locale.ROOT))
+            } else if ((',' in artist || '/' in artist) && !hasHardMultiValueDelimiter(artist)) {
+                val albumKey = song.albumName?.trim()?.takeIf { it.isNotEmpty() }?.lowercase(Locale.ROOT)
+                if (albumKey != null) {
+                    val folderKey = song.normalizedFolderPath()?.lowercase(Locale.ROOT).orEmpty()
+                    val scopedAlbumKey = "$albumKey\u0000$folderKey"
+                    val counts = albumArtistCounts.getOrPut(scopedAlbumKey) { HashMap() }
+                    counts[artist] = (counts[artist] ?: 0) + 1
+                }
             }
         }
-        return out
+
+        for (counts in albumArtistCounts.values) {
+            for ((candidate, count) in counts) {
+                if (count < 2) continue
+                val parts = candidate.split(',', '/').map { it.trim().lowercase(Locale.ROOT) }.filter { it.isNotEmpty() }
+                if (parts.size >= 2 && parts.none { it in standaloneLower }) {
+                    protectedOut.add(candidate)
+                }
+            }
+        }
+        return LibraryHints(
+            protectedNames = protectedOut.toList(),
+            knownSoloLower = standaloneLower,
+        )
     }
 
+    /** Convenience accessor returning the learned atomic artist names for [songs]. */
+    fun protectedNamesFromLibrary(songs: List<Song>): Set<String> =
+        libraryHints(songs).protectedNames.toSet()
+
     /**
-     * Splits [raw] into individual credited artists while protecting atomic names and suffixes.
+     * Splits [raw] into individual credited artists via Rust structural rules + [hints].
      * Always returns at least one non-blank entry when [raw] is non-blank.
      */
-    fun split(raw: String?, libraryProtected: Set<String> = emptySet()): List<String> {
-        val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return emptyList()
+    fun split(raw: String?, hints: LibraryHints): List<String> =
+        splitInternal(raw, hints.protectedNames, hints.knownSoloLower)
 
-        // Fast path: no potential delimiter characters at all.
-        if (',' !in trimmed && ';' !in trimmed && '|' !in trimmed && '/' !in trimmed &&
-            '\\' !in trimmed && '\u0000' !in trimmed &&
-            '\u3001' !in trimmed && '\uFF0C' !in trimmed && '\uFF1B' !in trimmed &&
-            '\uFF0F' !in trimmed && '\u2022' !in trimmed &&
-            !trimmed.contains("feat", ignoreCase = true) &&
-            !trimmed.contains("ft.", ignoreCase = true) &&
-            !trimmed.contains(" ft ", ignoreCase = true)
-        ) {
-            return listOf(trimmed)
-        }
+    /**
+     * Splits [raw] into individual credited artists via Rust structural rules + [libraryProtected]
+     * and [knownSoloArtists].
+     */
+    fun split(
+        raw: String?,
+        libraryProtected: Set<String> = emptySet(),
+        knownSoloArtists: Set<String> = emptySet(),
+    ): List<String> = splitInternal(
+        raw = raw,
+        libraryProtected = if (libraryProtected.isEmpty()) emptyList() else libraryProtected.toList(),
+        knownSoloLower = if (knownSoloArtists.isEmpty()) {
+            emptySet()
+        } else {
+            knownSoloArtists.mapTo(HashSet(knownSoloArtists.size)) { it.trim().lowercase(Locale.ROOT) }
+        },
+    )
 
-        ReChordNative.splitArtistsList(trimmed, libraryProtected.toList())
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { return it }
-
-        // 1. Mask protected atomic names (longest first) at token boundaries.
-        val placeholders = ArrayList<String>()
-        var masked = trimmed
-        val candidates = buildProtectionList(masked, libraryProtected)
-        for (atomic in candidates) {
-            masked = maskAtomicAtBoundary(masked, atomic, placeholders)
-        }
-
-        // 2. Split on unambiguous delimiters (`;`, `//`, ` / `, `\u0000`, `feat.` / `ft.` / `featuring`).
-        val primaryParts = HARD_DELIM_REGEX.split(masked)
-
-        // 3. Split remaining unprotected segments on `/` and `, ` (preserving suffixes like `, Jr.`).
-        val result = ArrayList<String>(primaryParts.size + 1)
-        val seenLower = HashSet<String>(primaryParts.size + 1)
-
+    /**
+     * Filters [knownSoloLower] down to only the 0–4 candidate tokens present in [raw] so
+     * UniFFI serialization stays O(|raw|) instead of O(|library|) on large libraries.
+     */
+    private fun matchingSoloTokens(raw: String, knownSoloLower: Set<String>): List<String> {
+        if (knownSoloLower.isEmpty() || ',' !in raw) return emptyList()
+        var matches: ArrayList<String>? = null
         fun trimUnbalancedBrackets(text: String): String {
             var s = text.trim()
             while (s.isNotEmpty()) {
@@ -157,135 +140,53 @@ internal object LocalArtistSplitter {
             }
             return s
         }
-
-        fun emit(token: String) {
-            val restored = trimUnbalancedBrackets(
-                restorePlaceholders(token, placeholders)
-                    .trim()
-                    .trimStart(',', ';', '|', '/', '&', '-', '\u3001', '\uFF0C', '\uFF1B', '\uFF0F')
-                    .trimEnd(',', ';', '|', '/', '&', '-', '\u3001', '\uFF0C', '\uFF1B', '\uFF0F'),
-            )
-            if (restored.isEmpty()) return
-            if (seenLower.add(restored.lowercase(Locale.ROOT))) {
-                result.add(restored)
+        fun check(candidate: String) {
+            val cleaned = trimUnbalancedBrackets(candidate)
+            val norm = cleaned.lowercase(Locale.ROOT)
+            if (norm.isNotEmpty() && norm in knownSoloLower) {
+                val list = matches ?: ArrayList<String>(4).also { matches = it }
+                if (norm !in list) list.add(norm)
             }
         }
-
-        for (rawPart in primaryParts) {
-            val cleanedPart = trimUnbalancedBrackets(rawPart)
-            if (cleanedPart.isEmpty()) continue
-            val slashParts = if ('/' in cleanedPart) cleanedPart.split('/') else listOf(cleanedPart)
-            for (slashPart in slashParts) {
-                val seg = slashPart.trim()
-                if (seg.isEmpty()) continue
-                if (',' !in seg) {
-                    emit(seg)
-                } else {
-                    val commaTokens = splitCommaRespectingSuffixes(seg)
-                    for (tok in commaTokens) {
-                        emit(tok)
-                    }
-                }
-            }
-        }
-
-        return if (result.isEmpty()) listOf(trimmed) else result
-    }
-
-    private fun buildProtectionList(text: String, libraryProtected: Set<String>): List<String> {
-        val matches = ArrayList<String>()
-        for (name in BUILT_IN_ATOMIC_ARTISTS) {
-            if (text.contains(name, ignoreCase = true)) matches.add(name)
-        }
-        for (name in libraryProtected) {
-            if (text.contains(name, ignoreCase = true)) matches.add(name)
-        }
-        if (matches.size > 1) {
-            matches.sortByDescending { it.length }
-        }
-        return matches
-    }
-
-    private fun isBoundaryBefore(text: String, index: Int): Boolean {
-        if (index <= 0) return true
-        val c = text[index - 1]
-        return c.isWhitespace() || c == ',' || c == ';' || c == '|' || c == '/' || c == '\\' ||
-            c == '(' || c == '[' || c == '\u0000' ||
-            c == '\u3001' || c == '\uFF0C' || c == '\uFF1B' || c == '\uFF0F' || c == '\u2022'
-    }
-
-    private fun isBoundaryAfter(text: String, endIndex: Int): Boolean {
-        if (endIndex >= text.length) return true
-        val c = text[endIndex]
-        return c.isWhitespace() || c == ',' || c == ';' || c == '|' || c == '/' || c == '\\' ||
-            c == ')' || c == ']' || c == '(' || c == '[' || c == '\u0000' ||
-            c == '\u3001' || c == '\uFF0C' || c == '\uFF1B' || c == '\uFF0F' || c == '\u2022'
-    }
-
-    private fun maskAtomicAtBoundary(
-        input: String,
-        atomic: String,
-        placeholders: MutableList<String>,
-    ): String {
-        var idx = input.indexOf(atomic, startIndex = 0, ignoreCase = true)
-        if (idx < 0) return input
-        val sb = StringBuilder(input.length)
-        var cursor = 0
-        while (idx >= 0) {
-            val end = idx + atomic.length
-            if (isBoundaryBefore(input, idx) && isBoundaryAfter(input, end)) {
-                sb.append(input, cursor, idx)
-                val tokenIndex = placeholders.size
-                // Preserve the original casing from the input tag.
-                placeholders.add(input.substring(idx, end))
-                sb.append(PLACEHOLDER_START).append(tokenIndex).append(PLACEHOLDER_END)
-                cursor = end
-                idx = input.indexOf(atomic, startIndex = end, ignoreCase = true)
-            } else {
-                idx = input.indexOf(atomic, startIndex = idx + 1, ignoreCase = true)
-            }
-        }
-        if (cursor == 0) return input
-        sb.append(input, cursor, input.length)
-        return sb.toString()
-    }
-
-    private fun splitCommaRespectingSuffixes(segment: String): List<String> {
-        val rawPieces = segment.split(',')
-        if (rawPieces.size <= 1) return rawPieces
-        val merged = ArrayList<String>(rawPieces.size)
-        for (piece in rawPieces) {
+        for (piece in SOLO_CANDIDATE_SPLIT_REGEX.split(raw)) {
             val trimmed = piece.trim()
             if (trimmed.isEmpty()) continue
-            val isSuffix = merged.isNotEmpty() && COMMA_SUFFIX_REGEX.matches(trimmed)
-            if (isSuffix) {
-                merged[merged.lastIndex] = "${merged.last()}, $trimmed"
-            } else {
-                merged.add(trimmed)
-            }
-        }
-        return merged
-    }
-
-    private fun restorePlaceholders(text: String, placeholders: List<String>): String {
-        if (placeholders.isEmpty() || PLACEHOLDER_START !in text) return text
-        val sb = StringBuilder(text.length + 16)
-        var i = 0
-        while (i < text.length) {
-            if (text[i] == PLACEHOLDER_START) {
-                val end = text.indexOf(PLACEHOLDER_END, i + 1)
-                if (end > i + 1) {
-                    val idx = text.substring(i + 1, end).toIntOrNull()
-                    if (idx != null && idx in placeholders.indices) {
-                        sb.append(placeholders[idx])
-                        i = end + 1
-                        continue
-                    }
+            check(trimmed)
+            if ('&' in trimmed || trimmed.contains(" and ", ignoreCase = true)) {
+                for (sub in AMP_AND_SPLIT_REGEX.split(trimmed)) {
+                    check(sub)
                 }
             }
-            sb.append(text[i])
-            i++
         }
-        return sb.toString()
+        return matches ?: emptyList()
+    }
+
+    private fun splitInternal(
+        raw: String?,
+        libraryProtected: List<String>,
+        knownSoloLower: Set<String>,
+    ): List<String> {
+        val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return emptyList()
+
+        // Fast path: no potential delimiter characters at all.
+        if (',' !in trimmed && ';' !in trimmed && '|' !in trimmed && '/' !in trimmed &&
+            '\\' !in trimmed && '\u0000' !in trimmed &&
+            '\u3001' !in trimmed && '\uFF0C' !in trimmed && '\uFF1B' !in trimmed &&
+            '\uFF0F' !in trimmed && '\u2022' !in trimmed &&
+            !trimmed.contains("feat", ignoreCase = true) &&
+            !trimmed.contains("ft.", ignoreCase = true) &&
+            !trimmed.contains(" ft ", ignoreCase = true)
+        ) {
+            return listOf(trimmed)
+        }
+
+        val relevantProtected = if (libraryProtected.isEmpty()) {
+            emptyList()
+        } else {
+            libraryProtected.filter { trimmed.contains(it, ignoreCase = true) }
+        }
+        val relevantSolo = matchingSoloTokens(trimmed, knownSoloLower)
+        return ReChordNative.splitArtistsList(trimmed, relevantProtected, relevantSolo)
+            .ifEmpty { listOf(trimmed) }
     }
 }

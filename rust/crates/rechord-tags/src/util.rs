@@ -11,6 +11,11 @@ static FULL_DATE_REGEX: LazyLock<Regex> = LazyLock::new(|| {
         .expect("valid full date regex")
 });
 
+static COMPACT_DATE_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?:^|[^0-9])([12]\d{3})(\d{2})(\d{2})(?:$|[^0-9])")
+        .expect("valid compact date regex")
+});
+
 static YEAR_MONTH_REGEX: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?:^|[^0-9])([12]\d{3})[-/.](\d{1,2})(?:$|[^0-9])").expect("valid ym regex")
 });
@@ -53,6 +58,14 @@ pub fn parse_release_date(raw: Option<&str>) -> Option<String> {
         return None;
     }
     if let Some(caps) = FULL_DATE_REGEX.captures(text) {
+        let y: i32 = caps.get(1)?.as_str().parse().ok()?;
+        let mo: u32 = caps.get(2)?.as_str().parse().ok()?;
+        let d: u32 = caps.get(3)?.as_str().parse().ok()?;
+        if (1000..=2999).contains(&y) && (1..=12).contains(&mo) && (1..=31).contains(&d) {
+            return Some(format!("{y:04}-{mo:02}-{d:02}"));
+        }
+    }
+    if let Some(caps) = COMPACT_DATE_REGEX.captures(text) {
         let y: i32 = caps.get(1)?.as_str().parse().ok()?;
         let mo: u32 = caps.get(2)?.as_str().parse().ok()?;
         let d: u32 = caps.get(3)?.as_str().parse().ok()?;
@@ -249,6 +262,7 @@ mod tests {
     #[test]
     fn date_and_replaygain_parsing_matches_spec() {
         assert_eq!(parse_release_date(Some("2024-05-17T00:00:00Z")).as_deref(), Some("2024-05-17"));
+        assert_eq!(parse_release_date(Some("20240517")).as_deref(), Some("2024-05-17"));
         assert_eq!(parse_release_date(Some("2024-05")).as_deref(), Some("2024-05"));
         assert_eq!(parse_release_date(Some("2024")).as_deref(), Some("2024"));
         assert_eq!(release_date_key(Some("2024-05-17"), None), Some(20240517));

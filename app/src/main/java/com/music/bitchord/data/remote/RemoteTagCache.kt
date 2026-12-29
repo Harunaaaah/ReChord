@@ -3,31 +3,20 @@ package com.music.bitchord.data.remote
 import android.content.Context
 import com.music.bitchord.data.FastAudioTagReader
 import com.music.bitchord.data.ReChordStoreBridge
-import kotlinx.serialization.ExperimentalSerializationApi
+import com.music.bitchord.rust.ReChordNative
+import java.io.File
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.decodeFromStream
-import kotlinx.serialization.json.encodeToStream
-import java.io.BufferedInputStream
-import java.io.BufferedOutputStream
-import java.io.File
+import uniffi.rechord_core.StoreHandle
 
 /**
- * Shared persistent bounded-LRU disk cache for remote audio header tags
- * (SMB & WebDAV), validated by `(size, lastModifiedMs, etag, FastAudioTagReader.SCHEMA_VERSION)`.
- *
- * Uses streaming JSON (`encodeToStream` / `decodeFromStream`) with atomic
- * `.tmp` -> `renameTo` commits and stays safe when [init] has not been called
- * (e.g. JVM unit tests).
+ * Shared persistent bounded-LRU disk cache for remote audio header tags (SMB & WebDAV),
+ * backed solely by Rust SQLite (`remote_tag_cache` table, 20,000-entry LRU per provider)
+ * and validated by `(size, lastModifiedMs, etag, FastAudioTagReader.SCHEMA_VERSION)`.
  */
 internal class RemoteTagCache(private val cacheFileName: String) {
-
-    companion object {
-        private const val MAX_ENTRIES = 20_000
-    }
 
     @Serializable
     internal data class CachedEntry(
@@ -82,64 +71,88 @@ internal class RemoteTagCache(private val cacheFileName: String) {
         ignoreUnknownKeys = true
         encodeDefaults = false
     }
-    private val mapSerializer = MapSerializer(String.serializer(), CachedEntry.serializer())
+    private val legacyMapSerializer = MapSerializer(String.serializer(), CachedEntry.serializer())
 
     private val providerKey: String = cacheFileName.removeSuffix("_tag_cache.json").removeSuffix(".json")
     private val lock = Any()
-    private val writeLock = Any()
     @Volatile private var appContext: Context? = null
-    @Volatile private var cacheFile: File? = null
-    private var loaded = false
-    private var dirty = false
-    private var saving = false
-    private val entries = LinkedHashMap<String, CachedEntry>(64, 0.75f, true)
+    private var testStore: StoreHandle? = null
+    private var testStoreFile: File? = null
 
     fun init(context: Context) {
         synchronized(lock) {
+            closeTestStoreLocked()
             appContext = context.applicationContext ?: context
-            cacheFile = File(context.cacheDir, cacheFileName)
         }
     }
 
     internal fun resetForTest(file: File?) {
         synchronized(lock) {
-            entries.clear()
-            loaded = false
-            dirty = false
-            saving = false
+            closeTestStoreLocked()
             appContext = null
-            cacheFile = file
+            if (file == null) {
+                testStore = ReChordNative.openInMemoryStore()
+                testStoreFile = null
+                return
+            }
+            // One-time import when a unit test seeds a legacy JSON file fixture at [file].
+            val legacyEntries: Map<String, CachedEntry>? = if (file.isFile && file.length() > 0L) {
+                val raw = runCatching { file.readText(Charsets.UTF_8) }.getOrNull()
+                if (raw != null && raw.trimStart().startsWith("{")) {
+                    runCatching { json.decodeFromString(legacyMapSerializer, raw) }.getOrNull()
+                } else {
+                    null
+                }
+            } else {
+                null
+            }
+            if (legacyEntries != null) {
+                runCatching { file.delete() }
+            }
+            val store = ReChordNative.openIsolatedStore(file)
+            legacyEntries?.forEach { (k, v) ->
+                runCatching {
+                    val encoded = json.encodeToString(CachedEntry.serializer(), v)
+                    store.putRemoteTag(
+                        providerKey,
+                        k,
+                        v.size,
+                        v.lastModifiedMs,
+                        v.schemaVersion,
+                        v.etag,
+                        encoded,
+                    )
+                }
+            }
+            testStore = store
+            testStoreFile = file
         }
     }
 
-    /**
-     * Releases the in-memory tag map under memory pressure when all entries are
-     * already persisted on disk and no save is in flight; reloads lazily on next access.
-     */
+    private fun closeTestStoreLocked() {
+        val prev = testStore
+        val prevFile = testStoreFile
+        testStore = null
+        testStoreFile = null
+        if (prev != null) {
+            runCatching { prev.checkpointDurable() }
+            runCatching { prev.close() }
+        }
+        if (prevFile != null) {
+            runCatching { File("${prevFile.path}-wal").delete() }
+            runCatching { File("${prevFile.path}-shm").delete() }
+        }
+    }
+
+    private fun activeStoreLocked(): StoreHandle? {
+        appContext?.let { ctx -> return ReChordStoreBridge.store(ctx) }
+        return testStore
+    }
+
+    /** Shrinks SQLite page cache and checkpoints WAL under memory pressure. */
     fun trimMemory() {
         synchronized(lock) {
-            if (!dirty && !saving && entries.isNotEmpty()) {
-                entries.clear()
-                loaded = false
-            }
-        }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
-    private fun ensureLoadedLocked() {
-        if (loaded) return
-        val file = cacheFile ?: return
-        loaded = true
-        if (!file.isFile) return
-        val parsed = runCatching {
-            BufferedInputStream(file.inputStream()).use { stream ->
-                json.decodeFromStream(mapSerializer, stream)
-            }
-        }.getOrNull() ?: return
-        entries.clear()
-        for ((k, v) in parsed) {
-            if (entries.size >= MAX_ENTRIES) break
-            entries[k] = v
+            runCatching { activeStoreLocked()?.trimMemory() }
         }
     }
 
@@ -154,34 +167,20 @@ internal class RemoteTagCache(private val cacheFileName: String) {
         etag: String? = null,
     ): FastAudioTagReader.FastTags? =
         synchronized(lock) {
-            val rustStore = appContext?.let { ReChordStoreBridge.store(it) }
-            if (rustStore != null) {
-                val raw = runCatching {
-                    rustStore.getRemoteTag(
-                        providerKey,
-                        id,
-                        size,
-                        lastModifiedMs,
-                        FastAudioTagReader.SCHEMA_VERSION,
-                        etag,
-                    )
-                }.getOrNull()
-                if (raw != null) {
-                    return@synchronized runCatching {
-                        json.decodeFromString(CachedEntry.serializer(), raw).toFastTags()
-                    }.getOrNull()
-                }
-            }
-            ensureLoadedLocked()
-            val hit = entries[id] ?: return@synchronized null
-            if (hit.size != size ||
-                hit.lastModifiedMs != lastModifiedMs ||
-                hit.etag != etag ||
-                hit.schemaVersion != FastAudioTagReader.SCHEMA_VERSION
-            ) {
-                return@synchronized null
-            }
-            hit.toFastTags()
+            val store = activeStoreLocked() ?: return@synchronized null
+            val raw = runCatching {
+                store.getRemoteTag(
+                    providerKey,
+                    id,
+                    size,
+                    lastModifiedMs,
+                    FastAudioTagReader.SCHEMA_VERSION,
+                    etag,
+                )
+            }.getOrNull() ?: return@synchronized null
+            runCatching {
+                json.decodeFromString(CachedEntry.serializer(), raw).toFastTags()
+            }.getOrNull()
         }
 
     fun put(
@@ -192,7 +191,7 @@ internal class RemoteTagCache(private val cacheFileName: String) {
         etag: String? = null,
     ) {
         synchronized(lock) {
-            ensureLoadedLocked()
+            val store = activeStoreLocked() ?: return
             val entry = CachedEntry(
                 size = size,
                 lastModifiedMs = lastModifiedMs,
@@ -218,66 +217,25 @@ internal class RemoteTagCache(private val cacheFileName: String) {
                 codec = tags?.codec,
                 isLossless = tags?.isLossless,
             )
-            val rustStore = appContext?.let { ReChordStoreBridge.store(it) }
-            if (rustStore != null) {
-                val writtenToRust = runCatching {
-                    val encoded = json.encodeToString(CachedEntry.serializer(), entry)
-                    rustStore.putRemoteTag(
-                        providerKey,
-                        id,
-                        size,
-                        lastModifiedMs,
-                        FastAudioTagReader.SCHEMA_VERSION,
-                        etag,
-                        encoded,
-                    )
-                    true
-                }.getOrDefault(false)
-                if (writtenToRust) return@synchronized
+            runCatching {
+                val encoded = json.encodeToString(CachedEntry.serializer(), entry)
+                store.putRemoteTag(
+                    providerKey,
+                    id,
+                    size,
+                    lastModifiedMs,
+                    FastAudioTagReader.SCHEMA_VERSION,
+                    etag,
+                    encoded,
+                )
             }
-            entries[id] = entry
-            val iter = entries.entries.iterator()
-            while (entries.size > MAX_ENTRIES && iter.hasNext()) {
-                iter.next()
-                iter.remove()
-            }
-            dirty = true
         }
     }
 
-    @OptIn(ExperimentalSerializationApi::class)
+    /** Durably checkpoints the SQLite WAL to disk when a store is active. */
     fun saveIfDirty() {
-        synchronized(writeLock) {
-            val file: File
-            val snapshot: Map<String, CachedEntry>
-            synchronized(lock) {
-                if (!dirty) return
-                file = cacheFile ?: return
-                snapshot = LinkedHashMap(entries)
-                dirty = false
-                saving = true
-            }
-            var written = false
-            try {
-                written = runCatching {
-                    file.parentFile?.mkdirs()
-                    val tmp = File(file.parentFile, "${file.name}.tmp")
-                    BufferedOutputStream(tmp.outputStream()).use { stream ->
-                        json.encodeToStream(mapSerializer, snapshot, stream)
-                    }
-                    if (!tmp.renameTo(file)) {
-                        BufferedOutputStream(file.outputStream()).use { stream ->
-                            json.encodeToStream(mapSerializer, snapshot, stream)
-                        }
-                        tmp.delete()
-                    }
-                }.isSuccess
-            } finally {
-                synchronized(lock) {
-                    saving = false
-                    if (!written) dirty = true
-                }
-            }
+        synchronized(lock) {
+            runCatching { activeStoreLocked()?.checkpointDurable() }
         }
     }
 }

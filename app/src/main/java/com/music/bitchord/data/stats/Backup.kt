@@ -151,8 +151,7 @@ object Backup {
                     }
                 }.apply()
             }
-            // Shares AppSettings' preference file, so it has already been
-            // overwritten by the line above — it just doesn't know yet.
+            // Sync restored backup search history from AppSettings' preference file into SQLite.
             SearchHistory.reload()
             Summary(
                 months = file.listening.size,

@@ -4268,7 +4268,10 @@ object AppSettings {
      */
     fun exportPrefs(): Map<String, Any?> {
         if (!this::prefs.isInitialized) return emptyMap()
-        return prefs.all.filterKeys { it !in SECRETS && it !in DEVICE_LOCAL }
+        val exported = LinkedHashMap<String, Any?>()
+        exported.putAll(prefs.all.filterKeys { it !in SECRETS && it !in DEVICE_LOCAL })
+        exported.putAll(SearchHistory.exportForBackup())
+        return exported
     }
 
     /**

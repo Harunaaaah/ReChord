@@ -66,6 +66,13 @@ pub struct LocalIndexMeta {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LocalLibrarySnapshot {
+    pub meta: LocalIndexMeta,
+    pub tracks: Vec<LocalTrackRecord>,
+    pub rejected: Vec<LocalRejectedRecord>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct RemoteTagRecord {
     pub entry_key: String,
     pub size_bytes: i64,
@@ -464,6 +471,98 @@ impl ReChordStore {
         })
     }
 
+    pub fn count_all_local_tracks(&self) -> Result<i64, StoreError> {
+        self.with_conn(|conn| {
+            let c: i64 = conn.query_row("SELECT COUNT(*) FROM local_tracks", [], |r| r.get(0))?;
+            Ok(c)
+        })
+    }
+
+    /// Loads the latest persisted local library index directly from normalized SQLite tables
+    /// (avoiding any monolithic JSON blob allocation on large libraries).
+    pub fn load_local_library(&self) -> Result<Option<LocalLibrarySnapshot>, StoreError> {
+        self.with_conn(|conn| {
+            let meta: Option<LocalIndexMeta> = conn
+                .query_row(
+                    r#"
+                    SELECT source_key, media_store_signature, cue_signature, cue_expansion_json, updated_at_ms
+                    FROM local_index_meta
+                    ORDER BY updated_at_ms DESC
+                    LIMIT 1
+                    "#,
+                    [],
+                    |r| {
+                        Ok(LocalIndexMeta {
+                            source_key: r.get(0)?,
+                            media_store_signature: r.get(1)?,
+                            cue_signature: r.get(2)?,
+                            cue_expansion_json: r.get(3)?,
+                            updated_at_ms: r.get(4)?,
+                        })
+                    },
+                )
+                .optional()?;
+            let Some(meta) = meta else {
+                return Ok(None);
+            };
+            let mut stmt = conn.prepare(
+                r#"
+                SELECT
+                    source_key, stable_key, title, artist, album, album_artist, genre,
+                    year, release_date_key, duration_ms, sample_rate_hz, bits_per_sample,
+                    date_added_sec, last_modified_ms, size_bytes, folder_path,
+                    cover_signature, artwork_revision, tag_schema_version, song_json
+                FROM local_tracks
+                WHERE source_key = ?1
+                ORDER BY rowid ASC
+                "#,
+            )?;
+            let tracks = stmt
+                .query_map(params![meta.source_key], |r| {
+                    Ok(LocalTrackRecord {
+                        source_key: r.get(0)?,
+                        stable_key: r.get(1)?,
+                        title: r.get(2)?,
+                        artist: r.get(3)?,
+                        album: r.get(4)?,
+                        album_artist: r.get(5)?,
+                        genre: r.get(6)?,
+                        year: r.get(7)?,
+                        release_date_key: r.get(8)?,
+                        duration_ms: r.get(9)?,
+                        sample_rate_hz: r.get(10)?,
+                        bits_per_sample: r.get(11)?,
+                        date_added_sec: r.get(12)?,
+                        last_modified_ms: r.get(13)?,
+                        size_bytes: r.get(14)?,
+                        folder_path: r.get(15)?,
+                        cover_signature: r.get(16)?,
+                        artwork_revision: r.get(17)?,
+                        tag_schema_version: r.get(18)?,
+                        song_json: r.get(19)?,
+                    })
+                })?
+                .collect::<Result<Vec<_>, _>>()?;
+            let mut rej_stmt = conn.prepare(
+                "SELECT file_key, modified_ms, size_bytes FROM local_rejected_files WHERE source_key = ?1",
+            )?;
+            let rejected = rej_stmt
+                .query_map(params![meta.source_key], |r| {
+                    Ok(LocalRejectedRecord {
+                        file_key: r.get(0)?,
+                        modified_ms: r.get(1)?,
+                        size_bytes: r.get(2)?,
+                    })
+                })?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(Some(LocalLibrarySnapshot {
+                meta,
+                tracks,
+                rejected,
+            }))
+        })
+    }
+
     pub fn query_local_tracks_page(
         &self,
         source_key: &str,
@@ -729,10 +828,81 @@ impl ReChordStore {
         })
     }
 
+    pub fn record_local_play_start(
+        &self,
+        track_key: &str,
+        played_at_ms: i64,
+    ) -> Result<(), StoreError> {
+        if track_key.trim().is_empty() {
+            return Ok(());
+        }
+        self.with_conn(|conn| {
+            conn.execute(
+                r#"
+                INSERT INTO local_play_history (track_key, play_count, last_played_ms)
+                VALUES (?1, 0, ?2)
+                ON CONFLICT(track_key) DO UPDATE SET
+                    last_played_ms = MAX(last_played_ms, excluded.last_played_ms)
+                "#,
+                params![track_key, played_at_ms],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn record_local_counted_play(&self, track_key: &str) -> Result<(), StoreError> {
+        if track_key.trim().is_empty() {
+            return Ok(());
+        }
+        self.with_conn(|conn| {
+            conn.execute(
+                r#"
+                INSERT INTO local_play_history (track_key, play_count, last_played_ms)
+                VALUES (?1, 1, 0)
+                ON CONFLICT(track_key) DO UPDATE SET
+                    play_count = play_count + 1
+                "#,
+                params![track_key],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn upsert_local_play_history_batch(
+        &self,
+        entries: &[PlayHistoryEntry],
+    ) -> Result<(), StoreError> {
+        if entries.is_empty() {
+            return Ok(());
+        }
+        self.with_conn(|conn| {
+            let tx = conn.transaction()?;
+            {
+                let mut stmt = tx.prepare(
+                    r#"
+                    INSERT INTO local_play_history (track_key, play_count, last_played_ms)
+                    VALUES (?1, ?2, ?3)
+                    ON CONFLICT(track_key) DO UPDATE SET
+                        play_count = MAX(play_count, excluded.play_count),
+                        last_played_ms = MAX(last_played_ms, excluded.last_played_ms)
+                    "#,
+                )?;
+                for e in entries {
+                    if e.track_key.trim().is_empty() {
+                        continue;
+                    }
+                    stmt.execute(params![e.track_key, e.play_count.max(0), e.last_played_ms.max(0)])?;
+                }
+            }
+            tx.commit()?;
+            Ok(())
+        })
+    }
+
     pub fn recent_local_plays(&self, limit: i64) -> Result<Vec<PlayHistoryEntry>, StoreError> {
         self.with_conn(|conn| {
             let mut stmt = conn.prepare(
-                "SELECT track_key, play_count, last_played_ms FROM local_play_history ORDER BY last_played_ms DESC LIMIT ?1",
+                "SELECT track_key, play_count, last_played_ms FROM local_play_history WHERE last_played_ms > 0 ORDER BY last_played_ms DESC LIMIT ?1",
             )?;
             let rows = stmt
                 .query_map(params![limit.clamp(1, 2000)], |r| {

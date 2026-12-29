@@ -1,28 +1,20 @@
 package com.music.bitchord.data
 
 import android.content.Context
-import android.util.AtomicFile
 import android.util.Log
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.playlist.applyLikedCustomOrder
+import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.io.File
-import java.security.MessageDigest
-import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Durable per-account local custom order for Liked Music (`VLLM`).
- *
- * YouTube Music's `edit_playlist` API does not allow reordering the server-managed
- * Liked Music auto-playlist. Keeping the user's custom `videoId` order here (in
- * `filesDir`, separate from `cacheDir`) ensures:
- * - Android cache eviction never erases the user's manual Liked Music order.
- * - `PlaylistSnapshotCache`'s `VLLM` snapshot stays in YouTube's natural order so
- *   its sub-second Page-1 head-merge fast path continues to work at full speed.
- * - Resetting to default order is instant and works offline.
+ * Durable per-account local custom order for Liked Music (`VLLM`), stored solely
+ * in Rust SQLite (`kv_blobs` namespace `liked_order`).
  */
 object LikedOrderStore {
     private const val TAG = "LikedOrderStore"
@@ -47,69 +39,47 @@ object LikedOrderStore {
         return synchronized(lock) {
             memory[listener]?.let { return@synchronized it.takeIf(List<String>::isNotEmpty) }
             val keyHash = hashKey(listener)
-            val file = fileFor(context, listener)
-            val backupFile = backupFileFor(file)
-            val store = ReChordStoreBridge.store(context)
+            val store = ReChordStoreBridge.store(context) ?: return@synchronized null
 
-            // File-wins-if-present invariant: an existing `.json` is either unmigrated legacy data
-            // or a newer fallback write after a prior SQLite error.
-            if (file.exists()) {
-                val readResult = runCatching {
-                    val raw = AtomicFile(file).readFully().decodeToString()
+            var storeError = false
+            val fromRust = try {
+                store.getKvBlob(KV_NAMESPACE, keyHash)
+            } catch (t: Throwable) {
+                storeError = true
+                Log.w(TAG, "Failed to read liked order from SQLite", t)
+                null
+            }
+            if (fromRust != null) {
+                val parsed = runCatching {
+                    val stored = json.decodeFromString<StoredLikedOrder>(fromRust)
+                    if (stored.schema == SCHEMA) stored.videoIds.filter(String::isNotBlank) else emptyList()
+                }.getOrDefault(emptyList())
+                memory[listener] = parsed
+                return@synchronized parsed.takeIf(List<String>::isNotEmpty)
+            }
+
+            // One-time read-only import if a legacy JSON file exists prior to migration settling.
+            // Never overwrite SQLite on a transient read error (`!storeError`).
+            val legacyFile = legacyFileFor(context, listener)
+            if (!storeError && legacyFile.isFile) {
+                val imported = runCatching {
+                    val raw = legacyFile.readText(Charsets.UTF_8)
                     val stored = json.decodeFromString<StoredLikedOrder>(raw)
                     val keys = if (stored.schema == SCHEMA) stored.videoIds.filter(String::isNotBlank) else emptyList()
-                    if (store != null && keys.isNotEmpty()) {
+                    if (keys.isNotEmpty()) {
                         if (runCatching { store.putKvBlob(KV_NAMESPACE, keyHash, SCHEMA, raw) }.isSuccess) {
-                            runCatching { file.renameTo(backupFile) }
+                            runCatching { legacyFile.renameTo(File("${legacyFile.path}.bak")) }
                         }
                     }
                     keys
-                }.onFailure { Log.w(TAG, "Failed to read liked order", it) }
-                if (readResult.isSuccess) {
-                    val parsed = readResult.getOrDefault(emptyList())
-                    memory[listener] = parsed
-                    return@synchronized parsed.takeIf(List<String>::isNotEmpty)
+                }.onFailure { Log.w(TAG, "Failed to import legacy liked order", it) }.getOrNull()
+                if (imported != null) {
+                    memory[listener] = imported
+                    return@synchronized imported.takeIf(List<String>::isNotEmpty)
                 }
             }
 
-            if (store != null) {
-                var storeError = false
-                val fromRust = try {
-                    store.getKvBlob(KV_NAMESPACE, keyHash)
-                } catch (t: Throwable) {
-                    storeError = true
-                    Log.w(TAG, "Failed to read liked order from Rust store", t)
-                    null
-                }
-                if (fromRust != null) {
-                    val parsed = runCatching {
-                        val stored = json.decodeFromString<StoredLikedOrder>(fromRust)
-                        if (stored.schema == SCHEMA) stored.videoIds.filter(String::isNotBlank) else emptyList()
-                    }.getOrDefault(emptyList())
-                    memory[listener] = parsed
-                    return@synchronized parsed.takeIf(List<String>::isNotEmpty)
-                }
-                if (!storeError && ReChordStoreBridge.isMigrationSettled()) {
-                    memory[listener] = emptyList()
-                }
-                return@synchronized null
-            }
-
-            // SQLite unavailable (M2): fall back to `.json.bak` if migration renamed the file earlier.
-            if (backupFile.exists()) {
-                val parsed = runCatching {
-                    val raw = AtomicFile(backupFile).readFully().decodeToString()
-                    val stored = json.decodeFromString<StoredLikedOrder>(raw)
-                    if (stored.schema == SCHEMA) stored.videoIds.filter(String::isNotBlank) else emptyList()
-                }.onFailure { Log.w(TAG, "Failed to read liked order backup", it) }.getOrNull()
-                if (parsed != null) {
-                    memory[listener] = parsed
-                    return@synchronized parsed.takeIf(List<String>::isNotEmpty)
-                }
-                return@synchronized null
-            }
-
-            if (ReChordStoreBridge.isMigrationSettled()) {
+            if (!storeError && ReChordStoreBridge.isMigrationSettled()) {
                 memory[listener] = emptyList()
             }
             null
@@ -119,43 +89,25 @@ object LikedOrderStore {
     fun hasCustomOrder(context: Context, listener: String): Boolean =
         !read(context, listener).isNullOrEmpty()
 
-    fun save(context: Context, listener: String, videoIds: List<String>) {
+    fun save(context: Context, listener: String, videoIds: List<String>): Boolean {
         val cleaned = videoIds.asSequence().filter(String::isNotBlank).distinct().toList()
-        synchronized(lock) {
+        return synchronized(lock) {
             if (cleaned.isEmpty()) {
                 clearLocked(context, listener)
-                return
+                return@synchronized true
             }
+            val store = ReChordStoreBridge.store(context) ?: return@synchronized false
             val payload = json.encodeToString(StoredLikedOrder(SCHEMA, cleaned))
             val keyHash = hashKey(listener)
-            val file = fileFor(context, listener)
-            val store = ReChordStoreBridge.store(context)
-            val savedToRust = if (store != null) {
-                runCatching {
-                    store.putKvBlob(KV_NAMESPACE, keyHash, SCHEMA, payload)
-                    if (file.exists()) runCatching { AtomicFile(file).delete() }
-                    true
-                }.getOrDefault(false)
-            } else {
-                false
-            }
-            if (savedToRust) {
+            runCatching {
+                store.putKvBlob(KV_NAMESPACE, keyHash, SCHEMA, payload)
+                val legacy = legacyFileFor(context, listener)
+                if (legacy.exists()) runCatching { legacy.delete() }
                 memory[listener] = cleaned
-                return
-            }
-            // Clear stale SQLite row on fallback write so newer file is never shadowed (H2).
-            if (store != null) runCatching { store.deleteKvBlob(KV_NAMESPACE, keyHash) }
-            file.parentFile?.mkdirs()
-            val atomic = AtomicFile(file)
-            val stream = atomic.startWrite()
-            try {
-                stream.write(payload.encodeToByteArray())
-                atomic.finishWrite(stream)
-                memory[listener] = cleaned
-            } catch (t: Throwable) {
-                atomic.failWrite(stream)
-                Log.w(TAG, "Failed to save liked order", t)
-            }
+                true
+            }.onFailure {
+                Log.w(TAG, "Failed to save liked order to SQLite", it)
+            }.getOrDefault(false)
         }
     }
 
@@ -175,24 +127,16 @@ object LikedOrderStore {
         runCatching {
             ReChordStoreBridge.store(context)?.deleteKvBlob(KV_NAMESPACE, hashKey(listener))
         }
-        val file = fileFor(context, listener)
-        if (file.exists()) {
-            runCatching { AtomicFile(file).delete() }
-                .onFailure { Log.w(TAG, "Failed to delete liked order", it) }
-        }
-        val backup = backupFileFor(file)
-        if (backup.exists()) {
-            runCatching { backup.delete() }
-        }
+        val legacy = legacyFileFor(context, listener)
+        runCatching { if (legacy.exists()) legacy.delete() }
+        runCatching { File("${legacy.path}.bak").delete() }
     }
-
-    private fun backupFileFor(file: File): File = File("${file.path}.bak")
 
     private fun hashKey(listener: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(listener.encodeToByteArray())
         return digest.joinToString("") { "%02x".format(it) }
     }
 
-    private fun fileFor(context: Context, listener: String): File =
+    private fun legacyFileFor(context: Context, listener: String): File =
         File(File(context.filesDir, DIR_NAME), "${hashKey(listener)}.json")
 }

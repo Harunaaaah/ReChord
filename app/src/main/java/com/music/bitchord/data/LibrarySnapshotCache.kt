@@ -1,7 +1,6 @@
 package com.music.bitchord.data
 
 import android.content.Context
-import android.util.AtomicFile
 import android.util.Log
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.LibraryPage
@@ -45,28 +44,18 @@ internal object LibrarySnapshotCache {
         return withContext(Dispatchers.IO) {
             ReChordStoreBridge.awaitMigrationOffMainThread()
             val snapKey = snapshotKey(key)
-            val file = snapshotFile(context, key)
-            val backupFile = File("${file.path}.bak")
-            val store = ReChordStoreBridge.store(context)
+            val store = ReChordStoreBridge.store(context) ?: return@withContext null
 
-            // File-wins-if-present invariant (H2): prefer existing `.json` over stale SQLite row.
-            if (file.isFile) {
-                val decoded = runCatching {
-                    val raw = AtomicFile(file).readFully().toString(Charsets.UTF_8)
-                    val page = decode(raw)
-                    if (page != null && !page.isEmpty && store != null && clearGeneration.get() == gen) {
-                        if (runCatching { store.putKvBlob(KV_NAMESPACE, snapKey, SCHEMA, raw) }.isSuccess) {
-                            if (clearGeneration.get() != gen) {
-                                runCatching { store.deleteKvBlob(KV_NAMESPACE, snapKey) }
-                            } else {
-                                runCatching { file.renameTo(backupFile) }
-                            }
-                        }
-                    }
-                    page
-                }.onFailure {
-                    Log.w(TAG, "Failed to read cached library snapshot: ${it::class.simpleName}")
-                }.getOrNull()
+            var storeError = false
+            val fromRust = try {
+                store.getKvBlob(KV_NAMESPACE, snapKey)
+            } catch (t: Throwable) {
+                storeError = true
+                Log.w(TAG, "Failed to read cached library snapshot from SQLite: ${t::class.simpleName}")
+                null
+            }
+            if (fromRust != null) {
+                val decoded = runCatching { decode(fromRust) }.getOrNull()
                 if (decoded != null && !decoded.isEmpty && clearGeneration.get() == gen) {
                     memory[key] = decoded
                     return@withContext decoded
@@ -74,29 +63,31 @@ internal object LibrarySnapshotCache {
                 return@withContext null
             }
 
-            if (store != null) {
-                val fromRust = runCatching { store.getKvBlob(KV_NAMESPACE, snapKey) }.getOrNull()
-                if (fromRust != null) {
-                    val decoded = runCatching { decode(fromRust) }.getOrNull()
-                    if (decoded != null && !decoded.isEmpty && clearGeneration.get() == gen) {
-                        memory[key] = decoded
-                        return@withContext decoded
+            // One-time read-only import if a legacy JSON snapshot exists prior to migration settling.
+            val legacyFile = legacySnapshotFile(context, key)
+            if (!storeError && legacyFile.isFile) {
+                val decoded = runCatching {
+                    val raw = legacyFile.readText(Charsets.UTF_8)
+                    val page = decode(raw)
+                    if (page != null && !page.isEmpty && clearGeneration.get() == gen) {
+                        if (runCatching { store.putKvBlob(KV_NAMESPACE, snapKey, SCHEMA, raw) }.isSuccess) {
+                            if (clearGeneration.get() != gen) {
+                                runCatching { store.deleteKvBlob(KV_NAMESPACE, snapKey) }
+                            } else {
+                                runCatching { legacyFile.renameTo(File("${legacyFile.path}.bak")) }
+                            }
+                        }
                     }
+                    page
+                }.onFailure {
+                    Log.w(TAG, "Failed to import legacy library snapshot: ${it::class.simpleName}")
+                }.getOrNull()
+                if (decoded != null && !decoded.isEmpty && clearGeneration.get() == gen) {
+                    memory[key] = decoded
+                    return@withContext decoded
                 }
-                return@withContext null
             }
-
-            // SQLite unavailable (M2): fall back to `.json.bak`.
-            if (!backupFile.isFile) return@withContext null
-            val decoded = runCatching {
-                decode(AtomicFile(backupFile).readFully().toString(Charsets.UTF_8))
-            }.getOrNull()
-            if (decoded != null && !decoded.isEmpty && clearGeneration.get() == gen) {
-                memory[key] = decoded
-                decoded
-            } else {
-                null
-            }
+            null
         }
     }
 
@@ -112,45 +103,22 @@ internal object LibrarySnapshotCache {
                     memory.remove(key, stripped)
                     return@withLock
                 }
+                val store = ReChordStoreBridge.store(context) ?: return@withLock
                 val encoded = encode(stripped)
                 val snapKey = snapshotKey(key)
-                val file = snapshotFile(context, key)
-                val store = ReChordStoreBridge.store(context)
-                val savedToRust = if (store != null) {
-                    runCatching {
-                        store.putKvBlob(KV_NAMESPACE, snapKey, SCHEMA, encoded)
-                        if (file.exists()) runCatching { file.delete() }
-                        if (clearGeneration.get() != gen) {
-                            store.deleteKvBlob(KV_NAMESPACE, snapKey)
-                            memory.remove(key, stripped)
-                        }
-                        true
-                    }.getOrDefault(false)
-                } else {
-                    false
-                }
-                if (savedToRust) return@withLock
-                if (store != null) runCatching { store.deleteKvBlob(KV_NAMESPACE, snapKey) }
                 runCatching {
-                    val dir = cacheDir(context)
-                    if (!dir.exists()) dir.mkdirs()
-                    val atomic = AtomicFile(file)
-                    val bytes = encoded.toByteArray(Charsets.UTF_8)
-                    val stream = atomic.startWrite()
-                    try {
-                        stream.write(bytes)
-                        stream.flush()
-                        atomic.finishWrite(stream)
-                    } catch (e: Throwable) {
-                        atomic.failWrite(stream)
-                        throw e
-                    }
+                    store.putKvBlob(KV_NAMESPACE, snapKey, SCHEMA, encoded)
+                    val legacy = legacySnapshotFile(context, key)
+                    if (legacy.exists()) runCatching { legacy.delete() }
                     if (clearGeneration.get() != gen) {
-                        file.delete()
+                        store.deleteKvBlob(KV_NAMESPACE, snapKey)
                         memory.remove(key, stripped)
                     }
                 }.onFailure {
-                    Log.w(TAG, "Failed to persist cached library snapshot: ${it::class.simpleName}")
+                    // Delete any stale snapshot row and legacy file on write failure so outdated data is never served.
+                    runCatching { store.deleteKvBlob(KV_NAMESPACE, snapKey) }
+                    runCatching { legacySnapshotFile(context, key).delete() }
+                    Log.w(TAG, "Failed to persist cached library snapshot to SQLite: ${it::class.simpleName}")
                 }
             }
         }
@@ -231,7 +199,7 @@ internal object LibrarySnapshotCache {
         }
         memory.remove(listener)
         runCatching { ReChordStoreBridge.store(context)?.deleteKvBlob(KV_NAMESPACE, snapshotKey(listener)) }
-        val file = snapshotFile(context, listener)
+        val file = legacySnapshotFile(context, listener)
         runCatching { file.delete() }
         runCatching { File("${file.path}.bak").delete() }
     }
@@ -377,6 +345,6 @@ internal object LibrarySnapshotCache {
         return "library-$digest"
     }
 
-    private fun snapshotFile(context: Context, listener: String): File =
+    private fun legacySnapshotFile(context: Context, listener: String): File =
         File(cacheDir(context), "${snapshotKey(listener)}.json")
 }

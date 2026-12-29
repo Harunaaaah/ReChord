@@ -95,6 +95,22 @@ object LocalGroups {
     fun resolvedAlbumCredit(
         songs: List<Song>,
         libraryProtected: Set<String> = emptySet(),
+        knownSoloArtists: Set<String> = emptySet(),
+    ): String = resolvedAlbumCredit(
+        songs = songs,
+        hints = LocalArtistSplitter.LibraryHints(
+            protectedNames = if (libraryProtected.isEmpty()) emptyList() else libraryProtected.toList(),
+            knownSoloLower = if (knownSoloArtists.isEmpty()) {
+                emptySet()
+            } else {
+                knownSoloArtists.mapTo(HashSet(knownSoloArtists.size)) { it.trim().lowercase(Locale.ROOT) }
+            },
+        ),
+    )
+
+    internal fun resolvedAlbumCredit(
+        songs: List<Song>,
+        hints: LocalArtistSplitter.LibraryHints,
     ): String {
         if (songs.isEmpty()) return ""
         val explicit = LinkedHashMap<String, String>()
@@ -111,7 +127,7 @@ object LocalGroups {
         val leadCounts = HashMap<String, Int>()
         var creditedTracks = 0
         for (song in songs) {
-            val parts = LocalArtistSplitter.split(song.artist, libraryProtected)
+            val parts = LocalArtistSplitter.split(song.artist, hints)
             if (parts.isEmpty()) continue
             creditedTracks++
             val trackKeys = LinkedHashSet<String>(parts.size)
@@ -226,10 +242,10 @@ object LocalGroups {
             GENRE -> folderSongs.filter { it.matchesGenreKey(group.name) }.sortedByTitle()
             YEAR -> folderSongs.filter { it.yearKey() == group.name }.sortedByTitle()
             else -> {
-                val protectedNames = LocalArtistSplitter.protectedNamesFromLibrary(folderSongs)
+                val hints = LocalArtistSplitter.libraryHints(folderSongs)
                 val targetLower = group.name.trim().lowercase(Locale.ROOT)
                 folderSongs.filter { song ->
-                    LocalArtistSplitter.split(song.artist, protectedNames)
+                    LocalArtistSplitter.split(song.artist, hints)
                         .any { it.lowercase(Locale.ROOT) == targetLower }
                 }.sortedByTitle()
             }
@@ -280,7 +296,7 @@ object LocalGroups {
             )
         }
         val claimed = asked.mapTo(HashSet()) { it.title.lowercase(Locale.ROOT) }
-        val protectedNames = LocalArtistSplitter.protectedNamesFromLibrary(songs)
+        val hints = LocalArtistSplitter.libraryHints(songs)
         val releaseKeys = if (folderId == "local:all") releaseKeysFor(songs) else null
         val derived = songs
             .groupBy {
@@ -293,7 +309,7 @@ object LocalGroups {
                 // and there is no row to draw for "no album" — those are the
                 // Songs tab's and nothing else's.
                 if (name == null || name.lowercase(Locale.ROOT) in claimed) return@mapNotNull null
-                album(folderId, name, group, protectedNames).let { album ->
+                album(folderId, name, group, hints).let { album ->
                     if (folderId == "local:all" && key != null) album.copy(browseId = pageId(RELEASE, folderId, key)) else album
                 }
             }
@@ -309,12 +325,12 @@ object LocalGroups {
      */
     fun artistsOf(folderId: String, songs: List<Song>, albumArtists: Boolean = false): List<LocalGroup> {
         if (!albumArtists) {
-            val protectedNames = LocalArtistSplitter.protectedNamesFromLibrary(songs)
+            val hints = LocalArtistSplitter.libraryHints(songs)
             val buckets = LinkedHashMap<String, ArrayList<Song>>()
             val displayByKey = HashMap<String, String>()
             val sortByKey = HashMap<String, String>()
             for (song in songs) {
-                val names = LocalArtistSplitter.split(song.artist, protectedNames)
+                val names = LocalArtistSplitter.split(song.artist, hints)
                 val singleArtist = names.size == 1
                 val artistSort = if (singleArtist) song.normalizedArtistSort() else null
                 for (name in names) {
@@ -329,7 +345,7 @@ object LocalGroups {
                 artist(folderId, name, group, sortTitle = sortByKey[key])
             }.sortedBy { it.effectiveSortTitle.lowercase(Locale.ROOT) }
         }
-        val protectedNames = LocalArtistSplitter.protectedNamesFromLibrary(songs)
+        val hints = LocalArtistSplitter.libraryHints(songs)
         val effective = effectiveAlbumArtistsFor(songs)
         val displayByKey = HashMap<String, String>()
         return songs.groupBy { song ->
@@ -348,7 +364,7 @@ object LocalGroups {
             } else {
                 group.firstNotNullOfOrNull { it.normalizedAlbumArtistSort() }
                     ?: group.firstNotNullOfOrNull { song ->
-                        val parts = LocalArtistSplitter.split(song.artist, protectedNames)
+                        val parts = LocalArtistSplitter.split(song.artist, hints)
                         if (parts.size == 1 && parts[0].equals(name, ignoreCase = true)) song.normalizedArtistSort() else null
                     }
             }
@@ -542,16 +558,16 @@ object LocalGroups {
         folderId: String,
         name: String,
         songs: List<Song>,
-        libraryProtected: Set<String> = emptySet(),
+        hints: LocalArtistSplitter.LibraryHints = LocalArtistSplitter.LibraryHints(),
     ): LocalGroup {
-        val credit = resolvedAlbumCredit(songs, libraryProtected)
+        val credit = resolvedAlbumCredit(songs, hints)
         val albumSort = songs.firstNotNullOfOrNull { it.normalizedAlbumSort() }
         val creditSort = if (credit.equals(VARIOUS_ARTISTS, ignoreCase = true)) {
             null
         } else {
             songs.firstNotNullOfOrNull { it.normalizedAlbumArtistSort() }
                 ?: songs.firstNotNullOfOrNull { song ->
-                    val parts = LocalArtistSplitter.split(song.artist, libraryProtected)
+                    val parts = LocalArtistSplitter.split(song.artist, hints)
                     if (parts.size == 1 && parts[0].equals(credit, ignoreCase = true)) song.normalizedArtistSort() else null
                 }
         }
@@ -975,10 +991,10 @@ object LocalGroups {
                 buckets.getOrPut(key) { ArrayList(4) }.add(song)
             }
         }
-        val protectedNames = LocalArtistSplitter.protectedNamesFromLibrary(songs)
+        val hints = LocalArtistSplitter.libraryHints(songs)
         val creditByRelease = HashMap<String, String>(buckets.size)
         for ((key, group) in buckets) {
-            creditByRelease[key] = resolvedAlbumCredit(group, protectedNames)
+            creditByRelease[key] = resolvedAlbumCredit(group, hints)
         }
         val result = java.util.IdentityHashMap<Song, String>(songs.size)
         for (song in songs) {

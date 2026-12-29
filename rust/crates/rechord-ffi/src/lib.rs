@@ -89,6 +89,13 @@ pub struct FfiLocalIndexMeta {
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiLocalLibrarySnapshot {
+    pub meta: FfiLocalIndexMeta,
+    pub tracks: Vec<FfiLocalTrackRecord>,
+    pub rejected: Vec<FfiLocalRejectedRecord>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
 pub struct FfiPlayHistoryEntry {
     pub track_key: String,
     pub play_count: i64,
@@ -360,6 +367,10 @@ impl StoreHandle {
         Ok(self.inner.trim_memory()?)
     }
 
+    pub fn checkpoint_durable(&self) -> Result<(), ReChordFfiError> {
+        Ok(self.inner.checkpoint_durable()?)
+    }
+
     pub fn migrate_legacy_json(
         &self,
         files_dir: String,
@@ -476,6 +487,60 @@ impl StoreHandle {
         Ok(self.inner.count_local_tracks(&source_key)?)
     }
 
+    pub fn count_all_local_tracks(&self) -> Result<i64, ReChordFfiError> {
+        Ok(self.inner.count_all_local_tracks()?)
+    }
+
+    pub fn load_local_library(&self) -> Result<Option<FfiLocalLibrarySnapshot>, ReChordFfiError> {
+        let Some(snap) = self.inner.load_local_library()? else {
+            return Ok(None);
+        };
+        Ok(Some(FfiLocalLibrarySnapshot {
+            meta: FfiLocalIndexMeta {
+                source_key: snap.meta.source_key,
+                media_store_signature: snap.meta.media_store_signature,
+                cue_signature: snap.meta.cue_signature,
+                cue_expansion_json: snap.meta.cue_expansion_json,
+                updated_at_ms: snap.meta.updated_at_ms,
+            },
+            tracks: snap
+                .tracks
+                .into_iter()
+                .map(|t| FfiLocalTrackRecord {
+                    stable_key: t.stable_key,
+                    source_key: t.source_key,
+                    title: t.title,
+                    artist: t.artist,
+                    album: t.album,
+                    album_artist: t.album_artist,
+                    genre: t.genre,
+                    year: t.year,
+                    release_date_key: t.release_date_key,
+                    duration_ms: t.duration_ms,
+                    sample_rate_hz: t.sample_rate_hz,
+                    bits_per_sample: t.bits_per_sample,
+                    date_added_sec: t.date_added_sec,
+                    last_modified_ms: t.last_modified_ms,
+                    size_bytes: t.size_bytes,
+                    folder_path: t.folder_path,
+                    cover_signature: t.cover_signature,
+                    artwork_revision: t.artwork_revision,
+                    tag_schema_version: t.tag_schema_version,
+                    song_json: t.song_json,
+                })
+                .collect(),
+            rejected: snap
+                .rejected
+                .into_iter()
+                .map(|r| FfiLocalRejectedRecord {
+                    file_key: r.file_key,
+                    modified_ms: r.modified_ms,
+                    size_bytes: r.size_bytes,
+                })
+                .collect(),
+        }))
+    }
+
     pub fn query_local_tracks_page(
         &self,
         source_key: String,
@@ -546,6 +611,35 @@ impl StoreHandle {
         played_at_ms: i64,
     ) -> Result<(), ReChordFfiError> {
         Ok(self.inner.record_local_play(&track_key, played_at_ms)?)
+    }
+
+    pub fn record_local_play_start(
+        &self,
+        track_key: String,
+        played_at_ms: i64,
+    ) -> Result<(), ReChordFfiError> {
+        Ok(self
+            .inner
+            .record_local_play_start(&track_key, played_at_ms)?)
+    }
+
+    pub fn record_local_counted_play(&self, track_key: String) -> Result<(), ReChordFfiError> {
+        Ok(self.inner.record_local_counted_play(&track_key)?)
+    }
+
+    pub fn upsert_local_play_history_batch(
+        &self,
+        entries: Vec<FfiPlayHistoryEntry>,
+    ) -> Result<(), ReChordFfiError> {
+        let converted: Vec<PlayHistoryEntry> = entries
+            .into_iter()
+            .map(|e| PlayHistoryEntry {
+                track_key: e.track_key,
+                play_count: e.play_count,
+                last_played_ms: e.last_played_ms,
+            })
+            .collect();
+        Ok(self.inner.upsert_local_play_history_batch(&converted)?)
     }
 
     pub fn recent_local_plays(&self, limit: i64) -> Result<Vec<FfiPlayHistoryEntry>, ReChordFfiError> {
@@ -652,8 +746,12 @@ pub fn parse_year(raw: Option<String>) -> Option<i32> {
 }
 
 #[uniffi::export]
-pub fn split_artists(raw: String, library_protected: Vec<String>) -> Vec<String> {
-    rechord_library::splitter::split_artists(&raw, &library_protected)
+pub fn split_artists(
+    raw: String,
+    library_protected: Vec<String>,
+    known_solo_artists: Vec<String>,
+) -> Vec<String> {
+    rechord_library::splitter::split_artists(&raw, &library_protected, &known_solo_artists)
 }
 
 #[uniffi::export]
@@ -661,35 +759,49 @@ pub fn split_genres(raw: String) -> Vec<String> {
     rechord_library::splitter::split_genres(&raw)
 }
 
+fn to_duplicate_input(c: FfiDuplicateCandidate) -> DuplicateCandidateInput {
+    DuplicateCandidateInput {
+        stable_key: c.stable_key,
+        video_id: c.video_id,
+        title: c.title,
+        artist: c.artist,
+        album: c.album,
+        local_path: c.local_path,
+        local_uri: c.local_uri,
+        local_format: c.local_format,
+        duration_sec: c.duration_sec,
+        size_bytes: c.size_bytes,
+        sample_rate_hz: c.sample_rate_hz,
+        bits_per_sample: c.bits_per_sample,
+        date_added_sec: c.date_added_sec,
+        is_cue_clip: c.is_cue_clip,
+    }
+}
+
 #[uniffi::export]
 pub fn find_duplicate_tracks(
     candidates: Vec<FfiDuplicateCandidate>,
     dismissed_signatures: Vec<String>,
 ) -> Vec<FfiDuplicateGroup> {
-    let inputs: Vec<DuplicateCandidateInput> = candidates
-        .into_iter()
-        .map(|c| DuplicateCandidateInput {
-            stable_key: c.stable_key,
-            video_id: c.video_id,
-            title: c.title,
-            artist: c.artist,
-            album: c.album,
-            local_path: c.local_path,
-            local_uri: c.local_uri,
-            local_format: c.local_format,
-            duration_sec: c.duration_sec,
-            size_bytes: c.size_bytes,
-            sample_rate_hz: c.sample_rate_hz,
-            bits_per_sample: c.bits_per_sample,
-            date_added_sec: c.date_added_sec,
-            is_cue_clip: c.is_cue_clip,
-        })
-        .collect();
+    let inputs: Vec<DuplicateCandidateInput> =
+        candidates.into_iter().map(to_duplicate_input).collect();
     let dismissed: HashSet<String> = dismissed_signatures.into_iter().collect();
     rechord_library::duplicate::find_duplicates(inputs, &dismissed)
         .into_iter()
         .map(Into::into)
         .collect()
+}
+
+#[uniffi::export]
+pub fn rank_duplicate_candidates(candidates: Vec<FfiDuplicateCandidate>) -> Vec<String> {
+    let inputs: Vec<DuplicateCandidateInput> =
+        candidates.into_iter().map(to_duplicate_input).collect();
+    rechord_library::duplicate::rank_candidates(inputs)
+}
+
+#[uniffi::export]
+pub fn format_duplicate_specs_label(candidate: FfiDuplicateCandidate) -> String {
+    rechord_library::duplicate::format_specs_label(&to_duplicate_input(candidate))
 }
 
 #[uniffi::export]

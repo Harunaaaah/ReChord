@@ -1,18 +1,14 @@
 package com.music.bitchord.data
 
 import android.content.Context
-import android.util.AtomicFile
 import android.util.Log
 import com.music.bitchord.data.model.Song
 import java.io.BufferedInputStream
-import java.io.BufferedOutputStream
 import java.io.File
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromStream
-import kotlinx.serialization.json.encodeToStream
-import kotlinx.serialization.encodeToString
 import uniffi.rechord_core.FfiLocalIndexMeta
 import uniffi.rechord_core.FfiLocalRejectedRecord
 import uniffi.rechord_core.FfiLocalTrackRecord
@@ -52,9 +48,12 @@ internal data class LocalIndexSavedV1(
 )
 
 /**
- * Streaming JSON persistence and v1 -> v2 migration for the Local Music index.
- * Uses [AtomicFile] and buffered streams so large libraries never allocate a giant
- * JSON string in memory or leave half-written index files on crash.
+ * Unified Rust SQLite persistence (sole write owner) for the Local Music index.
+ *
+ * Writes per-track rows directly into normalized `local_tracks` / `local_tracks_fts` /
+ * `local_index_meta` / `local_rejected_files` tables in one atomic SQLite transaction
+ * (never allocating a monolithic JSON string for large libraries), with read-only
+ * one-time upgrade import of legacy v1/v2 JSON index files and legacy `kv_blobs`.
  */
 internal object LocalLibraryStore {
     private const val INDEX_V2_NAME = "local-music-index-v2.json"
@@ -63,20 +62,26 @@ internal object LocalLibraryStore {
     private const val KV_KEY_V2 = "v2"
     private val json = Json { ignoreUnknownKeys = true }
 
-    private fun fileV2(context: Context) = AtomicFile(File(context.filesDir, INDEX_V2_NAME))
-    private fun fileV1(context: Context) = File(context.filesDir, INDEX_V1_NAME)
+    private fun legacyFileV2(context: Context) = File(context.filesDir, INDEX_V2_NAME)
+    private fun legacyFileV1(context: Context) = File(context.filesDir, INDEX_V1_NAME)
 
     fun hasPersistedNonEmptyIndex(context: Context): Boolean = runCatching {
         ReChordStoreBridge.awaitMigrationOffMainThread()
-        val v2File = File(context.filesDir, INDEX_V2_NAME)
-        if (fileHasIndexedEntries(v2File)) return@runCatching true
-        val rustBlob = ReChordStoreBridge.store(context)?.getKvBlob(KV_NAMESPACE, KV_KEY_V2)
-        if (!rustBlob.isNullOrBlank() && rustBlob.contains("\"videoId\"")) return@runCatching true
-        fileHasIndexedEntries(File("${v2File.path}.bak")) ||
-            fileHasIndexedEntries(fileV1(context))
+        val store = ReChordStoreBridge.store(context)
+        if (store != null) {
+            if (runCatching { store.countAllLocalTracks() > 0L }.getOrDefault(false)) {
+                return@runCatching true
+            }
+            val legacyBlob = runCatching { store.getKvBlob(KV_NAMESPACE, KV_KEY_V2) }.getOrNull()
+            if (!legacyBlob.isNullOrBlank() && legacyBlob.contains("\"videoId\"")) {
+                return@runCatching true
+            }
+        }
+        fileHasIndexedEntries(legacyFileV2(context)) ||
+            fileHasIndexedEntries(legacyFileV1(context))
     }.getOrDefault(false)
 
-    /** Sub-millisecond SQLite FTS5 search over indexed local tracks when the Rust store is populated. */
+    /** Sub-millisecond SQLite FTS5 search over indexed local tracks. */
     fun searchLocalTracksFts(
         context: Context,
         sourceKey: String,
@@ -94,7 +99,6 @@ internal object LocalLibraryStore {
 
     private fun fileHasIndexedEntries(file: File): Boolean {
         if (!file.isFile || file.length() == 0L) return false
-        // Fast streaming check for at least one persisted Song ("videoId") without allocating a JSON DOM.
         val needle = "\"videoId\"".toByteArray(Charsets.UTF_8)
         file.inputStream().buffered(8 * 1024).use { input ->
             var matched = 0
@@ -114,59 +118,87 @@ internal object LocalLibraryStore {
     @OptIn(ExperimentalSerializationApi::class)
     fun readFromDisk(context: Context, currentSourceKey: () -> String): LocalIndexSavedV2? {
         ReChordStoreBridge.awaitMigrationOffMainThread()
-        val v2File = File(context.filesDir, INDEX_V2_NAME)
         val store = ReChordStoreBridge.store(context)
 
-        // File-wins-if-present invariant (H2): prefer existing v2 JSON if unmigrated or newer fallback.
+        if (store != null) {
+            // Primary path: normalized SQLite tables (zero monolithic JSON string allocation).
+            val normalized = runCatching {
+                val snap = store.loadLocalLibrary() ?: return@runCatching null
+                val entries = snap.tracks.mapNotNull { rec ->
+                    val song = runCatching {
+                        json.decodeFromString(Song.serializer(), rec.songJson)
+                    }.getOrNull() ?: return@mapNotNull null
+                    LocalIndexCachedEntry(
+                        song = song,
+                        lastModifiedMs = rec.lastModifiedMs,
+                        sizeBytes = rec.sizeBytes,
+                        coverSignature = rec.coverSignature,
+                        artworkRevisionVersion = rec.artworkRevision,
+                        tagSchemaVersion = rec.tagSchemaVersion,
+                    )
+                }
+                val rejected = LinkedHashMap<String, LocalIndexFileRevision>(snap.rejected.size)
+                for (r in snap.rejected) {
+                    rejected[r.fileKey] = LocalIndexFileRevision(
+                        modifiedMs = r.modifiedMs,
+                        sizeBytes = r.sizeBytes,
+                    )
+                }
+                val cueExpansion = snap.meta.cueExpansionJson?.let { rawCue ->
+                    runCatching {
+                        json.decodeFromString(PlaylistFileParser.CueExpansionPlan.serializer(), rawCue)
+                    }.getOrNull()
+                }
+                LocalIndexSavedV2(
+                    source = snap.meta.sourceKey,
+                    mediaStoreSignature = snap.meta.mediaStoreSignature,
+                    entries = entries,
+                    rejectedFiles = rejected,
+                    cueSignature = snap.meta.cueSignature,
+                    cueExpansion = cueExpansion,
+                )
+            }.onFailure { e ->
+                Log.w("LocalLibraryStore", "Failed to load normalized local index from SQLite: ${e::class.simpleName}")
+            }.getOrNull()
+            if (normalized != null) return normalized
+
+            // One-time read-only fallback for legacy kv_blobs migrated from v1.33.0 JSON.
+            val fromLegacyBlob = runCatching {
+                val raw = store.getKvBlob(KV_NAMESPACE, KV_KEY_V2) ?: return@runCatching null
+                json.decodeFromString(LocalIndexSavedV2.serializer(), raw)
+            }.onFailure { e ->
+                Log.w("LocalLibraryStore", "Failed to read legacy local index blob: ${e::class.simpleName}")
+            }.getOrNull()
+            if (fromLegacyBlob != null) return fromLegacyBlob
+        }
+
+        // One-time read-only fallback if cold-start read races ahead of background legacy JSON migration.
+        val v2File = legacyFileV2(context)
         if (v2File.isFile) {
-            val v2 = try {
-                fileV2(context).openRead().use { input ->
+            val v2 = runCatching {
+                v2File.inputStream().use { input ->
                     BufferedInputStream(input, 16 * 1024).use { buffered ->
                         json.decodeFromStream(LocalIndexSavedV2.serializer(), buffered)
                     }
                 }
-            } catch (e: Throwable) {
+            }.onFailure { e ->
                 if (e !is java.io.FileNotFoundException) {
-                    Log.w("LocalLibraryStore", "Failed to read local index v2: ${e::class.simpleName}")
+                    Log.w("LocalLibraryStore", "Failed to read legacy local index v2: ${e::class.simpleName}")
                 }
-                null
-            }
+            }.getOrNull()
             if (v2 != null) return v2
         }
 
-        if (store != null) {
-            val fromRust = runCatching {
-                val raw = store.getKvBlob(KV_NAMESPACE, KV_KEY_V2) ?: return@runCatching null
-                json.decodeFromString(LocalIndexSavedV2.serializer(), raw)
-            }.getOrNull()
-            if (fromRust != null) return fromRust
-        } else {
-            // SQLite unavailable (M2): fall back to `.bak` backup created during migration.
-            val bakFile = File("${v2File.path}.bak")
-            if (bakFile.isFile) {
-                val fromBak = runCatching {
-                    bakFile.inputStream().use { input ->
-                        BufferedInputStream(input, 16 * 1024).use { buffered ->
-                            json.decodeFromStream(LocalIndexSavedV2.serializer(), buffered)
-                        }
-                    }
-                }.getOrNull()
-                if (fromBak != null) return fromBak
-            }
-        }
-
-        // Migrate v1 cache seamlessly so existing users see their library immediately.
-        val v1File = fileV1(context)
-        if (v1File.exists()) {
-            val v1 = try {
+        // One-time read-only upgrade import from legacy v1 cache.
+        val v1File = legacyFileV1(context)
+        if (v1File.isFile) {
+            val v1 = runCatching {
                 v1File.inputStream().use { input ->
                     BufferedInputStream(input, 16 * 1024).use { buffered ->
                         json.decodeFromStream(LocalIndexSavedV1.serializer(), buffered)
                     }
                 }
-            } catch (_: Throwable) {
-                null
-            }
+            }.getOrNull()
             if (v1 != null) {
                 return LocalIndexSavedV2(
                     source = currentSourceKey(),
@@ -182,7 +214,6 @@ internal object LocalLibraryStore {
         return null
     }
 
-    @OptIn(ExperimentalSerializationApi::class)
     fun writeToDisk(
         context: Context,
         saved: LocalIndexSavedV2,
@@ -190,84 +221,8 @@ internal object LocalLibraryStore {
         commitUnderLock: (commit: () -> Unit) -> Boolean,
     ): Boolean {
         if (!canCommit()) return false
-        val store = ReChordStoreBridge.store(context)
-        if (store != null) {
-            var commitRejected = false
-            val savedToRust = runCatching {
-                val payload = json.encodeToString(LocalIndexSavedV2.serializer(), saved)
-                val committed = commitUnderLock {
-                    store.putKvBlob(KV_NAMESPACE, KV_KEY_V2, 2, payload)
-                    syncIndexedSqliteTables(store, saved)
-                }
-                if (!committed) {
-                    commitRejected = true
-                    return@runCatching false
-                }
-                // Retire stale v2/v1 JSON files once SQLite commit succeeds.
-                runCatching { fileV2(context).delete() }
-                runCatching {
-                    val v1 = fileV1(context)
-                    if (v1.exists()) v1.delete()
-                }
-                true
-            }.onFailure { e ->
-                Log.w("LocalLibraryIndex", "Rust SQLite write fell back to file: ${e::class.simpleName}")
-            }.getOrDefault(false)
-            if (savedToRust) return true
-            if (commitRejected) return false
-            // Clear stale SQLite row before falling back to file so newer file is never shadowed (H2).
-            runCatching { store.deleteKvBlob(KV_NAMESPACE, KV_KEY_V2) }
-        }
-        val atomic = fileV2(context)
+        val store = ReChordStoreBridge.store(context) ?: return false
         return try {
-            val stream = atomic.startWrite()
-            try {
-                // Stream directly to disk instead of building a giant in-memory JSON String
-                // (avoids OutOfMemoryError on 8,000+ track libraries).
-                val buffered = BufferedOutputStream(stream, 16 * 1024)
-                json.encodeToStream(LocalIndexSavedV2.serializer(), saved, buffered)
-                buffered.flush()
-                val committed = commitUnderLock { atomic.finishWrite(stream) }
-                if (!committed) {
-                    atomic.failWrite(stream)
-                    return false
-                }
-                // Retire legacy v1 index once v2 is safely committed so a future corrupt v2
-                // never resurrects a stale pre-migration library snapshot.
-                runCatching {
-                    val v1 = fileV1(context)
-                    if (v1.exists()) v1.delete()
-                }
-            } catch (e: Throwable) {
-                atomic.failWrite(stream)
-                throw e
-            }
-            true
-        } catch (e: Exception) {
-            Log.w("LocalLibraryIndex", "Could not save Local Music index", e)
-            false
-        } catch (e: OutOfMemoryError) {
-            Log.w("LocalLibraryIndex", "Out of memory saving Local Music index", e)
-            false
-        }
-    }
-
-    fun deleteFiles(context: Context) {
-        runCatching {
-            val store = ReChordStoreBridge.store(context)
-            store?.clearKvNamespace(KV_NAMESPACE)
-            store?.clearLocalLibrary(null)
-        }
-        fileV2(context).delete()
-        runCatching { File(context.filesDir, "$INDEX_V2_NAME.bak").delete() }
-        fileV1(context).delete()
-    }
-
-    private fun syncIndexedSqliteTables(
-        store: uniffi.rechord_core.StoreHandle,
-        saved: LocalIndexSavedV2,
-    ) {
-        runCatching {
             val meta = FfiLocalIndexMeta(
                 sourceKey = saved.source,
                 mediaStoreSignature = saved.mediaStoreSignature,
@@ -309,7 +264,30 @@ internal object LocalLibraryStore {
                     sizeBytes = rev.sizeBytes,
                 )
             }
-            store.replaceLocalLibrary(meta, tracks, rejected)
+            val committed = commitUnderLock {
+                // Single atomic SQLite transaction replaces meta, tracks, FTS5, and rejected files.
+                store.replaceLocalLibrary(meta, tracks, rejected)
+            }
+            if (!committed) return false
+            // Retire any legacy monolithic kv_blob and legacy v2/v1 JSON files once committed.
+            runCatching { store.deleteKvBlob(KV_NAMESPACE, KV_KEY_V2) }
+            runCatching { legacyFileV2(context).delete() }
+            runCatching { legacyFileV1(context).delete() }
+            true
+        } catch (e: Throwable) {
+            Log.w("LocalLibraryIndex", "Could not save Local Music index to SQLite", e)
+            false
         }
+    }
+
+    fun deleteFiles(context: Context) {
+        runCatching {
+            val store = ReChordStoreBridge.store(context)
+            store?.clearKvNamespace(KV_NAMESPACE)
+            store?.clearLocalLibrary(null)
+        }
+        runCatching { legacyFileV2(context).delete() }
+        runCatching { File(context.filesDir, "$INDEX_V2_NAME.bak").delete() }
+        runCatching { legacyFileV1(context).delete() }
     }
 }
