@@ -32,6 +32,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import androidx.media3.common.util.UnstableApi
+import com.music.bitchord.data.ReChordStoreBridge
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.listentogether.ListenTogether
@@ -48,8 +49,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
@@ -292,7 +295,61 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
     private val restoreInFlight = ConcurrentHashMap.newKeySet<String>()
 
     /** Results that survive the process, so a track is measured once and stays measured. */
-    private val store = AnalysisStore { context.filesDir }
+    private val store = AnalysisStore(SqliteAnalysisBacking(context))
+
+    private class SqliteAnalysisBacking(private val context: Context) : AnalysisStore.Backing {
+        private val writesSincePrune = AtomicInteger(0)
+
+        private fun legacyFile(key: String): File? =
+            runCatching { File(File(context.filesDir, LEGACY_DIR), "$key.json") }.getOrNull()
+
+        override fun read(key: String): String? {
+            ReChordStoreBridge.awaitMigrationOffMainThread()
+            val sql = ReChordStoreBridge.store(context) ?: error("SQLite store unavailable")
+            val fromDb = sql.getKvBlob(KV_NAMESPACE, key)
+            if (fromDb != null) return fromDb
+            val legacy = legacyFile(key) ?: return null
+            if (!legacy.isFile || legacy.length() > MAX_LEGACY_BYTES) return null
+            val raw = runCatching { legacy.readText() }.getOrNull()?.takeIf { it.isNotBlank() } ?: return null
+            runCatching {
+                sql.putKvBlob(KV_NAMESPACE, key, SCHEMA_VERSION, raw)
+                sql.checkpointDurable()
+                legacy.renameTo(File(legacy.parentFile, "${legacy.name}.bak"))
+            }
+            return raw
+        }
+
+        override fun write(key: String, payload: String) {
+            val sql = ReChordStoreBridge.store(context) ?: error("SQLite store unavailable")
+            sql.putKvBlob(KV_NAMESPACE, key, SCHEMA_VERSION, payload)
+            val legacy = legacyFile(key)
+            if (legacy != null && legacy.isFile) {
+                runCatching {
+                    sql.checkpointDurable()
+                    legacy.renameTo(File(legacy.parentFile, "${legacy.name}.bak"))
+                }
+            }
+        }
+
+        override fun delete(key: String) {
+            ReChordStoreBridge.store(context)?.deleteKvBlob(KV_NAMESPACE, key)
+            legacyFile(key)?.let { runCatching { it.delete() } }
+        }
+
+        override fun pruneToMaxEntries(maxEntries: Int) {
+            if (maxEntries <= 0) return
+            if (writesSincePrune.getAndIncrement() % PRUNE_EVERY_N_WRITES != 0) return
+            ReChordStoreBridge.store(context)?.pruneKvNamespaceMaxEntries(KV_NAMESPACE, maxEntries.toUInt())
+        }
+
+        private companion object {
+            const val KV_NAMESPACE = "smart_analysis"
+            const val LEGACY_DIR = "smart_analysis"
+            const val SCHEMA_VERSION = 3
+            const val MAX_LEGACY_BYTES = 2L * 1024L * 1024L
+            const val PRUNE_EVERY_N_WRITES = 16
+        }
+    }
 
     /**
      * Cache keys of renditions that decoded short despite the cache calling them

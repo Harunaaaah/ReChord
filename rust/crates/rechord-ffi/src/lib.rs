@@ -83,6 +83,7 @@ pub struct FfiMigrationReport {
     pub migrated_files: u32,
     pub skipped_files: u32,
     pub failed_files: u32,
+    pub cleaned_backups: u32,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -629,6 +630,7 @@ impl StoreHandle {
             migrated_files: report.migrated_files,
             skipped_files: report.skipped_files,
             failed_files: report.failed_files,
+            cleaned_backups: report.cleaned_backups,
         })
     }
 
@@ -732,6 +734,16 @@ impl StoreHandle {
         Ok(self
             .inner
             .prune_kv_namespace_older_than(&namespace, max_age_ms)?)
+    }
+
+    pub fn prune_kv_namespace_max_entries(
+        &self,
+        namespace: String,
+        max_entries: u32,
+    ) -> Result<u32, ReChordFfiError> {
+        Ok(self
+            .inner
+            .prune_kv_namespace_max_entries(&namespace, max_entries)?)
     }
 
     pub fn clear_local_library(&self, source_key: Option<String>) -> Result<(), ReChordFfiError> {

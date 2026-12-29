@@ -2,6 +2,7 @@ package com.music.bitchord.ui.replay.year
 
 import android.content.Context
 import android.util.Log
+import com.music.bitchord.data.ReChordStoreBridge
 import com.music.bitchord.data.innertube.Innertube
 import com.music.bitchord.data.lyrics.EmbeddedLyrics
 import com.music.bitchord.data.lyrics.LyricLine
@@ -43,11 +44,26 @@ object BestParts {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     private val lock = Mutex()
-    private var file: File? = null
+    private var appContext: Context? = null
+    private var loaded = false
+    private var loadFailed = false
     private val stored = ConcurrentHashMap<String, StoredHeat>()
 
     /** Starts already worked out this run, so reopening the story doesn't ask twice. */
     private val starts = ConcurrentHashMap<String, BestPartStart>()
+
+    /** Releases in-memory Replay year heatmaps and computed starts under memory pressure. */
+    fun trimMemory() {
+        starts.clear()
+        if (lock.tryLock()) {
+            try {
+                stored.clear()
+                loaded = false
+            } finally {
+                lock.unlock()
+            }
+        }
+    }
 
     /** What is already known about [videoId], without asking anything. */
     fun known(videoId: String): BestPartStart? = starts[videoId]
@@ -101,8 +117,9 @@ object BestParts {
             }
         } ?: return stored[id]?.heatmap() // Stale beats nothing when the network won't answer.
         val heat = BestPart.parseHeatmap(answer)
-        stored[id] = StoredHeat(heat?.segmentMs ?: 0L, heat?.intensity.orEmpty(), now)
-        save()
+        val entry = StoredHeat(heat?.segmentMs ?: 0L, heat?.intensity.orEmpty(), now)
+        stored[id] = entry
+        save(id, entry)
         return heat
     }
 
@@ -153,29 +170,88 @@ object BestParts {
     // ── Disk ────────────────────────────────────────────────────────────────
 
     private suspend fun ensureLoaded(context: Context) = lock.withLock {
-        if (file != null) return@withLock
-        val target = File(context.applicationContext.filesDir, FILE_NAME)
-        file = target
+        val appCtx = context.applicationContext ?: context
+        appContext = appCtx
+        if (loaded) return@withLock
+        loadLocked(appCtx)
+    }
+
+    private suspend fun loadLocked(appCtx: Context) {
+        loadFailed = false
         withContext(Dispatchers.IO) {
-            if (!target.exists()) return@withContext
-            runCatching { json.decodeFromString(Stored.serializer(), target.readText()) }
-                .onSuccess { kept -> stored.putAll(kept.heats) }
+            ReChordStoreBridge.awaitMigrationOffMainThread()
+            val sql = ReChordStoreBridge.store(appCtx)
+            if (sql == null) {
+                loadFailed = true
+                return@withContext
+            }
+            val dbRead = runCatching { sql.getKvBlob(KV_NAMESPACE, KV_KEY) }
+            if (dbRead.isFailure) {
+                Log.w(TAG, "Could not read heatmap cache", dbRead.exceptionOrNull())
+                loadFailed = true
+                return@withContext
+            }
+            val rawFromDb = dbRead.getOrNull()
+            if (rawFromDb != null) {
+                runCatching { json.decodeFromString(Stored.serializer(), rawFromDb) }
+                    .onSuccess { kept ->
+                        stored.putAll(kept.heats)
+                        loaded = true
+                    }
+                    .onFailure {
+                        Log.w(TAG, "Discarding unreadable heatmap cache", it)
+                        runCatching { sql.deleteKvBlob(KV_NAMESPACE, KV_KEY) }
+                        loaded = true
+                    }
+                return@withContext
+            }
+            val legacy = File(appCtx.filesDir, FILE_NAME)
+            if (!legacy.isFile || legacy.length() > MAX_LEGACY_BYTES) {
+                loaded = true
+                return@withContext
+            }
+            val rawLegacy = runCatching { legacy.readText() }.getOrNull()
+            if (rawLegacy == null) {
+                Log.w(TAG, "Could not read legacy heatmap cache")
+                loadFailed = true
+                return@withContext
+            }
+            runCatching { json.decodeFromString(Stored.serializer(), rawLegacy) }
+                .onSuccess { kept ->
+                    stored.putAll(kept.heats)
+                    runCatching {
+                        sql.putKvBlob(KV_NAMESPACE, KV_KEY, KV_SCHEMA, rawLegacy)
+                        sql.checkpointDurable()
+                        legacy.renameTo(File(legacy.parentFile, "${legacy.name}.bak"))
+                    }
+                    loaded = true
+                }
                 .onFailure {
                     Log.w(TAG, "Discarding unreadable heatmap cache", it)
-                    target.delete()
+                    legacy.delete()
+                    loaded = true
                 }
         }
     }
 
-    private suspend fun save() = lock.withLock {
-        val target = file ?: return@withLock
+    private suspend fun save(videoId: String, entry: StoredHeat) = lock.withLock {
+        val appCtx = appContext ?: return@withLock
+        if (!loaded) {
+            if (loadFailed) return@withLock
+            // Reload after a trimMemory() clear so this freshly fetched entry is merged, not dropped.
+            loadLocked(appCtx)
+            if (!loaded) return@withLock
+        }
+        stored[videoId] = entry
         withContext(Dispatchers.IO) {
             runCatching {
+                val sql = ReChordStoreBridge.store(appCtx) ?: return@withContext
                 val kept = stored.entries
                     .sortedByDescending { it.value.fetchedAt }
                     .take(MAX_KEPT)
                     .associate { it.key to it.value }
-                target.writeText(json.encodeToString(Stored.serializer(), Stored(heats = kept)))
+                val encoded = json.encodeToString(Stored.serializer(), Stored(heats = kept))
+                sql.putKvBlob(KV_NAMESPACE, KV_KEY, KV_SCHEMA, encoded)
             }.onFailure { Log.w(TAG, "Could not write heatmap cache", it) }
         }
     }
@@ -191,6 +267,10 @@ object BestParts {
 
     private const val TAG = "BitChordBestPart"
     private const val FILE_NAME = "replay_heatmaps.json"
+    private const val KV_NAMESPACE = "replay_heatmaps"
+    private const val KV_KEY = "v1"
+    private const val KV_SCHEMA = 1
+    private const val MAX_LEGACY_BYTES = 4L * 1024L * 1024L
     private const val MAX_KEPT = 500
     private const val HEATMAP_TIMEOUT_MS = 8_000L
     private const val LYRICS_TIMEOUT_MS = 6_000L

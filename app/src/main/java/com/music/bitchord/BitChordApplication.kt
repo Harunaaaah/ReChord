@@ -225,6 +225,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // Rust SQLite migration, and orphan cleanup run completely off the startup critical path.
         CoroutineScope(Dispatchers.IO).launch {
             com.music.bitchord.data.ReChordStoreBridge.initAsync(this@BitChordApplication)
+            LastPlayed.migrateLegacyIfNeeded()
             SearchHistory.init(this@BitChordApplication)
             com.music.bitchord.data.stats.TimeOfDayTasteStore.init(this@BitChordApplication)
             com.music.bitchord.data.stats.PersistentTasteStore.init(this@BitChordApplication)
@@ -349,6 +350,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         com.music.bitchord.data.spotify.SpotifySnapshotCache.trimMemory()
         com.music.bitchord.data.spotify.SpotifyImporter.trimMemory()
         com.music.bitchord.data.YtMusicRepository.trimMemory()
+        com.music.bitchord.ui.replay.year.BestParts.trimMemory()
         SourceRegistry.trimMemory()
         com.music.bitchord.data.ReChordStoreBridge.trimMemory()
     }

@@ -51,13 +51,25 @@ object LastPlayed {
         prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         scalarPrefs = appCtx.getSharedPreferences(SCALAR_PREFS_NAME, Context.MODE_PRIVATE)
     }
-    internal fun initForTesting(testPrefs: SharedPreferences, testScalarPrefs: SharedPreferences = testPrefs) {
+
+    /** Eagerly migrates legacy queue preferences into SQLite off the main thread at startup. */
+    fun migrateLegacyIfNeeded() {
+        synchronized(lock) {
+            val sql = resolveSqlStore() ?: return
+            migrateLegacyPrefsLocked(sql)
+        }
+    }
+    internal fun initForTesting(
+        testPrefs: SharedPreferences,
+        testScalarPrefs: SharedPreferences = testPrefs,
+        testStore: StoreHandle? = null,
+    ) {
         writer.submit {}.get()
         synchronized(lock) {
             generation++
             pending = null
             queueDirty = false
-            storeHandle = null
+            storeHandle = testStore
             appContext = null
             sqlMigrationFailed = false
             prefs = testPrefs

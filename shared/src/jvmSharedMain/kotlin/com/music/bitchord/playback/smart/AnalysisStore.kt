@@ -44,29 +44,27 @@ import kotlin.math.roundToInt
  * tell the difference.
  */
 class AnalysisStore(
-    /**
-     * Where analyses are kept, resolved lazily.
-     *
-     * A directory rather than a platform handle: on Android this used to be a
-     * [android.content.Context], resolved late because the playback service
-     * builds its analyzer before it has a base context. The desktop has no such
-     * problem and no such type, so both now pass a directory and the laziness
-     * stays where it was.
-     */
-    private val directoryOf: () -> java.io.File,
+    private val backing: Backing,
 ) {
-
     /**
-     * Resolved on first use, not at construction. [TrackAnalyzer] is a field
-     * initializer on the playback service, which runs before the service has a
-     * base context attached — asking for [Context.getFilesDir] there returns
-     * null and takes the whole process down before it can start.
+     * Storage backend for persisted [TrackAnalysis] JSON entries.
+     *
+     * Android wires Rust SQLite WAL (`kv_blobs` namespace `"smart_analysis"`);
+     * pure JVM callers and tests can supply an in-memory backing or the
+     * directory secondary constructor.
      */
-    private val directory by lazy { File(directoryOf(), DIRECTORY) }
+    interface Backing {
+        fun read(key: String): String?
+        fun write(key: String, payload: String)
+        fun delete(key: String)
+        fun pruneToMaxEntries(maxEntries: Int)
+    }
+
+    constructor(directoryOf: () -> java.io.File) : this(FileBacking(directoryOf))
 
     /**
-     * Track ids known to have no file, so a track analysed in neither this
-     * session nor a previous one does not hit the filesystem on every tick.
+     * Track ids known to have no entry, so a track analysed in neither this
+     * session nor a previous one does not hit storage on every tick.
      * Only ever grows within a session, and a write clears the entry.
      */
     private val known = ConcurrentHashMap<String, Boolean>()
@@ -80,13 +78,20 @@ class AnalysisStore(
     fun load(trackId: String): TrackAnalysis? {
         if (trackId.isBlank()) return null
         if (known[trackId] == false) return null
-        val file = File(directory, fileNameFor(trackId))
-        if (!file.exists()) {
+        val key = storageKey(trackId)
+        val raw = try {
+            backing.read(key)
+        } catch (e: Exception) {
+            // Transient storage error: do not delete the entry or poison the miss cache.
+            AnalysisLog.warn("Could not read analysis for $trackId", e)
+            return null
+        }
+        if (raw == null) {
             known[trackId] = false
             return null
         }
         return runCatching {
-            val stored = json.decodeFromString(Stored.serializer(), file.readText())
+            val stored = json.decodeFromString(Stored.serializer(), raw)
             // An entry from an older build may hold numbers computed a different
             // way, and a wrong beat grid is worse than none — so it is dropped
             // and re-earned rather than migrated.
@@ -94,11 +99,11 @@ class AnalysisStore(
             stored.toAnalysis(trackId)
         }
             .onFailure {
-                // A half-written or outdated file is worth exactly nothing and
+                // A half-written or outdated entry is worth exactly nothing and
                 // costs a re-analysis to replace, so it goes rather than being
                 // returned as a partly-filled result.
                 AnalysisLog.warn("Discarding unreadable analysis for $trackId", it)
-                file.delete()
+                runCatching { backing.delete(key) }
                 known[trackId] = false
             }
             .getOrNull()
@@ -111,60 +116,65 @@ class AnalysisStore(
      */
     fun save(trackId: String, analysis: TrackAnalysis) {
         if (trackId.isBlank() || !analysis.isUsable) return
+        val key = storageKey(trackId)
         runCatching {
-            directory.mkdirs()
-            val file = File(directory, fileNameFor(trackId))
-            // Written aside and moved into place, so a kill mid-write leaves the old entry
-            // rather than a truncated one.
-            val temporary = File(directory, file.name + ".tmp")
-            try {
-                temporary.writeText(json.encodeToString(Stored.serializer(), Stored.of(analysis)))
-                moveInto(temporary, file)
-            } finally {
-                // A no-op once the move has taken it.
-                temporary.delete()
-            }
+            val encoded = json.encodeToString(Stored.serializer(), Stored.of(analysis))
+            backing.write(key, encoded)
             known[trackId] = true
         }.onFailure { AnalysisLog.warn("Could not store analysis for $trackId", it) }
-        prune()
+        runCatching { backing.pruneToMaxEntries(MAX_ENTRIES) }
+            .onFailure { AnalysisLog.warn("Could not prune analysis store", it) }
     }
 
-    /**
-     * Atomic where the filesystem allows it, replacing where it does not.
-     *
-     * Not `File.renameTo`: on Windows that fails outright when the destination exists, so
-     * re-analysing a track would quietly leave the old entry in place.
-     */
-    private fun moveInto(temporary: File, file: File) {
-        try {
-            Files.move(
-                temporary.toPath(),
-                file.toPath(),
-                StandardCopyOption.ATOMIC_MOVE,
-                StandardCopyOption.REPLACE_EXISTING,
-            )
-        } catch (_: AtomicMoveNotSupportedException) {
-            Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+    /** Stable hashed key matching legacy `smart_analysis/<hash>_<len>.json` filenames. */
+    private fun storageKey(trackId: String): String = "${trackId.hashCode().toUInt()}_${trackId.length}"
+
+    private class FileBacking(private val directoryOf: () -> java.io.File) : Backing {
+        private val directory by lazy { File(directoryOf(), DIRECTORY) }
+
+        override fun read(key: String): String? {
+            val file = File(directory, "$key.json")
+            if (!file.exists()) return null
+            return file.readText()
+        }
+
+        override fun write(key: String, payload: String) {
+            directory.mkdirs()
+            val file = File(directory, "$key.json")
+            val temporary = File(directory, file.name + ".tmp")
+            try {
+                temporary.writeText(payload)
+                moveInto(temporary, file)
+            } finally {
+                temporary.delete()
+            }
+        }
+
+        override fun delete(key: String) {
+            File(directory, "$key.json").delete()
+        }
+
+        override fun pruneToMaxEntries(maxEntries: Int) {
+            val files = directory.listFiles() ?: return
+            if (files.size <= maxEntries) return
+            files.sortedBy { it.lastModified() }
+                .take(files.size - maxEntries)
+                .forEach { it.delete() }
+        }
+
+        private fun moveInto(temporary: File, file: File) {
+            try {
+                Files.move(
+                    temporary.toPath(),
+                    file.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
         }
     }
-
-    /**
-     * Keeps the directory under [MAX_ENTRIES], oldest first.
-     *
-     * Cheap because it only lists when the count is plausibly over — a
-     * directory listing per save would otherwise be a filesystem walk on every
-     * analysis.
-     */
-    private fun prune() {
-        val files = directory.listFiles() ?: return
-        if (files.size <= MAX_ENTRIES) return
-        files.sortedBy { it.lastModified() }
-            .take(files.size - MAX_ENTRIES)
-            .forEach { it.delete() }
-    }
-
-    /** Hashed rather than used raw: a track id is not guaranteed to be a legal filename. */
-    private fun fileNameFor(trackId: String): String = "${trackId.hashCode().toUInt()}_${trackId.length}.json"
 
     /**
      * The persisted subset, kept separate from [TrackAnalysis] so that adding a

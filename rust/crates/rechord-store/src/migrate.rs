@@ -13,6 +13,13 @@ const MAX_LISTENING_BUCKET_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_PLAYLIST_SNAPSHOT_BYTES: u64 = 24 * 1024 * 1024;
 const MAX_SPOTIFY_SNAPSHOT_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_BOUNDED_CONTEXT_BYTES: u64 = 8 * 1024 * 1024;
+const MAX_TOP_PICKS_BYTES: u64 = 4 * 1024 * 1024;
+const MAX_REPLAY_HEATMAPS_BYTES: u64 = 4 * 1024 * 1024;
+const MAX_SMART_ANALYSIS_BYTES: u64 = 2 * 1024 * 1024;
+const MAX_SMART_ANALYSIS_FILES: usize = 2_000;
+
+/// Retention window (7 days) before verified `.bak` migration backups are cleaned up.
+pub const BAK_RETENTION_MS: i64 = 7 * 24 * 60 * 60 * 1_000;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -30,6 +37,7 @@ pub struct MigrationReport {
     pub migrated_files: u32,
     pub skipped_files: u32,
     pub failed_files: u32,
+    pub cleaned_backups: u32,
 }
 
 fn now_ms() -> i64 {
@@ -235,6 +243,23 @@ pub fn migrate_legacy_json_dir(
     report.migrated_files += v2.migrated_files;
     report.skipped_files += v2.skipped_files;
     report.failed_files += v2.failed_files;
+
+    // Phase 3C non-destructive v3 migration (top picks, replay heatmaps, smart_analysis).
+    let v3 = migrate_legacy_json_v3(store, files_dir)?;
+    report.migrated_files += v3.migrated_files;
+    report.skipped_files += v3.skipped_files;
+    report.failed_files += v3.failed_files;
+
+    // Expire allowlisted `.bak` files from completed migrations older than 7 days after quick_check.
+    if let Ok(cleaned) = cleanup_expired_migration_backups_at(
+        store,
+        files_dir,
+        cache_dir,
+        now_ms(),
+        BAK_RETENTION_MS,
+    ) {
+        report.cleaned_backups += cleaned;
+    }
 
     Ok(report)
 }
@@ -626,4 +651,347 @@ pub fn migrate_legacy_json_v2(
     }
 
     Ok(report)
+}
+
+/// Non-destructive Phase 3C migration for the last three secondary flat-JSON caches:
+/// `top_picks_v5.json`, `replay_heatmaps.json`, and `smart_analysis/*.json`.
+pub fn migrate_legacy_json_v3(
+    store: &ReChordStore,
+    files_dir: &Path,
+) -> Result<MigrationReport, StoreError> {
+    let mut report = MigrationReport::default();
+    if store.has_migration("legacy_json_v3")? {
+        return Ok(report);
+    }
+
+    let mut files_to_backup: Vec<PathBuf> = Vec::new();
+
+    // 1. top_picks_v5.json -> kv_blobs("top_picks", "v5")
+    import_single_kv_file(
+        store,
+        files_dir.join("top_picks_v5.json"),
+        "top_picks",
+        "v5",
+        5,
+        MAX_TOP_PICKS_BYTES,
+        &mut files_to_backup,
+        &mut report,
+    );
+
+    // 2. replay_heatmaps.json -> kv_blobs("replay_heatmaps", "v1")
+    import_single_kv_file(
+        store,
+        files_dir.join("replay_heatmaps.json"),
+        "replay_heatmaps",
+        "v1",
+        1,
+        MAX_REPLAY_HEATMAPS_BYTES,
+        &mut files_to_backup,
+        &mut report,
+    );
+
+    // 3. smart_analysis/<hash>_<len>.json -> kv_blobs("smart_analysis", stem, schema=3)
+    let analysis_dir = files_dir.join("smart_analysis");
+    if analysis_dir.is_dir() {
+        match fs::read_dir(&analysis_dir) {
+            Ok(entries) => {
+                let mut candidates: Vec<(i64, String, PathBuf)> = Vec::new();
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    if path.extension().and_then(|s| s.to_str()) != Some("json") {
+                        continue;
+                    }
+                    let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+                        report.skipped_files += 1;
+                        continue;
+                    };
+                    if stem.is_empty() {
+                        report.skipped_files += 1;
+                        continue;
+                    }
+                    candidates.push((file_mtime_ms(&path), stem.to_string(), path));
+                }
+                // Import up to MAX_SMART_ANALYSIS_FILES newest entries deterministically.
+                candidates.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+                let overflow = candidates.len().saturating_sub(MAX_SMART_ANALYSIS_FILES);
+                if overflow > 0 {
+                    report.skipped_files += overflow as u32;
+                }
+                for (_, key, path) in candidates.into_iter().take(MAX_SMART_ANALYSIS_FILES) {
+                    import_single_kv_file(
+                        store,
+                        path,
+                        "smart_analysis",
+                        &key,
+                        3,
+                        MAX_SMART_ANALYSIS_BYTES,
+                        &mut files_to_backup,
+                        &mut report,
+                    );
+                }
+            }
+            Err(_) => report.failed_files += 1,
+        }
+    }
+
+    store.checkpoint_durable()?;
+    if !store.quick_check()? {
+        return Err(StoreError::IntegrityCheckFailed);
+    }
+
+    if report.failed_files == 0 {
+        store.with_conn(|conn| {
+            conn.execute(
+                "INSERT OR REPLACE INTO migrations_log (migration_name, completed_at_ms) VALUES (?1, ?2)",
+                params!["legacy_json_v3", now_ms()],
+            )?;
+            Ok(())
+        })?;
+        store.checkpoint_durable()?;
+    }
+
+    for path in files_to_backup {
+        backup_file(&path);
+    }
+
+    Ok(report)
+}
+
+#[derive(Default)]
+struct CleanupCounters {
+    cleaned: u32,
+    skipped_recent: u32,
+    errors: u32,
+}
+
+fn delete_bak_file(path: &Path, now_ms: i64, retention_ms: i64, counters: &mut CleanupCounters) {
+    let Ok(meta) = fs::symlink_metadata(path) else {
+        return;
+    };
+    if !meta.file_type().is_file() {
+        return;
+    }
+    let mtime_ms = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0);
+    if now_ms.saturating_sub(mtime_ms) < retention_ms {
+        counters.skipped_recent += 1;
+        return;
+    }
+    match fs::remove_file(path) {
+        Ok(()) => counters.cleaned += 1,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(_) => counters.errors += 1,
+    }
+}
+
+fn delete_dir_bak_files<F>(
+    dir: &Path,
+    allow_stem: F,
+    now_ms: i64,
+    retention_ms: i64,
+    counters: &mut CleanupCounters,
+) where
+    F: Fn(&str) -> bool,
+{
+    if !dir.is_dir() {
+        return;
+    }
+    match fs::read_dir(dir) {
+        Ok(entries) => {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
+                    continue;
+                };
+                let Some(stem) = name.strip_suffix(".json.bak") else {
+                    continue;
+                };
+                if allow_stem(stem) {
+                    delete_bak_file(&path, now_ms, retention_ms, counters);
+                }
+            }
+        }
+        Err(_) => counters.errors += 1,
+    }
+    // Non-recursive: removes the directory only when completely empty.
+    let _ = fs::remove_dir(dir);
+}
+
+fn is_wave_due(
+    store: &ReChordStore,
+    migration_name: &str,
+    cleaned_marker: &str,
+    now_ms: i64,
+    retention_ms: i64,
+) -> Result<bool, StoreError> {
+    if store.has_migration(cleaned_marker)? {
+        return Ok(false);
+    }
+    let Some(completed_at) = store.migration_completed_at(migration_name)? else {
+        return Ok(false);
+    };
+    Ok(now_ms.saturating_sub(completed_at) >= retention_ms)
+}
+
+fn record_bak_cleaned(store: &ReChordStore, marker: &str, at_ms: i64) -> Result<(), StoreError> {
+    store.with_conn(|conn| {
+        conn.execute(
+            "INSERT OR REPLACE INTO migrations_log (migration_name, completed_at_ms) VALUES (?1, ?2)",
+            params![marker, at_ms],
+        )?;
+        Ok(())
+    })
+}
+
+/// Removes ONLY allowlisted `.json.bak` migration backup files once both the migration wave's
+/// completion timestamp and each file's mtime are at least `retention_ms` old AND `PRAGMA quick_check` passes.
+///
+/// Fails closed: skips all deletions if `retention_ms < 0`, if the system clock jumped backwards
+/// (`saturating_sub < retention_ms`), or if `quick_check()` does not return `true`.
+pub fn cleanup_expired_migration_backups_at(
+    store: &ReChordStore,
+    files_dir: &Path,
+    cache_dir: Option<&Path>,
+    now_ms: i64,
+    retention_ms: i64,
+) -> Result<u32, StoreError> {
+    if retention_ms < 0 {
+        return Ok(0);
+    }
+    let v1_due = is_wave_due(store, "legacy_json_v1", "legacy_bak_cleaned_v1", now_ms, retention_ms)?;
+    let v2_due = is_wave_due(store, "legacy_json_v2", "legacy_bak_cleaned_v2", now_ms, retention_ms)?;
+    let v3_due = is_wave_due(store, "legacy_json_v3", "legacy_bak_cleaned_v3", now_ms, retention_ms)?;
+
+    if !v1_due && !v2_due && !v3_due {
+        return Ok(0);
+    }
+    // Verify database integrity once before deleting any backup file.
+    if !store.quick_check()? {
+        return Ok(0);
+    }
+
+    let mut total_cleaned = 0u32;
+
+    if v1_due {
+        let mut c = CleanupCounters::default();
+        for subdir in ["liked_order", "playlist_order", "library-snapshots"] {
+            delete_dir_bak_files(
+                &files_dir.join(subdir),
+                |s| !s.is_empty(),
+                now_ms,
+                retention_ms,
+                &mut c,
+            );
+        }
+        delete_bak_file(
+            &files_dir.join("local-music-index-v2.json.bak"),
+            now_ms,
+            retention_ms,
+            &mut c,
+        );
+        if let Some(cdir) = cache_dir {
+            delete_bak_file(&cdir.join("smb_tag_cache.json.bak"), now_ms, retention_ms, &mut c);
+            delete_bak_file(&cdir.join("webdav_tag_cache.json.bak"), now_ms, retention_ms, &mut c);
+        }
+        total_cleaned += c.cleaned;
+        if c.errors == 0 && c.skipped_recent == 0 && cache_dir.is_some() {
+            record_bak_cleaned(store, "legacy_bak_cleaned_v1", now_ms)?;
+        }
+    }
+
+    if v2_due {
+        let mut c = CleanupCounters::default();
+        delete_dir_bak_files(
+            &files_dir.join("listening"),
+            is_valid_month,
+            now_ms,
+            retention_ms,
+            &mut c,
+        );
+        let peers_dir = files_dir.join("listening-peers");
+        if peers_dir.is_dir() {
+            match fs::read_dir(&peers_dir) {
+                Ok(dev_entries) => {
+                    for dev_entry in dev_entries.flatten() {
+                        let dev_path = dev_entry.path();
+                        if !dev_path.is_dir() {
+                            continue;
+                        }
+                        let Some(device_id) = dev_path.file_name().and_then(|s| s.to_str()) else {
+                            continue;
+                        };
+                        if !is_valid_device_id(device_id) {
+                            continue;
+                        }
+                        delete_dir_bak_files(
+                            &dev_path,
+                            |s| s == "index" || is_valid_month(s),
+                            now_ms,
+                            retention_ms,
+                            &mut c,
+                        );
+                    }
+                }
+                Err(_) => c.errors += 1,
+            }
+            let _ = fs::remove_dir(&peers_dir);
+        }
+        delete_bak_file(&files_dir.join("artist_facts.json.bak"), now_ms, retention_ms, &mut c);
+        delete_bak_file(&files_dir.join("time_of_day_taste.json.bak"), now_ms, retention_ms, &mut c);
+        delete_dir_bak_files(
+            &files_dir.join("taste_memory"),
+            |s| !s.is_empty(),
+            now_ms,
+            retention_ms,
+            &mut c,
+        );
+        delete_dir_bak_files(
+            &files_dir.join("playlist-snapshots"),
+            |s| !s.is_empty(),
+            now_ms,
+            retention_ms,
+            &mut c,
+        );
+        delete_dir_bak_files(
+            &files_dir.join("spotify_snapshots"),
+            |s| s.starts_with("menu_") || s.starts_with("pl_"),
+            now_ms,
+            retention_ms,
+            &mut c,
+        );
+        delete_dir_bak_files(
+            &files_dir.join("bounded_context"),
+            |s| s == "context" || s == "window",
+            now_ms,
+            retention_ms,
+            &mut c,
+        );
+        total_cleaned += c.cleaned;
+        if c.errors == 0 && c.skipped_recent == 0 {
+            record_bak_cleaned(store, "legacy_bak_cleaned_v2", now_ms)?;
+        }
+    }
+
+    if v3_due {
+        let mut c = CleanupCounters::default();
+        delete_bak_file(&files_dir.join("top_picks_v5.json.bak"), now_ms, retention_ms, &mut c);
+        delete_bak_file(&files_dir.join("replay_heatmaps.json.bak"), now_ms, retention_ms, &mut c);
+        delete_dir_bak_files(
+            &files_dir.join("smart_analysis"),
+            |s| !s.is_empty(),
+            now_ms,
+            retention_ms,
+            &mut c,
+        );
+        total_cleaned += c.cleaned;
+        if c.errors == 0 && c.skipped_recent == 0 {
+            record_bak_cleaned(store, "legacy_bak_cleaned_v3", now_ms)?;
+        }
+    }
+
+    Ok(total_cleaned)
 }

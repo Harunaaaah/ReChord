@@ -1,13 +1,16 @@
 package com.music.bitchord.playback
 
 import android.content.SharedPreferences
+import com.music.bitchord.data.ReChordStoreBridge
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.playerArtPx
 import com.music.bitchord.shouldTrimUiMemory
+import java.nio.file.Files
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.*
+import org.junit.Assume.assumeNotNull
 import org.junit.Before
 import org.junit.Test
 
@@ -53,6 +56,35 @@ class StartupPersistenceTest {
     @Test fun `clearing a queue prevents pending work from restoring it`() {
         withBlockedWriter { LastPlayed.saveQueue(listOf(song("old")), 0); LastPlayed.clearImmediately() }
         assertNull(LastPlayed.load())
+    }
+
+    @Test fun `migrateLegacyIfNeeded migrates legacy queue and scalars into SQLite and clears prefs`() {
+        val queuePrefs = FakeSharedPreferences()
+        val posPrefs = FakeSharedPreferences()
+        LastPlayed.initForTesting(queuePrefs, posPrefs)
+        LastPlayed.saveQueueImmediately(listOf(song("eager-1"), song("eager-2")), 1, 77_000L)
+        assertTrue(queuePrefs.contains("queue"))
+        assertEquals(1, posPrefs.getInt("index", -1))
+
+        val tmpDir = Files.createTempDirectory("last_played_mig").toFile()
+        val sqlStore = ReChordStoreBridge.openIsolatedStore(tmpDir.resolve("rechord_test.db"))
+        try {
+            assumeNotNull("Native rechord_core library required for SQLite LastPlayed migration test", sqlStore)
+            LastPlayed.initForTesting(queuePrefs, posPrefs, testStore = sqlStore)
+            LastPlayed.migrateLegacyIfNeeded()
+            // Legacy prefs must be cleared once durably checkpointed into SQLite.
+            assertFalse(queuePrefs.contains("queue"))
+            assertFalse(posPrefs.contains("position"))
+            // Fresh load restores from SQLite with index and position intact.
+            val restored = LastPlayed.load()!!
+            assertEquals(listOf("eager-1", "eager-2"), restored.songs.map { it.videoId })
+            assertEquals(1, restored.index)
+            assertEquals(77_000L, restored.positionMs)
+        } finally {
+            LastPlayed.initForTesting(prefs)
+            runCatching { sqlStore?.close() }
+            tmpDir.deleteRecursively()
+        }
     }
 
     @Test fun `slow writer does not block restoration and rapid updates coalesce`() {

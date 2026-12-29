@@ -7,6 +7,7 @@ import com.music.bitchord.data.AppleArtistPhotos
 import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.OfflinePlaylists
 import com.music.bitchord.data.PlaylistSnapshotCache
+import com.music.bitchord.data.ReChordStoreBridge
 import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.ArtistRef
@@ -442,14 +443,13 @@ internal class FeedViewModelDelegate(
 
     private fun loadTopPicks(identity: String?, rebuild: Boolean) {
         topPicksJob?.cancel()
-        val file = File(app.filesDir, TOP_PICKS_FILE)
         val slot = topPicksSlot()
         topPicksJob = scope.launch {
             withContext(Dispatchers.IO) {
                 com.music.bitchord.data.stats.PersistentTasteStore.switchListener(identity)
             }
             val stored = withContext(Dispatchers.IO) {
-                runCatching { file.takeIf { it.exists() }?.readText() }.getOrNull()?.let(TopPicks::decode)
+                readTopPicksJson()?.let(TopPicks::decode)
             }?.takeIf { it.listener == identity && it.revision >= 2 && it.picks.isNotEmpty() }
             if (identity != listenerKey()) return@launch
             stored?.let { AppleArtistPhotos.seed(it.photos) }
@@ -504,9 +504,39 @@ internal class FeedViewModelDelegate(
             if (result?.complete != true) return@launch
             topPicksSlotShown = slot
             withContext(Dispatchers.IO) {
-                runCatching {
-                    file.writeText(TopPicks.encode(TopPicks.Stored(identity, slot, built, AppleArtistPhotos.snapshot(), revision = 5)))
-                }
+                writeTopPicksJson(
+                    TopPicks.encode(TopPicks.Stored(identity, slot, built, AppleArtistPhotos.snapshot(), revision = 5)),
+                )
+            }
+        }
+    }
+
+    private fun readTopPicksJson(): String? {
+        ReChordStoreBridge.awaitMigrationOffMainThread()
+        val sql = ReChordStoreBridge.store(app) ?: return null
+        val dbRead = runCatching { sql.getKvBlob(TOP_PICKS_NAMESPACE, TOP_PICKS_KEY) }
+        if (dbRead.isFailure) return null
+        dbRead.getOrNull()?.let { return it }
+        val legacy = File(app.filesDir, TOP_PICKS_FILE)
+        if (!legacy.isFile || legacy.length() > MAX_TOP_PICKS_BYTES) return null
+        val raw = runCatching { legacy.readText() }.getOrNull()?.takeIf { it.isNotBlank() } ?: return null
+        if (TopPicks.decode(raw) == null) return null
+        runCatching {
+            sql.putKvBlob(TOP_PICKS_NAMESPACE, TOP_PICKS_KEY, TOP_PICKS_SCHEMA, raw)
+            sql.checkpointDurable()
+            legacy.renameTo(File(legacy.parentFile, "${legacy.name}.bak"))
+        }
+        return raw
+    }
+
+    private fun writeTopPicksJson(encoded: String) {
+        val sql = ReChordStoreBridge.store(app) ?: return
+        runCatching {
+            sql.putKvBlob(TOP_PICKS_NAMESPACE, TOP_PICKS_KEY, TOP_PICKS_SCHEMA, encoded)
+            val legacy = File(app.filesDir, TOP_PICKS_FILE)
+            if (legacy.isFile) {
+                sql.checkpointDurable()
+                legacy.renameTo(File(legacy.parentFile, "${legacy.name}.bak"))
             }
         }
     }
@@ -668,6 +698,10 @@ internal class FeedViewModelDelegate(
 
     private companion object {
         const val TOP_PICKS_FILE = "top_picks_v5.json"
+        const val TOP_PICKS_NAMESPACE = "top_picks"
+        const val TOP_PICKS_KEY = "v5"
+        const val TOP_PICKS_SCHEMA = 5
+        const val MAX_TOP_PICKS_BYTES = 4L * 1024L * 1024L
     }
 }
 

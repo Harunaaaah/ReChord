@@ -184,6 +184,10 @@ impl ReChordStore {
     }
 
     pub fn has_migration(&self, name: &str) -> Result<bool, StoreError> {
+        Ok(self.migration_completed_at(name)?.is_some())
+    }
+
+    pub fn migration_completed_at(&self, name: &str) -> Result<Option<i64>, StoreError> {
         self.with_conn(|conn| {
             let found: Option<i64> = conn
                 .query_row(
@@ -192,7 +196,7 @@ impl ReChordStore {
                     |r| r.get(0),
                 )
                 .optional()?;
-            Ok(found.is_some())
+            Ok(found)
         })
     }
 
@@ -480,6 +484,27 @@ impl ReChordStore {
             let deleted = conn.execute(
                 "DELETE FROM kv_blobs WHERE namespace = ?1 AND MAX(updated_at_ms, last_accessed_ms) < ?2",
                 params![namespace, cutoff],
+            )?;
+            Ok(deleted as u32)
+        })
+    }
+
+    pub fn prune_kv_namespace_max_entries(
+        &self,
+        namespace: &str,
+        max_entries: u32,
+    ) -> Result<u32, StoreError> {
+        self.with_conn(|conn| {
+            let deleted = conn.execute(
+                "DELETE FROM kv_blobs
+                 WHERE namespace = ?1
+                   AND item_key NOT IN (
+                       SELECT item_key FROM kv_blobs
+                       WHERE namespace = ?1
+                       ORDER BY last_accessed_ms DESC, updated_at_ms DESC, item_key ASC
+                       LIMIT ?2
+                   )",
+                params![namespace, max_entries as i64],
             )?;
             Ok(deleted as u32)
         })
@@ -1965,5 +1990,135 @@ mod tests {
             .unwrap();
         assert_eq!(agg2.total_ms, 90_000);
         assert_eq!(agg2.songs.len(), 2);
+    }
+
+    #[test]
+    fn prune_kv_namespace_max_entries_keeps_most_recently_accessed() {
+        let store = ReChordStore::open_in_memory().unwrap();
+        store
+            .put_kv_blob_if_newer("smart_analysis", "a", 3, r#"{"v":1}"#, 100)
+            .unwrap();
+        store
+            .put_kv_blob_if_newer("smart_analysis", "b", 3, r#"{"v":2}"#, 200)
+            .unwrap();
+        store
+            .put_kv_blob_if_newer("smart_analysis", "c", 3, r#"{"v":3}"#, 300)
+            .unwrap();
+        store
+            .put_kv_blob_if_newer("other_ns", "keep", 1, r#"{"v":9}"#, 10)
+            .unwrap();
+
+        let deleted = store.prune_kv_namespace_max_entries("smart_analysis", 2).unwrap();
+        assert_eq!(deleted, 1);
+        assert!(store.get_kv_blob("smart_analysis", "a").unwrap().is_none());
+        assert!(store.get_kv_blob("smart_analysis", "b").unwrap().is_some());
+        assert!(store.get_kv_blob("smart_analysis", "c").unwrap().is_some());
+        assert!(store.get_kv_blob("other_ns", "keep").unwrap().is_some());
+    }
+
+    #[test]
+    fn migrate_legacy_json_v3_and_7day_bak_expiry() {
+        let dir = tempdir().unwrap();
+        let files_dir = dir.path().join("files");
+        let cache_dir = dir.path().join("cache");
+        std::fs::create_dir_all(files_dir.join("smart_analysis")).unwrap();
+        std::fs::create_dir_all(files_dir.join("liked_order")).unwrap();
+        std::fs::create_dir_all(&cache_dir).unwrap();
+
+        std::fs::write(
+            files_dir.join("liked_order/u1.json"),
+            r#"{"ids":["a"]}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            cache_dir.join("smb_tag_cache.json"),
+            r#"{"smb://host/a.flac":{"size":10,"lastModifiedMs":20,"schemaVersion":1}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            files_dir.join("top_picks_v5.json"),
+            r#"{"listener":"u1","day":"2026-12-29","picks":[],"revision":5}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            files_dir.join("replay_heatmaps.json"),
+            r#"{"version":1,"heats":{}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            files_dir.join("smart_analysis/12345_11.json"),
+            r#"{"version":3,"bpm":120.0}"#,
+        )
+        .unwrap();
+        // Unrelated .bak file must NEVER be deleted by migration cleanup.
+        std::fs::write(files_dir.join("user_custom.lrc.bak"), "keep me").unwrap();
+
+        let store = ReChordStore::open(dir.path().join("rechord.db")).unwrap();
+        let r1 = migrate::migrate_legacy_json_dir(&store, &files_dir, Some(&cache_dir)).unwrap();
+        assert_eq!(r1.failed_files, 0);
+        assert_eq!(r1.migrated_files, 5);
+        assert_eq!(r1.cleaned_backups, 0);
+
+        assert!(store.get_kv_blob("top_picks", "v5").unwrap().is_some());
+        assert!(store.get_kv_blob("replay_heatmaps", "v1").unwrap().is_some());
+        assert!(store.get_kv_blob("smart_analysis", "12345_11").unwrap().is_some());
+        assert!(files_dir.join("top_picks_v5.json.bak").exists());
+        assert!(files_dir.join("replay_heatmaps.json.bak").exists());
+        assert!(files_dir.join("smart_analysis/12345_11.json.bak").exists());
+        assert!(cache_dir.join("smb_tag_cache.json.bak").exists());
+
+        let completed_v3 = store.migration_completed_at("legacy_json_v3").unwrap().unwrap();
+
+        // Backwards clock skew must not delete backups.
+        let cleaned_skew = migrate::cleanup_expired_migration_backups_at(
+            &store,
+            &files_dir,
+            Some(&cache_dir),
+            completed_v3 - 60_000,
+            migrate::BAK_RETENTION_MS,
+        )
+        .unwrap();
+        assert_eq!(cleaned_skew, 0);
+        assert!(files_dir.join("top_picks_v5.json.bak").exists());
+
+        // Before 7 days (6 days later): backups stay intact.
+        let cleaned_early = migrate::cleanup_expired_migration_backups_at(
+            &store,
+            &files_dir,
+            Some(&cache_dir),
+            completed_v3 + (6 * 24 * 60 * 60 * 1_000),
+            migrate::BAK_RETENTION_MS,
+        )
+        .unwrap();
+        assert_eq!(cleaned_early, 0);
+        assert!(files_dir.join("top_picks_v5.json.bak").exists());
+
+        // After 7 days: allowlisted .bak files deleted, empty legacy dirs removed, unrelated .bak kept.
+        let cleaned_due = migrate::cleanup_expired_migration_backups_at(
+            &store,
+            &files_dir,
+            Some(&cache_dir),
+            completed_v3 + migrate::BAK_RETENTION_MS + 1_000,
+            migrate::BAK_RETENTION_MS,
+        )
+        .unwrap();
+        assert_eq!(cleaned_due, 5);
+        assert!(!files_dir.join("top_picks_v5.json.bak").exists());
+        assert!(!files_dir.join("replay_heatmaps.json.bak").exists());
+        assert!(!files_dir.join("smart_analysis").exists());
+        assert!(!files_dir.join("liked_order").exists());
+        assert!(!cache_dir.join("smb_tag_cache.json.bak").exists());
+        assert!(files_dir.join("user_custom.lrc.bak").exists());
+
+        // Second cleanup pass is a clean no-op.
+        let cleaned_again = migrate::cleanup_expired_migration_backups_at(
+            &store,
+            &files_dir,
+            Some(&cache_dir),
+            completed_v3 + migrate::BAK_RETENTION_MS + 2_000,
+            migrate::BAK_RETENTION_MS,
+        )
+        .unwrap();
+        assert_eq!(cleaned_again, 0);
     }
 }
