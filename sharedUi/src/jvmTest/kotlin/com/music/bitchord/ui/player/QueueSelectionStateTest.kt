@@ -6,6 +6,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import com.music.bitchord.ui.player.panels.QueueSelectionState
+import com.music.bitchord.ui.player.panels.rows
+import com.music.bitchord.ui.player.panels.splitQueue
 
 class QueueSelectionStateTest {
 

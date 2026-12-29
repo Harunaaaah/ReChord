@@ -64,7 +64,7 @@ import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.HEADER_ART_PX
 import com.music.bitchord.data.model.ROW_ART_PX
-import com.music.bitchord.ui.player.MeshPalette
+import com.music.bitchord.ui.player.automix.MeshPalette
 import com.music.bitchord.ui.replay.CHROME_HEIGHT
 import com.music.bitchord.ui.replay.Cover
 import com.music.bitchord.ui.replay.HeadlineRun

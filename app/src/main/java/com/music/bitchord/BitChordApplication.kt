@@ -312,7 +312,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         } else if (level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
             com.music.bitchord.data.LocalLibraryIndex.flushPendingPersistAsync(this)
             artworkMemoryCache.trimToSize(artworkMemoryCache.maxSize / 2)
-            com.music.bitchord.ui.player.trimSharedUiPlayerCaches()
+            com.music.bitchord.ui.player.automix.trimSharedUiPlayerCaches()
         }
     }
 
@@ -330,7 +330,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         if (includeVisualSurfaces) {
             // Only drop live animated-cover stills and widget fallback bitmaps once the UI is
             // backgrounded (or onLowMemory) so foreground gestures and widgets never flash blank.
-            com.music.bitchord.ui.player.trimSharedUiPlayerCaches()
+            com.music.bitchord.ui.player.automix.trimSharedUiPlayerCaches()
             com.music.bitchord.ui.player.LayoutPreviewDiskCache.trimMemory()
             com.music.bitchord.widget.MediaWidget.trimMemory()
             com.music.bitchord.widget.MediaWidgetPill.trimMemory()

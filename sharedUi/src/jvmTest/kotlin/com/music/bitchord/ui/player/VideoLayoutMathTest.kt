@@ -3,6 +3,7 @@ package com.music.bitchord.ui.player
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import com.music.bitchord.ui.player.panels.computeVideoBoxSize
 
 class VideoLayoutMathTest {
 

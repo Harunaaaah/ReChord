@@ -51,7 +51,7 @@ import com.music.bitchord.ui.player.layouts.common.rememberNeighborCovers
 import com.music.bitchord.ui.player.layouts.common.rememberSliding
 import com.music.bitchord.ui.player.layouts.common.roundDockCover
 import com.music.bitchord.ui.player.layouts.common.swipeIdentity
-import com.music.bitchord.ui.player.rememberPlayerOpenSettled
+import com.music.bitchord.ui.player.controls.rememberPlayerOpenSettled
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext

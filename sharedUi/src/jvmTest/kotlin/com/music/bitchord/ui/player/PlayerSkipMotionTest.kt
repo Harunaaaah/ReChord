@@ -3,6 +3,8 @@ package com.music.bitchord.ui.player
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.music.bitchord.ui.player.controls.playerSkipPose
+import com.music.bitchord.ui.player.controls.playerSkipTarget
 
 /** Source-only regressions; not executed while builds are prohibited. */
 class PlayerSkipMotionTest {

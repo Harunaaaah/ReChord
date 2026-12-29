@@ -17,6 +17,12 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import com.music.bitchord.ui.player.automix.AutoMixArtworkPreferences
+import com.music.bitchord.ui.player.automix.AutoMixCanvasTracks
+import com.music.bitchord.ui.player.automix.AutoMixCoverFrames
+import com.music.bitchord.ui.player.automix.AutoMixCoverState
+import com.music.bitchord.ui.player.automix.DecodedAutoMixCover
+import com.music.bitchord.ui.player.layouts.standard.autoMixStaticSleeveShare
 
 class AutoMixCoverTest {
     @Test

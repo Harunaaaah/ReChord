@@ -9,6 +9,22 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.music.bitchord.ui.player.layouts.poster.POSTER_ENTER_LEAD_MS
+import com.music.bitchord.ui.player.layouts.poster.POSTER_GAP_EXIT_DELAY_MS
+import com.music.bitchord.ui.player.layouts.poster.PosterLineEntry
+import com.music.bitchord.ui.player.layouts.poster.PosterLineSide
+import com.music.bitchord.ui.player.layouts.poster.PosterSubLine
+import com.music.bitchord.ui.player.layouts.poster.posterEnterTimes
+import com.music.bitchord.ui.player.layouts.poster.posterExitTimes
+import com.music.bitchord.ui.player.layouts.poster.posterInterludesOf
+import com.music.bitchord.ui.player.layouts.poster.posterOverlapsOf
+import com.music.bitchord.ui.player.layouts.poster.posterPrepareLines
+import com.music.bitchord.ui.player.layouts.poster.posterSideOf
+import com.music.bitchord.ui.player.layouts.poster.posterSplitsIntoLetters
+import com.music.bitchord.ui.player.layouts.poster.posterSungLength
+import com.music.bitchord.ui.player.layouts.poster.posterTimedWords
+import com.music.bitchord.ui.player.layouts.poster.posterWordScales
+import com.music.bitchord.ui.player.lyrics.LyricsSubTrack
 
 class PosterExpressiveLyricsTest {
 

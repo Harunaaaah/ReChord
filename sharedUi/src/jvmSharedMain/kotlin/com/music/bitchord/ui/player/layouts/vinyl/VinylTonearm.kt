@@ -44,7 +44,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import com.music.bitchord.ui.player.formatTime
+import com.music.bitchord.ui.player.controls.formatTime
 import com.music.bitchord.ui.player.layouts.common.artworkSeekControls
 import com.music.bitchord.ui.player.layouts.common.seekArtwork
 import kotlin.math.PI

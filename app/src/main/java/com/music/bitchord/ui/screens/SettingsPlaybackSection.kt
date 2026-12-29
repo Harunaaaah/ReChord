@@ -235,11 +235,11 @@ import com.music.bitchord.data.settings.NowPlayingLayout
 import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.data.stats.Backup
 import com.music.bitchord.playback.AudioCache
-import com.music.bitchord.ui.player.LyricsStyleSample
+import com.music.bitchord.ui.player.lyrics.LyricsStyleSample
 import com.music.bitchord.ui.player.NowPlayingLayoutPicker
 import com.music.bitchord.ui.player.lyricsStyleLabel
 import com.music.bitchord.ui.player.nowPlayingLayoutLabel
-import com.music.bitchord.ui.player.VinylAppearanceEditor
+import com.music.bitchord.ui.player.layouts.vinyl.VinylAppearanceEditor
 import com.music.bitchord.ui.player.fullBleedArtworkAvailable
 import com.music.bitchord.data.AppDiagnostics
 import kotlinx.coroutines.Dispatchers

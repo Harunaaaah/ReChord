@@ -47,10 +47,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.music.bitchord.ui.player.LocalPlayerAccent
-import com.music.bitchord.ui.player.MixPulse
+import com.music.bitchord.ui.player.controls.LocalPlayerAccent
+import com.music.bitchord.ui.player.controls.MixPulse
 import com.music.bitchord.ui.player.PlayerSettings
-import com.music.bitchord.ui.player.formatTime
+import com.music.bitchord.ui.player.controls.formatTime
 import com.music.bitchord.ui.player.layouts.common.LayoutArtwork
 import com.music.bitchord.ui.player.layouts.common.artworkSeekControls
 import com.music.bitchord.ui.player.layouts.common.seekArtwork

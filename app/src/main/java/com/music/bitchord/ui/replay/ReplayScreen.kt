@@ -65,8 +65,8 @@ import com.music.bitchord.data.stats.ReplaySummary
 import com.music.bitchord.ui.components.uniqueKeys
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.icons.BitChordIcons
-import com.music.bitchord.ui.player.MeshGradientBackground
-import com.music.bitchord.ui.player.rememberArtworkColors
+import com.music.bitchord.ui.player.automix.MeshGradientBackground
+import com.music.bitchord.ui.player.automix.rememberArtworkColors
 import com.music.bitchord.ui.theme.AccentRed
 
 /** Whether the Replay page is being shown in dark mode (vs light). */

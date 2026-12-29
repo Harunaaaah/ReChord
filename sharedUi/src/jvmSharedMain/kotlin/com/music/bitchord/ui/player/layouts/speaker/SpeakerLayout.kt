@@ -38,7 +38,7 @@ import com.music.bitchord.ui.player.layouts.common.rememberLayoutTransport
 import com.music.bitchord.ui.player.layouts.common.rememberNeighborCovers
 import com.music.bitchord.ui.player.layouts.common.roundDockCover
 import com.music.bitchord.ui.player.layouts.common.swipeIdentity
-import com.music.bitchord.ui.player.rememberPlayerOpenSettled
+import com.music.bitchord.ui.player.controls.rememberPlayerOpenSettled
 
 /** How many of its own widths a swipe carries the song; the speaker itself stays where it is. */
 internal const val SPEAKER_STRIDE = 1.64f

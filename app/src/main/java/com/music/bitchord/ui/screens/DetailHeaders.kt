@@ -484,12 +484,12 @@ internal fun DetailMeshBackdrop(
     fallback: Color,
     modifier: Modifier = Modifier,
 ) {
-    val mesh = com.music.bitchord.ui.player.rememberArtworkMesh(
+    val mesh = com.music.bitchord.ui.player.automix.rememberArtworkMesh(
         imageUrl = imageUrl,
         artPx = HEADER_ART_PX,
     )
     Box(modifier) {
-        com.music.bitchord.ui.player.ArtworkMeshBackdrop(
+        com.music.bitchord.ui.player.automix.ArtworkMeshBackdrop(
             mesh = mesh,
             fallback = fallback,
             modifier = Modifier.matchParentSize(),

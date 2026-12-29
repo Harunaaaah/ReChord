@@ -2,9 +2,9 @@ package com.music.bitchord
 
 import com.music.bitchord.ui.player.MAX_LYRICS_OFFSET_MS
 import com.music.bitchord.ui.player.MIN_LYRICS_OFFSET_MS
-import com.music.bitchord.ui.player.adjustedLyricsPosition
-import com.music.bitchord.ui.player.adjustedLyricsSeekTarget
-import com.music.bitchord.ui.player.effectiveLyricsOffsetMs
+import com.music.bitchord.ui.player.lyrics.adjustedLyricsPosition
+import com.music.bitchord.ui.player.lyrics.adjustedLyricsSeekTarget
+import com.music.bitchord.ui.player.lyrics.effectiveLyricsOffsetMs
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

@@ -6,6 +6,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.roundToInt
+import com.music.bitchord.ui.player.layouts.standard.PortraitControlSpreadState
+import com.music.bitchord.ui.player.layouts.standard.computeRoomyHeightPx
+import com.music.bitchord.ui.player.layouts.standard.computeTargetControlSpreadPx
+import com.music.bitchord.ui.player.layouts.standard.computeTransportGapPx
+import com.music.bitchord.ui.player.layouts.standard.evenSpreadPx
 
 class ControlSpreadStepTest {
 

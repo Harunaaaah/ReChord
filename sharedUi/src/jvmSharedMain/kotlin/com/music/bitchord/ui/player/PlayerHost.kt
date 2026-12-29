@@ -29,6 +29,10 @@ import com.music.bitchord.playback.AutoMixVisualState
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import com.music.bitchord.ui.player.automix.AutoMixArtworkPreferences
+import com.music.bitchord.ui.player.controls.PlayerFrost
+import com.music.bitchord.ui.player.lyrics.LyricsShareRequest
+import com.music.bitchord.ui.player.lyrics.lyricsShareAvailable
 
 /**
  * Everything the player takes from the application it is drawn in.

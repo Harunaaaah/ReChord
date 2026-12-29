@@ -28,12 +28,12 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.NowPlayingLayout
-import com.music.bitchord.ui.player.MixPulse
-import com.music.bitchord.ui.player.MixingLabel
+import com.music.bitchord.ui.player.controls.MixPulse
+import com.music.bitchord.ui.player.controls.MixingLabel
 import com.music.bitchord.ui.player.PlayerPlatform
 import com.music.bitchord.ui.player.PlayerSettings
 import com.music.bitchord.ui.player.layouts.common.LayoutPlayerArgs
-import com.music.bitchord.ui.player.rememberMixPulse
+import com.music.bitchord.ui.player.controls.rememberMixPulse
 
 internal const val POSTER_WINDOW_FADE_MS = 380
 private const val POSTER_WINDOW_FEATHER_SHARE = 0.28f

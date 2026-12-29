@@ -46,7 +46,7 @@ import com.music.bitchord.ui.components.menuAnchor
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.Haptics
 import com.music.bitchord.ui.haptics.rememberHaptics
-import com.music.bitchord.ui.player.LocalPlayerAccent
+import com.music.bitchord.ui.player.controls.LocalPlayerAccent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource

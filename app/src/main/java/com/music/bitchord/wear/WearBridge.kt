@@ -42,7 +42,7 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.ACTION_TOGGLE_FAVORITE
 import com.music.bitchord.playback.ACTION_TOGGLE_SHUFFLE
 import com.music.bitchord.playback.PlaybackService
-import com.music.bitchord.ui.player.artworkMeshColors
+import com.music.bitchord.ui.player.automix.artworkMeshColors
 import com.music.bitchord.ui.theme.ARTWORK_ACCENT_PX
 import com.music.bitchord.ui.theme.artworkPlayerAccent
 import com.music.bitchord.widget.MediaWidgetSnapshot

@@ -43,6 +43,11 @@ import com.music.bitchord.ui.rememberIsForeground
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.exp
+import com.music.bitchord.ui.player.controls.LocalPlayerAccent
+import com.music.bitchord.ui.player.lyrics.LyricsSubTrack
+import com.music.bitchord.ui.player.lyrics.PosterLyricSpotlight
+import com.music.bitchord.ui.player.lyrics.rememberLyricPlayhead
+import com.music.bitchord.ui.player.lyrics.rememberLyricsTranslation
 
 /**
  * Spinning vinyl turntable stage for Android TV landscape Now Playing.

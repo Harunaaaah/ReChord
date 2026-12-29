@@ -42,7 +42,7 @@ import com.music.bitchord.ui.player.layouts.common.rememberNeighborCovers
 import com.music.bitchord.ui.player.layouts.common.roundDockCover
 import com.music.bitchord.ui.player.layouts.common.swipeIdentity
 import com.music.bitchord.ui.player.layouts.common.titleOpacity
-import com.music.bitchord.ui.player.rememberPlayerOpenSettled
+import com.music.bitchord.ui.player.controls.rememberPlayerOpenSettled
 
 /** How many of its own widths a swipe carries the song; the reels themselves are swapped, not slid. */
 internal const val REEL_STRIDE = 1.64f

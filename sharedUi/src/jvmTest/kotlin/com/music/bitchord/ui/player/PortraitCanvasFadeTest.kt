@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import com.music.bitchord.ui.player.layouts.standard.computePortraitCanvasFade
 
 class PortraitCanvasFadeTest {
 

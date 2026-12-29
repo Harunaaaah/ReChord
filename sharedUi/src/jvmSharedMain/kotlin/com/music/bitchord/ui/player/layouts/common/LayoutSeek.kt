@@ -24,7 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import com.music.bitchord.ui.player.formatTime
+import com.music.bitchord.ui.player.controls.formatTime
 
 internal fun Modifier.artworkSeekControls(
     shown: () -> Float,

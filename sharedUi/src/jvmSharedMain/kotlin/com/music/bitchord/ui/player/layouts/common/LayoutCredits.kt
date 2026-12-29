@@ -10,14 +10,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.data.model.Song
-import com.music.bitchord.ui.player.ArtistCreditsMarquee
-import com.music.bitchord.ui.player.AutoMixMetadataCrossfade
-import com.music.bitchord.ui.player.LocalPlayerAccent
-import com.music.bitchord.ui.player.MarqueeText
-import com.music.bitchord.ui.player.PlaybackOriginCaption
-import com.music.bitchord.ui.player.artistCredits
-import com.music.bitchord.ui.player.opensPage
-import com.music.bitchord.ui.player.rememberAutoMixTransitionActive
+import com.music.bitchord.ui.player.controls.ArtistCreditsMarquee
+import com.music.bitchord.ui.player.controls.AutoMixMetadataCrossfade
+import com.music.bitchord.ui.player.controls.LocalPlayerAccent
+import com.music.bitchord.ui.player.controls.MarqueeText
+import com.music.bitchord.ui.player.controls.PlaybackOriginCaption
+import com.music.bitchord.ui.player.panels.artistCredits
+import com.music.bitchord.ui.player.controls.opensPage
+import com.music.bitchord.ui.player.controls.rememberAutoMixTransitionActive
 
 /** The title and artist of [song]. With [blendSongs] they cross over to the next song's while AutoMix mixes. */
 @Composable

@@ -9,15 +9,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import coil3.compose.AsyncImagePainter
 import com.music.bitchord.data.model.QueueEntryIdentity
-import com.music.bitchord.ui.player.ArtworkMesh
-import com.music.bitchord.ui.player.AutoMixAmbient
-import com.music.bitchord.ui.player.AutoMixAmbientMix
-import com.music.bitchord.ui.player.AutoMixArtworkGate
-import com.music.bitchord.ui.player.AutoMixCanvasTracks
-import com.music.bitchord.ui.player.AutoMixCoverFrames
+import com.music.bitchord.ui.player.automix.ArtworkMesh
+import com.music.bitchord.ui.player.automix.AutoMixAmbient
+import com.music.bitchord.ui.player.automix.AutoMixAmbientMix
+import com.music.bitchord.ui.player.automix.AutoMixArtworkGate
+import com.music.bitchord.ui.player.automix.AutoMixCanvasTracks
+import com.music.bitchord.ui.player.automix.AutoMixCoverFrames
 import com.music.bitchord.ui.player.PlayerArtwork
-import com.music.bitchord.ui.player.rememberAmbientSnapKey
-import com.music.bitchord.ui.player.rememberAutoMixCover
+import com.music.bitchord.ui.player.automix.rememberAmbientSnapKey
+import com.music.bitchord.ui.player.automix.rememberAutoMixCover
 
 /** What a layout needs to blend two songs' covers while AutoMix mixes them. */
 internal data class AutoMixSkinBinding(

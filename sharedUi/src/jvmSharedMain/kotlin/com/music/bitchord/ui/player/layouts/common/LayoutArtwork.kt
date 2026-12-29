@@ -24,12 +24,12 @@ import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import com.music.bitchord.sharedui.resources.*
 import com.music.bitchord.ui.player.ART_PX
-import com.music.bitchord.ui.player.AutoMixCover
-import com.music.bitchord.ui.player.LocalPlayerAccent
-import com.music.bitchord.ui.player.LocalPlayerDock
+import com.music.bitchord.ui.player.automix.AutoMixCover
+import com.music.bitchord.ui.player.controls.LocalPlayerAccent
+import com.music.bitchord.ui.player.controls.LocalPlayerDock
 import com.music.bitchord.ui.player.PlayerSettings
 import com.music.bitchord.ui.player.PreloadedCoverKeys
-import com.music.bitchord.ui.player.baseUnderCanvas
+import com.music.bitchord.ui.player.automix.baseUnderCanvas
 import com.music.bitchord.ui.player.playerCoverRequest
 import org.jetbrains.compose.resources.stringResource
 

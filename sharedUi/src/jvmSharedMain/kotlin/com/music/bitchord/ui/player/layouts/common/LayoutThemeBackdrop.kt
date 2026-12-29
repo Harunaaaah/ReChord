@@ -12,13 +12,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.data.settings.PlayerTheme
-import com.music.bitchord.ui.player.ArtworkMeshBackdrop
-import com.music.bitchord.ui.player.FullArtworkBlurBackdrop
-import com.music.bitchord.ui.player.MeshGradientBackground
-import com.music.bitchord.ui.player.isArtworkMeshLoading
-import com.music.bitchord.ui.player.rememberArtworkColors
-import com.music.bitchord.ui.player.rememberArtworkMesh
-import com.music.bitchord.ui.player.rememberFullArtworkBlurImage
+import com.music.bitchord.ui.player.automix.ArtworkMeshBackdrop
+import com.music.bitchord.ui.player.automix.FullArtworkBlurBackdrop
+import com.music.bitchord.ui.player.automix.MeshGradientBackground
+import com.music.bitchord.ui.player.automix.isArtworkMeshLoading
+import com.music.bitchord.ui.player.automix.rememberArtworkColors
+import com.music.bitchord.ui.player.automix.rememberArtworkMesh
+import com.music.bitchord.ui.player.automix.rememberFullArtworkBlurImage
 import kotlin.math.abs
 
 /**

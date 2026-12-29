@@ -14,6 +14,20 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.music.bitchord.ui.player.layouts.poster.PosterLineEntry
+import com.music.bitchord.ui.player.layouts.poster.balancedPosterWrap
+import com.music.bitchord.ui.player.layouts.poster.binarySearchMaxFit
+import com.music.bitchord.ui.player.layouts.poster.posterBlockFits
+import com.music.bitchord.ui.player.layouts.poster.posterEnterTimes
+import com.music.bitchord.ui.player.layouts.poster.posterExpressiveType
+import com.music.bitchord.ui.player.layouts.poster.posterOverlapsOf
+import com.music.bitchord.ui.player.layouts.poster.posterStackFitScale
+import com.music.bitchord.ui.player.layouts.poster.posterTimedWords
+import com.music.bitchord.ui.player.lyrics.LyricsSubTrack
+import com.music.bitchord.ui.player.lyrics.lyricsStyleVisualSpec
+import com.music.bitchord.ui.player.lyrics.posterMaxBaseSp
+import com.music.bitchord.ui.player.lyrics.resolveLyricsLines
+import com.music.bitchord.ui.player.panels.rows
 
 class PosterExpressiveLyricsSizingTest {
 

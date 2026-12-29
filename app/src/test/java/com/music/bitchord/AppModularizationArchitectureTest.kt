@@ -52,8 +52,8 @@ class AppModularizationArchitectureTest {
         assertLineBudget("src/main/java/com/music/bitchord/ui/screens/SettingsGeneralSections.kt", MAX_SETTINGS_SECTION_LINES)
         assertLineBudget("src/main/java/com/music/bitchord/ui/screens/DetailHeaders.kt", MAX_DETAIL_HEADERS_LINES)
         assertRepoLineBudget("sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/NowPlayingScreen.kt", MAX_NOW_PLAYING_SCREEN_LINES)
-        assertRepoLineBudget("sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/PlayerLyrics.kt", MAX_PLAYER_LYRICS_LINES)
-        assertRepoLineBudget("sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/PlayerControls.kt", MAX_PLAYER_CONTROLS_LINES)
+        assertRepoLineBudget("sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/lyrics/PlayerLyrics.kt", MAX_PLAYER_LYRICS_LINES)
+        assertRepoLineBudget("sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/controls/PlayerControls.kt", MAX_PLAYER_CONTROLS_LINES)
         assertRepoLineBudget("tv/src/main/java/com/music/bitchord/ui/tv/player/TvNowPlayingParts.kt", MAX_TV_NOW_PLAYING_PARTS_LINES)
         assertRepoLineBudget("tv/src/main/java/com/music/bitchord/ui/tv/dialogs/TvDialogs.kt", MAX_TV_DIALOGS_LINES)
     }

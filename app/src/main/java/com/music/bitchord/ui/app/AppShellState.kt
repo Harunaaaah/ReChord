@@ -87,7 +87,7 @@ import com.music.bitchord.ui.components.backdrop.backdrops.SnapshotBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.rememberSnapshotBackdrop
 import com.music.bitchord.ui.components.floatingtabbar.FloatingTabBarScrollConnection
 import com.music.bitchord.ui.components.floatingtabbar.rememberFloatingTabBarScrollConnection
-import com.music.bitchord.ui.player.PlayerDock
+import com.music.bitchord.ui.player.controls.PlayerDock
 import com.music.bitchord.ui.player.PlayerSheetMotion
 import com.music.bitchord.ui.replay.ReplayStoryPage
 import com.music.bitchord.ui.screens.CACHE_FOLDER_BROWSE_ID

@@ -17,18 +17,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.canvas.CanvasArtwork
-import com.music.bitchord.ui.player.AutoMixIncomingStill
+import com.music.bitchord.ui.player.automix.AutoMixIncomingStill
 import com.music.bitchord.ui.player.CanvasArtworkPlayer
 import com.music.bitchord.ui.player.CanvasContentMode
-import com.music.bitchord.ui.player.CanvasPresentationHost
-import com.music.bitchord.ui.player.LocalPlayerDock
+import com.music.bitchord.ui.player.automix.CanvasPresentationHost
+import com.music.bitchord.ui.player.controls.LocalPlayerDock
 import com.music.bitchord.ui.player.PlayerSettings
 import com.music.bitchord.ui.player.layouts.common.AutoMixSkinBinding
 import com.music.bitchord.ui.player.layouts.common.LayoutArtwork
 import com.music.bitchord.ui.player.layouts.common.LayoutPlayerArgs
 import com.music.bitchord.ui.player.layouts.common.LocalAutoMixSkinBinding
 import com.music.bitchord.ui.player.layouts.common.swipeIdentity
-import com.music.bitchord.ui.player.outgoingArtworkTailAlpha
+import com.music.bitchord.ui.player.automix.outgoingArtworkTailAlpha
 
 /** The covers in view: the song's own, and a neighbour's while a swipe brings it in. */
 @Composable

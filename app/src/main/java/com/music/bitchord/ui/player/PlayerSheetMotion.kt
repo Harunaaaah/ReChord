@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
+import com.music.bitchord.ui.player.controls.PlayerDock
 
 /**
  * The spring every open and close runs on: critically damped, so it never

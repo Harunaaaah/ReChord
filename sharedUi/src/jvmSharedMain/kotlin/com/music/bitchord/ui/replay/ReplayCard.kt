@@ -38,8 +38,8 @@ import androidx.compose.ui.unit.sp
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import com.music.bitchord.ui.player.MeshGradientBackground
-import com.music.bitchord.ui.player.rememberArtworkColors
+import com.music.bitchord.ui.player.automix.MeshGradientBackground
+import com.music.bitchord.ui.player.automix.rememberArtworkColors
 import java.util.Locale
 
 /**

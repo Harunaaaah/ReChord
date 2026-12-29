@@ -26,7 +26,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.music.bitchord.ui.player.PlayerDock
+import com.music.bitchord.ui.player.controls.PlayerDock
 import com.music.bitchord.ui.player.PlayerSettings
 import com.music.bitchord.ui.player.layouts.common.BACKDROP_BASE
 import com.music.bitchord.ui.player.layouts.common.LayoutCoverColors
@@ -51,7 +51,7 @@ import com.music.bitchord.ui.player.layouts.common.rememberNeighborCovers
 import com.music.bitchord.ui.player.layouts.common.rememberSliding
 import com.music.bitchord.ui.player.layouts.common.roundDockCover
 import com.music.bitchord.ui.player.layouts.common.swipeIdentity
-import com.music.bitchord.ui.player.rememberPlayerOpenSettled
+import com.music.bitchord.ui.player.controls.rememberPlayerOpenSettled
 import com.music.bitchord.ui.rememberIsForeground
 
 /** How many of its own widths the cover travels when the song changes. */

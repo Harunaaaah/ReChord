@@ -3,6 +3,7 @@ package com.music.bitchord.ui.player
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.music.bitchord.ui.player.controls.nerdStatsSlotHeightDp
 
 class NerdStatsSlotHeightTest {
 

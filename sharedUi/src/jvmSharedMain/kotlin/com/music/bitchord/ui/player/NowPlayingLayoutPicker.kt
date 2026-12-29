@@ -88,6 +88,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import com.music.bitchord.ui.player.controls.LocalPlayerAccent
+import com.music.bitchord.ui.player.controls.VolumeRow
+import com.music.bitchord.ui.player.layouts.standard.PlayerPane
 
 @Composable
 fun nowPlayingLayoutLabel(layout: NowPlayingLayout): String = stringResource(

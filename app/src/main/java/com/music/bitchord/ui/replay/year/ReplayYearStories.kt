@@ -77,8 +77,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.ui.player.MeshGradientBackground
-import com.music.bitchord.ui.player.rememberArtworkColors
+import com.music.bitchord.ui.player.automix.MeshGradientBackground
+import com.music.bitchord.ui.player.automix.rememberArtworkColors
 import com.music.bitchord.ui.replay.BACK_ZONE
 import com.music.bitchord.ui.replay.Segment
 import com.music.bitchord.ui.replay.StoryFrame
@@ -502,7 +502,7 @@ private fun YearChrome(
 
 /** The same backdrop as the ordinary Replay story, card for card. */
 @Composable
-private fun YearBackdrop(slide: YearSlide, palette: com.music.bitchord.ui.player.MeshPalette) {
+private fun YearBackdrop(slide: YearSlide, palette: com.music.bitchord.ui.player.automix.MeshPalette) {
     MeshGradientBackground(palette = palette, trackKey = slide.name, animated = false)
     Box(
         Modifier
@@ -519,7 +519,7 @@ private fun YearBackdrop(slide: YearSlide, palette: com.music.bitchord.ui.player
 
 /** The colours [slide] is drawn in: its song's artwork, turned to the card's own hue. */
 @Composable
-private fun paletteFor(year: ReplayYear, slide: YearSlide): com.music.bitchord.ui.player.MeshPalette {
+private fun paletteFor(year: ReplayYear, slide: YearSlide): com.music.bitchord.ui.player.automix.MeshPalette {
     val artwork = year.clips[slide]?.thumbnailUrl ?: year.data.summary.songs.firstOrNull()?.song?.thumbnailUrl
     return rememberArtworkColors(artwork).rotated(slide.hue)
 }

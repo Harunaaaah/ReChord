@@ -5,6 +5,8 @@ import com.music.bitchord.data.model.Song
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.music.bitchord.ui.player.panels.rows
+import com.music.bitchord.ui.player.panels.splitQueue
 
 class QueueKeyUniquenessTest {
     private fun song(id: String, entry: String?, tier: QueueTier = QueueTier.AUTOPLAY) =

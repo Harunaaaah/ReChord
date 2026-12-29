@@ -3,6 +3,9 @@ package com.music.bitchord.ui.player
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.music.bitchord.ui.player.layouts.standard.expandedSymbolAlpha
+import com.music.bitchord.ui.player.layouts.standard.expandedSymbolBlur
+import com.music.bitchord.ui.player.layouts.standard.expandedSymbolScale
 
 /** Source-only regression coverage; deliberately not executed while builds are prohibited. */
 class ExpandedPlayPauseMotionTest {

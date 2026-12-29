@@ -109,8 +109,8 @@ import com.music.bitchord.ui.components.feedSkeleton
 import com.music.bitchord.ui.components.recentlyPlayedSkeleton
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.components.trackColumnWidth
-import com.music.bitchord.ui.player.MeshGradientBackground
-import com.music.bitchord.ui.player.MeshPalette
+import com.music.bitchord.ui.player.automix.MeshGradientBackground
+import com.music.bitchord.ui.player.automix.MeshPalette
 
 /** How far the Listen now heading and feed sit above the shared top inset. */
 private val HOME_TITLE_LIFT = 28.dp

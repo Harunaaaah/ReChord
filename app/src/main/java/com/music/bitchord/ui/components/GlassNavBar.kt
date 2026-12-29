@@ -63,10 +63,10 @@ import com.music.bitchord.ui.components.floatingtabbar.FloatingTabBarScrollConne
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import com.music.bitchord.playback.MusicOnlyPlayback
-import com.music.bitchord.ui.player.PlayerDock
-import com.music.bitchord.ui.player.rememberPlayerSkipMotion
-import com.music.bitchord.ui.player.PlayerPlayPauseGlyph
-import com.music.bitchord.ui.player.rememberPlayerPlayPauseMotion
+import com.music.bitchord.ui.player.controls.PlayerDock
+import com.music.bitchord.ui.player.controls.rememberPlayerSkipMotion
+import com.music.bitchord.ui.player.controls.PlayerPlayPauseGlyph
+import com.music.bitchord.ui.player.controls.rememberPlayerPlayPauseMotion
 import com.music.bitchord.ui.player.AndroidMusicVideo
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.fillMaxSize

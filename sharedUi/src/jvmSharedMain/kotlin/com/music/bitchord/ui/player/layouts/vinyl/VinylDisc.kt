@@ -51,7 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.VinylAppearance
 import com.music.bitchord.data.settings.VinylFinish
-import com.music.bitchord.ui.player.LocalPlayerAccent
+import com.music.bitchord.ui.player.controls.LocalPlayerAccent
 import com.music.bitchord.ui.player.PlayerSettings
 import com.music.bitchord.ui.player.layouts.common.LayoutArtwork
 import kotlin.math.atan2

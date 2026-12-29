@@ -6,6 +6,7 @@ import com.music.bitchord.data.lyrics.LyricWord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.music.bitchord.ui.player.lyrics.splitLyricLineByCharRanges
 
 class LyricStripSplitTest {
 

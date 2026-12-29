@@ -14,6 +14,12 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import com.music.bitchord.ui.player.automix.AutoMixArtworkGate
+import com.music.bitchord.ui.player.automix.AutoMixCanvasPair
+import com.music.bitchord.ui.player.automix.AutoMixCanvasTracks
+import com.music.bitchord.ui.player.automix.outgoingArtworkTailAlpha
+import com.music.bitchord.ui.player.automix.retiresBeforeAutoMix
+import com.music.bitchord.ui.player.automix.sharesHeroRevealFootprint
 
 class AutoMixCanvasTest {
     private val outgoing = QueueEntryIdentity("a", null, 0)

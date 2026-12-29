@@ -4,6 +4,9 @@ import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.music.bitchord.ui.player.automix.MESH_CEILING
+import com.music.bitchord.ui.player.automix.MESH_FLOOR
+import com.music.bitchord.ui.player.automix.MESH_VIBRANCE
 
 class ArtworkFadeCoverageTest {
 

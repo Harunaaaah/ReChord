@@ -84,8 +84,8 @@ import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.data.settings.permits
 import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.playback.queue.clearBoundedContext
-import com.music.bitchord.ui.player.discardBlockedAutoMixAmbient
-import com.music.bitchord.ui.player.prefetchAutoMixArtwork
+import com.music.bitchord.ui.player.automix.discardBlockedAutoMixAmbient
+import com.music.bitchord.ui.player.automix.prefetchAutoMixArtwork
 import com.music.bitchord.widget.MediaWidget
 import com.music.bitchord.widget.MediaWidgetSnapshot
 import com.music.bitchord.wear.WearBridge

@@ -85,9 +85,9 @@ import com.music.bitchord.ui.components.PlaylistPickerSheet
 import com.music.bitchord.ui.components.SongActionsMenu
 import com.music.bitchord.ui.components.SpotifyImportAlert
 import com.music.bitchord.ui.components.isGlassSupported
-import com.music.bitchord.ui.player.MixViewRequest
+import com.music.bitchord.ui.player.panels.MixViewRequest
 import com.music.bitchord.ui.player.MusicVideoEngine
-import com.music.bitchord.ui.player.QueueSongPreview
+import com.music.bitchord.ui.player.panels.QueueSongPreview
 import com.music.bitchord.ui.screens.CACHE_FOLDER_BROWSE_ID
 import com.music.bitchord.ui.screens.FeaturedHeldCard
 import com.music.bitchord.ui.screens.LocalMusicDialogRequests

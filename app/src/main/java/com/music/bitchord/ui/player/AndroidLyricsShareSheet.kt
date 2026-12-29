@@ -72,6 +72,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.music.bitchord.ui.player.controls.PlayerDrawer
+import com.music.bitchord.ui.player.lyrics.LyricsShareRequest
 
 /**
  * The picked lines, drawn, with the two things you can do to the picture.

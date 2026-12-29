@@ -65,6 +65,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.music.bitchord.ui.player.controls.PlayerFrost
+import com.music.bitchord.ui.player.lyrics.LyricsShareRequest
+import com.music.bitchord.ui.player.lyrics.lyricsShareAvailable
+import com.music.bitchord.ui.player.panels.AudioOutputOptionRow
 
 /**
  * The phone's answers to [PlayerHost]: AppSettings, the Media3 Canvas decoder,

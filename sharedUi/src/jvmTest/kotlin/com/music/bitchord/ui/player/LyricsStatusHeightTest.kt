@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.music.bitchord.ui.player.lyrics.lineHeightOrFallback
 
 class LyricsStatusHeightTest {
 

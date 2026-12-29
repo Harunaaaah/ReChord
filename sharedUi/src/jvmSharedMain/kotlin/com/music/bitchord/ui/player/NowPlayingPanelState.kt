@@ -204,6 +204,18 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.BoxScope
 import com.music.bitchord.ui.haptics.Haptics
+import com.music.bitchord.ui.player.controls.SongInfoTransition
+import com.music.bitchord.ui.player.layouts.standard.rememberSleeveCollapse
+import com.music.bitchord.ui.player.lyrics.LYRICS_LOADING_SENTINEL
+import com.music.bitchord.ui.player.lyrics.LyricsPicker
+import com.music.bitchord.ui.player.lyrics.LyricsShareRequest
+import com.music.bitchord.ui.player.lyrics.LyricsTranslationUi
+import com.music.bitchord.ui.player.lyrics.lyricsShareAvailable
+import com.music.bitchord.ui.player.lyrics.rememberLyricsPicker
+import com.music.bitchord.ui.player.lyrics.rememberLyricsTranslation
+import com.music.bitchord.ui.player.panels.QueueScrollAnchor
+import com.music.bitchord.ui.player.panels.rows
+import com.music.bitchord.ui.player.panels.splitQueue
 
 internal class NowPlayingPanelState(
     val lyricsScrollingState: androidx.compose.runtime.MutableState<Boolean>,

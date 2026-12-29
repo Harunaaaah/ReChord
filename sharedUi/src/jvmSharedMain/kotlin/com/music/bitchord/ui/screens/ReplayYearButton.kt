@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.ui.player.PlayerSettings
-import com.music.bitchord.ui.player.rememberArtworkColors
+import com.music.bitchord.ui.player.automix.rememberArtworkColors
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.max

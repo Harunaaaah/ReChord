@@ -26,8 +26,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.music.bitchord.ui.player.PlayerDock
-import com.music.bitchord.ui.player.PlayerPane
+import com.music.bitchord.ui.player.controls.PlayerDock
+import com.music.bitchord.ui.player.layouts.standard.PlayerPane
 import kotlin.math.roundToInt
 
 /** Where the player and its artwork rest on screen, so the cover can fly between them and the mini player. */

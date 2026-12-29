@@ -27,6 +27,9 @@ import com.music.bitchord.ui.replay.loadBitmap
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.music.bitchord.ui.player.lyrics.LyricsShareLine
+import com.music.bitchord.ui.player.lyrics.LyricsShareRequest
+import com.music.bitchord.ui.player.panels.rows
 
 /**
  * The picked lines as one picture, drawn to a bitmap you can send.

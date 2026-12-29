@@ -204,6 +204,23 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import com.music.bitchord.ui.player.automix.AutoMixArtworkGate
+import com.music.bitchord.ui.player.automix.AutoMixCanvasPair
+import com.music.bitchord.ui.player.automix.AutoMixCanvasTracks
+import com.music.bitchord.ui.player.automix.RememberDisplayedAutoMixCanvas
+import com.music.bitchord.ui.player.automix.autoMixArtworkGate
+import com.music.bitchord.ui.player.automix.coverOccurrence
+import com.music.bitchord.ui.player.automix.nowPlayingRendition
+import com.music.bitchord.ui.player.automix.rememberAutoMixCanvasPair
+import com.music.bitchord.ui.player.controls.rememberControlsLocked
+import com.music.bitchord.ui.player.layouts.standard.AUTOMIX_CANVAS_RETIRE_MS
+import com.music.bitchord.ui.player.layouts.standard.MESH_REFRESH_MS
+import com.music.bitchord.ui.player.lyrics.LyricPlayhead
+import com.music.bitchord.ui.player.lyrics.adjustedLyricsSeekTarget
+import com.music.bitchord.ui.player.lyrics.effectiveLyricsOffsetMs
+import com.music.bitchord.ui.player.lyrics.rememberLyricPlayhead
+import com.music.bitchord.ui.player.panels.QueueBulkAction
+import com.music.bitchord.ui.player.panels.QueueSelectionState
 
 internal class NowPlayingArgs(
     val song: Song,

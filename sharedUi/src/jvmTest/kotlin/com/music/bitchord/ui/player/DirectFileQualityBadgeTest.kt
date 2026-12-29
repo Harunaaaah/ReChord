@@ -7,6 +7,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import com.music.bitchord.ui.player.controls.matchingNerdStatsForSong
+import com.music.bitchord.ui.player.controls.shouldShowUpgradingQualityBadge
 
 class DirectFileQualityBadgeTest {
 

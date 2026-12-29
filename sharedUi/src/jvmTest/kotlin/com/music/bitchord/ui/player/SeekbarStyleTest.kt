@@ -5,6 +5,9 @@ import com.music.bitchord.data.settings.SeekbarStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.music.bitchord.ui.player.controls.seekbarFractionForX
+import com.music.bitchord.ui.player.controls.seekbarThumbRadius
+import com.music.bitchord.ui.player.controls.seekbarTrackHeight
 
 class SeekbarStyleTest {
 

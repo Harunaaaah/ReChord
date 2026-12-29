@@ -204,6 +204,22 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.BoxScope
 import com.music.bitchord.ui.haptics.Haptics
+import com.music.bitchord.ui.player.controls.FrostedPlayerFrame
+import com.music.bitchord.ui.player.controls.LocalPlayerAccent
+import com.music.bitchord.ui.player.controls.LocalPlayerDock
+import com.music.bitchord.ui.player.controls.PlayerAccentMemory
+import com.music.bitchord.ui.player.controls.rememberPlayerOpenSettled
+import com.music.bitchord.ui.player.layouts.standard.NowPlayingActionFooter
+import com.music.bitchord.ui.player.layouts.standard.NowPlayingAlternateLayoutContent
+import com.music.bitchord.ui.player.layouts.standard.NowPlayingBackHandlers
+import com.music.bitchord.ui.player.layouts.standard.NowPlayingEmbeddedLyrics
+import com.music.bitchord.ui.player.layouts.standard.NowPlayingEmbeddedQueue
+import com.music.bitchord.ui.player.layouts.standard.NowPlayingFullscreenVideoContent
+import com.music.bitchord.ui.player.layouts.standard.NowPlayingLandscapeBranch
+import com.music.bitchord.ui.player.layouts.standard.NowPlayingOverlays
+import com.music.bitchord.ui.player.layouts.standard.NowPlayingPortraitBranch
+import com.music.bitchord.ui.player.layouts.standard.rememberNowPlayingHeroAndDockState
+import com.music.bitchord.ui.player.panels.QueueBulkAction
 
 /**
  * Apple Music's Now Playing, closely: artwork that shrinks when paused, a

@@ -73,7 +73,7 @@ import com.music.bitchord.ui.navigation.AppRoute
 import com.music.bitchord.ui.navigation.SearchTap
 import com.music.bitchord.ui.navigation.searchTapFor
 import com.music.bitchord.ui.player.MusicVideoEngine
-import com.music.bitchord.ui.player.QueueBulkAction
+import com.music.bitchord.ui.player.panels.QueueBulkAction
 import com.music.bitchord.ui.screens.SPOTIFY_BROWSE_ID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope

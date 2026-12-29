@@ -62,6 +62,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import com.music.bitchord.ui.player.lyrics.LyricsShareLine
+import com.music.bitchord.ui.player.lyrics.LyricsShareRequest
 
 /**
  * The picked lines on the share video's clock: which stretches of the track

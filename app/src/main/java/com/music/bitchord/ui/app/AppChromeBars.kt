@@ -100,8 +100,8 @@ import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.ui.navigation.AppRoute
-import com.music.bitchord.ui.player.PlayerDock
-import com.music.bitchord.ui.player.rememberMiniAutoMixArtwork
+import com.music.bitchord.ui.player.controls.PlayerDock
+import com.music.bitchord.ui.player.automix.rememberMiniAutoMixArtwork
 import com.music.bitchord.ui.screens.sortedForDetail
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

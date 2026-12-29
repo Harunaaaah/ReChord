@@ -34,9 +34,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.SpeakerAppearance
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
-import com.music.bitchord.ui.player.LocalPlayerAccent
+import com.music.bitchord.ui.player.controls.LocalPlayerAccent
 import com.music.bitchord.ui.player.PlayerSettings
-import com.music.bitchord.ui.player.formatTime
+import com.music.bitchord.ui.player.controls.formatTime
 import com.music.bitchord.ui.player.layouts.common.seekArtwork
 import com.music.bitchord.ui.player.uptimeMillis
 import kotlin.math.PI

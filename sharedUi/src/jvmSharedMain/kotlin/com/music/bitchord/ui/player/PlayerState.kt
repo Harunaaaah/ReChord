@@ -53,6 +53,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import com.music.bitchord.ui.player.automix.DecodedAutoMixCover
+import com.music.bitchord.ui.player.automix.decodedAutoMixCover
+import com.music.bitchord.ui.player.panels.VOLUME_SETTLE_MS
 
 /**
  * The looping clip some releases publish alongside their cover, for [song], or

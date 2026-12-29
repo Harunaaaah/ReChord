@@ -8,6 +8,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import com.music.bitchord.ui.player.automix.AutoMixAmbient
+import com.music.bitchord.ui.player.automix.AutoMixArtworkGate
+import com.music.bitchord.ui.player.automix.AutoMixArtworkPreferences
+import com.music.bitchord.ui.player.automix.PreparedAutoMixAmbient
+import com.music.bitchord.ui.player.automix.directAutoMixAmbientSelection
+import com.music.bitchord.ui.player.automix.discardBlockedAutoMixAmbient
+import com.music.bitchord.ui.player.automix.preparedAutoMixAmbient
 
 class AutoMixAmbientTest {
     private val outgoing = QueueEntryIdentity("a", null, 0)
