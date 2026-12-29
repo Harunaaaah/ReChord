@@ -8,7 +8,7 @@ Standards: [RECHORD-STANDARDS.md](docs/RECHORD-STANDARDS.md) · Upstream syncs: 
 - **Pattern:** Immutable `StateFlow` holders/repos + Jetpack Compose (M3) + Media3 `PlaybackService` (no Hilt/Koin, Room, or XML screens).
 
 ## Token-Safe Build & Verification Commands
-Delegate Gradle/CI to `flash_lite` (`gradle-ci-scout`) with `--console=plain --quiet` (`--offline` when cached; combine tasks; Windows PowerShell: `--build-cache --no-parallel --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx6144m" "-Dkotlin.daemon.jvm.options=-Xmx4096m"`, run `:app` and `:tv` sequentially so R8/Kotlin daemons never OOM or GC-thrash, quote dotted `-P` flags like `"-Pbitchord.bundleWear=false"`):
+Delegate Gradle/CI to `flash_lite` (`gradle-ci-scout`) with `--console=plain --quiet` (`--offline` when cached; combine tasks; Windows PowerShell: use `.\gradlew.bat` with `--no-parallel --max-workers=2` and keep `gradle.properties`'s `org.gradle.jvmargs` intact—never override `-Dorg.gradle.jvmargs` or `-Dkotlin.daemon.jvm.options` on the CLI; add `"-Pkotlin.compiler.execution.strategy=in-process"` if the emulator is running alongside Gradle; run `:app` and `:tv` sequentially so R8/Kotlin daemons never OOM or GC-thrash; quote dotted `-P` flags like `"-Pbitchord.bundleWear=false"`):
 - Rust Core: `cargo test --manifest-path rust/Cargo.toml` and `cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings`
 - Shared JVM & RustCore: `./gradlew :rustCore:testDebugUnitTest :shared:jvmTest :sharedUi:jvmTest --console=plain --quiet`
 - Unit test: `./gradlew :app:testDevDebugUnitTest --tests "com.music.bitchord.<ClassOrTest>" --console=plain --quiet`
