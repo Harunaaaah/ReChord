@@ -23,11 +23,12 @@ When contributing:
 The project requires the following tools:
 - **JDK**: Java Development Kit 17 (Eclipse Temurin 17 recommended).
 - **Android SDK**: `compileSdk = 37`, `targetSdk = 36`, `minSdk = 26`.
-- **C/C++ NDK & CMake**: CMake 3.22.1+ and Android NDK (for native audio DSP components configured under `app/src/main/cpp`).
+- **Rust Toolchain & `cargo-ndk`**: Stable Rust (`rustup`, pinned by `rust/rust-toolchain.toml`), `cargo-ndk` (`cargo install cargo-ndk --version 4.1.2 --locked`), and Android targets (`rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`) for the native Rust core (`rust/` + `:rustCore`).
+- **C/C++ NDK & CMake**: CMake 3.22.1+ and Android NDK 27 (for `bitchord_exclusive`, `bitchord_dst`, and `bitchord_loopmix` under `app/src/main/cpp` and `native/`).
 - **Listen Together Backend (Optional)**: Go 1.27.0 or later if developing or testing the party server (`backend/`).
 
 ## Build and Test Commands
-Run Gradle commands from the repository root.
+Run Gradle and Cargo commands from the repository root.
 
 Build:
 ```bash
@@ -39,14 +40,18 @@ Windows:
 .\gradlew.bat assembleDevDebug
 ```
 
-Tests:
+Tests (Rust + Android/JVM):
 ```bash
-./gradlew testDevDebugUnitTest
+cargo test --manifest-path rust/Cargo.toml
+cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
+./gradlew :rustCore:testDebugUnitTest :shared:jvmTest :sharedUi:jvmTest :app:testDevDebugUnitTest
 ```
 
 Windows:
 ```powershell
-.\gradlew.bat testDevDebugUnitTest
+cargo test --manifest-path rust/Cargo.toml
+cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
+.\gradlew.bat :rustCore:testDebugUnitTest :shared:jvmTest :sharedUi:jvmTest :app:testDevDebugUnitTest
 ```
 
 Run a specific test:

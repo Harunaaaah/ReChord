@@ -15,6 +15,7 @@ globs: "app/src/main/java/com/music/bitchord/playback/**/*.kt, app/src/main/java
 ## Core Ownership Map (Single Source of Truth)
 | Subsystem | Primary Owners |
 | :--- | :--- |
+| **Rust Core (Store, Tags, DSP, Downloads)** | `rust/crates/{rechord-store,rechord-tags,rechord-library,rechord-dsp,rechord-download,rechord-ffi}` → `rustCore/.../{ReChordNative.kt,ReChordDspNative.kt}` → `app/.../data/ReChordStoreBridge.kt` |
 | **Settings & Backup Prefs** | `app/.../data/settings/AppSettings.kt` (`exportPrefs()` / `importPrefs()` / `DEVICE_LOCAL`) |
 | **Player Cross-Module Contract** | `sharedUi/.../ui/player/PlayerHost.kt`, `PlayerState.kt` ↔ `app/.../ui/player/AndroidPlayerHost.kt` |
 | **Playback Routing & USB DAC** | `app/.../playback/output/OutputCoordinator.kt` → `OutputRouter.kt` → `bitperfect/BitPerfectOutput.kt`, `usb/UsbdacSessionHost.kt` |

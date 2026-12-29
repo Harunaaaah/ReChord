@@ -76,7 +76,7 @@ Every APK is built from this repository, where complete **Corresponding Source**
 
 ## Build from Source
 
-Requires Android Studio, Android SDK, NDK 27, and JDK 17 ([CONTRIBUTING.md](CONTRIBUTING.md) · [RECHORD-STANDARDS.md](docs/RECHORD-STANDARDS.md)).
+Requires Android Studio, Android SDK, NDK 27, JDK 17, and Rust + `cargo-ndk` ([CONTRIBUTING.md](CONTRIBUTING.md) · [RECHORD-STANDARDS.md](docs/RECHORD-STANDARDS.md)).
 
 ```bash
 ./gradlew :app:assembleDevDebug      # Phone preview debug build

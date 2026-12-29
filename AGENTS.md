@@ -3,7 +3,7 @@
 Standards: [RECHORD-STANDARDS.md](docs/RECHORD-STANDARDS.md) · Upstream syncs: [UPSTREAM-SYNC-POLICY.md](docs/UPSTREAM-SYNC-POLICY.md).
 
 ## Architecture Map
-- **Modules:** `:shared` (KMP domain/Ktor), `:sharedUi` (CMP UI), `:rustCore` + `rust/` (Rust `librechord_core.so` via UniFFI/JNI: SQLite WAL+FTS5 store, tags, scanner/splitters/dedup), `:app` (Phone/Tablet/DAP/Car, `dev`/`prod`), `:tv`, `:wearos`, `native/` + `app/src/main/cpp/` (C++17 USB/FFmpeg/DSP/Oboe), `backend/` (Go), `web/` (TS/React), `rechord-api/` (Node 20).
+- **Modules:** `:shared` (KMP domain/Ktor), `:sharedUi` (CMP UI), `:rustCore` + `rust/` (Rust `librechord_core.so` via UniFFI/JNI: SQLite WAL+FTS5 store & Replay stats, tags/art/lyrics/playlists, scanner/splitters/dedup, DSP/DSD/PCM/analysis, download mux/manifests), `:app` (Phone/Tablet/DAP/Car, `dev`/`prod`), `:tv`, `:wearos`, `native/` + `app/src/main/cpp/` (C++17 Oboe/exclusive, LGPL DST, LoopMix), `backend/` (Go), `web/` (TS/React), `rechord-api/` (Node 20).
 - **App (`app/src/main/java/com/music/bitchord/`):** `auth`, `data`, `download`, `playback`, `ui`, `wear`, `widget`.
 - **Pattern:** Immutable `StateFlow` holders/repos + Jetpack Compose (M3) + Media3 `PlaybackService` (no Hilt/Koin, Room, or XML screens).
 
