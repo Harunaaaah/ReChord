@@ -166,12 +166,8 @@ pub fn read_dff_seekable<R: Read + Seek>(reader: &mut R) -> Option<FastTags> {
         if size > file_len - payload_start {
             break;
         }
-        let step = size.checked_add(size & 1).unwrap_or(u64::MAX);
-        let next_pos = if step > file_len - payload_start {
-            file_len
-        } else {
-            payload_start + step
-        };
+        let step = size.saturating_add(size & 1);
+        let next_pos = payload_start.saturating_add(step).min(file_len);
 
         match id {
             b"PROP" if (4..=65_536).contains(&size) => {

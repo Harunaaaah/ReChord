@@ -3,30 +3,57 @@ package com.music.bitchord.rust
 import java.io.File
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
+import uniffi.rechord_core.CmafFlacSession
 import uniffi.rechord_core.FfiCoverArtSpec
+import uniffi.rechord_core.FfiDashPlan
 import uniffi.rechord_core.FfiDirectoryScanResult
 import uniffi.rechord_core.FfiDuplicateCandidate
 import uniffi.rechord_core.FfiDuplicateGroup
 import uniffi.rechord_core.FfiEditableTags
 import uniffi.rechord_core.FfiExtraTagPayload
+import uniffi.rechord_core.FfiExtractedPicture
 import uniffi.rechord_core.FfiFastTags
 import uniffi.rechord_core.FfiFileRevision
+import uniffi.rechord_core.FfiHlsPlaylist
 import uniffi.rechord_core.FfiMigrationReport
+import uniffi.rechord_core.FfiMp4Box
+import uniffi.rechord_core.FfiMp4Sample
 import uniffi.rechord_core.FfiMqaInfo
 import uniffi.rechord_core.FfiParsedPlaylist
+import uniffi.rechord_core.FfiRangeReader
+import uniffi.rechord_core.FfiRenderedPath
 import uniffi.rechord_core.FfiRva2Result
+import uniffi.rechord_core.FfiTemplateMetadata
+import uniffi.rechord_core.FfiTemplateValidationResult
+import uniffi.rechord_core.ReChordFfiException
 import uniffi.rechord_core.StoreHandle
+import uniffi.rechord_core.buildDashHlsPlaylist
 import uniffi.rechord_core.cleanId3GenreValue
+import uniffi.rechord_core.cmafStripM4aSegment
 import uniffi.rechord_core.computeOggCrc32
 import uniffi.rechord_core.coreVersion
 import uniffi.rechord_core.decodeId3Rva2Bytes
+import uniffi.rechord_core.effectiveDownloadTemplate
 import uniffi.rechord_core.ensureMp4SidxBytes
+import uniffi.rechord_core.extractAlbumArtistSubtitle
+import uniffi.rechord_core.extractEmbeddedArtBytes
+import uniffi.rechord_core.extractEmbeddedArtPath
+import uniffi.rechord_core.extractEmbeddedArtReader
+import uniffi.rechord_core.extractEmbeddedLyricsBytes
+import uniffi.rechord_core.extractEmbeddedLyricsPath
+import uniffi.rechord_core.extractEmbeddedLyricsReader
 import uniffi.rechord_core.findDuplicateTracks
 import uniffi.rechord_core.formatDuplicateSpecsLabel
+import uniffi.rechord_core.formatNumberedDownloadName
 import uniffi.rechord_core.id3v1GenreNameValue
 import uniffi.rechord_core.isHiResAudio
 import uniffi.rechord_core.joinUniqueTagValues
+import uniffi.rechord_core.mp4BoxesFragmentDuration
+import uniffi.rechord_core.mp4BoxesParse
+import uniffi.rechord_core.mp4BoxesSamples
+import uniffi.rechord_core.parseDashManifest
 import uniffi.rechord_core.parseExtended80Bytes
+import uniffi.rechord_core.parseHlsPlaylist
 import uniffi.rechord_core.parseMqaTags
 import uniffi.rechord_core.parsePlaylistContent
 import uniffi.rechord_core.parseReleaseDate
@@ -44,14 +71,19 @@ import uniffi.rechord_core.readAudioTagsFromFd
 import uniffi.rechord_core.readEmbeddedPictureFromBytes
 import uniffi.rechord_core.readEmbeddedPictureFromPath
 import uniffi.rechord_core.readId3v2TagsFromBytes
+import uniffi.rechord_core.renderDownloadTemplate
 import uniffi.rechord_core.repairSwappedUtf16Ascii
 import uniffi.rechord_core.resolveId3ReleaseDateValue
 import uniffi.rechord_core.rewriteAudioTagsBytes
 import uniffi.rechord_core.rewriteAudioTagsStreaming
+import uniffi.rechord_core.rewriteHlsPlaylistLocal
+import uniffi.rechord_core.sanitiseDownloadSegment
 import uniffi.rechord_core.scanDirectoryAudioFiles
 import uniffi.rechord_core.splitArtists
 import uniffi.rechord_core.splitGenres
 import uniffi.rechord_core.supportsTagWriteExtension
+import uniffi.rechord_core.truncateUtf8Segment
+import uniffi.rechord_core.validateDownloadTemplate
 import uniffi.rechord_core.writeAudioTags
 
 /**
@@ -374,6 +406,145 @@ object ReChordNative {
     ): FfiDirectoryScanResult {
         requireLoaded()
         return scanDirectoryAudioFiles(roots, excludedRoots, existingRevisions)
+    }
+
+    // ── Phase 3A: Ranged Embedded Art & Embedded Lyrics ──────────────────
+
+    fun extractEmbeddedArt(reader: FfiRangeReader): FfiExtractedPicture? {
+        requireLoaded()
+        return extractEmbeddedArtReader(reader)
+    }
+
+    fun extractEmbeddedArtFromPath(path: String): FfiExtractedPicture? {
+        requireLoaded()
+        return extractEmbeddedArtPath(path)
+    }
+
+    fun extractEmbeddedArtFromBytes(bytes: ByteArray): FfiExtractedPicture? {
+        requireLoaded()
+        return extractEmbeddedArtBytes(bytes)
+    }
+
+    fun extractEmbeddedLyrics(reader: FfiRangeReader): String? {
+        requireLoaded()
+        return extractEmbeddedLyricsReader(reader)
+    }
+
+    fun extractEmbeddedLyricsFromPath(path: String): String? {
+        requireLoaded()
+        return extractEmbeddedLyricsPath(path)
+    }
+
+    fun extractEmbeddedLyricsFromBytes(bytes: ByteArray): String? {
+        requireLoaded()
+        return extractEmbeddedLyricsBytes(bytes)
+    }
+
+    // ── Phase 3A: Download MP4 Boxes, CMAF Muxer, DASH, HLS & Templates ─
+
+    fun mp4BoxesParse(bytes: ByteArray, start: Int = 0, end: Int = bytes.size): List<FfiMp4Box> {
+        requireLoaded()
+        return uniffi.rechord_core.mp4BoxesParse(bytes, start, end)
+    }
+
+    fun mp4BoxesSamples(
+        bytes: ByteArray,
+        moof: FfiMp4Box,
+        trackId: Long,
+        trexDuration: Long,
+        trexSize: Long,
+    ): List<FfiMp4Sample>? {
+        requireLoaded()
+        return uniffi.rechord_core.mp4BoxesSamples(bytes, moof, trackId, trexDuration, trexSize)
+    }
+
+    fun mp4BoxesFragmentDuration(
+        bytes: ByteArray,
+        moof: FfiMp4Box,
+        trackId: Long,
+        trexDuration: Long,
+        trexSize: Long,
+    ): Long? {
+        requireLoaded()
+        return uniffi.rechord_core.mp4BoxesFragmentDuration(bytes, moof, trackId, trexDuration, trexSize)
+    }
+
+    fun stripM4aSegment(segment: ByteArray): ByteArray {
+        requireLoaded()
+        return cmafStripM4aSegment(segment)
+    }
+
+    fun openCmafFlacSession(init: ByteArray, cacheDir: String): CmafFlacSession {
+        requireLoaded()
+        return unwrapDownload { CmafFlacSession.open(init, cacheDir) }
+    }
+
+    fun parseDash(manifest: String): FfiDashPlan {
+        requireLoaded()
+        return unwrapDownload { parseDashManifest(manifest) }
+    }
+
+    fun buildDashPlaylist(plan: FfiDashPlan): String {
+        requireLoaded()
+        return buildDashHlsPlaylist(plan)
+    }
+
+    fun parseHls(playlist: String, requireInit: Boolean): FfiHlsPlaylist {
+        requireLoaded()
+        return unwrapDownload { parseHlsPlaylist(playlist, requireInit) }
+    }
+
+    fun rewriteHlsLocal(playlist: String, localNames: Map<String, String>): String {
+        requireLoaded()
+        return rewriteHlsPlaylistLocal(playlist, localNames)
+    }
+
+    fun validateDownloadTemplate(rawTemplate: String, isPlaylist: Boolean): FfiTemplateValidationResult {
+        requireLoaded()
+        return uniffi.rechord_core.validateDownloadTemplate(rawTemplate, isPlaylist)
+    }
+
+    fun effectiveDownloadTemplate(rawTemplate: String?, isPlaylist: Boolean): String {
+        requireLoaded()
+        return uniffi.rechord_core.effectiveDownloadTemplate(rawTemplate, isPlaylist)
+    }
+
+    fun renderDownloadTemplate(
+        template: String?,
+        meta: FfiTemplateMetadata,
+        extension: String,
+        isPlaylist: Boolean,
+    ): FfiRenderedPath {
+        requireLoaded()
+        return uniffi.rechord_core.renderDownloadTemplate(template, meta, extension, isPlaylist)
+    }
+
+    fun sanitiseDownloadSegment(raw: String): String {
+        requireLoaded()
+        return uniffi.rechord_core.sanitiseDownloadSegment(raw)
+    }
+
+    fun truncateUtf8Segment(input: String, maxBytes: Int): String {
+        requireLoaded()
+        return uniffi.rechord_core.truncateUtf8Segment(input, maxBytes)
+    }
+
+    fun formatNumberedDownloadName(name: String, suffix: Int, maxBytes: Int): String {
+        requireLoaded()
+        return uniffi.rechord_core.formatNumberedDownloadName(name, suffix, maxBytes)
+    }
+
+    fun extractAlbumArtistFromSubtitle(subtitle: String?): String? {
+        requireLoaded()
+        return extractAlbumArtistSubtitle(subtitle)
+    }
+
+    inline fun <T> unwrapDownload(block: () -> T): T = try {
+        block()
+    } catch (e: ReChordFfiException.Download) {
+        throw IllegalStateException(e.msg, e)
+    } catch (e: ReChordFfiException.Io) {
+        throw java.io.IOException(e.msg, e)
     }
 
     /** Zero-copy Float32 direct `ByteBuffer` JNI smoke method (Phase 2 DSP bridge pattern). */

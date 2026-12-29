@@ -15,7 +15,6 @@ import com.music.bitchord.data.remote.EmbeddedArt
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
-import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.util.Locale
 import okio.FileSystem
@@ -280,34 +279,10 @@ internal object LocalArtworkDecoder {
         resolvedFile: File?,
     ): Result<Pair<Boolean, ByteArray?>> = runCatching {
         if (resolvedFile != null && resolvedFile.isFile && resolvedFile.canRead()) {
-            RandomAccessFile(resolvedFile, "r").use { raf ->
-                val fileSize = raf.length()
-                var readError: Throwable? = null
-                val reader = object : EmbeddedArt.Reader {
-                    override val size: Long = fileSize
-                    override fun read(offset: Long, length: Int): ByteArray {
-                        if (length <= 0 || offset < 0 || offset >= fileSize) return ByteArray(0)
-                        return try {
-                            val count = minOf(length.toLong(), fileSize - offset).toInt()
-                            val buf = ByteArray(count)
-                            raf.seek(offset)
-                            var at = 0
-                            while (at < count) {
-                                val n = raf.read(buf, at, count - at)
-                                if (n <= 0) break
-                                at += n
-                            }
-                            if (at == count) buf else buf.copyOf(at)
-                        } catch (t: Throwable) {
-                            readError = t
-                            throw t
-                        }
-                    }
-                }
-                val extracted = EmbeddedArt.extract(reader)?.bytes?.takeIf { it.size <= MAX_BYTES }
-                if (extracted == null && readError != null) throw readError!!
-                return@runCatching true to extracted
-            }
+            val extracted = EmbeddedArt.extractFromPathOrThrow(resolvedFile.path)
+                ?.bytes
+                ?.takeIf { it.size <= MAX_BYTES }
+            return@runCatching true to extracted
         }
         val pfd = context.contentResolver.openFileDescriptor(Uri.parse(mediaUri), "r") ?: return@runCatching (false to null)
         pfd.use { descriptor ->

@@ -659,6 +659,65 @@ pub fn base64_encode(input: &[u8]) -> String {
     out
 }
 
+/// RFC 4648 MIME Base64 decoder (ignores ASCII whitespace and non-alphabet line breaks,
+/// matching `java.util.Base64.getMimeDecoder()`). Returns `None` on invalid padding/length.
+pub fn base64_decode_mime(input: &str) -> Option<Vec<u8>> {
+    let mut vals: Vec<u8> = Vec::with_capacity(input.len());
+    let mut pad = 0usize;
+    for b in input.bytes() {
+        if pad > 0 {
+            if b == b'=' {
+                pad += 1;
+                if pad > 2 {
+                    return None;
+                }
+            }
+            continue;
+        }
+        let v = match b {
+            b'A'..=b'Z' => b - b'A',
+            b'a'..=b'z' => b - b'a' + 26,
+            b'0'..=b'9' => b - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            b'=' => {
+                pad = 1;
+                continue;
+            }
+            _ => continue,
+        };
+        vals.push(v);
+    }
+    let rem = vals.len() % 4;
+    if rem == 1 {
+        return None;
+    }
+    let mut out = Vec::with_capacity((vals.len() / 4) * 3 + 2);
+    let full = vals.len() - rem;
+    let mut i = 0;
+    while i < full {
+        let n = ((vals[i] as u32) << 18)
+            | ((vals[i + 1] as u32) << 12)
+            | ((vals[i + 2] as u32) << 6)
+            | (vals[i + 3] as u32);
+        out.push(((n >> 16) & 0xFF) as u8);
+        out.push(((n >> 8) & 0xFF) as u8);
+        out.push((n & 0xFF) as u8);
+        i += 4;
+    }
+    if rem == 2 {
+        let n = ((vals[full] as u32) << 18) | ((vals[full + 1] as u32) << 12);
+        out.push(((n >> 16) & 0xFF) as u8);
+    } else if rem == 3 {
+        let n = ((vals[full] as u32) << 18)
+            | ((vals[full + 1] as u32) << 12)
+            | ((vals[full + 2] as u32) << 6);
+        out.push(((n >> 16) & 0xFF) as u8);
+        out.push(((n >> 8) & 0xFF) as u8);
+    }
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

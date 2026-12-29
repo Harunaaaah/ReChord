@@ -1,18 +1,26 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use jni::objects::{JByteBuffer, JClass};
 use jni::sys::{jboolean, jfloat, jint, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
+use rechord_download::cmaf_mux::CmafFlacAssembler;
+use rechord_download::dash::DashPlan;
+use rechord_download::mp4_boxes::{Mp4Box, Mp4Sample};
+use rechord_download::path_template::{
+    TemplateMetadata, TemplateValidationError, TemplateValidationWarning,
+};
 use rechord_library::duplicate::{DuplicateCandidateInput, DuplicateGroupResult};
 use rechord_library::{FileRevision, ScannedAudioFile};
 use rechord_store::{
     LocalIndexMeta, LocalRejectedRecord, LocalTrackRecord, PlayHistoryEntry, ReChordStore,
     TrackSortOrder,
 };
+use rechord_tags::art::ExtractedPicture;
 use rechord_tags::playlist::{ParsedPlaylist, PlaylistEntry};
-use rechord_tags::{CoverArtSpec, EditableTags, ExtraTagPayload, FastTags};
+use rechord_tags::range_reader::RangeReader;
+use rechord_tags::{CoverArtSpec, EditableTags, ExtraTagPayload, FastTags, TagError};
 use thiserror::Error;
 
 mod dsp_jni;
@@ -25,6 +33,10 @@ pub enum ReChordFfiError {
     Store { msg: String },
     #[error("tag error: {msg}")]
     Tag { msg: String },
+    #[error("download error: {msg}")]
+    Download { msg: String },
+    #[error("io error: {msg}")]
+    Io { msg: String },
 }
 
 impl From<rechord_store::StoreError> for ReChordFfiError {
@@ -38,6 +50,25 @@ impl From<rechord_store::StoreError> for ReChordFfiError {
 impl From<rechord_tags::TagError> for ReChordFfiError {
     fn from(err: rechord_tags::TagError) -> Self {
         Self::Tag {
+            msg: err.to_string(),
+        }
+    }
+}
+
+impl From<rechord_download::DownloadError> for ReChordFfiError {
+    fn from(err: rechord_download::DownloadError) -> Self {
+        match err {
+            rechord_download::DownloadError::Io(io_err) => Self::Io {
+                msg: io_err.to_string(),
+            },
+            rechord_download::DownloadError::Invalid(msg) => Self::Download { msg },
+        }
+    }
+}
+
+impl From<uniffi::UnexpectedUniFFICallbackError> for ReChordFfiError {
+    fn from(err: uniffi::UnexpectedUniFFICallbackError) -> Self {
+        Self::Io {
             msg: err.to_string(),
         }
     }
@@ -1048,6 +1079,447 @@ pub fn scan_directory_audio_files(
     }
 }
 
+// ── Phase 3A: Ranged Embedded Art & Embedded Lyrics ──────────────────────────
+
+#[uniffi::export(callback_interface)]
+pub trait FfiRangeReader: Send + Sync {
+    fn size(&self) -> i64;
+    fn read_at(&self, offset: i64, length: i32) -> Result<Vec<u8>, ReChordFfiError>;
+}
+
+struct CallbackRangeReader {
+    inner: Box<dyn FfiRangeReader>,
+}
+
+impl RangeReader for CallbackRangeReader {
+    fn size(&self) -> u64 {
+        self.inner.size().max(0) as u64
+    }
+
+    fn read_at(&mut self, offset: u64, length: usize) -> Result<Vec<u8>, TagError> {
+        let Ok(off) = i64::try_from(offset) else {
+            return Ok(Vec::new());
+        };
+        let len = i32::try_from(length).unwrap_or(i32::MAX);
+        self.inner
+            .read_at(off, len)
+            .map_err(|e| TagError::Io(std::io::Error::other(e.to_string())))
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiExtractedPicture {
+    pub bytes: Vec<u8>,
+    pub mime: String,
+}
+
+impl From<ExtractedPicture> for FfiExtractedPicture {
+    fn from(p: ExtractedPicture) -> Self {
+        Self {
+            bytes: p.bytes,
+            mime: p.mime,
+        }
+    }
+}
+
+#[uniffi::export]
+pub fn extract_embedded_art_reader(
+    reader: Box<dyn FfiRangeReader>,
+) -> Result<Option<FfiExtractedPicture>, ReChordFfiError> {
+    let mut adapter = CallbackRangeReader { inner: reader };
+    Ok(rechord_tags::art::extract_embedded_art(&mut adapter)?.map(Into::into))
+}
+
+#[uniffi::export]
+pub fn extract_embedded_art_path(
+    path: String,
+) -> Result<Option<FfiExtractedPicture>, ReChordFfiError> {
+    Ok(rechord_tags::art::extract_embedded_art_from_path(path)?.map(Into::into))
+}
+
+#[uniffi::export]
+pub fn extract_embedded_art_bytes(bytes: Vec<u8>) -> Option<FfiExtractedPicture> {
+    rechord_tags::art::extract_embedded_art_from_bytes(&bytes).map(Into::into)
+}
+
+#[uniffi::export]
+pub fn extract_embedded_lyrics_reader(
+    reader: Box<dyn FfiRangeReader>,
+) -> Result<Option<String>, ReChordFfiError> {
+    let mut adapter = CallbackRangeReader { inner: reader };
+    Ok(rechord_tags::lyrics::extract_embedded_lyrics(&mut adapter)?)
+}
+
+#[uniffi::export]
+pub fn extract_embedded_lyrics_path(path: String) -> Result<Option<String>, ReChordFfiError> {
+    Ok(rechord_tags::lyrics::extract_embedded_lyrics_from_path(path)?)
+}
+
+#[uniffi::export]
+pub fn extract_embedded_lyrics_bytes(bytes: Vec<u8>) -> Option<String> {
+    rechord_tags::lyrics::extract_embedded_lyrics_from_bytes(&bytes)
+}
+
+// ── Phase 3A: Download MP4 Boxes, CMAF Muxer, DASH, HLS & Path Templates ─────
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiMp4Box {
+    pub offset: i32,
+    pub header_len: i32,
+    pub size: i32,
+    pub btype: String,
+}
+
+impl From<Mp4Box> for FfiMp4Box {
+    fn from(b: Mp4Box) -> Self {
+        Self {
+            offset: b.offset as i32,
+            header_len: b.header_len as i32,
+            size: b.size as i32,
+            btype: b.btype,
+        }
+    }
+}
+
+impl FfiMp4Box {
+    fn to_core(&self) -> Option<Mp4Box> {
+        if self.offset < 0 || self.header_len < 0 || self.size < 0 {
+            return None;
+        }
+        Some(Mp4Box {
+            offset: self.offset as usize,
+            header_len: self.header_len as usize,
+            size: self.size as usize,
+            btype: self.btype.clone(),
+        })
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiMp4Sample {
+    pub offset: i32,
+    pub size: i32,
+    pub duration: i64,
+}
+
+impl From<Mp4Sample> for FfiMp4Sample {
+    fn from(s: Mp4Sample) -> Self {
+        Self {
+            offset: s.offset as i32,
+            size: s.size as i32,
+            duration: s.duration as i64,
+        }
+    }
+}
+
+#[uniffi::export]
+pub fn mp4_boxes_parse(bytes: Vec<u8>, start: i32, end: i32) -> Vec<FfiMp4Box> {
+    if start < 0 || end < start {
+        return Vec::new();
+    }
+    rechord_download::mp4_boxes::boxes(&bytes, start as usize, end as usize)
+        .into_iter()
+        .map(Into::into)
+        .collect()
+}
+
+#[uniffi::export]
+pub fn mp4_boxes_samples(
+    bytes: Vec<u8>,
+    moof: FfiMp4Box,
+    track_id: i64,
+    trex_duration: i64,
+    trex_size: i64,
+) -> Option<Vec<FfiMp4Sample>> {
+    let core_moof = moof.to_core()?;
+    rechord_download::mp4_boxes::samples(
+        &bytes,
+        &core_moof,
+        track_id.max(0) as u64,
+        trex_duration.max(0) as u64,
+        trex_size.max(0) as u64,
+    )
+    .map(|list| list.into_iter().map(Into::into).collect())
+}
+
+#[uniffi::export]
+pub fn mp4_boxes_fragment_duration(
+    bytes: Vec<u8>,
+    moof: FfiMp4Box,
+    track_id: i64,
+    trex_duration: i64,
+    trex_size: i64,
+) -> Option<i64> {
+    let core_moof = moof.to_core()?;
+    rechord_download::mp4_boxes::fragment_duration(
+        &bytes,
+        &core_moof,
+        track_id.max(0) as u64,
+        trex_duration.max(0) as u64,
+        trex_size.max(0) as u64,
+    )
+    .map(|v| v as i64)
+}
+
+#[uniffi::export]
+pub fn cmaf_strip_m4a_segment(segment: Vec<u8>) -> Vec<u8> {
+    rechord_download::cmaf_mux::strip_m4a_segment(&segment)
+}
+
+#[derive(uniffi::Object)]
+pub struct CmafFlacSession {
+    inner: Mutex<CmafFlacAssembler>,
+}
+
+#[uniffi::export]
+impl CmafFlacSession {
+    #[uniffi::constructor]
+    pub fn open(init: Vec<u8>, cache_dir: String) -> Result<Arc<Self>, ReChordFfiError> {
+        let asm = CmafFlacAssembler::new(&init, Path::new(&cache_dir))?;
+        Ok(Arc::new(Self {
+            inner: Mutex::new(asm),
+        }))
+    }
+
+    pub fn push_segment(&self, segment: Vec<u8>) -> Result<(), ReChordFfiError> {
+        let mut guard = self.inner.lock().map_err(|_| ReChordFfiError::Download {
+            msg: "CMAF session lock poisoned".into(),
+        })?;
+        Ok(guard.push_segment(&segment)?)
+    }
+
+    pub fn finish_header(&self) -> Result<Vec<u8>, ReChordFfiError> {
+        let mut guard = self.inner.lock().map_err(|_| ReChordFfiError::Download {
+            msg: "CMAF session lock poisoned".into(),
+        })?;
+        Ok(guard.finish_header()?)
+    }
+
+    pub fn read_frames_chunk(&self, max_bytes: i32) -> Result<Vec<u8>, ReChordFfiError> {
+        let mut guard = self.inner.lock().map_err(|_| ReChordFfiError::Download {
+            msg: "CMAF session lock poisoned".into(),
+        })?;
+        Ok(guard.read_frames_chunk(max_bytes.max(1024) as usize)?)
+    }
+
+    pub fn release_temp(&self) {
+        if let Ok(mut guard) = self.inner.lock() {
+            guard.close();
+        }
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiDashPlan {
+    pub initialization: String,
+    pub media: Vec<String>,
+    pub seconds: Vec<f64>,
+}
+
+impl From<DashPlan> for FfiDashPlan {
+    fn from(p: DashPlan) -> Self {
+        Self {
+            initialization: p.initialization,
+            media: p.media,
+            seconds: p.seconds,
+        }
+    }
+}
+
+#[uniffi::export]
+pub fn parse_dash_manifest(manifest: String) -> Result<FfiDashPlan, ReChordFfiError> {
+    Ok(rechord_download::dash::parse_dash_manifest(&manifest)?.into())
+}
+
+#[uniffi::export]
+pub fn build_dash_hls_playlist(plan: FfiDashPlan) -> String {
+    let core = DashPlan {
+        initialization: plan.initialization,
+        media: plan.media,
+        seconds: plan.seconds,
+    };
+    rechord_download::dash::build_dash_hls_playlist(&core)
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiHlsPlaylist {
+    pub init_uri: Option<String>,
+    pub media_uris: Vec<String>,
+    pub distinct_uris: Vec<String>,
+}
+
+#[uniffi::export]
+pub fn parse_hls_playlist(
+    playlist: String,
+    require_init: bool,
+) -> Result<FfiHlsPlaylist, ReChordFfiError> {
+    let p = rechord_download::hls::parse_hls_playlist(&playlist, require_init)?;
+    Ok(FfiHlsPlaylist {
+        init_uri: p.init_uri,
+        media_uris: p.media_uris,
+        distinct_uris: p.distinct_uris,
+    })
+}
+
+#[uniffi::export]
+pub fn rewrite_hls_playlist_local(
+    playlist: String,
+    local_names: HashMap<String, String>,
+) -> String {
+    rechord_download::hls::rewrite_hls_playlist_local(&playlist, &local_names)
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiTemplateMetadata {
+    pub title: String,
+    pub artist: String,
+    pub album_artist: Option<String>,
+    pub album: Option<String>,
+    pub track_number: Option<i32>,
+    pub playlist: Option<String>,
+    pub id: String,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiRenderedPath {
+    pub folders: Vec<String>,
+    pub file_name: String,
+}
+
+#[derive(Debug, Clone, uniffi::Enum)]
+pub enum FfiTemplateValidationError {
+    Empty,
+    LeadingSlash,
+    TrailingSlash,
+    EmptySegment,
+    ParentTraversal,
+    DriveOrSchemePrefix,
+    UnclosedBrace,
+    StrayClosingBrace,
+    NestedBrace,
+    EmptyTag,
+    UnknownTag {
+        found: String,
+        suggestion: Option<String>,
+    },
+    IllegalCharacter {
+        ch: String,
+    },
+    MissingUniqueTag,
+}
+
+#[derive(Debug, Clone, Copy, uniffi::Enum)]
+pub enum FfiTemplateValidationWarning {
+    PlaylistTagInSongTemplate,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiTemplateValidationResult {
+    pub error: Option<FfiTemplateValidationError>,
+    pub warning: Option<FfiTemplateValidationWarning>,
+}
+
+impl From<TemplateValidationError> for FfiTemplateValidationError {
+    fn from(e: TemplateValidationError) -> Self {
+        match e {
+            TemplateValidationError::Empty => Self::Empty,
+            TemplateValidationError::LeadingSlash => Self::LeadingSlash,
+            TemplateValidationError::TrailingSlash => Self::TrailingSlash,
+            TemplateValidationError::EmptySegment => Self::EmptySegment,
+            TemplateValidationError::ParentTraversal => Self::ParentTraversal,
+            TemplateValidationError::DriveOrSchemePrefix => Self::DriveOrSchemePrefix,
+            TemplateValidationError::UnclosedBrace => Self::UnclosedBrace,
+            TemplateValidationError::StrayClosingBrace => Self::StrayClosingBrace,
+            TemplateValidationError::NestedBrace => Self::NestedBrace,
+            TemplateValidationError::EmptyTag => Self::EmptyTag,
+            TemplateValidationError::UnknownTag { found, suggestion } => {
+                Self::UnknownTag { found, suggestion }
+            }
+            TemplateValidationError::IllegalCharacter { ch } => Self::IllegalCharacter { ch },
+            TemplateValidationError::MissingUniqueTag => Self::MissingUniqueTag,
+        }
+    }
+}
+
+impl From<TemplateValidationWarning> for FfiTemplateValidationWarning {
+    fn from(w: TemplateValidationWarning) -> Self {
+        match w {
+            TemplateValidationWarning::PlaylistTagInSongTemplate => {
+                Self::PlaylistTagInSongTemplate
+            }
+        }
+    }
+}
+
+#[uniffi::export]
+pub fn validate_download_template(
+    raw_template: String,
+    is_playlist: bool,
+) -> FfiTemplateValidationResult {
+    let res = rechord_download::path_template::validate_template(&raw_template, is_playlist);
+    FfiTemplateValidationResult {
+        error: res.error.map(Into::into),
+        warning: res.warning.map(Into::into),
+    }
+}
+
+#[uniffi::export]
+pub fn effective_download_template(raw_template: Option<String>, is_playlist: bool) -> String {
+    rechord_download::path_template::effective_template(raw_template.as_deref(), is_playlist)
+}
+
+#[uniffi::export]
+pub fn render_download_template(
+    template: Option<String>,
+    meta: FfiTemplateMetadata,
+    extension: String,
+    is_playlist: bool,
+) -> FfiRenderedPath {
+    let core = TemplateMetadata {
+        title: meta.title,
+        artist: meta.artist,
+        album_artist: meta.album_artist,
+        album: meta.album,
+        track_number: meta.track_number,
+        playlist: meta.playlist,
+        id: meta.id,
+    };
+    let rendered = rechord_download::path_template::render_template(
+        template.as_deref(),
+        &core,
+        &extension,
+        is_playlist,
+    );
+    FfiRenderedPath {
+        folders: rendered.folders,
+        file_name: rendered.file_name,
+    }
+}
+
+#[uniffi::export]
+pub fn sanitise_download_segment(raw: String) -> String {
+    rechord_download::path_template::sanitise_segment(&raw)
+}
+
+#[uniffi::export]
+pub fn truncate_utf8_segment(input: String, max_bytes: i32) -> String {
+    rechord_download::path_template::truncate_utf8(&input, max_bytes.max(0) as usize)
+}
+
+#[uniffi::export]
+pub fn format_numbered_download_name(name: String, suffix: i32, max_bytes: i32) -> String {
+    rechord_download::path_template::format_numbered_file_name(
+        &name,
+        suffix.max(1) as u32,
+        max_bytes.max(1) as usize,
+    )
+}
+
+#[uniffi::export]
+pub fn extract_album_artist_subtitle(subtitle: Option<String>) -> Option<String> {
+    rechord_download::path_template::extract_album_artist_from_subtitle(subtitle.as_deref())
+}
+
 /// Zero-copy direct `ByteBuffer` JNI smoke bridge validating bounds-checked Float32 in-place
 /// processing (foundation for Phase 2 real-time `rechord-dsp`).
 ///
@@ -1114,5 +1586,25 @@ mod tests {
             store.get_kv_blob("test".into(), "k".into()).unwrap().as_deref(),
             Some(r#"{"ok":true}"#)
         );
+    }
+
+    #[test]
+    fn ffi_range_reader_io_error_propagates_without_panic() {
+        struct ThrowingReader;
+        impl FfiRangeReader for ThrowingReader {
+            fn size(&self) -> i64 {
+                1024
+            }
+            fn read_at(&self, _offset: i64, _length: i32) -> Result<Vec<u8>, ReChordFfiError> {
+                Err(ReChordFfiError::Io {
+                    msg: "connection reset".into(),
+                })
+            }
+        }
+        let err = extract_embedded_art_reader(Box::new(ThrowingReader)).unwrap_err();
+        assert!(err.to_string().contains("connection reset"));
+        let unexpected: ReChordFfiError =
+            uniffi::UnexpectedUniFFICallbackError::new("boom").into();
+        assert!(matches!(unexpected, ReChordFfiError::Io { .. }));
     }
 }

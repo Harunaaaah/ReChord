@@ -47,6 +47,11 @@ use rechord_dsp::dac_converter::{can_resample, DacFormatConverterEngine, DacPcmE
 use rechord_dsp::dsd::{dsd_filter_coefficients, DsdDecimator, DSD_MAX_BLOCK_BYTES};
 use rechord_dsp::eq::{EqTuning, EqualizerEngine, MAX_SLOTS};
 use rechord_dsp::loudness::LoudnessEngine;
+use rechord_dsp::pcm::{
+    bit_perfect_apply_float_gain_copy, bit_perfect_apply_float_gain_in_place,
+    bit_perfect_apply_int_gain_copy, bit_perfect_apply_int_gain_in_place, bit_perfect_convert,
+    bit_perfect_convert_to_float,
+};
 use rechord_dsp::spatial::SpatialEngine;
 use rechord_dsp::spectrum::{HeardSpectrumEngine, BAND_COUNT};
 use rechord_dsp::transition::TransitionFilterEngine;
@@ -1963,4 +1968,468 @@ pub unsafe extern "system" fn Java_com_music_bitchord_rust_ReChordDspNative_wave
     let _ = catch_unwind(AssertUnwindSafe(|| {
         destroy_handle::<MixWaveformBuilder>(handle)
     }));
+}
+
+// ── BitPerfectPcm zero-copy JNI ───────────────────────────────────────────────
+
+#[inline]
+fn pack_convert_result(frames: usize, exact: bool) -> jlong {
+    let Ok(f) = jlong::try_from(frames) else {
+        return -1;
+    };
+    if f > (jlong::MAX >> 1) {
+        return -1;
+    }
+    (f << 1) | if exact { 1 } else { 0 }
+}
+
+unsafe fn direct_buf_ptr_range(
+    env: &JNIEnv,
+    buf: &JByteBuffer,
+    pos: jint,
+    len: jint,
+) -> Option<(*mut u8, usize)> {
+    if buf.is_null() || pos < 0 || len < 0 {
+        return None;
+    }
+    let ptr = env.get_direct_buffer_address(buf).ok()?;
+    let cap = env.get_direct_buffer_capacity(buf).ok()?;
+    if env_has_exception(env) {
+        return None;
+    }
+    let start = pos as usize;
+    let count = len as usize;
+    let end = start.checked_add(count)?;
+    if end > cap {
+        return None;
+    }
+    if count == 0 {
+        return Some((ptr::NonNull::dangling().as_ptr(), 0));
+    }
+    if ptr.is_null() {
+        return None;
+    }
+    Some((ptr.add(start), count))
+}
+
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "system" fn Java_com_music_bitchord_rust_ReChordDspNative_bitPerfectConvertDirect(
+    env: JNIEnv,
+    _class: JClass,
+    input: JByteBuffer,
+    in_pos: jint,
+    in_len: jint,
+    encoding_id: jint,
+    in_channels: jint,
+    output_bits: jint,
+    output: JByteBuffer,
+    out_pos: jint,
+    out_len: jint,
+    out_channels: jint,
+) -> jlong {
+    catch_unwind(AssertUnwindSafe(|| {
+        if encoding_id < 0 || in_channels <= 0 || output_bits <= 0 || out_channels <= 0 {
+            return -1;
+        }
+        let Some((in_ptr, in_count)) = direct_buf_ptr_range(&env, &input, in_pos, in_len) else {
+            return -1;
+        };
+        let Some((out_ptr, out_count)) = direct_buf_ptr_range(&env, &output, out_pos, out_len)
+        else {
+            return -1;
+        };
+        let in_start = in_ptr as usize;
+        let in_end = in_start.saturating_add(in_count);
+        let out_start = out_ptr as usize;
+        let out_end = out_start.saturating_add(out_count);
+        let overlaps = in_count > 0 && out_count > 0 && in_start < out_end && out_start < in_end;
+        let res = if overlaps {
+            let owned_in = std::slice::from_raw_parts(in_ptr as *const u8, in_count).to_vec();
+            let out_slice = std::slice::from_raw_parts_mut(out_ptr, out_count);
+            bit_perfect_convert(
+                &owned_in,
+                encoding_id as u32,
+                in_channels as usize,
+                output_bits as u32,
+                out_slice,
+                out_channels as usize,
+            )
+        } else {
+            let in_slice = if in_count == 0 {
+                &[]
+            } else {
+                std::slice::from_raw_parts(in_ptr as *const u8, in_count)
+            };
+            let out_slice = if out_count == 0 {
+                &mut []
+            } else {
+                std::slice::from_raw_parts_mut(out_ptr, out_count)
+            };
+            bit_perfect_convert(
+                in_slice,
+                encoding_id as u32,
+                in_channels as usize,
+                output_bits as u32,
+                out_slice,
+                out_channels as usize,
+            )
+        };
+        match res {
+            Some((frames, exact)) => pack_convert_result(frames, exact),
+            None => -1,
+        }
+    }))
+    .unwrap_or(-1)
+}
+
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "system" fn Java_com_music_bitchord_rust_ReChordDspNative_bitPerfectConvertBytes(
+    env: JNIEnv,
+    _class: JClass,
+    input: JByteArray,
+    in_off: jint,
+    in_len: jint,
+    encoding_id: jint,
+    in_channels: jint,
+    output_bits: jint,
+    output: JByteArray,
+    out_off: jint,
+    out_len: jint,
+    out_channels: jint,
+) -> jlong {
+    catch_unwind(AssertUnwindSafe(|| {
+        if encoding_id < 0
+            || in_channels <= 0
+            || output_bits <= 0
+            || out_channels <= 0
+            || in_len < 0
+            || out_len < 0
+        {
+            return -1;
+        }
+        let mut in_buf = vec![0u8; in_len as usize];
+        if !read_byte_array_region(&env, &input, in_off, in_len, &mut in_buf) {
+            return -1;
+        }
+        let mut out_buf = vec![0u8; out_len as usize];
+        let Some((frames, exact)) = bit_perfect_convert(
+            &in_buf,
+            encoding_id as u32,
+            in_channels as usize,
+            output_bits as u32,
+            &mut out_buf,
+            out_channels as usize,
+        ) else {
+            return -1;
+        };
+        let out_bytes = frames
+            .saturating_mul((output_bits as usize) / 8)
+            .saturating_mul(out_channels as usize);
+        if out_bytes > 0 && !write_byte_array_region(&env, &output, out_off, &out_buf[..out_bytes])
+        {
+            return -1;
+        }
+        pack_convert_result(frames, exact)
+    }))
+    .unwrap_or(-1)
+}
+
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "system" fn Java_com_music_bitchord_rust_ReChordDspNative_bitPerfectConvertToFloatDirect(
+    env: JNIEnv,
+    _class: JClass,
+    input: JByteBuffer,
+    in_pos: jint,
+    in_len: jint,
+    encoding_id: jint,
+    in_channels: jint,
+    output: JByteBuffer,
+    out_pos: jint,
+    out_len: jint,
+    out_channels: jint,
+) -> jlong {
+    catch_unwind(AssertUnwindSafe(|| {
+        if encoding_id < 0 || in_channels <= 0 || out_channels <= 0 {
+            return -1;
+        }
+        let Some((in_ptr, in_count)) = direct_buf_ptr_range(&env, &input, in_pos, in_len) else {
+            return -1;
+        };
+        let Some((out_ptr, out_count)) = direct_buf_ptr_range(&env, &output, out_pos, out_len)
+        else {
+            return -1;
+        };
+        let in_start = in_ptr as usize;
+        let in_end = in_start.saturating_add(in_count);
+        let out_start = out_ptr as usize;
+        let out_end = out_start.saturating_add(out_count);
+        let overlaps = in_count > 0 && out_count > 0 && in_start < out_end && out_start < in_end;
+        let res = if overlaps {
+            let owned_in = std::slice::from_raw_parts(in_ptr as *const u8, in_count).to_vec();
+            let out_slice = std::slice::from_raw_parts_mut(out_ptr, out_count);
+            bit_perfect_convert_to_float(
+                &owned_in,
+                encoding_id as u32,
+                in_channels as usize,
+                out_slice,
+                out_channels as usize,
+            )
+        } else {
+            let in_slice = if in_count == 0 {
+                &[]
+            } else {
+                std::slice::from_raw_parts(in_ptr as *const u8, in_count)
+            };
+            let out_slice = if out_count == 0 {
+                &mut []
+            } else {
+                std::slice::from_raw_parts_mut(out_ptr, out_count)
+            };
+            bit_perfect_convert_to_float(
+                in_slice,
+                encoding_id as u32,
+                in_channels as usize,
+                out_slice,
+                out_channels as usize,
+            )
+        };
+        match res {
+            Some((frames, exact)) => pack_convert_result(frames, exact),
+            None => -1,
+        }
+    }))
+    .unwrap_or(-1)
+}
+
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "system" fn Java_com_music_bitchord_rust_ReChordDspNative_bitPerfectConvertToFloatBytes(
+    env: JNIEnv,
+    _class: JClass,
+    input: JByteArray,
+    in_off: jint,
+    in_len: jint,
+    encoding_id: jint,
+    in_channels: jint,
+    output: JByteArray,
+    out_off: jint,
+    out_len: jint,
+    out_channels: jint,
+) -> jlong {
+    catch_unwind(AssertUnwindSafe(|| {
+        if encoding_id < 0 || in_channels <= 0 || out_channels <= 0 || in_len < 0 || out_len < 0 {
+            return -1;
+        }
+        let mut in_buf = vec![0u8; in_len as usize];
+        if !read_byte_array_region(&env, &input, in_off, in_len, &mut in_buf) {
+            return -1;
+        }
+        let mut out_buf = vec![0u8; out_len as usize];
+        let Some((frames, exact)) = bit_perfect_convert_to_float(
+            &in_buf,
+            encoding_id as u32,
+            in_channels as usize,
+            &mut out_buf,
+            out_channels as usize,
+        ) else {
+            return -1;
+        };
+        let out_bytes = frames.saturating_mul(4).saturating_mul(out_channels as usize);
+        if out_bytes > 0 && !write_byte_array_region(&env, &output, out_off, &out_buf[..out_bytes])
+        {
+            return -1;
+        }
+        pack_convert_result(frames, exact)
+    }))
+    .unwrap_or(-1)
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_music_bitchord_rust_ReChordDspNative_bitPerfectApplyFloatGainDirect(
+    env: JNIEnv,
+    _class: JClass,
+    input: JByteBuffer,
+    in_pos: jint,
+    output: JByteBuffer,
+    out_pos: jint,
+    bytes: jint,
+    gain: jdouble,
+) -> jboolean {
+    catch_unwind(AssertUnwindSafe(|| {
+        if bytes < 0 || !gain.is_finite() {
+            return JNI_FALSE;
+        }
+        if bytes == 0 {
+            return JNI_TRUE;
+        }
+        let Some((in_ptr, count)) = direct_buf_ptr_range(&env, &input, in_pos, bytes) else {
+            return JNI_FALSE;
+        };
+        let Some((out_ptr, _)) = direct_buf_ptr_range(&env, &output, out_pos, bytes) else {
+            return JNI_FALSE;
+        };
+        if in_ptr == out_ptr {
+            let slice = std::slice::from_raw_parts_mut(out_ptr, count);
+            bit_perfect_apply_float_gain_in_place(slice, gain);
+        } else {
+            let in_start = in_ptr as usize;
+            let in_end = in_start.saturating_add(count);
+            let out_start = out_ptr as usize;
+            let out_end = out_start.saturating_add(count);
+            if in_start < out_end && out_start < in_end {
+                let owned_in = std::slice::from_raw_parts(in_ptr as *const u8, count).to_vec();
+                let out_slice = std::slice::from_raw_parts_mut(out_ptr, count);
+                bit_perfect_apply_float_gain_copy(&owned_in, out_slice, gain);
+            } else {
+                let in_slice = std::slice::from_raw_parts(in_ptr as *const u8, count);
+                let out_slice = std::slice::from_raw_parts_mut(out_ptr, count);
+                bit_perfect_apply_float_gain_copy(in_slice, out_slice, gain);
+            }
+        }
+        JNI_TRUE
+    }))
+    .unwrap_or(JNI_FALSE)
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_music_bitchord_rust_ReChordDspNative_bitPerfectApplyFloatGainBytes(
+    env: JNIEnv,
+    _class: JClass,
+    input: JByteArray,
+    in_off: jint,
+    output: JByteArray,
+    out_off: jint,
+    bytes: jint,
+    gain: jdouble,
+) -> jboolean {
+    catch_unwind(AssertUnwindSafe(|| {
+        if bytes < 0 || !gain.is_finite() {
+            return JNI_FALSE;
+        }
+        if bytes == 0 {
+            return JNI_TRUE;
+        }
+        let mut buf = vec![0u8; bytes as usize];
+        if !read_byte_array_region(&env, &input, in_off, bytes, &mut buf) {
+            return JNI_FALSE;
+        }
+        bit_perfect_apply_float_gain_in_place(&mut buf, gain);
+        if write_byte_array_region(&env, &output, out_off, &buf) {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
+    }))
+    .unwrap_or(JNI_FALSE)
+}
+
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "system" fn Java_com_music_bitchord_rust_ReChordDspNative_bitPerfectApplyIntGainDirect(
+    env: JNIEnv,
+    _class: JClass,
+    input: JByteBuffer,
+    in_pos: jint,
+    output: JByteBuffer,
+    out_pos: jint,
+    bytes: jint,
+    output_bits: jint,
+    valid_bits: jint,
+    gain: jdouble,
+) -> jboolean {
+    catch_unwind(AssertUnwindSafe(|| {
+        if bytes < 0 || output_bits <= 0 || valid_bits <= 0 || !gain.is_finite() {
+            return JNI_FALSE;
+        }
+        if bytes == 0 {
+            return JNI_TRUE;
+        }
+        let Some((in_ptr, count)) = direct_buf_ptr_range(&env, &input, in_pos, bytes) else {
+            return JNI_FALSE;
+        };
+        let Some((out_ptr, _)) = direct_buf_ptr_range(&env, &output, out_pos, bytes) else {
+            return JNI_FALSE;
+        };
+        let ok = if in_ptr == out_ptr {
+            let slice = std::slice::from_raw_parts_mut(out_ptr, count);
+            bit_perfect_apply_int_gain_in_place(slice, output_bits as u32, valid_bits as u32, gain)
+        } else {
+            let in_start = in_ptr as usize;
+            let in_end = in_start.saturating_add(count);
+            let out_start = out_ptr as usize;
+            let out_end = out_start.saturating_add(count);
+            if in_start < out_end && out_start < in_end {
+                let owned_in = std::slice::from_raw_parts(in_ptr as *const u8, count).to_vec();
+                let out_slice = std::slice::from_raw_parts_mut(out_ptr, count);
+                bit_perfect_apply_int_gain_copy(
+                    &owned_in,
+                    out_slice,
+                    output_bits as u32,
+                    valid_bits as u32,
+                    gain,
+                )
+            } else {
+                let in_slice = std::slice::from_raw_parts(in_ptr as *const u8, count);
+                let out_slice = std::slice::from_raw_parts_mut(out_ptr, count);
+                bit_perfect_apply_int_gain_copy(
+                    in_slice,
+                    out_slice,
+                    output_bits as u32,
+                    valid_bits as u32,
+                    gain,
+                )
+            }
+        };
+        if ok {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
+    }))
+    .unwrap_or(JNI_FALSE)
+}
+
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "system" fn Java_com_music_bitchord_rust_ReChordDspNative_bitPerfectApplyIntGainBytes(
+    env: JNIEnv,
+    _class: JClass,
+    input: JByteArray,
+    in_off: jint,
+    output: JByteArray,
+    out_off: jint,
+    bytes: jint,
+    output_bits: jint,
+    valid_bits: jint,
+    gain: jdouble,
+) -> jboolean {
+    catch_unwind(AssertUnwindSafe(|| {
+        if bytes < 0 || output_bits <= 0 || valid_bits <= 0 || !gain.is_finite() {
+            return JNI_FALSE;
+        }
+        if bytes == 0 {
+            return JNI_TRUE;
+        }
+        let mut buf = vec![0u8; bytes as usize];
+        if !read_byte_array_region(&env, &input, in_off, bytes, &mut buf) {
+            return JNI_FALSE;
+        }
+        if !bit_perfect_apply_int_gain_in_place(
+            &mut buf,
+            output_bits as u32,
+            valid_bits as u32,
+            gain,
+        ) {
+            return JNI_FALSE;
+        }
+        if write_byte_array_region(&env, &output, out_off, &buf) {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
+    }))
+    .unwrap_or(JNI_FALSE)
 }

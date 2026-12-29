@@ -1,9 +1,11 @@
 package com.music.bitchord.download
 
+import com.music.bitchord.rust.ReChordNative
+import uniffi.rechord_core.FfiMp4Box
+
 /**
- * The box walking [Mp4Sidx] and [ManifestFile] share: read-only, bounds-checked,
- * and quiet about anything malformed — a box that does not fit its parent ends
- * the list rather than throwing, so each caller decides what a short list means.
+ * Read-only, bounds-checked MP4 box walking and `moof`/`trun` sample table
+ * reading backed by Rust (`rechord-download::mp4_boxes`) as sole source of truth.
  */
 internal object Mp4Boxes {
 
@@ -12,25 +14,10 @@ internal object Mp4Boxes {
         val end get() = offset + size
     }
 
-    fun boxes(bytes: ByteArray, start: Int = 0, end: Int = bytes.size): List<Box> {
-        val out = mutableListOf<Box>()
-        var pos = start
-        while (pos + 8 <= end) {
-            var size = readU32(bytes, pos)
-            var header = 8
-            if (size == 1L) {
-                if (pos + 16 > end) break
-                size = readU64(bytes, pos + 8)
-                header = 16
-            } else if (size == 0L) {
-                size = (end - pos).toLong()
-            }
-            if (size < header || pos + size > end) break
-            out += Box(pos, header, size.toInt(), String(bytes, pos + 4, 4, Charsets.ISO_8859_1))
-            pos += size.toInt()
+    fun boxes(bytes: ByteArray, start: Int = 0, end: Int = bytes.size): List<Box> =
+        ReChordNative.mp4BoxesParse(bytes, start, end).map {
+            Box(it.offset, it.headerLen, it.size, it.btype)
         }
-        return out
-    }
 
     fun child(bytes: ByteArray, parent: Box, type: String): Box? =
         boxes(bytes, parent.content, parent.end).firstOrNull { it.type == type }
@@ -63,110 +50,35 @@ internal object Mp4Boxes {
         for (i in 0 until 8) b[off + i] = ((value shr (8 * (7 - i))) and 0xFF).toByte()
     }
 
-    /**
-     * One track's samples within a `moof`: where each sits in the segment and
-     * how long it lasts. Only the track [trackId] is read; a `base_data_offset`
-     * (an absolute file position, meaningless once the segment stands alone)
-     * returns null rather than a guess.
-     */
+    /** One track's samples within a `moof`. */
     class Sample(val offset: Int, val size: Int, val duration: Long)
 
-    fun samples(bytes: ByteArray, moof: Box, trackId: Long, trexDuration: Long, trexSize: Long): List<Sample>? {
-        val out = mutableListOf<Sample>()
-        for (traf in boxes(bytes, moof.content, moof.end).filter { it.type == "traf" }) {
-            val parts = boxes(bytes, traf.content, traf.end)
-            val tfhd = parts.firstOrNull { it.type == "tfhd" } ?: continue
-            if (readU32(bytes, tfhd.content + 4) != trackId) continue
-            val tf = flags(bytes, tfhd)
-            if (tf and 0x1 != 0) return null
-            var p = tfhd.content + 8
-            if (tf and 0x2 != 0) p += 4
-            val defaultDuration = if (tf and 0x8 != 0) readU32(bytes, p).also { p += 4 } else trexDuration
-            val defaultSize = if (tf and 0x10 != 0) readU32(bytes, p) else trexSize
+    fun samples(
+        bytes: ByteArray,
+        moof: Box,
+        trackId: Long,
+        trexDuration: Long,
+        trexSize: Long,
+    ): List<Sample>? = ReChordNative.mp4BoxesSamples(
+        bytes = bytes,
+        moof = FfiMp4Box(moof.offset, moof.headerLen, moof.size, moof.type),
+        trackId = trackId,
+        trexDuration = trexDuration,
+        trexSize = trexSize,
+    )?.map { Sample(it.offset, it.size, it.duration) }
 
-            // Without a data_offset, samples follow on from the end of the
-            // previous run — the first run's from the start of the next mdat.
-            var cursor = boxes(bytes, moof.end, bytes.size).firstOrNull { it.type == "mdat" }?.content ?: return null
-            for (trun in parts.filter { it.type == "trun" }) {
-                val f = flags(bytes, trun)
-                val count = readU32(bytes, trun.content + 4).toInt()
-                var q = trun.content + 8
-                if (f and 0x1 != 0) {
-                    cursor = moof.offset + readU32(bytes, q).toInt()
-                    q += 4
-                }
-                if (f and 0x4 != 0) q += 4
-                repeat(count) {
-                    val duration = if (f and 0x100 != 0) readU32(bytes, q).also { q += 4 } else defaultDuration
-                    val size = if (f and 0x200 != 0) readU32(bytes, q).also { q += 4 } else defaultSize
-                    if (f and 0x400 != 0) q += 4
-                    if (f and 0x800 != 0) q += 4
-                    if (size <= 0 || cursor + size > bytes.size) return null
-                    out += Sample(cursor, size.toInt(), duration)
-                    cursor += size.toInt()
-                }
-            }
-        }
-        return out
-    }
-
-    /**
-     * Sums a single `moof`'s sample durations for [trackId] without reading `mdat` bytes,
-     * allowing streaming `sidx` generation on arbitrarily large fragmented MP4 files.
-     */
+    /** Sums a single `moof`'s sample durations for [trackId] without reading `mdat` bytes. */
     fun fragmentDuration(
         bytes: ByteArray,
         moof: Box,
         trackId: Long,
         trexDuration: Long,
         trexSize: Long,
-    ): Long? {
-        var totalTicks = 0L
-        var sawSample = false
-        for (traf in boxes(bytes, moof.content, moof.end).filter { it.type == "traf" }) {
-            val parts = boxes(bytes, traf.content, traf.end)
-            val tfhd = parts.firstOrNull { it.type == "tfhd" } ?: continue
-            if (tfhd.content + 8 > tfhd.end) return null
-            if (readU32(bytes, tfhd.content + 4) != trackId) continue
-            val tf = flags(bytes, tfhd)
-            if (tf and 0x1 != 0) return null
-            var p = tfhd.content + 8
-            if (tf and 0x2 != 0) p += 4
-            val defaultDuration = if (tf and 0x8 != 0) {
-                if (p + 4 > tfhd.end) return null
-                readU32(bytes, p).also { p += 4 }
-            } else trexDuration
-            val defaultSize = if (tf and 0x10 != 0) {
-                if (p + 4 > tfhd.end) return null
-                readU32(bytes, p)
-            } else trexSize
-
-            for (trun in parts.filter { it.type == "trun" }) {
-                if (trun.content + 8 > trun.end) return null
-                val f = flags(bytes, trun)
-                val countLong = readU32(bytes, trun.content + 4)
-                if (countLong > 1_000_000L) return null
-                val count = countLong.toInt()
-                var q = trun.content + 8
-                if (f and 0x1 != 0) q += 4
-                if (f and 0x4 != 0) q += 4
-                repeat(count) {
-                    val duration = if (f and 0x100 != 0) {
-                        if (q + 4 > trun.end) return null
-                        readU32(bytes, q).also { q += 4 }
-                    } else defaultDuration
-                    val size = if (f and 0x200 != 0) {
-                        if (q + 4 > trun.end) return null
-                        readU32(bytes, q).also { q += 4 }
-                    } else defaultSize
-                    if (f and 0x400 != 0) q += 4
-                    if (f and 0x800 != 0) q += 4
-                    if (q > trun.end || size <= 0L) return null
-                    totalTicks += duration
-                    sawSample = true
-                }
-            }
-        }
-        return if (sawSample) totalTicks else null
-    }
+    ): Long? = ReChordNative.mp4BoxesFragmentDuration(
+        bytes = bytes,
+        moof = FfiMp4Box(moof.offset, moof.headerLen, moof.size, moof.type),
+        trackId = trackId,
+        trexDuration = trexDuration,
+        trexSize = trexSize,
+    )
 }

@@ -1565,7 +1565,7 @@ fn rewrite_moov_bytes(
             }
         } else {
             let udta = mp4_box(b"udta", &meta_atom(&ilst_atom(&new_items)));
-            insert_into_box(moov_bytes, &[initial_moov.clone()], initial_moov.end(), &udta)?
+            insert_into_box(moov_bytes, std::slice::from_ref(&initial_moov), initial_moov.end(), &udta)?
         }
     } else {
         let mut current = moov_bytes.to_vec();

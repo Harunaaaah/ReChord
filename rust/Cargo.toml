@@ -5,6 +5,7 @@ members = [
     "crates/rechord-tags",
     "crates/rechord-library",
     "crates/rechord-dsp",
+    "crates/rechord-download",
     "crates/rechord-ffi",
 ]
 

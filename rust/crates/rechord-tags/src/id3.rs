@@ -472,8 +472,7 @@ fn resolve_utf16_slice(
     let mut non_null_pairs = 0usize;
     let mut single_le_digit = false;
 
-    for pair in slice.chunks_exact(2) {
-        let (b0, b1) = (pair[0], pair[1]);
+    for &[b0, b1] in slice.as_chunks::<2>().0 {
         if b0 != 0 || b1 != 0 {
             non_null_pairs += 1;
             if b1 == 0 {
@@ -515,10 +514,12 @@ fn resolve_utf16_slice(
 
 fn decode_utf16_bytes(bytes: &[u8], order: Utf16Order) -> String {
     let units: Vec<u16> = bytes
-        .chunks_exact(2)
-        .map(|c| match order {
-            Utf16Order::Le => u16::from_le_bytes([c[0], c[1]]),
-            Utf16Order::Be => u16::from_be_bytes([c[0], c[1]]),
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|&[b0, b1]| match order {
+            Utf16Order::Le => u16::from_le_bytes([b0, b1]),
+            Utf16Order::Be => u16::from_be_bytes([b0, b1]),
         })
         .collect();
     String::from_utf16_lossy(&units)

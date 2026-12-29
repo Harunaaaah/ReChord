@@ -1,11 +1,14 @@
 pub mod ape;
+pub mod art;
 pub mod dsd;
 pub mod flac;
 pub mod id3;
+pub mod lyrics;
 pub mod matroska;
 pub mod mp4;
 pub mod ogg;
 pub mod playlist;
+pub mod range_reader;
 pub mod riff_aiff;
 pub mod util;
 
@@ -532,9 +535,9 @@ mod tests {
         si[11] = ((sr >> 4) & 0xFF) as u8;
         si[12] = (((sr & 0x0F) << 4) as u8) | (1 << 1);
         si[13] = 0xF0; // 16-bit (15 = 0x0F)
-        si[15] = ((44_100 >> 16) & 0xFF) as u8;
-        si[16] = ((44_100 >> 8) & 0xFF) as u8;
-        si[17] = (44_100 & 0xFF) as u8;
+        si[15] = ((sr >> 16) & 0xFF) as u8;
+        si[16] = ((sr >> 8) & 0xFF) as u8;
+        si[17] = (sr & 0xFF) as u8;
         data.extend_from_slice(&si);
 
         let tags = read_tags_from_bytes(&data, "flac", data.len() as i64).unwrap();

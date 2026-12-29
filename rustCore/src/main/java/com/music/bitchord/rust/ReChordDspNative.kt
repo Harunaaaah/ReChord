@@ -573,6 +573,204 @@ object ReChordDspNative {
         if (handle != 0L) waveformDestroy(handle)
     }
 
+    // ── BitPerfectPcm zero-copy JNI ──────────────────────────────────────────
+
+    /**
+     * Converts whole frames from [input] into little-endian integer PCM ([outputBits]) in [output].
+     * Advances both buffers by converted bytes. Returns `true` if every sample converted losslessly.
+     */
+    fun bitPerfectConvert(
+        input: ByteBuffer,
+        encodingId: Int,
+        inChannels: Int,
+        outputBits: Int,
+        output: ByteBuffer,
+        outChannels: Int,
+        inBytesPerSample: Int,
+    ): Boolean {
+        require(!output.isReadOnly) { "Output buffer is read-only" }
+        requireLoaded()
+        val inLen = input.remaining()
+        val outLen = output.remaining()
+        if (inLen == 0 || outLen == 0) return true
+        val packed = when {
+            input.isDirect && output.isDirect -> bitPerfectConvertDirect(
+                input, input.position(), inLen,
+                encodingId, inChannels, outputBits,
+                output, output.position(), outLen, outChannels,
+            )
+            input.hasArray() && output.hasArray() && !output.isReadOnly -> bitPerfectConvertBytes(
+                input.array(), input.arrayOffset() + input.position(), inLen,
+                encodingId, inChannels, outputBits,
+                output.array(), output.arrayOffset() + output.position(), outLen, outChannels,
+            )
+            else -> {
+                val inArr = ByteArray(inLen)
+                val inDup = input.duplicate()
+                inDup.get(inArr)
+                val outArr = ByteArray(outLen)
+                val res = bitPerfectConvertBytes(
+                    inArr, 0, inLen,
+                    encodingId, inChannels, outputBits,
+                    outArr, 0, outLen, outChannels,
+                )
+                if (res >= 0L) {
+                    val frames = (res ushr 1).toInt()
+                    val written = frames * (outputBits / 8) * outChannels
+                    if (written > 0) output.put(outArr, 0, written)
+                    input.position(input.position() + frames * inBytesPerSample * inChannels)
+                }
+                return handleConvertPackedResult(res, advanceDone = true)
+            }
+        }
+        require(packed >= 0L) { "BitPerfectPcm native convert rejected arguments (encoding=$encodingId, bits=$outputBits)" }
+        val frames = (packed ushr 1).toInt()
+        input.position(input.position() + frames * inBytesPerSample * inChannels)
+        output.position(output.position() + frames * (outputBits / 8) * outChannels)
+        return (packed and 1L) != 0L
+    }
+
+    /**
+     * Converts whole frames from [input] into little-endian IEEE-754 float32 PCM in [output].
+     * Advances both buffers by converted bytes. Returns `true` if conversion is bit-exact.
+     */
+    fun bitPerfectConvertToFloat(
+        input: ByteBuffer,
+        encodingId: Int,
+        inChannels: Int,
+        output: ByteBuffer,
+        outChannels: Int,
+        inBytesPerSample: Int,
+    ): Boolean {
+        require(!output.isReadOnly) { "Output buffer is read-only" }
+        requireLoaded()
+        val inLen = input.remaining()
+        val outLen = output.remaining()
+        if (inLen == 0 || outLen == 0) return true
+        val packed = when {
+            input.isDirect && output.isDirect -> bitPerfectConvertToFloatDirect(
+                input, input.position(), inLen,
+                encodingId, inChannels,
+                output, output.position(), outLen, outChannels,
+            )
+            input.hasArray() && output.hasArray() && !output.isReadOnly -> bitPerfectConvertToFloatBytes(
+                input.array(), input.arrayOffset() + input.position(), inLen,
+                encodingId, inChannels,
+                output.array(), output.arrayOffset() + output.position(), outLen, outChannels,
+            )
+            else -> {
+                val inArr = ByteArray(inLen)
+                val inDup = input.duplicate()
+                inDup.get(inArr)
+                val outArr = ByteArray(outLen)
+                val res = bitPerfectConvertToFloatBytes(
+                    inArr, 0, inLen,
+                    encodingId, inChannels,
+                    outArr, 0, outLen, outChannels,
+                )
+                if (res >= 0L) {
+                    val frames = (res ushr 1).toInt()
+                    val written = frames * 4 * outChannels
+                    if (written > 0) output.put(outArr, 0, written)
+                    input.position(input.position() + frames * inBytesPerSample * inChannels)
+                }
+                return handleConvertPackedResult(res, advanceDone = true)
+            }
+        }
+        require(packed >= 0L) { "BitPerfectPcm native convertToFloat rejected arguments (encoding=$encodingId)" }
+        val frames = (packed ushr 1).toInt()
+        input.position(input.position() + frames * inBytesPerSample * inChannels)
+        output.position(output.position() + frames * 4 * outChannels)
+        return (packed and 1L) != 0L
+    }
+
+    private fun handleConvertPackedResult(packed: Long, @Suppress("UNUSED_PARAMETER") advanceDone: Boolean): Boolean {
+        require(packed >= 0L) { "BitPerfectPcm native conversion rejected arguments" }
+        return (packed and 1L) != 0L
+    }
+
+    fun bitPerfectApplyFloatGain(
+        input: ByteBuffer,
+        inputStart: Int,
+        output: ByteBuffer,
+        outputStart: Int,
+        bytes: Int,
+        gain: Double,
+    ) {
+        if (bytes <= 0) return
+        require(!output.isReadOnly) { "Output buffer is read-only" }
+        requireLoaded()
+        require(inputStart >= 0 && outputStart >= 0 && inputStart + bytes <= input.capacity() && outputStart + bytes <= output.capacity()) {
+            "Float gain bounds out of range"
+        }
+        val ok = when {
+            input.isDirect && output.isDirect ->
+                bitPerfectApplyFloatGainDirect(input, inputStart, output, outputStart, bytes, gain)
+            input.hasArray() && output.hasArray() ->
+                bitPerfectApplyFloatGainBytes(
+                    input.array(), input.arrayOffset() + inputStart,
+                    output.array(), output.arrayOffset() + outputStart,
+                    bytes, gain,
+                )
+            else -> {
+                val buf = ByteArray(bytes)
+                val inDup = input.duplicate()
+                inDup.position(inputStart)
+                inDup.get(buf)
+                val applied = bitPerfectApplyFloatGainBytes(buf, 0, buf, 0, bytes, gain)
+                if (applied) {
+                    val outDup = output.duplicate()
+                    outDup.position(outputStart)
+                    outDup.put(buf)
+                }
+                applied
+            }
+        }
+        check(ok) { "BitPerfectPcm native float gain failed (bytes=$bytes, gain=$gain)" }
+    }
+
+    fun bitPerfectApplyIntGain(
+        input: ByteBuffer,
+        inputStart: Int,
+        output: ByteBuffer,
+        outputStart: Int,
+        bytes: Int,
+        outputBits: Int,
+        validBits: Int,
+        gain: Double,
+    ) {
+        if (bytes <= 0) return
+        require(!output.isReadOnly) { "Output buffer is read-only" }
+        requireLoaded()
+        require(inputStart >= 0 && outputStart >= 0 && inputStart + bytes <= input.capacity() && outputStart + bytes <= output.capacity()) {
+            "Int gain bounds out of range"
+        }
+        val ok = when {
+            input.isDirect && output.isDirect ->
+                bitPerfectApplyIntGainDirect(input, inputStart, output, outputStart, bytes, outputBits, validBits, gain)
+            input.hasArray() && output.hasArray() ->
+                bitPerfectApplyIntGainBytes(
+                    input.array(), input.arrayOffset() + inputStart,
+                    output.array(), output.arrayOffset() + outputStart,
+                    bytes, outputBits, validBits, gain,
+                )
+            else -> {
+                val buf = ByteArray(bytes)
+                val inDup = input.duplicate()
+                inDup.position(inputStart)
+                inDup.get(buf)
+                val applied = bitPerfectApplyIntGainBytes(buf, 0, buf, 0, bytes, outputBits, validBits, gain)
+                if (applied) {
+                    val outDup = output.duplicate()
+                    outDup.position(outputStart)
+                    outDup.put(buf)
+                }
+                applied
+            }
+        }
+        check(ok) { "BitPerfectPcm native int gain failed (bits=$outputBits, valid=$validBits, gain=$gain)" }
+    }
+
     // ── Private JNI declarations ─────────────────────────────────────────────
 
     @JvmStatic private external fun spatialCreate(): Long
@@ -807,4 +1005,87 @@ object ReChordDspNative {
     )
     @JvmStatic private external fun waveformFinish(handle: Long): FloatArray?
     @JvmStatic private external fun waveformDestroy(handle: Long)
+
+    @JvmStatic private external fun bitPerfectConvertDirect(
+        input: ByteBuffer,
+        inPos: Int,
+        inLen: Int,
+        encodingId: Int,
+        inChannels: Int,
+        outputBits: Int,
+        output: ByteBuffer,
+        outPos: Int,
+        outLen: Int,
+        outChannels: Int,
+    ): Long
+    @JvmStatic private external fun bitPerfectConvertBytes(
+        input: ByteArray,
+        inOff: Int,
+        inLen: Int,
+        encodingId: Int,
+        inChannels: Int,
+        outputBits: Int,
+        output: ByteArray,
+        outOff: Int,
+        outLen: Int,
+        outChannels: Int,
+    ): Long
+    @JvmStatic private external fun bitPerfectConvertToFloatDirect(
+        input: ByteBuffer,
+        inPos: Int,
+        inLen: Int,
+        encodingId: Int,
+        inChannels: Int,
+        output: ByteBuffer,
+        outPos: Int,
+        outLen: Int,
+        outChannels: Int,
+    ): Long
+    @JvmStatic private external fun bitPerfectConvertToFloatBytes(
+        input: ByteArray,
+        inOff: Int,
+        inLen: Int,
+        encodingId: Int,
+        inChannels: Int,
+        output: ByteArray,
+        outOff: Int,
+        outLen: Int,
+        outChannels: Int,
+    ): Long
+    @JvmStatic private external fun bitPerfectApplyFloatGainDirect(
+        input: ByteBuffer,
+        inPos: Int,
+        output: ByteBuffer,
+        outPos: Int,
+        bytes: Int,
+        gain: Double,
+    ): Boolean
+    @JvmStatic private external fun bitPerfectApplyFloatGainBytes(
+        input: ByteArray,
+        inOff: Int,
+        output: ByteArray,
+        outOff: Int,
+        bytes: Int,
+        gain: Double,
+    ): Boolean
+    @JvmStatic private external fun bitPerfectApplyIntGainDirect(
+        input: ByteBuffer,
+        inPos: Int,
+        output: ByteBuffer,
+        outPos: Int,
+        bytes: Int,
+        outputBits: Int,
+        validBits: Int,
+        gain: Double,
+    ): Boolean
+    @JvmStatic private external fun bitPerfectApplyIntGainBytes(
+        input: ByteArray,
+        inOff: Int,
+        output: ByteArray,
+        outOff: Int,
+        bytes: Int,
+        outputBits: Int,
+        validBits: Int,
+        gain: Double,
+    ): Boolean
 }
