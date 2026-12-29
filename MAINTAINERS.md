@@ -18,8 +18,8 @@ Automatically updated from ReChord's maintainer and merged pull requests.
 <!-- BEGIN RECHORD CONTRIBUTORS -->
 - [@dabestakoh](https://github.com/dabestakoh)
 - [@iamarielae](https://github.com/iamarielae)
-- [@jomzxc](https://github.com/jomzxc)
 - [@MaeSantos](https://github.com/MaeSantos)
+- [@jomzxc](https://github.com/jomzxc)
 - [@OwPor](https://github.com/OwPor)
 - [@Harunaaaah](https://github.com/Harunaaaah)
 - [@Jirankun](https://github.com/Jirankun)

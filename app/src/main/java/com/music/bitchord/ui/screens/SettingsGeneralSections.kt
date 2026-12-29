@@ -767,6 +767,7 @@ private fun SettingsGroupScope.DefaultLayoutSearchRows(
     val defaultOptions = buildList {
         add(R.string.full_screen_cover_art to listOf("artwork", "cover", "player", "default"))
         add(R.string.native_aspect_cover_art to listOf("artwork", "cover", "aspect", "ratio", "native", "scale", "square", "player", "default"))
+        add(R.string.player_theme to listOf("theme", "player", "default"))
         add(R.string.seekbar_style to listOf("seek bar", "progress bar", "slider", "style", "default"))
         if (!localOnly) {
             add(R.string.animated_cover_art to listOf("canvas", "video", "spotify", "default"))
@@ -1619,9 +1620,9 @@ internal fun SettingsLanguageSection(
     search: SettingsSearch,
     onAppLanguage: () -> Unit,
 ) {
-        SearchableSettingsGroup(search, header = stringResource(R.string.language)) {
+        SearchableSettingsGroup(search) {
             val appLanguageTitle = stringResource(R.string.app_language)
-            row(appLanguageTitle, "locale", "translate") {
+            row(appLanguageTitle, "locale", "translate", "language") {
                 val selectedLanguage = AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
                     ?: Locale.getDefault().toLanguageTag()
                 SettingsRow(

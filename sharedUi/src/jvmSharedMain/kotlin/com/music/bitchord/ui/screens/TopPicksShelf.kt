@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -327,6 +328,30 @@ private fun TopPickCard(
             .longPressMenuClickable(onClick = { onClick(pick, text.title) }, onLongClick = longPress)
             .contextClick(longPress),
     ) {
+        TopPickCardContent(pick, isPlaying, compact, text)
+    }
+}
+
+/**
+ * The static portrait card for the Home Featured item while it is held in
+ * landscape. It draws the same artwork and caption as the portrait card,
+ * without the click gestures, so the lifted card is never a stretched
+ * screenshot of the short landscape strip.
+ */
+@Composable
+fun FeaturedHeldCard(pick: TopPick, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(TopPickShape)
+            .thumbnailBorder(TopPickShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        TopPickCardContent(pick, isPlaying = false, compact = false, text = cardText(pick, null))
+    }
+}
+
+@Composable
+private fun BoxScope.TopPickCardContent(pick: TopPick, isPlaying: Boolean, compact: Boolean, text: CardText) {
         val eyebrowColor: Color
         val branded: Boolean
         when (pick.kind) {
@@ -415,7 +440,6 @@ private fun TopPickCard(
             else -> null
         }
         CardCaption(text, eyebrowColor, Modifier.align(Alignment.BottomStart), action, compact)
-    }
 }
 
 @Composable

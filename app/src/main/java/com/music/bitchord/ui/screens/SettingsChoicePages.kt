@@ -215,6 +215,7 @@ import com.music.bitchord.data.stats.Backup
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.ui.player.LyricsStyleSample
 import com.music.bitchord.ui.player.NowPlayingLayoutPicker
+import com.music.bitchord.ui.player.rememberLayoutPreviewCache
 import com.music.bitchord.ui.player.lyricsStyleLabel
 import com.music.bitchord.ui.player.nowPlayingLayoutLabel
 import com.music.bitchord.ui.player.VinylAppearanceEditor
@@ -290,14 +291,33 @@ private fun HomeSectionSwitches(title: String, sections: Map<String, String>, ov
 
 /** The main page's list of categories: a glyph and a name each, and a chevron into it. */
 @Composable
-internal fun SettingsCategoryList(localOnly: Boolean = false, onOpen: (SettingsCategory) -> Unit) {
+internal fun SettingsCategoryList(
+    localOnly: Boolean = false,
+    onAppLanguage: () -> Unit = {},
+    onOpen: (SettingsCategory) -> Unit,
+) {
     val visibleCategories = SettingsCategory.entries.filterNot { category ->
         category == SettingsCategory.USB_DAC_AUDIO ||
+            category == SettingsCategory.LANGUAGE ||
             (localOnly && (category == SettingsCategory.DOWNLOADS || category == SettingsCategory.CONTENT_PREFERENCES))
     }
     SettingsGroup {
-        visibleCategories.forEachIndexed { index, category ->
-            if (index > 0) RowDivider()
+        var first = true
+        visibleCategories.forEach { category ->
+            if (category == SettingsCategory.CREDITS) {
+                if (!first) RowDivider()
+                first = false
+                val selectedLanguage = AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
+                    ?: Locale.getDefault().toLanguageTag()
+                SettingsRow(
+                    icon = SfIcons.Language,
+                    title = stringResource(R.string.app_language),
+                    subtitle = stringResource(languageDisplayNameRes(selectedLanguage)),
+                    onClick = onAppLanguage,
+                )
+            }
+            if (!first) RowDivider()
+            first = false
             SettingsRow(
                 icon = category.icon,
                 title = stringResource(category.title),
@@ -895,6 +915,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.NowPlayingLayoutChoic
             NowPlayingLayout.SPEAKER -> speakerHide
         }
     }
+    val previewCache = rememberLayoutPreviewCache()
     val themeFor: (NowPlayingLayout) -> PlayerTheme = { skin ->
         when (skin) {
             NowPlayingLayout.DEFAULT -> defaultTheme
@@ -932,6 +953,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.NowPlayingLayoutChoic
         defaultPlayerTheme = defaultTheme,
         defaultSeekbarStyle = seekbarStyle,
         availableHeight = windowHeight,
+        previewCache = previewCache,
         options = { skin ->
             Column(Modifier.fillMaxWidth()) {
                 if (skin == NowPlayingLayout.VINYL) {

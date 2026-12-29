@@ -82,6 +82,8 @@ import com.music.bitchord.ui.player.MeshGradientBackground
 import com.music.bitchord.ui.player.MeshPalette
 import com.music.bitchord.ui.player.rememberArtworkColors
 import com.music.bitchord.ui.theme.AccentRed
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -147,14 +149,19 @@ fun ReplayStories(
     )
     val scope = rememberCoroutineScope()
     var held by remember { mutableStateOf(false) }
-    // Controls fade out while the card is held, and back in on release.
+    var controlsHidden by remember { mutableStateOf(false) }
+    // Controls fade out only after the hold has paused the story for a beat,
+    // and come back in as soon as the finger lifts.
     val controlsAlpha = animateFloatAsState(
-        targetValue = if (held) 0f else 1f,
-        animationSpec = tween(180),
+        targetValue = if (controlsHidden) 0f else 1f,
+        animationSpec = tween(CONTROLS_FADE_MS),
         label = "replayControls",
     )
-    val progress = remember { Animatable(0f) }
     val current by remember(pages) { derivedStateOf { pagerState.settledPage.coerceIn(pages.indices) } }
+    // One clock per card: changing page creates a fresh 0f clock, so a
+    // skipped-to card always starts its full duration and never inherits the
+    // skipped card's remaining time. Holding keeps this clock and resumes it.
+    val progress = remember(current) { Animatable(0f) }
 
     /**
      * Where a tap sends the story.
@@ -178,7 +185,6 @@ fun ReplayStories(
      */
     fun goTo(target: Int, animate: Boolean) {
         scope.launch {
-            progress.snapTo(0f)
             val lastPage = pagerState.pageCount - 1
             if (lastPage < 0) return@launch
             val next = target.coerceIn(0, lastPage)
@@ -196,7 +202,6 @@ fun ReplayStories(
         goTo(currentPage + if (forward) 1 else -1, animate = false)
     }
 
-    LaunchedEffect(current, pages) { progress.snapTo(0f) }
     LaunchedEffect(current, pages, held, paused) {
         if (held || paused) return@LaunchedEffect
         // On the final slide: animate progress to 1f then close the replay.
@@ -206,7 +211,9 @@ fun ReplayStories(
             return@LaunchedEffect
         }
         // Resumed from where the hold left it rather than restarted, so letting
-        // go doesn't hand back a card that was nearly finished.
+        // go doesn't hand back a card that was nearly finished. The clock is
+        // fresh (0f) whenever current changed, so a skip starts at 0 with the
+        // full page duration.
         val remaining = ((1f - progress.value) * PAGE_MILLIS).toInt().coerceAtLeast(0)
         progress.animateTo(1f, tween(remaining, easing = LinearEasing))
         // Handed to [goTo] rather than scrolled from here, and that is the whole
@@ -248,10 +255,12 @@ fun ReplayStories(
                 current = current,
                 progress = progress,
                 onHold = { held = it },
+                onHideControls = { controlsHidden = it },
                 onStep = ::step,
                 onClose = onClose,
                 onShare = onShare,
                 controlsAlpha = controlsAlpha,
+                controlsEnabled = !controlsHidden,
                 palette = palette,
                 artwork = artwork,
                 page = page,
@@ -298,41 +307,56 @@ private fun Stage(
     current: Int,
     progress: Animatable<Float, *>,
     onHold: (Boolean) -> Unit,
+    onHideControls: (Boolean) -> Unit,
     onStep: (Boolean) -> Unit,
     onClose: () -> Unit,
     onShare: (ReplayStoryPage) -> Unit,
     controlsAlpha: State<Float>,
+    controlsEnabled: Boolean,
     palette: MeshPalette,
     artwork: String?,
     page: ReplayStoryPage,
 ) {
     val latestStep by rememberUpdatedState(onStep)
     val latestHold by rememberUpdatedState(onHold)
+    val latestHideControls by rememberUpdatedState(onHideControls)
+    val holdScope = rememberCoroutineScope()
     Box(
         Modifier
             .fillMaxSize()
             .background(Color(0xFF17171A))
             .pointerInput(Unit) {
+                var holdJob: Job? = null
+                var pressStartedAt = 0L
                 detectTapGestures(
                     onPress = {
-                        latestHold(true)
+                        pressStartedAt = System.nanoTime()
+                        holdJob?.cancel()
+                        holdJob = holdScope.launch {
+                            // A press held this long is a pause: the story stops
+                            // but the controls are still shown for a beat.
+                            delay(PAUSE_HOLD_MS)
+                            latestHold(true)
+                            // Still held: only now do the chrome and share go.
+                            delay(HIDE_AFTER_PAUSE_MS)
+                            latestHideControls(true)
+                        }
                         try {
                             tryAwaitRelease()
                         } finally {
+                            holdJob?.cancel()
+                            holdJob = null
                             latestHold(false)
+                            latestHideControls(false)
                         }
                     },
-                    // Supplied, and deliberately empty. Without an
-                    // `onLongPress`, `detectTapGestures` has no notion of a long
-                    // press at all and reports every press-and-release as a tap
-                    // — so holding to pause the story turned the page the
-                    // instant the finger came off it, which is the opposite of
-                    // what holding is for. Handing it a callback is what makes
-                    // it draw the line at the long-press timeout.
-                    onLongPress = {},
-                    // Every tap is a step; where it lands is worked out in
-                    // [ReplayStories.step], which owns the pager.
-                    onTap = { offset -> latestStep(offset.x >= size.width * BACK_ZONE) },
+                    // No onLongPress: tap vs pause is decided from the measured
+                    // press duration, so a quick skip never pauses or hides.
+                    onTap = { offset ->
+                        val heldLongEnough =
+                            System.nanoTime() - pressStartedAt >= PAUSE_HOLD_MS * 1_000_000L
+                        if (!heldLongEnough) latestStep(offset.x >= size.width * BACK_ZONE)
+                    },
                 )
             },
     ) {
@@ -372,6 +396,7 @@ private fun Stage(
                     summary = summary,
                     onShare = onShare,
                     controlsAlpha = controlsAlpha,
+                    controlsEnabled = controlsEnabled,
                 )
             }
         }
@@ -383,6 +408,7 @@ private fun Stage(
             progress = progress.value,
             onClose = onClose,
             controlsAlpha = controlsAlpha,
+            controlsEnabled = controlsEnabled,
         )
     }
 }
@@ -403,6 +429,7 @@ private fun StoryChrome(
     progress: Float,
     onClose: () -> Unit,
     controlsAlpha: State<Float>,
+    controlsEnabled: Boolean,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         Row(
@@ -419,7 +446,7 @@ private fun StoryChrome(
                 modifier = Modifier
                     .size(30.dp)
                     .clip(CircleShape)
-                    .clickable(onClick = onClose)
+                    .clickable(enabled = controlsEnabled, onClick = onClose)
                     .padding(4.dp),
             )
         }
@@ -498,6 +525,7 @@ private fun StoryPage(
     summary: ReplaySummary,
     onShare: (ReplayStoryPage) -> Unit,
     controlsAlpha: State<Float>,
+    controlsEnabled: Boolean,
 ) {
     Column(
         Modifier
@@ -538,7 +566,7 @@ private fun StoryPage(
                     .size(44.dp)
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.18f))
-                    .clickable { onShare(page) },
+                    .clickable(enabled = controlsEnabled) { onShare(page) },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -978,6 +1006,15 @@ private const val STORY_ASPECT = 9f / 16f
 
 /** How long a card holds before moving on, unless a finger is on the screen. */
 private const val PAGE_MILLIS = 14_000f
+
+/** How long a press must last before it pauses the story, controls still shown. */
+private const val PAUSE_HOLD_MS = 300L
+
+/** How much longer the press must stay held before the chrome and share hide. */
+private const val HIDE_AFTER_PAUSE_MS = 200L
+
+/** How long the chrome takes to fade out on a hold and back in on release. */
+private const val CONTROLS_FADE_MS = 450
 
 /** The share of the width that means "back" — the left edge, as everywhere else. */
 internal const val BACK_ZONE = 0.32f
