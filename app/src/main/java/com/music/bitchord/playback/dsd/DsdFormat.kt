@@ -1,11 +1,9 @@
 package com.music.bitchord.playback.dsd
 
+import com.music.bitchord.rust.ReChordDspNative
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 enum class DsdContainer { DSF, DFF }
 
@@ -164,12 +162,6 @@ object DsdFilter {
     private val kernels = ConcurrentHashMap<Int, DoubleArray>()
 
     fun coefficients(format: DsdFormat): DoubleArray = kernels.computeIfAbsent(format.bitRate) { bitRate ->
-        val taps = format.filterTaps
-        DoubleArray(taps) { i ->
-            val x = i - (taps - 1) / 2.0
-            val cutoff = CUTOFF_HZ.toDouble() / bitRate
-            val window = .42 - .5 * cos(2 * PI * i / (taps - 1)) + .08 * cos(4 * PI * i / (taps - 1))
-            sin(2 * PI * cutoff * x) / (PI * x) * window
-        }.also { values -> val sum = values.sum(); for (i in values.indices) values[i] /= sum }
+        ReChordDspNative.computeDsdFilterCoefficients(bitRate)
     }
 }

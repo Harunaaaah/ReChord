@@ -15,6 +15,8 @@ use rechord_tags::playlist::{ParsedPlaylist, PlaylistEntry};
 use rechord_tags::{CoverArtSpec, EditableTags, ExtraTagPayload, FastTags};
 use thiserror::Error;
 
+mod dsp_jni;
+
 uniffi::setup_scaffolding!();
 
 #[derive(Debug, Error, uniffi::Error)]

@@ -938,8 +938,11 @@ internal class BitPerfectAudioSink(
             if (flushed) {
                 val leadCompleted = confirmedWireFrames > leadFrames
                 staging = existingStaging.fresh()
-                converter = if (converter != null) {
-                    DacFormatConverter(
+                val prevConverter = converter
+                converter = null
+                if (prevConverter != null) {
+                    prevConverter.close()
+                    converter = DacFormatConverter(
                         encoding = input.encoding,
                         channels = input.channelCount,
                         inputRate = input.sampleRate,
@@ -949,8 +952,6 @@ internal class BitPerfectAudioSink(
                         outputChannels = active.channelCount,
                         wireIsFloat = active.wireIsFloat,
                     )
-                } else {
-                    null
                 }
                 wire.clear().limit(0)
                 sessionBaseFrame = 0L
@@ -1098,6 +1099,8 @@ internal class BitPerfectAudioSink(
             encoderDelay = remainingPrimingAfterSeek ?: input.format.encoderDelay,
             onUnexpectedJump = ::noteDecodedJump,
         ).also { staging = it }
+        converter?.close()
+        converter = null
         converter = if (!active.isRawDsd && (convertingRate || active.validBits < input.sourceBits)) {
             DacFormatConverter(
                 encoding = input.encoding,
@@ -1183,6 +1186,7 @@ internal class BitPerfectAudioSink(
             if (pcm != null) runCatching { refresh(active, pcm, fencing = true) }
         } finally {
             transport = null
+            converter?.close()
             converter = null
             started = false
             starvedSinceMs = null

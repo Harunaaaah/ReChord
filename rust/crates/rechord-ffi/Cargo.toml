@@ -19,6 +19,7 @@ bindgen = ["uniffi/cli"]
 
 [dependencies]
 jni.workspace = true
+rechord-dsp = { path = "../rechord-dsp" }
 rechord-library = { path = "../rechord-library" }
 rechord-store = { path = "../rechord-store" }
 rechord-tags = { path = "../rechord-tags" }

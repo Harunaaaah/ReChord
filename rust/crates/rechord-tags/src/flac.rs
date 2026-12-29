@@ -592,6 +592,8 @@ pub fn rewrite_flac_stream<R: Read, W: Write>(
     let mut blocks: Vec<(u8, Vec<u8>)> = Vec::new();
     let mut vendor = "ReChord".to_string();
     let mut existing_comments: Vec<(String, String)> = Vec::new();
+    let mut had_vorbis_block = false;
+    let mut had_picture_block = false;
     let mut total_block_bytes = 0usize;
 
     let modify_comments = tags.is_some()
@@ -634,6 +636,7 @@ pub fn rewrite_flac_stream<R: Read, W: Write>(
                 // Spend/drop PADDING blocks on rewrite (valid FLAC and keeps files compact).
             }
             4 => {
+                had_vorbis_block = true;
                 if modify_comments {
                     if let Some(v) = parse_vorbis_comments_preserving(&payload, &mut existing_comments)
                     {
@@ -644,6 +647,7 @@ pub fn rewrite_flac_stream<R: Read, W: Write>(
                 }
             }
             6 => {
+                had_picture_block = true;
                 if !replace_picture {
                     blocks.push((6, payload));
                 }
@@ -661,6 +665,13 @@ pub fn rewrite_flac_stream<R: Read, W: Write>(
 
     if modify_comments {
         let updated = merge_vorbis_comments(&existing_comments, tags, extras);
+        if updated.is_empty()
+            && !had_vorbis_block
+            && new_picture_payload.is_none()
+            && !(replace_picture && had_picture_block)
+        {
+            return false;
+        }
         let vorbis_payload = encode_vorbis_comments(&vendor, &updated);
         if vorbis_payload.len() > MAX_FLAC_BLOCK_BYTES {
             return false;

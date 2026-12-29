@@ -116,6 +116,7 @@ License:   GNU Affero General Public License v3.0 (AGPL-3.0)
 Combined into ReChord (GPL-3.0) pursuant to GNU GPLv3 / AGPLv3 Section 13:
   - shared/src/commonMain/kotlin/com/music/bitchord/playback/smart/TrackAnalysis.kt
   - shared/src/commonMain/kotlin/com/music/bitchord/playback/smart/TransitionPlanner.kt
+  - rust/crates/rechord-dsp/src/analysis/** (ported from native/analyzer/**)
 
 ================================================================================
 Convx — GNU GPL-3.0

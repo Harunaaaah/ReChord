@@ -5,4 +5,7 @@
 -keepclasseswithmembernames,includedescriptorclasses class com.music.bitchord.rust.ReChordNative {
     native <methods>;
 }
+-keepclasseswithmembernames,includedescriptorclasses class com.music.bitchord.rust.ReChordDspNative {
+    native <methods>;
+}
 -dontwarn java.awt.**

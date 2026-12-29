@@ -6,30 +6,14 @@ import com.music.bitchord.playback.EqualizerProcessor
 import com.music.bitchord.playback.LoudnessProcessor
 import com.music.bitchord.playback.SpatialAudioProcessor
 import com.music.bitchord.playback.TransitionFilterProcessor
+import com.music.bitchord.rust.ReChordDspNative
 
 /**
- * Composite DSP chain executing BitChord's custom audio processors in their canonical sequence:
+ * Composite DSP chain executing ReChord's audio processors in their canonical sequence inside
+ * a single fused Rust JNI pass (`Spatial -> Equalizer -> Transition(+Echo) -> Loudness`):
  *
- * AudioBlock(Float32) -> SpatialAudioProcessor -> EqualizerProcessor
- *   -> TransitionFilterProcessor -> LoudnessProcessor -> AudioBlock(Float32)
- *
- * Operates purely on in-place Float32 audio blocks without intermediate fixed-point quantization,
- * preserving full dynamic range and headroom.
- *
- * Loudness normalization is the last stage, and per sink on purpose: each
- * player levels the track *it* is playing, so the two sides of a crossfade are
- * each levelled for their own song — see [LoudnessProcessor]. Last because its
- * limiter has to see the signal every other stage has finished shaping.
- * That limiter is also the equaliser's: [EqualizerProcessor] only takes back
- * half of a boost, and while it is shaping the signal the limiter stays on.
- *
- * ## Staying out of the way
- *
- * Every stage here self-bypasses when its own setting is off, returning before
- * it reads a single sample rather than multiplying through by unity. With all
- * three idle the block leaves this class byte-identical to how it arrived,
- * which is what lets [PcmBoundary]'s power-of-two scaling round-trip 16- and
- * 24-bit integers unchanged — see `PrecisionAudioSink.publishOutputExactness`.
+ * When every stage is idle/bypassed, returns immediately with 0 JNI calls and 0 samples touched,
+ * preserving bit-exact 16/24-bit round-trip identity.
  */
 class DspChain(
     val spatial: SpatialAudioProcessor = SpatialAudioProcessor(),
@@ -77,20 +61,50 @@ class DspChain(
             }
         }
 
-        spatial.process(block)
-        equalizer.process(block)
-        transition.process(block)
-        // The equaliser leaves its overs in place for the stages after it to
-        // see; the loudness stage's limiter is what catches whatever survives.
-        // Spatial width, transition filtering and echo can all push the mix
-        // past full scale; keep the end-of-chain limiter engaged for them too.
-        loudness.holdLimiter = dspNeedsLimiter(
-            equalizerShaping = equalizer.isShaping && equalizer.limiterEnabled,
-            spatialEnabled = spatial.enabled,
-            transitionFiltering = transition.isFiltering,
-            echoEngaged = transition.isEchoing,
+        val targetGain = loudness.resolveTargetGain()
+        val spatialOn = spatial.enabled
+        val eqNeeds = equalizer.needsRun()
+        val transNeeds = transition.needsRun()
+        val loudNeeds = loudness.needsRun(targetGain)
+
+        if (!spatialOn && !eqNeeds && !transNeeds && !loudNeeds) {
+            loudness.consumePendingSnap()
+            loudness.holdLimiter = false
+            return
+        }
+
+        equalizer.syncTargetOnAudioThread()
+        transition.syncParamsOnAudioThread()
+
+        val flags = ReChordDspNative.processDspChainFloat(
+            spatialHandle = spatial.nativeHandle(),
+            spatialEnabled = spatialOn,
+            eqHandle = equalizer.nativeHandle(),
+            eqLimiterEnabled = equalizer.limiterEnabled,
+            transitionHandle = transition.nativeHandle(),
+            loudnessHandle = loudness.nativeHandle(),
+            loudnessTargetGain = targetGain,
+            loudnessBlendTrim = loudness.blendTrimTarget(),
+            loudnessSnap = loudness.consumePendingSnap(),
+            samples = block.samples,
+            frameCount = block.frameCount,
+            channelCount = block.channelCount,
         )
-        loudness.process(block)
+
+        val eqShaping = (flags and ReChordDspNative.CHAIN_FLAG_EQ_SHAPING) != 0
+        val filtering = (flags and ReChordDspNative.CHAIN_FLAG_TRANSITION_FILTERING) != 0
+        val echoing = (flags and ReChordDspNative.CHAIN_FLAG_TRANSITION_ECHOING) != 0
+        val touched = (flags and ReChordDspNative.CHAIN_FLAG_TOUCHED) != 0
+
+        equalizer.updateShapingFromChain(eqShaping)
+        transition.updateFlagsFromChain(flags)
+        loudness.holdLimiter = dspNeedsLimiter(
+            equalizerShaping = eqShaping && equalizer.limiterEnabled,
+            spatialEnabled = spatialOn,
+            transitionFiltering = filtering,
+            echoEngaged = echoing,
+        )
+        loudness.updateActive(touched)
     }
 
     @Suppress("DEPRECATION")
@@ -107,6 +121,14 @@ class DspChain(
         equalizer.reset()
         transition.reset()
         loudness.reset()
+    }
+
+    /** Frees all four native DSP handles deterministically when the sink is permanently released. */
+    fun release() {
+        spatial.release()
+        equalizer.release()
+        transition.release()
+        loudness.release()
     }
 
     companion object {

@@ -721,6 +721,8 @@ class PrecisionAudioSink(
 
     override fun release() {
         threadHint?.close()
+        heard.close()
+        dspChain.release()
         super.release()
     }
 

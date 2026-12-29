@@ -1,5 +1,7 @@
 package com.music.bitchord.playback.dsd
 
+import com.music.bitchord.rust.ReChordNative
+
 /**
  * Reads a DSD stream's bytes in the container's own layout and hands them on
  * interleaved and most-significant-bit first, whichever container and bit
@@ -37,7 +39,7 @@ class DsdRawSource(val format: DsdFormat) {
 /** Interleaved, MSB-first bytes; only valid until the next read from the same source. */
 class DsdRawBlock(val bytes: ByteArray, val size: Int, val firstSample: Long, val sampleCount: Long)
 
-/** Native DSD -> 176.4 kHz float PCM. See dsd_decimator.cpp. */
+/** Native DSD -> 176.4 kHz float PCM backed by Rust `rechord_dsp::dsd::DsdDecimator`. */
 class DsdBlockDecoder(val format: DsdFormat) : AutoCloseable {
     private var handle = if (available) {
         create(format.channels, format.decimation, format.sampleCount, DsdFilter.coefficients(format))
@@ -84,7 +86,7 @@ class DsdBlockDecoder(val format: DsdFormat) : AutoCloseable {
     private external fun destroy(handle: Long)
 
     companion object {
-        val available: Boolean = runCatching { System.loadLibrary("bitchord_dsd") }.isSuccess
+        val available: Boolean get() = ReChordNative.ensureLoaded()
     }
 }
 
