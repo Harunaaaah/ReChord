@@ -315,6 +315,10 @@ object SourceRegistry {
     internal fun enabledConfigs(configs: List<SourceConfig>): List<SourceConfig> =
         configs.filter { it.enabled && it.isComplete }
 
+    /** Whether at least one enabled, complete source can serve lossless audio. */
+    internal fun hasLosslessSource(configs: List<SourceConfig> = this.configs.value): Boolean =
+        enabledConfigs(configs).any { it.kind.canServeLossless }
+
     /**
      * [active], minus the sources the ceiling on the connection in hand does
      * not pay for — see [AudioQuality.permits].

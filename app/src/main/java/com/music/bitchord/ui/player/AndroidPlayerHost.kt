@@ -33,6 +33,7 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.StopAfterTrack
 import com.music.bitchord.data.settings.AppMode
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.sources.SourceRegistry
 import com.music.bitchord.data.settings.LyricsStyle
 import com.music.bitchord.data.settings.NowPlayingLayout
 import com.music.bitchord.data.settings.VinylAppearance
@@ -142,6 +143,13 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
             .stateIn(scope, SharingStarted.Eagerly, AppSettings.appMode.value == AppMode.LOCAL_ONLY)
     }
 
+    private val hasLosslessSourceFlow: StateFlow<Boolean> by lazy {
+        SourceRegistry.configs
+            .map(SourceRegistry::hasLosslessSource)
+            .distinctUntilChanged()
+            .stateIn(scope, SharingStarted.Eagerly, SourceRegistry.hasLosslessSource())
+    }
+
     override val settings: PlayerSettingsSource = object : PlayerSettingsSource {
         override val animatedCanvas get() = AppSettings.animatedCanvas
         override val audioQualityCellular get() = AppSettings.audioQualityCellular
@@ -188,6 +196,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val lyricsSourceOrder get() = AppSettings.lyricsSourceOrder
         override val meteredConnection get() = AppSettings.meteredConnection
         override val streamCeilingOverride get() = AppSettings.streamCeilingOverride
+        override val hasLosslessSource get() = hasLosslessSourceFlow
         override val disableSpotifyCanvas get() = AppSettings.disableSpotifyCanvas
         override val prioritizeSpotifyCanvas get() = AppSettings.effectivePrioritizeSpotifyCanvas
         override val reduceAnimation get() = AppSettings.reduceAnimation

@@ -250,12 +250,14 @@ internal fun PlaybackQualityLabel(
     // should keep saying "loading" through that stretch rather than going
     // blank only to possibly say "loading" again a moment later.
     val racingLossless by NerdStats.racingLossless.collectAsStateWithLifecycle()
+    val hasLosslessSource by PlayerSettings.hasLosslessSource.collectAsStateWithLifecycle()
     val directFile = song.isDirectFilePlayback
     val matchingStats = matchingNerdStatsForSong(nerdStats, song.videoId)
     val badge: @Composable (Modifier) -> Unit = { placement -> LosslessOrStats(
         isLoading = isLoading,
         stillRacing = !directFile && song.videoId in racingLossless,
         losslessRequested = !directFile && effectiveQuality == AudioQuality.LOSSLESS,
+        hasLosslessSource = hasLosslessSource,
         nerdStats = matchingStats,
         modifier = placement,
     ) }
@@ -508,10 +510,11 @@ internal fun shouldShowUpgradingQualityBadge(
     stillRacing: Boolean,
     losslessRequested: Boolean,
     nerdStats: NerdStats.Snapshot?,
+    hasLosslessSource: Boolean = true,
 ): Boolean {
     if (isDirectFilePlayback) return false
     return (stillRacing && nerdStats?.isLossless != true) ||
-        (isLoading && losslessRequested && nerdStats == null)
+        (isLoading && losslessRequested && hasLosslessSource && nerdStats == null)
 }
 
 @Composable
@@ -519,6 +522,7 @@ private fun LosslessOrStats(
     isLoading: Boolean,
     stillRacing: Boolean,
     losslessRequested: Boolean,
+    hasLosslessSource: Boolean,
     nerdStats: NerdStats.Snapshot?,
     modifier: Modifier = Modifier,
 ) {
@@ -550,6 +554,7 @@ private fun LosslessOrStats(
             stillRacing = stillRacing,
             losslessRequested = losslessRequested,
             nerdStats = nerdStats,
+            hasLosslessSource = hasLosslessSource,
         ) -> LosslessLabel(
             text = stringResource(Res.string.upgrading_quality),
             iconPainter = painterResource(Res.drawable.ic_lossless),
