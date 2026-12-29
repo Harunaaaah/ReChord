@@ -83,7 +83,8 @@ class DirectFileQualityBadgeTest {
                 nerdStats = null,
             ),
         )
-        // Online track buffering before decoder reports stats SHOULD show "Upgrading quality".
+        // Online track buffering before decoder reports stats SHOULD show "Upgrading quality"
+        // when a lossless-capable source is enabled.
         assertTrue(
             shouldShowUpgradingQualityBadge(
                 isDirectFilePlayback = false,
@@ -91,6 +92,31 @@ class DirectFileQualityBadgeTest {
                 stillRacing = false,
                 losslessRequested = true,
                 nerdStats = null,
+                hasLosslessSource = true,
+            ),
+        )
+        // Online track buffering with Lossless ceiling default but NO lossless source/addon enabled
+        // must NOT show "Upgrading quality" (issue #173).
+        assertFalse(
+            shouldShowUpgradingQualityBadge(
+                isDirectFilePlayback = false,
+                isLoading = true,
+                stillRacing = false,
+                losslessRequested = true,
+                nerdStats = null,
+                hasLosslessSource = false,
+            ),
+        )
+        // Active background race (e.g., JioSaavn 320 kbps) still shows "Upgrading quality" even
+        // when no lossless source is enabled.
+        assertTrue(
+            shouldShowUpgradingQualityBadge(
+                isDirectFilePlayback = false,
+                isLoading = false,
+                stillRacing = true,
+                losslessRequested = false,
+                nerdStats = null,
+                hasLosslessSource = false,
             ),
         )
         // Online track already decoded as lossy while module race is active SHOULD show "Upgrading quality".

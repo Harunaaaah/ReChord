@@ -355,6 +355,8 @@ interface PlayerSettingsSource {
     val meteredConnection: StateFlow<Boolean?>
     /** A temporary cap over both ceilings, null when none applies — the watch's, on the phone. */
     val streamCeilingOverride: StateFlow<AudioQuality?>
+    /** Whether at least one enabled, complete source can serve lossless audio. */
+    val hasLosslessSource: StateFlow<Boolean> get() = DefaultTrue
     val disableSpotifyCanvas: StateFlow<Boolean> get() = DefaultFalse
     val prioritizeSpotifyCanvas: StateFlow<Boolean>
     val reduceAnimation: StateFlow<Boolean>
