@@ -13,9 +13,13 @@ use rechord_download::path_template::{
 };
 use rechord_library::duplicate::{DuplicateCandidateInput, DuplicateGroupResult};
 use rechord_library::{FileRevision, ScannedAudioFile};
+use rechord_store::stats::{
+    RankedNameResult, RankedTrackResult, ReplayAggregate, ReplayMonthTopResult,
+    ReplayYearAggregate,
+};
 use rechord_store::{
-    LocalIndexMeta, LocalRejectedRecord, LocalTrackRecord, PlayHistoryEntry, ReChordStore,
-    TrackSortOrder,
+    KvBlobEntry, KvWriteOp, LocalIndexMeta, LocalRejectedRecord, LocalTrackRecord,
+    PeerDeviceRecord, PlayHistoryEntry, ReChordStore, TrackSortOrder,
 };
 use rechord_tags::art::ExtractedPicture;
 use rechord_tags::playlist::{ParsedPlaylist, PlaylistEntry};
@@ -133,6 +137,90 @@ pub struct FfiPlayHistoryEntry {
     pub track_key: String,
     pub play_count: i64,
     pub last_played_ms: i64,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiKvBlobEntry {
+    pub item_key: String,
+    pub payload_json: String,
+    pub updated_at_ms: i64,
+    pub last_accessed_ms: i64,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiKvWriteOp {
+    pub item_key: String,
+    pub payload_json: Option<String>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiPeerMonthEntry {
+    pub month: String,
+    pub md5: String,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiPeerDeviceRecord {
+    pub device_id: String,
+    pub name: String,
+    pub updated_at_ms: i64,
+    pub months: Vec<FfiPeerMonthEntry>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiListeningBucketPair {
+    pub month: String,
+    pub payload_json: String,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiRankedTrackResult {
+    pub id: String,
+    pub title: String,
+    pub artist: String,
+    pub album: Option<String>,
+    pub album_id: Option<String>,
+    pub artist_id: Option<String>,
+    pub art: Option<String>,
+    pub ms: i64,
+    pub plays: i32,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiRankedNameResult {
+    pub name: String,
+    pub sub: Option<String>,
+    pub art: Option<String>,
+    pub id: Option<String>,
+    pub ms: i64,
+    pub plays: i32,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiReplayAggregate {
+    pub total_ms: i64,
+    pub total_plays: i32,
+    pub songs: Vec<FfiRankedTrackResult>,
+    pub artists: Vec<FfiRankedNameResult>,
+    pub albums: Vec<FfiRankedNameResult>,
+    pub hour_of_day: Vec<i64>,
+    pub busiest_day: Option<String>,
+    pub busiest_day_ms: i64,
+    pub earliest: Option<String>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiReplayMonthTop {
+    pub month: String,
+    pub song: FfiRankedTrackResult,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FfiReplayYearAggregate {
+    pub summary: FfiReplayAggregate,
+    pub day_ms: HashMap<String, i64>,
+    pub month_tops: Vec<FfiReplayMonthTop>,
+    pub busiest_day_song_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, uniffi::Enum)]
@@ -389,6 +477,97 @@ impl From<PlayHistoryEntry> for FfiPlayHistoryEntry {
     }
 }
 
+impl From<KvBlobEntry> for FfiKvBlobEntry {
+    fn from(e: KvBlobEntry) -> Self {
+        Self {
+            item_key: e.item_key,
+            payload_json: e.payload_json,
+            updated_at_ms: e.updated_at_ms,
+            last_accessed_ms: e.last_accessed_ms,
+        }
+    }
+}
+
+impl From<PeerDeviceRecord> for FfiPeerDeviceRecord {
+    fn from(p: PeerDeviceRecord) -> Self {
+        Self {
+            device_id: p.device_id,
+            name: p.name,
+            updated_at_ms: p.updated_at_ms,
+            months: p
+                .months
+                .into_iter()
+                .map(|(month, md5)| FfiPeerMonthEntry { month, md5 })
+                .collect(),
+        }
+    }
+}
+
+impl From<RankedTrackResult> for FfiRankedTrackResult {
+    fn from(r: RankedTrackResult) -> Self {
+        Self {
+            id: r.id,
+            title: r.title,
+            artist: r.artist,
+            album: r.album,
+            album_id: r.album_id,
+            artist_id: r.artist_id,
+            art: r.art,
+            ms: r.ms,
+            plays: r.plays,
+        }
+    }
+}
+
+impl From<RankedNameResult> for FfiRankedNameResult {
+    fn from(r: RankedNameResult) -> Self {
+        Self {
+            name: r.name,
+            sub: r.sub,
+            art: r.art,
+            id: r.id,
+            ms: r.ms,
+            plays: r.plays,
+        }
+    }
+}
+
+impl From<ReplayAggregate> for FfiReplayAggregate {
+    fn from(a: ReplayAggregate) -> Self {
+        Self {
+            total_ms: a.total_ms,
+            total_plays: a.total_plays,
+            songs: a.songs.into_iter().map(Into::into).collect(),
+            artists: a.artists.into_iter().map(Into::into).collect(),
+            albums: a.albums.into_iter().map(Into::into).collect(),
+            hour_of_day: a.hour_of_day,
+            busiest_day: a.busiest_day,
+            busiest_day_ms: a.busiest_day_ms,
+            earliest: a.earliest,
+        }
+    }
+}
+
+impl From<ReplayMonthTopResult> for FfiReplayMonthTop {
+    fn from(m: ReplayMonthTopResult) -> Self {
+        Self {
+            month: m.month,
+            song: m.song.into(),
+        }
+    }
+}
+
+impl From<ReplayYearAggregate> for FfiReplayYearAggregate {
+    fn from(y: ReplayYearAggregate) -> Self {
+        Self {
+            summary: y.summary.into(),
+            day_ms: y.day_ms,
+            month_tops: y.month_tops.into_iter().map(Into::into).collect(),
+            busiest_day_song_id: y.busiest_day_song_id,
+        }
+    }
+}
+
 impl From<FfiTrackSortOrder> for TrackSortOrder {
     fn from(o: FfiTrackSortOrder) -> Self {
         match o {
@@ -491,6 +670,68 @@ impl StoreHandle {
         max_bytes: i64,
     ) -> Result<u32, ReChordFfiError> {
         Ok(self.inner.prune_kv_namespace_bytes(&namespace, max_bytes)?)
+    }
+
+    pub fn put_kv_blobs_batch(
+        &self,
+        namespace: String,
+        schema_version: i32,
+        ops: Vec<FfiKvWriteOp>,
+    ) -> Result<(), ReChordFfiError> {
+        let converted: Vec<KvWriteOp> = ops
+            .into_iter()
+            .map(|o| KvWriteOp {
+                item_key: o.item_key,
+                payload_json: o.payload_json,
+            })
+            .collect();
+        Ok(self
+            .inner
+            .put_kv_blobs_batch(&namespace, schema_version, &converted)?)
+    }
+
+    pub fn get_kv_namespace(&self, namespace: String) -> Result<Vec<FfiKvBlobEntry>, ReChordFfiError> {
+        Ok(self
+            .inner
+            .get_kv_namespace(&namespace)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub fn list_kv_keys_by_recent(
+        &self,
+        namespace: String,
+        max_age_ms: i64,
+        limit: i64,
+    ) -> Result<Vec<String>, ReChordFfiError> {
+        Ok(self
+            .inner
+            .list_kv_keys_by_recent(&namespace, max_age_ms, limit)?)
+    }
+
+    pub fn list_kv_entries_by_recent(
+        &self,
+        namespace: String,
+        max_age_ms: i64,
+        limit: i64,
+    ) -> Result<Vec<FfiKvBlobEntry>, ReChordFfiError> {
+        Ok(self
+            .inner
+            .list_kv_entries_by_recent(&namespace, max_age_ms, limit)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub fn prune_kv_namespace_older_than(
+        &self,
+        namespace: String,
+        max_age_ms: i64,
+    ) -> Result<u32, ReChordFfiError> {
+        Ok(self
+            .inner
+            .prune_kv_namespace_older_than(&namespace, max_age_ms)?)
     }
 
     pub fn clear_local_library(&self, source_key: Option<String>) -> Result<(), ReChordFfiError> {
@@ -728,6 +969,183 @@ impl StoreHandle {
     pub fn clear_local_play_history(&self) -> Result<(), ReChordFfiError> {
         Ok(self.inner.clear_local_play_history()?)
     }
+
+    pub fn get_listening_bucket(&self, month: String) -> Result<Option<String>, ReChordFfiError> {
+        Ok(self.inner.get_listening_bucket(&month)?)
+    }
+
+    pub fn put_listening_bucket(
+        &self,
+        month: String,
+        payload_json: String,
+        updated_at_ms: i64,
+    ) -> Result<(), ReChordFfiError> {
+        Ok(self
+            .inner
+            .put_listening_bucket(&month, &payload_json, updated_at_ms)?)
+    }
+
+    pub fn merge_legacy_listening_bucket(
+        &self,
+        month: String,
+        legacy_json: String,
+        updated_at_ms: i64,
+    ) -> Result<(), ReChordFfiError> {
+        Ok(self
+            .inner
+            .merge_legacy_listening_bucket(&month, &legacy_json, updated_at_ms)?)
+    }
+
+    pub fn replace_all_listening_buckets(
+        &self,
+        buckets: Vec<FfiListeningBucketPair>,
+    ) -> Result<(), ReChordFfiError> {
+        let converted: Vec<(String, String)> = buckets
+            .into_iter()
+            .map(|b| (b.month, b.payload_json))
+            .collect();
+        Ok(self.inner.replace_all_listening_buckets(&converted)?)
+    }
+
+    pub fn delete_listening_bucket(&self, month: String) -> Result<(), ReChordFfiError> {
+        Ok(self.inner.delete_listening_bucket(&month)?)
+    }
+
+    pub fn clear_listening_buckets(&self) -> Result<(), ReChordFfiError> {
+        Ok(self.inner.clear_listening_buckets()?)
+    }
+
+    pub fn list_listening_months(&self) -> Result<Vec<String>, ReChordFfiError> {
+        Ok(self.inner.list_listening_months()?)
+    }
+
+    pub fn export_all_listening_buckets(&self) -> Result<Vec<String>, ReChordFfiError> {
+        Ok(self.inner.export_all_listening_buckets()?)
+    }
+
+    pub fn prune_listening_months(&self, keep_months: i64) -> Result<u32, ReChordFfiError> {
+        Ok(self.inner.prune_listening_months(keep_months)?)
+    }
+
+    pub fn list_peer_devices(&self) -> Result<Vec<FfiPeerDeviceRecord>, ReChordFfiError> {
+        Ok(self
+            .inner
+            .list_peer_devices()?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub fn list_peer_months(&self) -> Result<Vec<String>, ReChordFfiError> {
+        Ok(self.inner.list_peer_months()?)
+    }
+
+    pub fn get_peer_buckets_for_month(
+        &self,
+        month: String,
+    ) -> Result<Vec<String>, ReChordFfiError> {
+        Ok(self.inner.get_peer_buckets_for_month(&month)?)
+    }
+
+    pub fn put_peer_month(
+        &self,
+        device_id: String,
+        name: String,
+        updated_at_ms: i64,
+        month: String,
+        payload_json: String,
+        md5: String,
+    ) -> Result<(), ReChordFfiError> {
+        Ok(self.inner.put_peer_month(
+            &device_id,
+            &name,
+            updated_at_ms,
+            &month,
+            &payload_json,
+            &md5,
+        )?)
+    }
+
+    pub fn put_peer_month_if_absent(
+        &self,
+        device_id: String,
+        name: String,
+        updated_at_ms: i64,
+        month: String,
+        payload_json: String,
+        md5: String,
+    ) -> Result<(), ReChordFfiError> {
+        Ok(self.inner.put_peer_month_if_absent(
+            &device_id,
+            &name,
+            updated_at_ms,
+            &month,
+            &payload_json,
+            &md5,
+        )?)
+    }
+
+    pub fn touch_peer_device(
+        &self,
+        device_id: String,
+        name: String,
+        updated_at_ms: i64,
+    ) -> Result<(), ReChordFfiError> {
+        Ok(self
+            .inner
+            .touch_peer_device(&device_id, &name, updated_at_ms)?)
+    }
+
+    pub fn touch_peer_device_if_absent(
+        &self,
+        device_id: String,
+        name: String,
+        updated_at_ms: i64,
+    ) -> Result<(), ReChordFfiError> {
+        Ok(self
+            .inner
+            .touch_peer_device_if_absent(&device_id, &name, updated_at_ms)?)
+    }
+
+    pub fn remove_peer_month(
+        &self,
+        device_id: String,
+        month: String,
+    ) -> Result<(), ReChordFfiError> {
+        Ok(self.inner.remove_peer_month(&device_id, &month)?)
+    }
+
+    pub fn remove_peer_device(&self, device_id: String) -> Result<(), ReChordFfiError> {
+        Ok(self.inner.remove_peer_device(&device_id)?)
+    }
+
+    pub fn clear_peer_listening(&self) -> Result<(), ReChordFfiError> {
+        Ok(self.inner.clear_peer_listening()?)
+    }
+
+    pub fn compute_replay_summary(
+        &self,
+        months: Vec<String>,
+        range_start: Option<String>,
+        range_end: Option<String>,
+    ) -> Result<FfiReplayAggregate, ReChordFfiError> {
+        Ok(self
+            .inner
+            .compute_replay_summary(&months, range_start.as_deref(), range_end.as_deref())?
+            .into())
+    }
+
+    pub fn compute_replay_year(
+        &self,
+        year: i32,
+    ) -> Result<FfiReplayYearAggregate, ReChordFfiError> {
+        Ok(self.inner.compute_replay_year(year)?.into())
+    }
+}
+
+#[uniffi::export]
+pub fn replay_primary_artist(credit: String) -> Option<String> {
+    rechord_store::stats::primary_artist(&credit)
 }
 
 #[uniffi::export]

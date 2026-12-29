@@ -48,6 +48,10 @@ internal object ReChordStoreBridge {
         return ReChordNative.openStore(File(filesDir, DB_FILE_NAME))
     }
 
+    /** Opens an isolated SQLite [StoreHandle] at [dbFile] for deterministic JVM tests. */
+    fun openIsolatedStore(dbFile: File): StoreHandle? =
+        if (ReChordNative.isAvailable) runCatching { ReChordNative.openIsolatedStore(dbFile) }.getOrNull() else null
+
     /** Opens `rechord.db` and runs one-time legacy JSON -> SQLite migration asynchronously. */
     fun initAsync(context: Context) {
         if (!migrationScheduled.compareAndSet(false, true)) return

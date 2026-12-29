@@ -16,6 +16,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import uniffi.rechord_core.FfiKvWriteOp
+import uniffi.rechord_core.StoreHandle
 
 /**
  * A playlist of files on this device, made in the Local Music folder's
@@ -65,16 +67,57 @@ object OfflinePlaylists {
     const val LIKED_ID = "liked"
 
     private const val PREF_NAME = "bitchord_offline_playlists"
+    private const val KV_NAMESPACE = "offline_playlists"
+    private const val KV_SCHEMA = 1
+    private const val KEY_MIGRATED_PREFS = "_migrated_prefs_v1"
     private const val KEY_PLAYLISTS = "playlists_json"
     private const val KEY_PLAYLISTS_CORRUPT = "playlists_json_corrupt"
     private const val KEY_DISMISSED_SOURCES = "dismissed_sources_json"
+
+    private sealed interface ReadOutcome {
+        data class Value(val raw: String?) : ReadOutcome
+        data object Error : ReadOutcome
+    }
+
+    private interface BlobBacking {
+        fun get(key: String): ReadOutcome
+        fun put(key: String, value: String): Boolean
+    }
+
+    private class PrefsBacking(private val prefs: SharedPreferences) : BlobBacking {
+        override fun get(key: String): ReadOutcome =
+            runCatching { ReadOutcome.Value(prefs.getString(key, null)) }.getOrElse { ReadOutcome.Error }
+
+        override fun put(key: String, value: String): Boolean =
+            runCatching { prefs.edit().putString(key, value).commit() }.getOrDefault(false)
+    }
+
+    private class SqliteBacking(private val store: StoreHandle) : BlobBacking {
+        override fun get(key: String): ReadOutcome =
+            runCatching { ReadOutcome.Value(store.getKvBlob(KV_NAMESPACE, key)) }
+                .onFailure { DebugLog.w("BitChord", "Offline playlists SQLite read failed ($key): ${it.message}") }
+                .getOrElse { ReadOutcome.Error }
+
+        override fun put(key: String, value: String): Boolean =
+            runCatching {
+                store.putKvBlob(KV_NAMESPACE, key, KV_SCHEMA, value)
+                true
+            }.onFailure { DebugLog.w("BitChord", "Offline playlists SQLite write failed ($key): ${it.message}") }
+                .getOrDefault(false)
+    }
+
+    /** Fail-closed backing used when `rechord.db` exists on disk but failed to open. */
+    private object LockedErrorBacking : BlobBacking {
+        override fun get(key: String): ReadOutcome = ReadOutcome.Error
+        override fun put(key: String, value: String): Boolean = false
+    }
 
     private data class LoadResult(
         val playlists: List<OfflinePlaylist>,
         val lockWrites: Boolean,
     )
 
-    private var prefs: SharedPreferences? = null
+    private var backing: BlobBacking? = null
     private val lock = Any()
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var initStarted = false
@@ -114,7 +157,18 @@ object OfflinePlaylists {
             publish(_playlists.value)
         }
         io.launch {
-            val store = appContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            val sqlStore = ReChordStoreBridge.store(appContext)
+            val store: BlobBacking = when {
+                sqlStore != null -> {
+                    when (migrateLegacyPrefsToSqlite(appContext, sqlStore)) {
+                        MigrationOutcome.USE_SQLITE -> SqliteBacking(sqlStore)
+                        MigrationOutcome.USE_PREFS -> PrefsBacking(appContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE))
+                        MigrationOutcome.LOCK_WRITES -> LockedErrorBacking
+                    }
+                }
+                ReChordStoreBridge.dbFile(appContext).isFile -> LockedErrorBacking
+                else -> PrefsBacking(appContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE))
+            }
             val diskDismissed = loadDismissedSources(store)
             val diskResult = loadWithProtection(store)
             val baseline: List<OfflinePlaylist>
@@ -124,7 +178,7 @@ object OfflinePlaylists {
             val coversToDelete: List<String>
             synchronized(lock) {
                 if (loadGeneration != gen) return@launch
-                prefs = store
+                backing = store
                 writesLocked = diskResult.lockWrites
                 var merged = ensureLikedFirst(diskResult.playlists)
                 hadPendingMutations = pendingMutations.isNotEmpty()
@@ -186,26 +240,28 @@ object OfflinePlaylists {
             pendingDismissedAdds.clear()
             gen = ++loadGeneration
             if (!asyncLoad) {
-                prefs = testPrefs
-                dismissedSources = loadDismissedSources(testPrefs)
+                val testBacking = PrefsBacking(testPrefs)
+                backing = testBacking
+                dismissedSources = loadDismissedSources(testBacking)
                 _dismissedSourcesFlow.value = dismissedSources
                 val result = diskLoader?.let { LoadResult(it(), lockWrites = false) }
-                    ?: loadWithProtection(testPrefs)
+                    ?: loadWithProtection(testBacking)
                 writesLocked = result.lockWrites
                 loadedFromDisk = true
                 publish(result.playlists)
                 return null
             }
-            prefs = null
+            backing = null
             dismissedSources = emptySet()
             _dismissedSourcesFlow.value = emptySet()
             loadedFromDisk = false
             publish(emptyList())
         }
         return io.launch {
-            val diskDismissed = loadDismissedSources(testPrefs)
+            val testBacking = PrefsBacking(testPrefs)
+            val diskDismissed = loadDismissedSources(testBacking)
             val diskResult = diskLoader?.let { LoadResult(it(), lockWrites = false) }
-                ?: loadWithProtection(testPrefs)
+                ?: loadWithProtection(testBacking)
             val baseline: List<OfflinePlaylist>
             val dismissedBaseline: Set<String>
             val hadPending: Boolean
@@ -213,7 +269,7 @@ object OfflinePlaylists {
             val coversToDelete: List<String>
             synchronized(lock) {
                 if (loadGeneration != gen) return@launch
-                prefs = testPrefs
+                backing = testBacking
                 writesLocked = diskResult.lockWrites
                 var merged = ensureLikedFirst(diskResult.playlists)
                 hadPending = pendingMutations.isNotEmpty()
@@ -231,8 +287,8 @@ object OfflinePlaylists {
                 baseline = _playlists.value
             }
             coversToDelete.forEach { runCatching { java.io.File(it).delete() } }
-            if (hadPendingDismissed) persistDismissedSources(testPrefs, dismissedBaseline)
-            if (hadPending) persist(testPrefs, baseline)
+            if (hadPendingDismissed) persistDismissedSources(testBacking, dismissedBaseline)
+            if (hadPending) persist(testBacking, baseline)
         }
     }
 
@@ -764,8 +820,45 @@ object OfflinePlaylists {
         clipEndMs = clipEndMs,
     )
 
-    private fun quarantineRaw(store: SharedPreferences, raw: String): Boolean {
-        val existingPrimary = store.getString(KEY_PLAYLISTS_CORRUPT, null)
+    private enum class MigrationOutcome { USE_SQLITE, USE_PREFS, LOCK_WRITES }
+
+    private fun migrateLegacyPrefsToSqlite(context: Context, store: StoreHandle): MigrationOutcome {
+        val markerCheck = runCatching { store.getKvBlob(KV_NAMESPACE, KEY_MIGRATED_PREFS) }
+        if (markerCheck.isFailure) return MigrationOutcome.LOCK_WRITES
+        if (markerCheck.getOrNull() != null) return MigrationOutcome.USE_SQLITE
+
+        val legacyPrefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val allEntries = legacyPrefs.all
+        // While the marker is absent, the app never writes to SQLite, so legacy prefs are
+        // authoritative; overwriting any partial pre-marker rows recovers interrupted migrations.
+        val dataOps = ArrayList<FfiKvWriteOp>(allEntries.size)
+        for ((k, v) in allEntries) {
+            val str = v as? String ?: continue
+            if (str.isBlank()) continue
+            dataOps += FfiKvWriteOp(k, str)
+        }
+        val markerCommitted = runCatching {
+            if (dataOps.isNotEmpty()) {
+                store.putKvBlobsBatch(KV_NAMESPACE, KV_SCHEMA, dataOps)
+                store.checkpointDurable()
+            }
+            store.putKvBlob(KV_NAMESPACE, KEY_MIGRATED_PREFS, KV_SCHEMA, "1")
+            true
+        }.onFailure { DebugLog.w("BitChord", "Offline playlists SQLite migration failed: ${it.message}") }
+            .getOrDefault(false)
+        if (!markerCommitted) return MigrationOutcome.USE_PREFS
+
+        // Once the marker is written, SQLite is authoritative; clear legacy prefs only if checkpoint succeeds.
+        if (dataOps.isNotEmpty() && runCatching { store.checkpointDurable() }.isSuccess) {
+            legacyPrefs.edit().clear().apply()
+        }
+        return MigrationOutcome.USE_SQLITE
+    }
+
+    private fun quarantineRaw(store: BlobBacking, raw: String): Boolean {
+        val primaryOutcome = store.get(KEY_PLAYLISTS_CORRUPT)
+        if (primaryOutcome is ReadOutcome.Error) return false
+        val existingPrimary = (primaryOutcome as ReadOutcome.Value).raw
         if (existingPrimary == raw) return true
         val targetKey = if (existingPrimary == null) {
             KEY_PLAYLISTS_CORRUPT
@@ -774,20 +867,24 @@ object OfflinePlaylists {
             var candidate = "${KEY_PLAYLISTS_CORRUPT}_$hash"
             var suffix = 1
             while (true) {
-                val existing = store.getString(candidate, null)
+                val existingOutcome = store.get(candidate)
+                if (existingOutcome is ReadOutcome.Error) return false
+                val existing = (existingOutcome as ReadOutcome.Value).raw
                 if (existing == raw) return true
                 if (existing == null) break
                 candidate = "${KEY_PLAYLISTS_CORRUPT}_${hash}_${suffix++}"
             }
             candidate
         }
-        return runCatching {
-            store.edit().putString(targetKey, raw).commit()
-        }.getOrDefault(false)
+        return store.put(targetKey, raw)
     }
 
-    private fun loadWithProtection(store: SharedPreferences): LoadResult {
-        val raw = store.getString(KEY_PLAYLISTS, null) ?: return LoadResult(emptyList(), lockWrites = false)
+    private fun loadWithProtection(store: BlobBacking): LoadResult {
+        val outcome = store.get(KEY_PLAYLISTS)
+        if (outcome is ReadOutcome.Error) {
+            return LoadResult(emptyList(), lockWrites = true)
+        }
+        val raw = (outcome as ReadOutcome.Value).raw ?: return LoadResult(emptyList(), lockWrites = false)
         val array = try {
             JSONArray(raw)
         } catch (e: Exception) {
@@ -842,10 +939,10 @@ object OfflinePlaylists {
     }
 
     internal fun persistNowForTesting(store: SharedPreferences) {
-        persist(store, _playlists.value)
+        persist(PrefsBacking(store), _playlists.value)
     }
 
-    private fun persist(store: SharedPreferences, list: List<OfflinePlaylist>) {
+    private fun persist(store: BlobBacking, list: List<OfflinePlaylist>) {
         if (writesLocked) return
         runCatching {
             val array = JSONArray()
@@ -863,12 +960,13 @@ object OfflinePlaylists {
                         .putOpt("customCoverPath", playlist.customCoverPath),
                 )
             }
-            store.edit().putString(KEY_PLAYLISTS, array.toString()).apply()
+            store.put(KEY_PLAYLISTS, array.toString())
         }.onFailure { DebugLog.w("BitChord", "Offline playlists not saved: ${it.message}") }
     }
 
-    private fun loadDismissedSources(store: SharedPreferences): Set<String> {
-        val raw = store.getString(KEY_DISMISSED_SOURCES, null) ?: return emptySet()
+    private fun loadDismissedSources(store: BlobBacking): Set<String> {
+        val outcome = store.get(KEY_DISMISSED_SOURCES)
+        val raw = (outcome as? ReadOutcome.Value)?.raw ?: return emptySet()
         return runCatching {
             val arr = JSONArray(raw)
             buildSet {
@@ -879,11 +977,11 @@ object OfflinePlaylists {
         }.getOrDefault(emptySet())
     }
 
-    private fun persistDismissedSources(store: SharedPreferences, sources: Set<String>) {
+    private fun persistDismissedSources(store: BlobBacking, sources: Set<String>) {
         runCatching {
             val arr = JSONArray()
             sources.forEach { arr.put(it) }
-            store.edit().putString(KEY_DISMISSED_SOURCES, arr.toString()).apply()
+            store.put(KEY_DISMISSED_SOURCES, arr.toString())
         }
     }
 

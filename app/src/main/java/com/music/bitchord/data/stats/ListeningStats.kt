@@ -2,7 +2,9 @@ package com.music.bitchord.data.stats
 
 import android.content.Context
 import android.util.Log
+import com.music.bitchord.data.ReChordStoreBridge
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.rust.ReChordNative
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,6 +18,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import uniffi.rechord_core.FfiListeningBucketPair
+import uniffi.rechord_core.FfiRankedTrackResult
+import uniffi.rechord_core.FfiReplayAggregate
+import uniffi.rechord_core.StoreHandle
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -59,7 +65,10 @@ import java.util.Locale
  */
 object ListeningStats {
 
-    private lateinit var directory: File
+    private var legacyDirectory: File? = null
+
+    @Volatile
+    private var storeHandle: StoreHandle? = null
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -121,19 +130,30 @@ object ListeningStats {
     )
 
     fun init(context: Context) {
-        directory = File(context.filesDir, DIRECTORY)
+        legacyDirectory = File(context.filesDir, DIRECTORY)
+        storeHandle = ReChordStoreBridge.store(context)
         // Other devices' months, added in by [summary] and [year]; see PeerListening.
         PeerListening.init(context)
         // Opening a month means reading and parsing it, and the first thing to
         // ask for one is the playback sampler — on the main thread, a few
         // seconds into the first track. Done here instead, it has happened long
         // before anything is playing.
-        writer.launch { synchronized(lock) { bucketFor(YearMonth.now()) } }
+        writer.launch {
+            ReChordStoreBridge.awaitMigrationOffMainThread()
+            synchronized(lock) {
+                importLegacyFilesLocked()
+                bucketFor(YearMonth.now())
+            }
+        }
     }
 
     internal fun initForTesting(dir: File) {
         synchronized(lock) {
-            directory = dir
+            dir.mkdirs()
+            legacyDirectory = dir
+            val testStore = ReChordStoreBridge.openIsolatedStore(File(dir, "listening_test.db"))
+            storeHandle = testStore
+            PeerListening.initForTesting(testStore, File(dir, "peers"))
             open = null
             dirty = false
             cached = null
@@ -142,7 +162,37 @@ object ListeningStats {
         }
     }
 
-    private val ready: Boolean get() = this::directory.isInitialized
+    private val ready: Boolean get() = storeHandle != null
+
+    /** Lazy one-time import of any pre-Phase-3B `listening` JSON files before SQLite queries. */
+    private fun importLegacyFilesLocked() {
+        val store = storeHandle ?: return
+        val dir = legacyDirectory ?: return
+        if (!dir.isDirectory) return
+        val files = dir.listFiles() ?: return
+        val migrated = ArrayList<File>()
+        for (file in files) {
+            if (!file.isFile || !file.name.endsWith(".json")) continue
+            val key = file.name.removeSuffix(".json")
+            if (runCatching { YearMonth.parse(key) }.isFailure) continue
+            val raw = runCatching { file.readText() }.getOrNull() ?: continue
+            if (raw.isBlank()) continue
+            val decoded = runCatching { json.decodeFromString(StoredBucket.serializer(), raw) }.getOrNull()
+                ?: continue
+            if (decoded.month.isNotBlank() &&
+                runCatching {
+                    store.mergeLegacyListeningBucket(key, raw, file.lastModified().coerceAtLeast(1L))
+                }.isSuccess
+            ) {
+                migrated += file
+            }
+        }
+        if (migrated.isNotEmpty() && runCatching { store.checkpointDurable() }.isSuccess) {
+            migrated.forEach { file ->
+                runCatching { file.renameTo(File(dir, "${file.name}.bak")) }
+            }
+        }
+    }
 
     // ── Writing ─────────────────────────────────────────────────────────────
 
@@ -163,7 +213,7 @@ object ListeningStats {
         val at = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
         val dayKey = "${at.year}-${"%02d".format(at.monthValue)}-${"%02d".format(at.dayOfMonth)}"
         synchronized(lock) {
-            val bucket = bucketFor(YearMonth.from(at))
+            val bucket = bucketFor(YearMonth.from(at)) ?: return
             val track = bucket.tracks.getOrPut(song.videoId) {
                 TrackEntry(
                     id = song.videoId,
@@ -307,11 +357,10 @@ object ListeningStats {
                 cached = null
                 clearGeneration++
                 version++
-                if (ready) {
-                    directory.listFiles()?.forEach { file ->
-                        if (file.isFile && (file.name.endsWith(".json") || file.name.endsWith(".tmp"))) {
-                            runCatching { file.delete() }
-                        }
+                storeHandle?.let { runCatching { it.clearListeningBuckets() } }
+                legacyDirectory?.listFiles()?.forEach { file ->
+                    if (file.isFile && (file.name.endsWith(".json") || file.name.endsWith(".tmp") || file.name.endsWith(".json.bak"))) {
+                        runCatching { file.delete() }
                     }
                 }
             }
@@ -319,40 +368,28 @@ object ListeningStats {
         _changes.value++
     }
 
-    /**
-     * Serialises a month and swaps it into place.
-     *
-     * Never on the caller's thread. The caller is the playback service's
-     * sampler, which runs on the main thread — see its `reportProgress` — so
-     * encoding a month of listening and writing it there was a JSON pass and a
-     * file write on the UI thread every thirty seconds of playback, growing
-     * with the size of the month.
-     *
-     * Written aside and renamed, so a kill mid-write leaves the previous
-     * month rather than a truncated one.
-     */
     private suspend fun write(
         key: String,
         snapshot: StoredBucket,
         expectedGeneration: Long = clearGeneration,
     ) = writeLock.withLock {
         if (clearGeneration != expectedGeneration) return@withLock
+        val store = storeHandle ?: return@withLock
         runCatching {
-            directory.mkdirs()
-            val file = File(directory, "$key.json")
-            val temporary = File(directory, "$key.json.tmp")
-            temporary.writeText(json.encodeToString(StoredBucket.serializer(), snapshot))
-            if (!temporary.renameTo(file)) {
-                // renameTo will not replace on some filesystems; the delete is
-                // the only thing standing between that and a .tmp per flush.
-                if (file.delete() && temporary.renameTo(file)) Unit else temporary.delete()
+            val encoded = json.encodeToString(StoredBucket.serializer(), snapshot)
+            store.putListeningBucket(key, encoded, System.currentTimeMillis())
+            legacyDirectory?.let { dir ->
+                val legacy = File(dir, "$key.json")
+                if (legacy.isFile && runCatching { store.checkpointDurable() }.isSuccess) {
+                    runCatching { legacy.renameTo(File(dir, "${legacy.name}.bak")) }
+                }
             }
             version++
         }.onFailure { Log.w(TAG, "Could not write listening bucket $key", it) }
     }
 
-    /** The bucket for [month], loading or creating it and retiring the last one. */
-    private fun bucketFor(month: YearMonth): OpenBucket {
+    /** The bucket for [month], loading or creating it and retiring the last one. Returns null on SQLite read error so writes cannot clobber history. */
+    private fun bucketFor(month: YearMonth): OpenBucket? {
         val key = month.toString()
         open?.takeIf { it.key == key }?.let { return it }
         // The month rolled over mid-session. Whatever the last one still held
@@ -362,7 +399,11 @@ object ListeningStats {
             val expectedGeneration = clearGeneration
             writer.launch { write(previous.key, stale, expectedGeneration) }
         }
-        val loaded = read(key) ?: StoredBucket(month = key)
+        val loaded = when (val res = readStatus(key)) {
+            is ReadStatus.Found -> res.bucket
+            is ReadStatus.Missing -> StoredBucket(month = key)
+            is ReadStatus.Error -> return null
+        }
         return OpenBucket.of(key, loaded).also {
             open = it
             prune()
@@ -379,113 +420,195 @@ object ListeningStats {
      * agrees with what has just been playing.
      */
     suspend fun summary(period: ReplayPeriod): ReplaySummary = withContext(Dispatchers.IO) {
+        ReChordStoreBridge.awaitMigrationOffMainThread()
         flushAndAwait()
+        val store = storeHandle ?: return@withContext emptySummary(period, LocalDate.now())
+        synchronized(lock) { importLegacyFilesLocked() }
+        // Ensure peer legacy files (if any) are also imported before Rust queries SQLite.
+        PeerListening.months()
+
         val startVersion = version
         val today = LocalDate.now()
         val facts = ArtistFacts.revision.value
-        // Every input to the merge, so the cache cannot be stale: which months
-        // are on disk and what is in them ([version]), what is known about the
-        // artists in them, which period was asked for, and — because "this
-        // month" and "this year" are relative — what day it is. Opening the
-        // Library tab asks for this, so it is asked often and usually for an
-        // answer that has not changed.
         cached?.takeIf {
             it.period == period && it.version == startVersion && it.facts == facts && it.day == today
         }?.let { return@withContext it.summary }
 
-        val merged = MergedBucket()
-        // This device's month first, then every other device's copy of it —
-        // see [PeerListening]. Each is a separate sum of separate plays, so
-        // adding them is the whole of the merge. Own first so that where two
-        // entries fold into one row (a local file, say), the id that survives
-        // is one this phone can open.
-        fun monthBuckets(month: YearMonth): List<StoredBucket> =
-            listOfNotNull(read(month.toString())) + PeerListening.buckets(month.toString())
-        when {
-            period.needsDayFilter() -> {
-                // Week may span two months: read both, filter by day.
-                val range = period.range(today)!!
-                allMonths().filter { month ->
-                    val start = month.atDay(1)
-                    val end = month.atEndOfMonth()
-                    !(end < range.first || start > range.second)
-                }.forEach { month -> monthBuckets(month).forEach { bucket -> merged.add(bucket, range) } }
-            }
-            else -> {
-                allMonths().filter { period.covers(it, today) }
-                    .forEach { month -> monthBuckets(month).forEach(merged::add) }
-            }
+        val targetMonths: List<String>
+        val rangeStart: String?
+        val rangeEnd: String?
+        if (period.needsDayFilter()) {
+            val range = period.range(today)!!
+            rangeStart = range.first.toString()
+            rangeEnd = range.second.toString()
+            targetMonths = allMonths().filter { month ->
+                val start = month.atDay(1)
+                val end = month.atEndOfMonth()
+                !(end < range.first || start > range.second)
+            }.map { it.toString() }
+        } else {
+            rangeStart = null
+            rangeEnd = null
+            targetMonths = allMonths().filter { period.covers(it, today) }.map { it.toString() }
         }
-        merged.toSummary(period, today).also {
+
+        val agg = runCatching {
+            store.computeReplaySummary(targetMonths, rangeStart, rangeEnd)
+        }.onFailure { Log.w(TAG, "Rust Replay summary query failed", it) }
+            .getOrNull() ?: return@withContext emptySummary(period, today)
+
+        mapAggregateToSummary(agg, period, today).also {
             if (version == startVersion) {
                 cached = Cached(period, startVersion, facts, today, it)
             }
         }
     }
 
-    /**
-     * One calendar [year] in full, for the Replay year story.
-     *
-     * Apart from [summary] because it needs a year the periods can't name: from
-     * January the 1st to the 15th the story is still about the year that just
-     * ended, and [ReplayPeriod.THIS_YEAR] has already moved on. Not cached:
-     * it is read once each time the story's button appears, a dozen month files
-     * at most, and caching it here would evict the Library's Lifetime summary
-     * from [cached] every time Home was opened.
-     *
-     * Peers are merged in exactly as [summary] does, so the year is every
-     * synced device's year.
-     */
     suspend fun year(year: Int): ReplayYearData = withContext(Dispatchers.IO) {
+        ReChordStoreBridge.awaitMigrationOffMainThread()
         flushAndAwait()
         val today = LocalDate.now()
-        val months = allMonths().filter { it.year == year }
-        val merged = MergedBucket()
-        val dayMs = HashMap<String, Long>()
-        val monthTops = ArrayList<ReplayMonthTop>()
-        months.forEach { month ->
-            val buckets = bucketsOf(month)
-            buckets.forEach(merged::add)
-            buckets.forEach { bucket ->
-                bucket.days.forEach { (day, ms) ->
-                    val date = "${bucket.month}-%02d".format(Locale.ROOT, day)
-                    dayMs[date] = (dayMs[date] ?: 0L) + ms
-                }
-            }
-            // A month on its own, for its top song only. Ranked by the same
-            // merge as the year, so a month's chart agrees with the Replay's.
-            val single = MergedBucket().apply { buckets.forEach(::add) }
-            single.toSummary(ReplayPeriod.THIS_YEAR, today).songs.firstOrNull()
-                ?.let { monthTops += ReplayMonthTop(month, it) }
+        val store = storeHandle ?: return@withContext ReplayYearData(
+            year = year,
+            summary = emptySummary(ReplayPeriod.THIS_YEAR, today).copy(label = year.toString()),
+            dayMs = emptyMap(),
+            monthTops = emptyList(),
+            busiestDaySong = null,
+        )
+        synchronized(lock) { importLegacyFilesLocked() }
+        PeerListening.months()
+
+        val yr = runCatching { store.computeReplayYear(year) }
+            .onFailure { Log.w(TAG, "Rust Replay year query failed", it) }
+            .getOrNull()
+            ?: return@withContext ReplayYearData(
+                year = year,
+                summary = emptySummary(ReplayPeriod.THIS_YEAR, today).copy(label = year.toString()),
+                dayMs = emptyMap(),
+                monthTops = emptyList(),
+                busiestDaySong = null,
+            )
+
+        val summary = mapAggregateToSummary(yr.summary, ReplayPeriod.THIS_YEAR, today)
+            .copy(label = year.toString())
+        val monthTops = yr.monthTops.mapNotNull { mt ->
+            val ym = runCatching { YearMonth.parse(mt.month) }.getOrNull() ?: return@mapNotNull null
+            ReplayMonthTop(ym, mapRankedTrack(mt.song))
         }
-        val summary = merged.toSummary(ReplayPeriod.THIS_YEAR, today).copy(label = year.toString())
-        // The song that carried the busiest day: the track whose day entry for
-        // that date is biggest. Months recorded before tracks kept per-day
-        // entries have none, and the story picks another song.
-        val busiestDaySong = summary.busiestDay?.let { date ->
-            val month = runCatching { YearMonth.parse(date.take(7)) }.getOrNull() ?: return@let null
-            val best = bucketsOf(month).flatMap { it.tracks }
-                .groupBy { it.id }
-                .mapValues { (_, entries) -> entries.sumOf { it.days[date]?.ms ?: 0L } }
-                .filterValues { it > 0 }
-                .maxByOrNull { it.value }
-                ?.key ?: return@let null
-            summary.songs.firstOrNull { it.song.videoId == best }?.song
+        val busiestDaySong = yr.busiestDaySongId?.let { bestId ->
+            summary.songs.firstOrNull { it.song.videoId == bestId }?.song
         }
-        ReplayYearData(year, summary, dayMs, monthTops, busiestDaySong)
+        ReplayYearData(year, summary, yr.dayMs, monthTops, busiestDaySong)
     }
 
-    private fun bucketsOf(month: YearMonth): List<StoredBucket> =
-        listOfNotNull(read(month.toString())) + PeerListening.buckets(month.toString())
+    private fun emptySummary(period: ReplayPeriod, today: LocalDate): ReplaySummary = ReplaySummary(
+        period = period,
+        label = period.label(today),
+        totalMs = 0L,
+        totalPlays = 0,
+        songs = emptyList(),
+        artists = emptyList(),
+        albums = emptyList(),
+        genres = emptyList(),
+        hourOfDay = List(24) { 0L },
+        busiestDay = null,
+        busiestDayMs = 0L,
+        distinctSongs = 0,
+        distinctArtists = 0,
+        distinctAlbums = 0,
+        since = null,
+    )
 
-    /** Every month with a file, oldest first. */
+    private fun mapRankedTrack(t: FfiRankedTrackResult): RankedSong = RankedSong(
+        song = Song(
+            videoId = t.id,
+            title = t.title,
+            artist = t.artist,
+            thumbnailUrl = t.art,
+            artistId = t.artistId,
+            albumId = t.albumId,
+            albumName = t.album,
+        ),
+        ms = t.ms,
+        plays = t.plays,
+    )
+
+    private fun mapAggregateToSummary(
+        agg: FfiReplayAggregate,
+        period: ReplayPeriod,
+        today: LocalDate,
+    ): ReplaySummary {
+        val rankedSongs = agg.songs.map(::mapRankedTrack)
+        val rankedArtists = agg.artists.map { entry ->
+            RankedEntry(
+                title = entry.name,
+                subtitle = entry.sub,
+                artworkUrl = ArtistFacts.imageFor(entry.name) ?: entry.art,
+                browseId = entry.id ?: ArtistFacts.browseIdFor(entry.name),
+                ms = entry.ms,
+                plays = entry.plays,
+            )
+        }
+        val rankedAlbums = agg.albums.map { entry ->
+            RankedEntry(entry.name, entry.sub, entry.art, entry.id, entry.ms, entry.plays)
+        }
+
+        val genreMs = LinkedHashMap<String, Long>()
+        val genrePlays = LinkedHashMap<String, Int>()
+        val genreArt = LinkedHashMap<String, String?>()
+        rankedArtists.forEach { artist ->
+            ArtistFacts.genresFor(artist.title).forEach { genre ->
+                genreMs[genre] = (genreMs[genre] ?: 0L) + artist.ms
+                genrePlays[genre] = (genrePlays[genre] ?: 0) + artist.plays
+                if (genreArt[genre] == null) genreArt[genre] = artist.artworkUrl
+            }
+        }
+        rankedArtists.take(ARTISTS_TO_RESOLVE)
+            .filter { it.artworkUrl == null || it.browseId == null }
+            .forEach { ArtistFacts.noticed(it.title) }
+
+        val rankedGenres = genreMs.entries
+            .sortedByDescending { it.value }
+            .map {
+                RankedEntry(
+                    title = it.key,
+                    subtitle = null,
+                    artworkUrl = genreArt[it.key],
+                    browseId = null,
+                    ms = it.value,
+                    plays = genrePlays[it.key] ?: 0,
+                )
+            }
+
+        return ReplaySummary(
+            period = period,
+            label = period.label(today),
+            totalMs = agg.totalMs,
+            totalPlays = agg.totalPlays,
+            songs = rankedSongs,
+            artists = rankedArtists,
+            albums = rankedAlbums,
+            genres = rankedGenres,
+            hourOfDay = agg.hourOfDay,
+            busiestDay = agg.busiestDay,
+            busiestDayMs = agg.busiestDayMs,
+            distinctSongs = rankedSongs.size,
+            distinctArtists = rankedArtists.size,
+            distinctAlbums = rankedAlbums.size,
+            since = agg.earliest,
+        )
+    }
+
+    /** Every month with listening stored on this device, oldest first. */
     fun months(): List<YearMonth> {
-        if (!ready) return emptyList()
-        val files = directory.listFiles() ?: return emptyList()
-        return files.mapNotNull { file ->
-            file.name.removeSuffix(".json").takeIf { it != file.name }
-                ?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
-        }.sorted()
+        val store = storeHandle ?: return emptyList()
+        synchronized(lock) { importLegacyFilesLocked() }
+        return runCatching {
+            store.listListeningMonths()
+                .mapNotNull { runCatching { YearMonth.parse(it) }.getOrNull() }
+                .sorted()
+        }.onFailure { Log.w(TAG, "Failed to list listening months", it) }
+            .getOrDefault(emptyList())
     }
 
     /**
@@ -512,31 +635,51 @@ object ListeningStats {
     /** Bumped by [peersChanged], for a page that should redraw when it does. */
     val peerRevision: StateFlow<Int> = _peerRevision.asStateFlow()
 
-    private fun read(key: String): StoredBucket? {
-        val file = File(directory, "$key.json")
-        if (!file.exists()) return null
-        return runCatching { json.decodeFromString(StoredBucket.serializer(), file.readText()) }
-            .onFailure { Log.w(TAG, "Discarding unreadable listening bucket $key", it) }
-            .getOrNull()
+    private sealed interface ReadStatus {
+        data class Found(val bucket: StoredBucket) : ReadStatus
+        data object Missing : ReadStatus
+        data object Error : ReadStatus
+    }
+
+    private fun read(key: String): StoredBucket? = (readStatus(key) as? ReadStatus.Found)?.bucket
+
+    private fun readStatus(key: String): ReadStatus {
+        val store = storeHandle ?: return ReadStatus.Error
+        val sqlResult = runCatching { store.getListeningBucket(key) }
+        if (sqlResult.isFailure) {
+            Log.w(TAG, "Failed to read listening bucket $key from SQLite", sqlResult.exceptionOrNull())
+            return ReadStatus.Error
+        }
+        val raw = sqlResult.getOrNull()
+        if (raw != null) {
+            val parsed = runCatching { json.decodeFromString(StoredBucket.serializer(), raw) }
+                .onFailure { Log.w(TAG, "Discarding unreadable listening bucket $key", it) }
+                .getOrNull()
+            return if (parsed != null) ReadStatus.Found(parsed) else ReadStatus.Missing
+        }
+        val legacy = legacyDirectory?.let { File(it, "$key.json") }
+        if (legacy != null && legacy.isFile) {
+            val legacyRaw = runCatching { legacy.readText() }.getOrNull() ?: return ReadStatus.Error
+            val parsed = runCatching { json.decodeFromString(StoredBucket.serializer(), legacyRaw) }
+                .onFailure { Log.w(TAG, "Discarding unreadable legacy listening bucket $key", it) }
+                .getOrNull() ?: return ReadStatus.Missing
+            val imported = runCatching {
+                store.mergeLegacyListeningBucket(key, legacyRaw, legacy.lastModified().coerceAtLeast(1L))
+                store.checkpointDurable()
+                true
+            }.getOrDefault(false)
+            if (imported) {
+                runCatching { legacy.renameTo(File(legacy.parentFile, "${legacy.name}.bak")) }
+            }
+            return ReadStatus.Found(parsed)
+        }
+        return ReadStatus.Missing
     }
 
     // ── Housekeeping ────────────────────────────────────────────────────────
 
-    /**
-     * Keeps the folder to [KEEP_MONTHS] and each bucket to its entry caps.
-     *
-     * Both are the same bet: what survives is what was actually listened to, so
-     * eviction is by time played rather than by recency. A track heard once in
-     * passing is the first thing out of a full bucket, and it was never going to
-     * appear on any page this data exists to draw.
-     */
     private fun prune() {
-        val existing = months()
-        if (existing.size > KEEP_MONTHS) {
-            existing.take(existing.size - KEEP_MONTHS).forEach {
-                File(directory, "$it.json").delete()
-            }
-        }
+        storeHandle?.let { runCatching { it.pruneListeningMonths(KEEP_MONTHS.toLong()) } }
         val bucket = open ?: return
         bucket.tracks.trimTo(MAX_TRACKS) { it.ms }
         bucket.artists.trimTo(MAX_NAMES) { it.ms }
@@ -592,33 +735,45 @@ object ListeningStats {
 
     /** Replaces all stored months from pre-written canonical JSON files in [sourceDir]. */
     internal fun importFromDirectory(sourceDir: File) {
-        if (!ready) return
+        val store = storeHandle ?: throw IllegalStateException("Listening store is not initialized")
         synchronized(lock) {
-            open = null
-            dirty = false
-            directory.listFiles()?.forEach { it.delete() }
-            directory.mkdirs()
-            clearGeneration++
-            version++
-            cached = null
+            val pairs = ArrayList<FfiListeningBucketPair>()
             sourceDir.listFiles()?.forEach { file ->
                 if (!file.isFile || !file.name.endsWith(".json")) return@forEach
                 val key = runCatching { YearMonth.parse(file.name.removeSuffix(".json")).toString() }
                     .getOrNull() ?: return@forEach
-                val dest = File(directory, "$key.json")
-                runCatching {
-                    if (!file.renameTo(dest)) file.copyTo(dest, overwrite = true)
-                }.onFailure { Log.w(TAG, "Could not import staged bucket $key", it) }
+                val raw = file.readText()
+                require(raw.isNotBlank()) { "Staged listening bucket $key is blank" }
+                // Validate JSON before replacing live DB state.
+                json.decodeFromString(StoredBucket.serializer(), raw)
+                pairs += FfiListeningBucketPair(key, raw)
             }
+            store.replaceAllListeningBuckets(pairs)
+            open = null
+            dirty = false
+            clearGeneration++
+            version++
+            cached = null
+            legacyDirectory?.listFiles()?.forEach { file ->
+                if (file.isFile && (file.name.endsWith(".json") || file.name.endsWith(".tmp") || file.name.endsWith(".json.bak"))) {
+                    runCatching { file.delete() }
+                }
+            }
+            runCatching { store.checkpointDurable() }
+                .onFailure { Log.w(TAG, "Post-restore WAL checkpoint busy; data is committed", it) }
             _changes.update { it + 1 }
         }
     }
 
     /** Every bucket, for [Backup]. */
     suspend fun exportAll(): List<StoredBucket> {
-        if (!ready) return emptyList()
+        ReChordStoreBridge.awaitMigrationOffMainThread()
+        val store = storeHandle ?: return emptyList()
         flushAndAwait()
-        return months().mapNotNull { read(it.toString()) }
+        synchronized(lock) { importLegacyFilesLocked() }
+        return store.exportAllListeningBuckets().mapNotNull { raw ->
+            runCatching { json.decodeFromString(StoredBucket.serializer(), raw) }.getOrNull()
+        }
     }
 
     /**
@@ -629,23 +784,26 @@ object ListeningStats {
      * silently double every number on the page with no way to tell afterwards.
      */
     fun importAll(buckets: List<StoredBucket>) {
-        if (!ready) return
+        val store = storeHandle ?: throw IllegalStateException("Listening store is not initialized")
         synchronized(lock) {
+            val pairs = buckets.mapNotNull { bucket ->
+                val key = runCatching { YearMonth.parse(bucket.month).toString() }.getOrNull()
+                    ?: return@mapNotNull null
+                FfiListeningBucketPair(key, json.encodeToString(StoredBucket.serializer(), bucket))
+            }
+            store.replaceAllListeningBuckets(pairs)
             open = null
             dirty = false
-            directory.listFiles()?.forEach { it.delete() }
-            directory.mkdirs()
             clearGeneration++
             version++
             cached = null
-            buckets.forEach { bucket ->
-                val key = runCatching { YearMonth.parse(bucket.month).toString() }.getOrNull()
-                    ?: return@forEach
-                runCatching {
-                    File(directory, "$key.json")
-                        .writeText(json.encodeToString(StoredBucket.serializer(), bucket))
-                }.onFailure { Log.w(TAG, "Could not import bucket $key", it) }
+            legacyDirectory?.listFiles()?.forEach { file ->
+                if (file.isFile && (file.name.endsWith(".json") || file.name.endsWith(".tmp") || file.name.endsWith(".json.bak"))) {
+                    runCatching { file.delete() }
+                }
             }
+            runCatching { store.checkpointDurable() }
+                .onFailure { Log.w(TAG, "Post-import WAL checkpoint busy; data is committed", it) }
         }
         _changes.value++
     }
@@ -704,241 +862,7 @@ object ListeningStats {
         }
     }
 
-    /** Several months added together, on the way to a [ReplaySummary]. */
-    private class MergedBucket {
-        val tracks = HashMap<String, TrackEntry>()
-        val artists = HashMap<String, NameEntry>()
-        val albums = HashMap<String, NameEntry>()
-        val hours = LongArray(24)
-        val days = HashMap<String, Long>()
-        /** Per-day sub-buckets for tracks. Key: "YYYY-MM-DD". */
-        val trackDays = HashMap<String, DayStats>()
-        /** Per-day sub-buckets for artists. Key: "YYYY-MM-DD". */
-        val artistDays = HashMap<String, DayStats>()
-        /** Per-day sub-buckets for albums. Key: "YYYY-MM-DD". */
-        val albumDays = HashMap<String, DayStats>()
-        var earliest: String? = null
-
-        fun add(bucket: StoredBucket) {
-            bucket.tracks.forEach { entry ->
-                tracks.merge(mergeKey(entry), entry.copy()) { a, b -> a.also { it.absorb(b) } }
-            }
-            bucket.artists.forEach { entry ->
-                val lead = entry.copy(name = primaryArtist(entry.name) ?: entry.name)
-                artists.merge(lead.name.lowercase(Locale.ROOT), lead) { a, b -> a.also { it.absorb(b) } }
-            }
-            bucket.albums.forEach { entry ->
-                val key = albumKey(entry.id, entry.name, entry.sub.orEmpty())
-                albums.merge(key, entry.copy()) { a, b -> a.also { it.absorb(b) } }
-            }
-            repeat(24) { hours[it] += bucket.hours.getOrElse(it) { 0L } }
-            bucket.days.forEach { (day, ms) ->
-                val date = "${bucket.month}-%02d".format(day)
-                days[date] = (days[date] ?: 0L) + ms
-            }
-            if (earliest == null || bucket.month < earliest!!) earliest = bucket.month
-        }
-
-        /** Add all day-level sub-buckets for weekly queries. */
-        fun addDaySubs(bucket: StoredBucket) {
-            bucket.trackDays?.forEach { (dateStr, stats) ->
-                trackDays.merge(dateStr, stats) { a, b -> DayStats(a.ms + b.ms, a.plays + b.plays) }
-            }
-            bucket.artistDays?.forEach { (dateStr, stats) ->
-                artistDays.merge(dateStr, stats) { a, b -> DayStats(a.ms + b.ms, a.plays + b.plays) }
-            }
-            bucket.albumDays?.forEach { (dateStr, stats) ->
-                albumDays.merge(dateStr, stats) { a, b -> DayStats(a.ms + b.ms, a.plays + b.plays) }
-            }
-        }
-
-        /** Add only the days that fall within [range], keyed as "YYYY-MM-DD". */
-        fun add(bucket: StoredBucket, range: Pair<LocalDate, LocalDate>) {
-            // Merge entity-level data (tracks/artists/albums) so weekRange() can read them.
-            bucket.tracks.forEach { entry ->
-                tracks.merge(mergeKey(entry), entry.copy()) { a, b -> a.also { it.absorb(b) } }
-            }
-            bucket.artists.forEach { entry ->
-                val lead = entry.copy(name = primaryArtist(entry.name) ?: entry.name)
-                artists.merge(lead.name.lowercase(Locale.ROOT), lead) { a, b -> a.also { it.absorb(b) } }
-            }
-            bucket.albums.forEach { entry ->
-                val key = albumKey(entry.id, entry.name, entry.sub.orEmpty())
-                albums.merge(key, entry.copy()) { a, b -> a.also { it.absorb(b) } }
-            }
-            // Merge day-level sub-buckets for the flat days map and cross-month totals.
-            addDaySubs(bucket)
-            bucket.days.forEach { (day, ms) ->
-                val candidate = "${bucket.month}-%02d".format(day)
-                val date = runCatching { LocalDate.parse(candidate) }.getOrNull()
-                    ?: return@forEach
-                if (date >= range.first && date <= range.second) {
-                    days[candidate] = (days[candidate] ?: 0L) + ms
-                }
-            }
-        }
-
-        fun toSummary(period: ReplayPeriod, today: LocalDate): ReplaySummary {
-            // For weekly mode, compute per-entity totals from day-level sub-buckets.
-            val weekRange = if (period.needsDayFilter()) period.range(today) else null
-
-            val rankedSongs = if (weekRange != null) {
-                tracks.values
-                    .mapNotNull { entry ->
-                        val (ms, plays) = entry.weekRange(weekRange)
-                        if (ms > 0) entry to (ms to plays) else null
-                    }
-                    .sortedWith(compareByDescending<Pair<TrackEntry, Pair<Long, Int>>> { it.second.first }
-                        .thenByDescending { it.second.second })
-                    .map { (entry, msPlays) ->
-                        val (ms, plays) = msPlays
-                        RankedSong(
-                            song = Song(
-                                videoId = entry.id,
-                                title = entry.title,
-                                artist = entry.artist,
-                                thumbnailUrl = entry.art,
-                                artistId = entry.artistId,
-                                albumId = entry.albumId,
-                                albumName = entry.album,
-                            ),
-                            ms = ms,
-                            plays = plays,
-                        )
-                    }
-            } else {
-                tracks.values
-                    .sortedWith(compareByDescending<TrackEntry> { it.ms }.thenByDescending { it.plays })
-                    .map {
-                        RankedSong(
-                            song = Song(
-                                videoId = it.id,
-                                title = it.title,
-                                artist = it.artist,
-                                thumbnailUrl = it.art,
-                                artistId = it.artistId,
-                                albumId = it.albumId,
-                                albumName = it.album,
-                            ),
-                            ms = it.ms,
-                            plays = it.plays,
-                        )
-                    }
-            }
-
-            // The artist's own picture and page where one has been found, and
-            // the track's sleeve where one hasn't -- see [ArtistFacts]. Resolved
-            // here rather than stored in the bucket because it is a fact about
-            // the artist, not about the evening they were played on: written
-            // into every month it would freeze at whatever was known the first
-            // time they came up, and be missing from every month before that.
-            val rankedArtists = if (weekRange != null) {
-                artists.values
-                    .mapNotNull { entry ->
-                        val (ms, plays) = entry.weekRange(weekRange)
-                        if (ms > 0) entry to (ms to plays) else null
-                    }
-                    .sortedWith(compareByDescending<Pair<NameEntry, Pair<Long, Int>>> { it.second.first }
-                        .thenByDescending { it.second.second })
-                    .map { (entry, msPlays) ->
-                        val (ms, plays) = msPlays
-                        RankedEntry(
-                            title = entry.name,
-                            subtitle = entry.sub,
-                            artworkUrl = ArtistFacts.imageFor(entry.name) ?: entry.art,
-                            browseId = entry.id ?: ArtistFacts.browseIdFor(entry.name),
-                            ms = ms,
-                            plays = plays,
-                        )
-                    }
-            } else {
-                artists.values
-                    .sortedWith(compareByDescending<NameEntry> { it.ms }.thenByDescending { it.plays })
-                    .map {
-                        RankedEntry(
-                            title = it.name,
-                            subtitle = it.sub,
-                            artworkUrl = ArtistFacts.imageFor(it.name) ?: it.art,
-                            browseId = it.id ?: ArtistFacts.browseIdFor(it.name),
-                            ms = it.ms,
-                            plays = it.plays,
-                        )
-                    }
-            }
-
-            val releases = foldAlbumsByTitle(albums.values)
-            val rankedAlbums = if (weekRange != null) {
-                releases
-                    .mapNotNull { entry ->
-                        val (ms, plays) = entry.weekRange(weekRange)
-                        if (ms > 0) entry to (ms to plays) else null
-                    }
-                    .sortedWith(compareByDescending<Pair<NameEntry, Pair<Long, Int>>> { it.second.first }
-                        .thenByDescending { it.second.second })
-                    .map { (entry, msPlays) ->
-                        val (ms, plays) = msPlays
-                        RankedEntry(entry.name, entry.sub, entry.art, entry.id, ms, plays)
-                    }
-            } else {
-                releases
-                    .sortedWith(compareByDescending<NameEntry> { it.ms }.thenByDescending { it.plays })
-                    .map { RankedEntry(it.name, it.sub, it.art, it.id, it.ms, it.plays) }
-            }
-
-            // Genres are derived rather than stored — see [ArtistFacts]. An
-            // artist with no tag yet simply doesn't vote, which is why this can
-            // be an empty list on a page whose other charts are full.
-            val genreMs = LinkedHashMap<String, Long>()
-            val genrePlays = LinkedHashMap<String, Int>()
-            val genreArt = LinkedHashMap<String, String?>()
-            rankedArtists.forEach { artist ->
-                ArtistFacts.genresFor(artist.title).forEach { genre ->
-                    genreMs[genre] = (genreMs[genre] ?: 0L) + artist.ms
-                    genrePlays[genre] = (genrePlays[genre] ?: 0) + artist.plays
-                    if (genreArt[genre] == null) genreArt[genre] = artist.artworkUrl
-                }
-            }
-            // Anything still missing a picture is asked about now, so opening
-            // the page is a second way for these to fill in — the first being
-            // playing the music, which is no help to someone who has just
-            // installed a build that started collecting them.
-            rankedArtists.take(ARTISTS_TO_RESOLVE)
-                .filter { it.artworkUrl == null || it.browseId == null }
-                .forEach { ArtistFacts.noticed(it.title) }
-
-            val rankedGenres = genreMs.entries
-                .sortedByDescending { it.value }
-                .map {
-                    RankedEntry(
-                        title = it.key,
-                        subtitle = null,
-                        artworkUrl = genreArt[it.key],
-                        browseId = null,
-                        ms = it.value,
-                        plays = genrePlays[it.key] ?: 0,
-                    )
-                }
-
-            val busiest = days.entries.maxByOrNull { it.value }
-            return ReplaySummary(
-                period = period,
-                label = period.label(today),
-                totalMs = rankedSongs.sumOf { it.ms },
-                totalPlays = rankedSongs.sumOf { it.plays },
-                songs = rankedSongs,
-                artists = rankedArtists,
-                albums = rankedAlbums,
-                genres = rankedGenres,
-                hourOfDay = hours.toList(),
-                busiestDay = busiest?.key,
-                busiestDayMs = busiest?.value ?: 0L,
-                distinctSongs = rankedSongs.size,
-                distinctArtists = rankedArtists.size,
-                distinctAlbums = rankedAlbums.size,
-                since = earliest,
-            )
-        }
-    }
+    // Replay multi-month/peer aggregation lives in Rust (`rechord-store::stats`).
 
     /**
      * How an album is filed: uses [albumId] as the primary key when available
@@ -1034,25 +958,13 @@ object ListeningStats {
      */
     fun primaryArtist(credit: String): String? {
         lastCredit?.let { (raw, name) -> if (raw == credit) return name }
-        val name = credit.split(CREDIT_SEPARATORS)
-            .firstOrNull { it.isNotBlank() }
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
-        // Memoised on the last credit seen, because the caller is the playback
-        // sampler: it asks about the same string a dozen times a minute for as
-        // long as a track is playing, and a regex split per tick is work with a
-        // known answer.
+        val name = ReChordNative.replayPrimaryArtist(credit)
         lastCredit = credit to name
         return name
     }
 
     @Volatile
     private var lastCredit: Pair<String, String?>? = null
-
-    private val CREDIT_SEPARATORS = Regex(
-        """\s*,\s*|\s+&\s+|\s+x\s+|\s+feat\.?\s+|\s+ft\.?\s+|\s+featuring\s+""",
-        RegexOption.IGNORE_CASE,
-    )
 
     private const val TAG = "BitChordListening"
     private const val DIRECTORY = "listening"

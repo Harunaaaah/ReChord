@@ -2,20 +2,28 @@ package com.music.bitchord.playback
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.music.bitchord.data.ReChordStoreBridge
 import com.music.bitchord.data.model.Song
 import java.util.concurrent.Executors
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import uniffi.rechord_core.FfiKvWriteOp
+import uniffi.rechord_core.StoreHandle
 
 /** The latest bounded restart snapshot; routine disk writes are ordered and coalesced. */
 object LastPlayed {
     class Snapshot(val songs: List<Song>, val index: Int, val positionMs: Long)
     private lateinit var prefs: SharedPreferences
     /**
-     * Separate tiny preferences file for `index` and `position` scalars so 5-second
-     * progress updates never rewrite the serialized queue XML in [prefs].
+     * Separate tiny preferences file for `index` and `position` scalars in legacy/test mode.
+     * Production [init] uses Rust SQLite WAL ([storeHandle]).
      */
     private var scalarPrefs: SharedPreferences? = null
+    @Volatile
+    private var storeHandle: StoreHandle? = null
+    @Volatile
+    private var appContext: Context? = null
+    private var sqlMigrationFailed: Boolean = false
     private val json = Json { ignoreUnknownKeys = true }
     private val writer = Executors.newSingleThreadExecutor { r -> Thread(r, "LastPlayed-writer").apply { isDaemon = true } }
     private val lock = Any()
@@ -28,9 +36,20 @@ object LastPlayed {
     private var scheduled = false
     @Volatile private var queueEncoding: Pair<List<Song>, String>? = null
 
+    private fun resolveSqlStore(): StoreHandle? {
+        if (sqlMigrationFailed) return null
+        storeHandle?.let { return it }
+        val ctx = appContext ?: return null
+        return ReChordStoreBridge.store(ctx)?.also { storeHandle = it }
+    }
+
     fun init(context: Context) {
-        prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        scalarPrefs = context.getSharedPreferences(SCALAR_PREFS_NAME, Context.MODE_PRIVATE)
+        val appCtx = context.applicationContext ?: context
+        appContext = appCtx
+        storeHandle = null
+        sqlMigrationFailed = false
+        prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        scalarPrefs = appCtx.getSharedPreferences(SCALAR_PREFS_NAME, Context.MODE_PRIVATE)
     }
     internal fun initForTesting(testPrefs: SharedPreferences, testScalarPrefs: SharedPreferences = testPrefs) {
         writer.submit {}.get()
@@ -38,6 +57,9 @@ object LastPlayed {
             generation++
             pending = null
             queueDirty = false
+            storeHandle = null
+            appContext = null
+            sqlMigrationFailed = false
             prefs = testPrefs
             scalarPrefs = testScalarPrefs
             latest = null
@@ -66,7 +88,38 @@ object LastPlayed {
         return encoded
     }
 
+    @Serializable
+    private data class StoredScalar(val index: Int = 0, val positionMs: Long = 0L)
+
+    private enum class MigrationOutcome { USE_SQLITE, USE_PREFS, TRANSIENT_ERROR }
+
     private fun writeQueue(snapshot: Snapshot, encoded: String, durable: Boolean) {
+        val sql = resolveSqlStore()
+        if (sql != null) {
+            when (migrateLegacyPrefsLocked(sql)) {
+                MigrationOutcome.USE_SQLITE -> {
+                    val scalarJson = json.encodeToString(
+                        StoredScalar.serializer(),
+                        StoredScalar(snapshot.index, snapshot.positionMs),
+                    )
+                    runCatching {
+                        sql.putKvBlobsBatch(
+                            KV_NAMESPACE,
+                            KV_SCHEMA,
+                            listOf(
+                                FfiKvWriteOp(KEY_QUEUE, encoded),
+                                FfiKvWriteOp(KEY_SCALAR, scalarJson),
+                                FfiKvWriteOp(KEY_MIGRATED_PREFS, "1"),
+                            ),
+                        )
+                        if (durable) sql.checkpointDurable()
+                    }
+                    return
+                }
+                MigrationOutcome.TRANSIENT_ERROR -> return
+                MigrationOutcome.USE_PREFS -> Unit
+            }
+        }
         val scalars = scalarPrefs
         if (scalars != null && scalars !== prefs) {
             val qEditor = prefs.edit().putString(KEY_QUEUE, encoded)
@@ -88,6 +141,21 @@ object LastPlayed {
     }
 
     private fun writeScalars(snapshot: Snapshot) {
+        val sql = resolveSqlStore()
+        if (sql != null) {
+            when (migrateLegacyPrefsLocked(sql)) {
+                MigrationOutcome.USE_SQLITE -> {
+                    val scalarJson = json.encodeToString(
+                        StoredScalar.serializer(),
+                        StoredScalar(snapshot.index, snapshot.positionMs),
+                    )
+                    runCatching { sql.putKvBlob(KV_NAMESPACE, KEY_SCALAR, KV_SCHEMA, scalarJson) }
+                    return
+                }
+                MigrationOutcome.TRANSIENT_ERROR -> return
+                MigrationOutcome.USE_PREFS -> Unit
+            }
+        }
         val target = scalarPrefs ?: prefs
         target.edit()
             .putInt(KEY_INDEX, snapshot.index)
@@ -155,9 +223,76 @@ object LastPlayed {
         }
     }
 
+    private fun migrateLegacyPrefsLocked(sql: StoreHandle): MigrationOutcome {
+        val markerCheck = runCatching { sql.getKvBlob(KV_NAMESPACE, KEY_MIGRATED_PREFS) }
+        if (markerCheck.isFailure) {
+            // Transient read failure: do NOT set sqlMigrationFailed and do NOT fall back to cleared prefs.
+            return MigrationOutcome.TRANSIENT_ERROR
+        }
+        if (markerCheck.getOrNull() != null) return MigrationOutcome.USE_SQLITE
+
+        val raw = if (::prefs.isInitialized) prefs.getString(KEY_QUEUE, null)?.takeIf { it.isNotBlank() } else null
+        val scalarSource = scalarPrefs?.takeIf { it.contains(KEY_INDEX) || it.contains(KEY_POSITION) }
+            ?: if (::prefs.isInitialized && (prefs.contains(KEY_INDEX) || prefs.contains(KEY_POSITION))) prefs else null
+        val scalarJson = if (raw != null && scalarSource != null) {
+            json.encodeToString(
+                StoredScalar.serializer(),
+                StoredScalar(scalarSource.getInt(KEY_INDEX, 0), scalarSource.getLong(KEY_POSITION, 0L)),
+            )
+        } else null
+        val hadLegacyData = raw != null || scalarSource != null
+        // Always sync both keys (deleting stale pre-marker rows if legacy prefs are now empty,
+        // and omitting KEY_SCALAR when legacy queue embeds index/positionMs inside JSON).
+        val dataOps = listOf(
+            FfiKvWriteOp(KEY_QUEUE, raw),
+            FfiKvWriteOp(KEY_SCALAR, scalarJson),
+        )
+        val markerCommitted = runCatching {
+            sql.putKvBlobsBatch(KV_NAMESPACE, KV_SCHEMA, dataOps)
+            if (hadLegacyData) sql.checkpointDurable()
+            sql.putKvBlob(KV_NAMESPACE, KEY_MIGRATED_PREFS, KV_SCHEMA, "1")
+            true
+        }.getOrDefault(false)
+        if (!markerCommitted) {
+            sqlMigrationFailed = true
+            return MigrationOutcome.USE_PREFS
+        }
+        if (hadLegacyData && runCatching { sql.checkpointDurable() }.isSuccess) {
+            prefs.edit().clear().apply()
+            scalarPrefs?.takeIf { it !== prefs }?.edit()?.clear()?.apply()
+        }
+        return MigrationOutcome.USE_SQLITE
+    }
+
     /** Never waits for queued encoding: reads the authoritative live snapshot first. */
     fun load(): Snapshot? = synchronized(lock) {
         if (loaded) return@synchronized latest
+        val sql = resolveSqlStore()
+        if (sql != null) {
+            when (migrateLegacyPrefsLocked(sql)) {
+                MigrationOutcome.TRANSIENT_ERROR -> return@synchronized null
+                MigrationOutcome.USE_SQLITE -> {
+                    val rowsResult = runCatching { sql.getKvNamespace(KV_NAMESPACE) }
+                    if (rowsResult.isFailure) {
+                        // Do not cache `loaded = true` on transient SQLite failure so a later read can retry.
+                        return@synchronized null
+                    }
+                    val byKey = rowsResult.getOrThrow().associate { it.itemKey to it.payloadJson }
+                    val stored = byKey[KEY_QUEUE]?.let { runCatching { json.decodeFromString<StoredQueue>(it) }.getOrNull() }
+                    val scalar = byKey[KEY_SCALAR]?.let { runCatching { json.decodeFromString<StoredScalar>(it) }.getOrNull() }
+                    latest = stored?.takeIf { it.tracks.isNotEmpty() }?.let {
+                        Snapshot(
+                            it.tracks.map(StoredTrack::toSong),
+                            (scalar?.index ?: it.legacyIndex ?: 0).coerceIn(it.tracks.indices),
+                            (scalar?.positionMs ?: it.legacyPositionMs ?: 0L).coerceAtLeast(0L),
+                        )
+                    }
+                    loaded = true
+                    return@synchronized latest
+                }
+                MigrationOutcome.USE_PREFS -> Unit
+            }
+        }
         val raw = prefs.getString(KEY_QUEUE, null)
         val stored = raw?.let { runCatching { json.decodeFromString<StoredQueue>(it) }.getOrNull() }
         val scalars = scalarPrefs?.takeIf { it.contains(KEY_INDEX) || it.contains(KEY_POSITION) } ?: prefs
@@ -172,6 +307,26 @@ object LastPlayed {
 
     private fun clear(durable: Boolean) = synchronized(lock) {
         generation++; pending = null; queueDirty = false; latest = null; loaded = true
+        val sql = resolveSqlStore()
+        if (sql != null) {
+            runCatching {
+                sql.putKvBlobsBatch(
+                    KV_NAMESPACE,
+                    KV_SCHEMA,
+                    listOf(
+                        FfiKvWriteOp(KEY_QUEUE, null),
+                        FfiKvWriteOp(KEY_SCALAR, null),
+                        FfiKvWriteOp(KEY_MIGRATED_PREFS, "1"),
+                    ),
+                )
+                if (durable) sql.checkpointDurable()
+            }
+            if (::prefs.isInitialized) {
+                prefs.edit().clear().let { if (durable) it.commit() else it.apply() }
+                scalarPrefs?.takeIf { it !== prefs }?.edit()?.clear()?.let { if (durable) it.commit() else it.apply() }
+            }
+            return@synchronized
+        }
         prefs.edit().clear().let { if (durable) it.commit() else it.apply() }
         scalarPrefs?.takeIf { it !== prefs }?.edit()?.clear()?.let { if (durable) it.commit() else it.apply() }
         Unit
@@ -294,7 +449,11 @@ object LastPlayed {
     private const val KEEP_AHEAD = 50
     private const val PREFS_NAME = "bitchord_last_played"
     private const val SCALAR_PREFS_NAME = "bitchord_last_played_pos"
+    private const val KV_NAMESPACE = "last_played"
+    private const val KV_SCHEMA = 1
+    private const val KEY_MIGRATED_PREFS = "_migrated_prefs_v1"
     private const val KEY_QUEUE = "queue"
+    private const val KEY_SCALAR = "scalar"
     private const val KEY_INDEX = "index"
     private const val KEY_POSITION = "position"
 }

@@ -17,6 +17,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.music.bitchord.data.FastAudioTagReader
 import com.music.bitchord.data.LocalLibraryIndex
+import com.music.bitchord.data.ReChordStoreBridge
 import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.durationMillis
@@ -52,6 +53,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import uniffi.rechord_core.FfiKvWriteOp
+import uniffi.rechord_core.StoreHandle
 import java.io.OutputStream
 import java.io.File
 import java.util.Locale
@@ -91,6 +94,9 @@ sealed interface DownloadState {
 object Downloads {
 
     private const val TAG = "BitChord"
+    private const val KV_NAMESPACE = "downloads"
+    private const val KV_SCHEMA = 1
+    private const val KEY_MIGRATED_PREFS = "_migrated_prefs_v1"
     private const val KEY_SAVED_METADATA = "downloaded_tracks_metadata"
     private const val KEY_SAVED_COPIES = "downloaded_track_copies"
     private const val KEY_SAVED_COLLECTIONS = "downloaded_collections"
@@ -98,7 +104,12 @@ object Downloads {
     private const val RECOVERY_WORK = "download-recovery"
     private const val RECOVERY_PERIODIC_WORK = "download-recovery-periodic"
 
-    private lateinit var prefs: SharedPreferences
+    @Volatile
+    private var storeHandle: StoreHandle? = null
+    @Volatile
+    private var legacyPrefsFallback: SharedPreferences? = null
+    @Volatile
+    private var writesLocked: Boolean = false
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = MapSerializer(String.serializer(), String.serializer())
     private val metadataSerializer = MapSerializer(String.serializer(), SavedSongMetadata.serializer())
@@ -197,18 +208,68 @@ object Downloads {
     internal val enqueueDispatcher: CoroutineDispatcher
         get() = enqueueScope.coroutineContext[ContinuationInterceptor] as CoroutineDispatcher
 
+    private enum class MigrationOutcome { USE_SQLITE, USE_PREFS, LOCK_WRITES }
+
     fun init(context: Context) {
-        appContext = context.applicationContext
-        prefs = context.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE)
+        val appCtx = context.applicationContext ?: context
+        appContext = appCtx
+        val legacyPrefs = appCtx.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE)
+        val store = ReChordStoreBridge.store(appCtx)
+        val outcome = when {
+            store != null -> migrateLegacyDownloadPrefs(legacyPrefs, store)
+            ReChordStoreBridge.dbFile(appCtx).isFile -> MigrationOutcome.LOCK_WRITES
+            else -> MigrationOutcome.USE_PREFS
+        }
+        when (outcome) {
+            MigrationOutcome.USE_SQLITE -> {
+                storeHandle = store
+                legacyPrefsFallback = null
+                writesLocked = false
+            }
+            MigrationOutcome.USE_PREFS -> {
+                storeHandle = null
+                legacyPrefsFallback = legacyPrefs
+                writesLocked = false
+            }
+            MigrationOutcome.LOCK_WRITES -> {
+                // Fail closed: database exists or marker read failed; never make emptied legacy
+                // prefs writable or overwrite SQLite records with empty state.
+                Log.w(TAG, "Downloads SQLite unavailable or marker check failed; locking writes for session")
+                storeHandle = null
+                legacyPrefsFallback = null
+                writesLocked = true
+                return
+            }
+        }
+
+        val kvMap: Map<String, String> = if (outcome == MigrationOutcome.USE_SQLITE && store != null) {
+            val loaded = runCatching {
+                store.getKvNamespace(KV_NAMESPACE).associate { it.itemKey to it.payloadJson }
+            }
+            if (loaded.isFailure) {
+                Log.w(TAG, "Failed to load downloads from SQLite; locking writes for session", loaded.exceptionOrNull() ?: IllegalStateException("SQLite load failed"))
+                // Fail closed: never overwrite saved download records with an empty map on SQLite read error.
+                storeHandle = null
+                legacyPrefsFallback = null
+                writesLocked = true
+                return
+            }
+            loaded.getOrThrow()
+        } else {
+            listOf(KEY_SAVED, KEY_SAVED_COPIES, KEY_SAVED_METADATA, KEY_SAVED_COLLECTIONS, KEY_PENDING_JOBS)
+                .mapNotNull { k -> legacyPrefs.getString(k, null)?.let { k to it } }
+                .toMap()
+        }
+
         val loadedSaved = runCatching {
-            json.decodeFromString(serializer, prefs.getString(KEY_SAVED, null) ?: "{}")
+            json.decodeFromString(serializer, kvMap[KEY_SAVED] ?: "{}")
         }.getOrDefault(emptyMap())
         val loadedCopies = runCatching {
-            json.decodeFromString(copiesSerializer, prefs.getString(KEY_SAVED_COPIES, null) ?: "{}")
+            json.decodeFromString(copiesSerializer, kvMap[KEY_SAVED_COPIES] ?: "{}")
         }.getOrDefault(emptyMap())
         val migratedCopies = migrateSavedCopies(loadedSaved, loadedCopies)
         val loadedMetadata = runCatching {
-            json.decodeFromString(metadataSerializer, prefs.getString(KEY_SAVED_METADATA, null) ?: "{}")
+            json.decodeFromString(metadataSerializer, kvMap[KEY_SAVED_METADATA] ?: "{}")
         }.getOrDefault(emptyMap())
         val (auditedCopies, auditedMetadata) = pruneMismatchedDownloadLinks(migratedCopies, loadedMetadata)
         _savedCopies.value = auditedCopies
@@ -218,18 +279,33 @@ object Downloads {
             val healedCount = migratedCopies.values.sumOf { it.size } - auditedCopies.values.sumOf { it.size }
             Log.w(TAG, "self-healed $healedCount mismatched download link(s) on startup")
             synchronized(recordLock) {
-                prefs.edit()
-                    .putString(KEY_SAVED, json.encodeToString(serializer, _saved.value))
-                    .putString(KEY_SAVED_COPIES, json.encodeToString(copiesSerializer, auditedCopies))
-                    .putString(KEY_SAVED_METADATA, json.encodeToString(metadataSerializer, auditedMetadata))
-                    .apply()
+                val activeStore = storeHandle
+                if (activeStore != null) {
+                    runCatching {
+                        activeStore.putKvBlobsBatch(
+                            KV_NAMESPACE,
+                            KV_SCHEMA,
+                            listOf(
+                                FfiKvWriteOp(KEY_SAVED, json.encodeToString(serializer, _saved.value)),
+                                FfiKvWriteOp(KEY_SAVED_COPIES, json.encodeToString(copiesSerializer, auditedCopies)),
+                                FfiKvWriteOp(KEY_SAVED_METADATA, json.encodeToString(metadataSerializer, auditedMetadata)),
+                            ),
+                        )
+                    }.onFailure { Log.w(TAG, "Failed to persist healed download records", it) }
+                } else {
+                    legacyPrefsFallback?.edit()
+                        ?.putString(KEY_SAVED, json.encodeToString(serializer, _saved.value))
+                        ?.putString(KEY_SAVED_COPIES, json.encodeToString(copiesSerializer, auditedCopies))
+                        ?.putString(KEY_SAVED_METADATA, json.encodeToString(metadataSerializer, auditedMetadata))
+                        ?.apply()
+                }
             }
         }
         _collections.value = runCatching {
-            json.decodeFromString(collectionSerializer, prefs.getString(KEY_SAVED_COLLECTIONS, null) ?: "{}")
+            json.decodeFromString(collectionSerializer, kvMap[KEY_SAVED_COLLECTIONS] ?: "{}")
         }.getOrDefault(emptyMap())
 
-        val restored = DownloadJobCodec.decode(prefs.getString(KEY_PENDING_JOBS, null))
+        val restored = DownloadJobCodec.decode(kvMap[KEY_PENDING_JOBS])
         if (restored.isNotEmpty()) {
             synchronized(lock) {
                 pendingJobs.clear()
@@ -241,9 +317,61 @@ object Downloads {
             }
             _active.update { active -> active + restored.associate { it.videoId to DownloadState.Queued } }
             restored.forEach { DownloadSession.queued(it.toSong(), it.from, it.origin) }
-            scheduleRecovery(context.applicationContext)
+            scheduleRecovery(appCtx)
             Log.d(TAG, "restored ${restored.size} pending download job(s)")
         }
+    }
+
+    /**
+     * Copies legacy download JSON blobs out of `bitchord_settings.xml` into SQLite WAL,
+     * durably checkpoints SQLite BEFORE writing the migration marker and BEFORE removing
+     * only the keys that were confirmed imported. Returns false on any I/O failure so the
+     * caller stays on legacy prefs without writing partial SQLite state.
+     */
+    private fun migrateLegacyDownloadPrefs(legacyPrefs: SharedPreferences, store: StoreHandle): MigrationOutcome {
+        val markerCheck = runCatching { store.getKvBlob(KV_NAMESPACE, KEY_MIGRATED_PREFS) }
+        if (markerCheck.isFailure) return MigrationOutcome.LOCK_WRITES
+        if (markerCheck.getOrNull() != null) return MigrationOutcome.USE_SQLITE
+
+        val keys = listOf(
+            KEY_SAVED,
+            KEY_SAVED_COPIES,
+            KEY_SAVED_METADATA,
+            KEY_SAVED_COLLECTIONS,
+            KEY_PENDING_JOBS,
+        )
+        // While the marker is absent, the app never writes to SQLite, so legacy prefs are
+        // authoritative; overwriting any partial pre-marker rows recovers interrupted migrations.
+        val dataOps = ArrayList<FfiKvWriteOp>(keys.size)
+        val importedKeys = ArrayList<String>(keys.size)
+        for (k in keys) {
+            val raw = legacyPrefs.getString(k, null)
+            if (!raw.isNullOrBlank()) {
+                dataOps += FfiKvWriteOp(k, raw)
+                importedKeys += k
+            }
+        }
+        val markerCommitted = runCatching {
+            if (dataOps.isNotEmpty()) {
+                store.putKvBlobsBatch(KV_NAMESPACE, KV_SCHEMA, dataOps)
+                store.checkpointDurable()
+            }
+            store.putKvBlob(KV_NAMESPACE, KEY_MIGRATED_PREFS, KV_SCHEMA, "1")
+            true
+        }.onFailure { Log.w(TAG, "Failed to migrate legacy download prefs to SQLite", it) }
+            .getOrDefault(false)
+        if (!markerCommitted) return MigrationOutcome.USE_PREFS
+
+        // Once the marker is committed, SQLite is authoritative. Only delete legacy prefs keys
+        // if the post-marker durable checkpoint also succeeds.
+        if (importedKeys.isNotEmpty()) {
+            if (runCatching { store.checkpointDurable() }.isSuccess) {
+                val editor = legacyPrefs.edit()
+                importedKeys.forEach { editor.remove(it) }
+                editor.apply()
+            }
+        }
+        return MigrationOutcome.USE_SQLITE
     }
 
     internal fun hasPersistedJobs(): Boolean = synchronized(lock) { pendingJobs.isNotEmpty() }
@@ -276,10 +404,16 @@ object Downloads {
     private var appContext: Context? = null
 
     private fun persistPendingLocked() {
-        if (!::prefs.isInitialized) return
-        prefs.edit()
-            .putString(KEY_PENDING_JOBS, DownloadJobCodec.encode(pendingJobs.values))
-            .commit()
+        val encoded = DownloadJobCodec.encode(pendingJobs.values)
+        val store = storeHandle
+        if (store != null) {
+            runCatching {
+                store.putKvBlob(KV_NAMESPACE, KEY_PENDING_JOBS, KV_SCHEMA, encoded)
+                store.checkpointDurable()
+            }.onFailure { Log.w(TAG, "Failed to persist pending download jobs", it) }
+        } else {
+            legacyPrefsFallback?.edit()?.putString(KEY_PENDING_JOBS, encoded)?.commit()
+        }
         // Nothing left to recover: stop the 15-minute safety net, or it would
         // wake the app for the rest of the install after the first download.
         if (pendingJobs.isEmpty()) {
@@ -2157,10 +2291,14 @@ object Downloads {
         synchronized(collectionLock) {
             val map = update(_collections.value)
             _collections.value = map
-            if (::prefs.isInitialized) {
-                prefs.edit()
-                    .putString(KEY_SAVED_COLLECTIONS, json.encodeToString(collectionSerializer, map))
-                    .apply()
+            val encoded = json.encodeToString(collectionSerializer, map)
+            val store = storeHandle
+            if (store != null) {
+                runCatching {
+                    store.putKvBlob(KV_NAMESPACE, KEY_SAVED_COLLECTIONS, KV_SCHEMA, encoded)
+                }.onFailure { Log.w(TAG, "Failed to persist download collections", it) }
+            } else {
+                legacyPrefsFallback?.edit()?.putString(KEY_SAVED_COLLECTIONS, encoded)?.apply()
             }
         }
     }
@@ -2254,12 +2392,29 @@ object Downloads {
             val copiesMap = _savedCopies.updateAndGet(copies)
             val savedMap = _saved.updateAndGet { derivePrimarySaved(copiesMap) }
             val metaMap = _savedMetadata.updateAndGet(meta)
-            if (!::prefs.isInitialized) return
-            prefs.edit()
-                .putString(KEY_SAVED, json.encodeToString(serializer, savedMap))
-                .putString(KEY_SAVED_COPIES, json.encodeToString(copiesSerializer, copiesMap))
-                .putString(KEY_SAVED_METADATA, json.encodeToString(metadataSerializer, metaMap))
-                .apply()
+            val savedJson = json.encodeToString(serializer, savedMap)
+            val copiesJson = json.encodeToString(copiesSerializer, copiesMap)
+            val metaJson = json.encodeToString(metadataSerializer, metaMap)
+            val store = storeHandle
+            if (store != null) {
+                runCatching {
+                    store.putKvBlobsBatch(
+                        KV_NAMESPACE,
+                        KV_SCHEMA,
+                        listOf(
+                            FfiKvWriteOp(KEY_SAVED, savedJson),
+                            FfiKvWriteOp(KEY_SAVED_COPIES, copiesJson),
+                            FfiKvWriteOp(KEY_SAVED_METADATA, metaJson),
+                        ),
+                    )
+                }.onFailure { Log.w(TAG, "Failed to persist download records", it) }
+            } else {
+                legacyPrefsFallback?.edit()
+                    ?.putString(KEY_SAVED, savedJson)
+                    ?.putString(KEY_SAVED_COPIES, copiesJson)
+                    ?.putString(KEY_SAVED_METADATA, metaJson)
+                    ?.apply()
+            }
         }
     }
 
@@ -2315,10 +2470,16 @@ object Downloads {
                     map
                 }
             }
-            if (!anyChanged || !::prefs.isInitialized) return
-            prefs.edit()
-                .putString(KEY_SAVED_METADATA, json.encodeToString(metadataSerializer, updatedMeta))
-                .apply()
+            if (!anyChanged) return
+            val encoded = json.encodeToString(metadataSerializer, updatedMeta)
+            val store = storeHandle
+            if (store != null) {
+                runCatching {
+                    store.putKvBlob(KV_NAMESPACE, KEY_SAVED_METADATA, KV_SCHEMA, encoded)
+                }.onFailure { Log.w(TAG, "Failed to persist updated download metadata", it) }
+            } else {
+                legacyPrefsFallback?.edit()?.putString(KEY_SAVED_METADATA, encoded)?.apply()
+            }
         }
     }
 
@@ -2787,6 +2948,7 @@ object Downloads {
      * startup rather than from [init], which runs on the main thread.
      */
     internal suspend fun reclaimOrphanedPackages(context: Context) = withContext(Dispatchers.IO) {
+        if (writesLocked) return@withContext
         runCatching { DownloadStore.reclaimOrphanedPackages(context, referencedPackageNames()) }
             .onFailure { Log.w(TAG, "could not reclaim orphaned download packages: ${it.message}") }
         runCatching { DownloadStore.reclaimStaleSafStaging(context) }
@@ -2807,6 +2969,7 @@ object Downloads {
         .toSet()
 
     internal suspend fun reclaimOrphanedArtwork(context: Context) = withContext(Dispatchers.IO) {
+        if (writesLocked) return@withContext
         runCatching { MediaTagger.reclaimOrphanedArtwork(context, referencedArtworkNames()) }
             .onFailure { Log.w(TAG, "could not reclaim orphaned artwork: ${it.message}") }
         Unit

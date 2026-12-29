@@ -2,6 +2,7 @@ package com.music.bitchord.playback
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.music.bitchord.data.ReChordStoreBridge
 import com.music.bitchord.data.model.ArtistRef
 import com.music.bitchord.data.model.PlaybackSourceType
 import com.music.bitchord.data.model.QueueTier
@@ -9,6 +10,8 @@ import com.music.bitchord.data.model.Song
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import uniffi.rechord_core.FfiKvWriteOp
+import uniffi.rechord_core.StoreHandle
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executor
@@ -42,11 +45,15 @@ object BoundedContextPersistence {
 
     private lateinit var prefs: SharedPreferences
     /**
-     * File-backed storage for the heavy canonical context and physical window.
-     * Kept out of [SharedPreferences] so 5-second [savePlaybackState] position updates
-     * only write ~100 bytes instead of re-XML-escaping and fsyncing a multi-MiB queue.
-     * Null in unit tests that call [initForTesting] without a directory (prefs fallback).
+     * Rust SQLite WAL store used in production ([init]). Null in unit tests that
+     * call [initForTesting] with fake [SharedPreferences] / temp directories.
      */
+    @Volatile
+    private var appContext: Context? = null
+    @Volatile
+    private var storeHandle: StoreHandle? = null
+    private var sqlHasState: Boolean = false
+    private var sqlCurrentEntryId: String? = null
     private var storageDir: File? = null
     private val json = Json {
         ignoreUnknownKeys = true
@@ -54,10 +61,27 @@ object BoundedContextPersistence {
         explicitNulls = false
     }
 
+    @Serializable
+    private data class StoredPlaybackScalar(
+        val entryId: String? = null,
+        val positionMs: Long = 0L,
+    )
+
+    private fun resolveSqlStore(): StoreHandle? {
+        storeHandle?.let { return it }
+        val ctx = appContext ?: return null
+        return ReChordStoreBridge.store(ctx)?.also { storeHandle = it }
+    }
+
     @Synchronized
     fun init(context: Context) {
-        prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        storageDir = File(context.filesDir, DIR_NAME)
+        val appCtx = context.applicationContext ?: context
+        appContext = appCtx
+        prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        storageDir = File(appCtx.filesDir, DIR_NAME)
+        storeHandle = null
+        sqlHasState = false
+        sqlCurrentEntryId = null
         writtenContextKey = null
         validatedContextKey = null
     }
@@ -65,8 +89,12 @@ object BoundedContextPersistence {
     /** Test-only dependency injection; production uses [init]. */
     @Synchronized
     internal fun initForTesting(testPrefs: SharedPreferences, dir: File? = null) {
+        appContext = null
         prefs = testPrefs
         storageDir = dir
+        storeHandle = null
+        sqlHasState = false
+        sqlCurrentEntryId = null
         writer = Executor { it.run() }
         pending = null
         generation += 1
@@ -110,6 +138,22 @@ object BoundedContextPersistence {
             pending = null
             Triple(next, generation, storageDir)
         }
+        val sql = resolveSqlStore()
+        if (sql != null) {
+            val split = prepareSplitForSql(state, sql) ?: return
+            val entryId = state.entries.getOrNull(state.currentIndex)?.song?.queueEntryId
+            val scalarJson = json.encodeToString(
+                StoredPlaybackScalar.serializer(),
+                StoredPlaybackScalar(entryId, state.positionMs.coerceAtLeast(0L)),
+            )
+            synchronized(this) {
+                if (startedAt != generation) return
+                if (writeSplitToSql(sql, split, scalarJson, entryId)) {
+                    cleanupLegacyStorageIfDurable(dir, sql)
+                }
+            }
+            return
+        }
         if (dir != null) {
             val split = prepareSplit(state, dir) ?: return
             synchronized(this) {
@@ -133,6 +177,22 @@ object BoundedContextPersistence {
             pending = null
             storageDir
         }
+        val sql = resolveSqlStore()
+        if (sql != null) {
+            val split = prepareSplitForSql(state, sql) ?: return
+            val entryId = state.entries.getOrNull(state.currentIndex)?.song?.queueEntryId
+            val scalarJson = json.encodeToString(
+                StoredPlaybackScalar.serializer(),
+                StoredPlaybackScalar(entryId, state.positionMs.coerceAtLeast(0L)),
+            )
+            synchronized(this) {
+                if (writeSplitToSql(sql, split, scalarJson, entryId)) {
+                    runCatching { sql.checkpointDurable() }
+                        .onSuccess { cleanupLegacyStorage(dir) }
+                }
+            }
+            return
+        }
         if (dir != null) {
             val split = prepareSplit(state, dir) ?: return
             synchronized(this) {
@@ -144,6 +204,84 @@ object BoundedContextPersistence {
         }
         val encoded = encode(state) ?: return
         synchronized(this) { write(state, encoded).commit() }
+    }
+
+    private fun prepareSplitForSql(state: State, sql: StoreHandle): PreparedSplit? = runCatching {
+        val ctxKey = contextFingerprint(state)
+        val contextAlreadyValid = synchronized(this) { validatedContextKey == ctxKey }
+        if (contextAlreadyValid) {
+            require(validateWindowAndEntries(state) != null) { "invalid bounded context window" }
+        } else {
+            require(validateState(state) != null) { "invalid bounded context state" }
+            synchronized(this) { validatedContextKey = ctxKey }
+        }
+        val needContextWrite = synchronized(this) {
+            writtenContextKey != ctxKey || !sqlHasState
+        }
+        val contextJson = if (needContextWrite) {
+            val rawCtx = json.encodeToString(
+                StoredContextFile.serializer(),
+                StoredContextFile(SCHEMA_VERSION, StoredContext.from(state.context, state.source)),
+            )
+            if (rawCtx.toByteArray(StandardCharsets.UTF_8).size > MAX_SERIALIZED_BYTES) return null
+            rawCtx
+        } else {
+            null
+        }
+        val windowJson = json.encodeToString(
+            StoredWindowFile.serializer(),
+            StoredWindowFile(
+                schemaVersion = SCHEMA_VERSION,
+                contextToken = state.context.contextToken,
+                window = StoredWindow.from(state.window),
+                entries = state.entries.map(StoredEntry::from),
+                currentIndex = state.currentIndex,
+                positionMs = state.positionMs.coerceAtLeast(0L),
+            ),
+        )
+        if (windowJson.toByteArray(StandardCharsets.UTF_8).size > MAX_SERIALIZED_BYTES) return null
+        PreparedSplit(ctxKey, contextJson, windowJson)
+    }.getOrNull()
+
+    private fun writeSplitToSql(
+        sql: StoreHandle,
+        split: PreparedSplit,
+        scalarJson: String,
+        entryId: String?,
+    ): Boolean = runCatching {
+        val ops = ArrayList<FfiKvWriteOp>(3)
+        if (split.contextJson != null) {
+            ops += FfiKvWriteOp(SQL_KEY_CONTEXT, split.contextJson)
+        }
+        ops += FfiKvWriteOp(SQL_KEY_WINDOW, split.windowJson)
+        ops += FfiKvWriteOp(SQL_KEY_PLAYBACK, scalarJson)
+        sql.putKvBlobsBatch(KV_NAMESPACE, SCHEMA_VERSION, ops)
+        if (split.contextJson != null) {
+            writtenContextKey = split.contextKey
+        }
+        sqlHasState = true
+        sqlCurrentEntryId = entryId
+        true
+    }.getOrDefault(false)
+
+    private fun hasLegacyStorage(dir: File?): Boolean {
+        val hasFiles = dir != null && (File(dir, CONTEXT_FILE).isFile || File(dir, WINDOW_FILE).isFile)
+        val hasPrefs = ::prefs.isInitialized && (prefs.contains(KEY_STATE) || prefs.contains(KEY_FILE_BACKED))
+        return hasFiles || hasPrefs
+    }
+
+    private fun cleanupLegacyStorageIfDurable(dir: File?, sql: StoreHandle) {
+        if (!hasLegacyStorage(dir)) return
+        if (runCatching { sql.checkpointDurable() }.isSuccess) {
+            cleanupLegacyStorage(dir)
+        }
+    }
+
+    private fun cleanupLegacyStorage(dir: File?) {
+        deleteSplitFiles(dir)
+        if (::prefs.isInitialized && (prefs.contains(KEY_STATE) || prefs.contains(KEY_FILE_BACKED))) {
+            prefs.edit().clear().apply()
+        }
     }
 
     private fun write(state: State, encoded: String): SharedPreferences.Editor =
@@ -270,12 +408,52 @@ object BoundedContextPersistence {
      */
     @Synchronized
     fun savePlaybackState(currentEntryId: String?, positionMs: Long) {
+        if (currentEntryId.isNullOrBlank()) return
+        if (appContext != null) {
+            if (!sqlHasState || sqlCurrentEntryId != currentEntryId) return
+            val clamped = positionMs.coerceAtLeast(0L)
+            val scalarJson = json.encodeToString(
+                StoredPlaybackScalar.serializer(),
+                StoredPlaybackScalar(currentEntryId, clamped),
+            )
+            writer.execute {
+                val activeSql = resolveSqlStore() ?: return@execute
+                runCatching { activeSql.putKvBlob(KV_NAMESPACE, SQL_KEY_PLAYBACK, SCHEMA_VERSION, scalarJson) }
+            }
+            return
+        }
         val hasState = prefs.getBoolean(KEY_FILE_BACKED, false) || prefs.contains(KEY_STATE)
-        if (currentEntryId.isNullOrBlank() || !hasState) return
+        if (!hasState) return
         if (runCatching { prefs.getString(KEY_CURRENT_ENTRY_ID, null) }.getOrNull() != currentEntryId) return
         prefs.edit()
             .putLong(KEY_POSITION, positionMs.coerceAtLeast(0L))
             .apply()
+    }
+
+    private fun loadFromSql(sql: StoreHandle): Pair<State, StoredPlaybackScalar?>? {
+        val entries = runCatching { sql.getKvNamespace(KV_NAMESPACE) }.getOrNull() ?: return null
+        val byKey = entries.associate { it.itemKey to it.payloadJson }
+        val ctxRaw = byKey[SQL_KEY_CONTEXT] ?: return null
+        val winRaw = byKey[SQL_KEY_WINDOW] ?: return null
+        if (ctxRaw.length > MAX_SERIALIZED_BYTES || winRaw.length > MAX_SERIALIZED_BYTES) return null
+        val state = runCatching {
+            val ctxStored = json.decodeFromString<StoredContextFile>(ctxRaw)
+            val winStored = json.decodeFromString<StoredWindowFile>(winRaw)
+            if (ctxStored.schemaVersion != SCHEMA_VERSION || winStored.schemaVersion != SCHEMA_VERSION) return null
+            if (ctxStored.context.contextToken != winStored.contextToken) return null
+            StoredState(
+                schemaVersion = SCHEMA_VERSION,
+                context = ctxStored.context,
+                window = winStored.window,
+                entries = winStored.entries,
+                currentIndex = winStored.currentIndex,
+                positionMs = winStored.positionMs,
+            ).toState()
+        }.getOrNull() ?: return null
+        val scalar = byKey[SQL_KEY_PLAYBACK]?.let {
+            runCatching { json.decodeFromString<StoredPlaybackScalar>(it) }.getOrNull()
+        }
+        return state to scalar
     }
 
     /**
@@ -284,11 +462,65 @@ object BoundedContextPersistence {
      * [clear] or [savePlaybackState] calls never block behind a cold-start load.
      */
     fun load(): State? {
-        val (dir, startGen, legacyRaw) = synchronized(this) {
+        val (dir, startGen, legacyRaw, hasAppCtx) = synchronized(this) {
             val d = storageDir
-            val raw = if (d == null) runCatching { prefs.getString(KEY_STATE, null) }.getOrNull() else null
-            Triple(d, generation, raw)
+            val prod = appContext != null
+            val raw = if (!prod && d == null) runCatching { prefs.getString(KEY_STATE, null) }.getOrNull() else null
+            QuadLoad(d, generation, raw, prod)
         }
+        val sql = if (hasAppCtx) resolveSqlStore() else null
+        if (sql != null) {
+            ReChordStoreBridge.awaitMigrationOffMainThread()
+            val sqlLoaded = loadFromSql(sql)
+            if (sqlLoaded != null) {
+                val (state, scalar) = sqlLoaded
+                val fp = contextFingerprint(state)
+                return synchronized(this) {
+                    if (generation != startGen) return@synchronized null
+                    writtenContextKey = fp
+                    validatedContextKey = fp
+                    sqlHasState = true
+                    val currentEntryId = state.entries[state.currentIndex].song.queueEntryId
+                    sqlCurrentEntryId = currentEntryId
+                    if (scalar != null && scalar.entryId == currentEntryId) {
+                        state.copy(positionMs = scalar.positionMs.coerceAtLeast(0L))
+                    } else {
+                        state
+                    }
+                }
+            }
+            // One-time lazy fallback from legacy split files or prefs before/after upgrade.
+            val legacyState = dir?.let(::loadFromSplitFiles)
+                ?: runCatching { prefs.getString(KEY_STATE, null) }.getOrNull()?.let(::decode)
+                ?: return null
+            val resolved = synchronized(this) {
+                if (generation != startGen) return@synchronized null
+                val currentEntryId = legacyState.entries[legacyState.currentIndex].song.queueEntryId
+                val scalarEntryId = runCatching { prefs.getString(KEY_CURRENT_ENTRY_ID, null) }.getOrNull()
+                val adjusted = if (currentEntryId == scalarEntryId) {
+                    val pos = runCatching { prefs.getLong(KEY_POSITION, legacyState.positionMs) }.getOrNull()
+                    if (pos != null) legacyState.copy(positionMs = pos.coerceAtLeast(0L)) else legacyState
+                } else legacyState
+                adjusted
+            } ?: return null
+            val split = prepareSplitForSql(resolved, sql)
+            if (split != null) {
+                val entryId = resolved.entries.getOrNull(resolved.currentIndex)?.song?.queueEntryId
+                val scalarJson = json.encodeToString(
+                    StoredPlaybackScalar.serializer(),
+                    StoredPlaybackScalar(entryId, resolved.positionMs.coerceAtLeast(0L)),
+                )
+                synchronized(this) {
+                    if (generation == startGen && writeSplitToSql(sql, split, scalarJson, entryId)) {
+                        if (runCatching { sql.checkpointDurable() }.isSuccess) {
+                            cleanupLegacyStorage(dir)
+                        }
+                    }
+                }
+            }
+            return resolved
+        }
+
         val splitState = dir?.let(::loadFromSplitFiles)
         val state = splitState
             ?: if (dir != null) {
@@ -314,13 +546,34 @@ object BoundedContextPersistence {
         }
     }
 
+    private data class QuadLoad(
+        val dir: File?,
+        val gen: Long,
+        val legacyRaw: String?,
+        val hasAppCtx: Boolean,
+    )
+
     @Synchronized
     fun clear() {
         val clearGen = ++generation
         pending = null
         writtenContextKey = null
         validatedContextKey = null
+        sqlHasState = false
+        sqlCurrentEntryId = null
         val dir = storageDir
+        if (appContext != null) {
+            writer.execute {
+                val sql = resolveSqlStore()
+                synchronized(this@BoundedContextPersistence) {
+                    if (generation == clearGen) {
+                        sql?.let { runCatching { it.clearKvNamespace(KV_NAMESPACE) } }
+                        cleanupLegacyStorage(dir)
+                    }
+                }
+            }
+            return
+        }
         prefs.edit().clear().apply()
         if (dir != null) {
             writer.execute {
@@ -337,6 +590,19 @@ object BoundedContextPersistence {
         pending = null
         writtenContextKey = null
         validatedContextKey = null
+        sqlHasState = false
+        sqlCurrentEntryId = null
+        if (appContext != null) {
+            val sql = resolveSqlStore()
+            sql?.let {
+                runCatching {
+                    it.clearKvNamespace(KV_NAMESPACE)
+                    it.checkpointDurable()
+                }
+            }
+            cleanupLegacyStorage(storageDir)
+            return
+        }
         deleteSplitFiles(storageDir)
         prefs.edit().clear().commit()
     }
@@ -890,6 +1156,10 @@ object BoundedContextPersistence {
     private const val MAX_HISTORY = 25
     private const val MAX_CONTEXT_UPCOMING = 50
     private const val PREFS_NAME = "bitchord_bounded_context"
+    private const val KV_NAMESPACE = "bounded_context"
+    private const val SQL_KEY_CONTEXT = "context"
+    private const val SQL_KEY_WINDOW = "window"
+    private const val SQL_KEY_PLAYBACK = "playback"
     private const val DIR_NAME = "bounded_context"
     private const val CONTEXT_FILE = "context.json"
     private const val WINDOW_FILE = "window.json"

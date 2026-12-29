@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.AtomicFile
 import android.util.Log
+import com.music.bitchord.data.ReChordStoreBridge
 import com.music.bitchord.data.model.ArtistRef
 import com.music.bitchord.data.model.SPOTIFY_MISSING_PREFIX
 import com.music.bitchord.data.model.SPOTIFY_PENDING_PREFIX
@@ -54,6 +55,8 @@ import java.util.concurrent.atomic.AtomicLong
  */
 object SpotifySnapshotCache {
     private const val TAG = "SpotifySnapshotCache"
+    private const val KV_MENU_NAMESPACE = "spotify_snapshot_menu"
+    private const val KV_PLAYLIST_NAMESPACE = "spotify_snapshot_playlist"
     const val REVALIDATE_AFTER_MS = 6L * 60 * 60 * 1000
     private const val MAX_IDLE_MS = 30L * 24 * 60 * 60 * 1000
     private const val MAX_DISK_BYTES = 48L * 1024 * 1024
@@ -328,8 +331,7 @@ object SpotifySnapshotCache {
             }
             if (menuJob?.isActive == true && !force) return
             val job = scope.launch {
-                val dir = cacheDir(appContext)
-                val cached = readMenuFromDisk(dir, account)
+                val cached = readMenu(appContext, account)
                 ensureActive()
                 synchronized(menuLock) {
                     if (activeAccountKey != account) return@launch
@@ -392,7 +394,7 @@ object SpotifySnapshotCache {
                         }
                     }
                     runCatching {
-                        writeMenuToDisk(dir, account, fetched, refreshedAt)
+                        writeMenu(appContext, account, fetched, refreshedAt)
                     }.onFailure { err ->
                         Log.w(TAG, "Failed to persist Spotify menu snapshot", err)
                     }
@@ -424,7 +426,7 @@ object SpotifySnapshotCache {
             val account = accountKey(cookie)
             if (account.isEmpty()) return@withContext null
             val key = PlaylistKey(account, playlistId)
-            synchronized(lock(key)) { readPlaylistLocked(cacheDir(context.applicationContext), key) }
+            synchronized(lock(key)) { readPlaylistLocked(context.applicationContext ?: context, key) }
         }
 
     /**
@@ -480,9 +482,9 @@ object SpotifySnapshotCache {
         fallbackThumb: String?,
         force: Boolean,
     ) {
-        val dir = cacheDir(context)
+        val appCtx = context.applicationContext ?: context
         val browseId = SPOTIFY_PAGE_PREFIX + key.playlistId
-        val cached = synchronized(lock(key)) { readPlaylistLocked(dir, key) }
+        val cached = synchronized(lock(key)) { readPlaylistLocked(appCtx, key) }
         val now = System.currentTimeMillis()
         val hasPending = cached?.entries?.any { it.matched == null && !it.missing } == true
         val lastCheck = maxOf(lastProbe[key] ?: 0L, cached?.checkedAt ?: 0L)
@@ -584,7 +586,7 @@ object SpotifySnapshotCache {
             if (merged.unchanged && metadataUnchanged) {
                 val refreshed = cached!!.copy(checkedAt = checkedAt, matchVersion = CURRENT_MATCH_VERSION)
                 if (activeAccountKey == key.accountKey) {
-                    synchronized(lock(key)) { writePlaylistLocked(dir, key, refreshed) }
+                    synchronized(lock(key)) { writePlaylistLocked(appCtx, key, refreshed) }
                 }
                 return
             }
@@ -601,7 +603,7 @@ object SpotifySnapshotCache {
                 matchVersion = CURRENT_MATCH_VERSION,
             )
             if (activeAccountKey != key.accountKey) return
-            synchronized(lock(key)) { writePlaylistLocked(dir, key, initialSnapshot) }
+            synchronized(lock(key)) { writePlaylistLocked(appCtx, key, initialSnapshot) }
             updatesFlow.emit(
                 PlaylistUpdate(
                     accountKey = key.accountKey,
@@ -703,7 +705,7 @@ object SpotifySnapshotCache {
                             val checkpoint = synchronized(workLock) { working.toList() }
                             synchronized(lock(key)) {
                                 writePlaylistLocked(
-                                    dir,
+                                    appCtx,
                                     key,
                                     PlaylistSnapshot(
                                         playlistId = key.playlistId,
@@ -748,7 +750,7 @@ object SpotifySnapshotCache {
                 entries = finalEntries,
                 matchVersion = CURRENT_MATCH_VERSION,
             )
-            synchronized(lock(key)) { writePlaylistLocked(dir, key, finalSnapshot) }
+            synchronized(lock(key)) { writePlaylistLocked(appCtx, key, finalSnapshot) }
             updatesFlow.emit(
                 PlaylistUpdate(
                     accountKey = key.accountKey,
@@ -847,22 +849,52 @@ object SpotifySnapshotCache {
 
     private fun lock(key: PlaylistKey): Any = locks.computeIfAbsent(key) { Any() }
 
-    private fun cacheDir(context: Context): File =
-        File(context.filesDir, "spotify_snapshots").apply { mkdirs() }
+    private fun legacyCacheDir(context: Context): File =
+        File(context.filesDir, "spotify_snapshots")
+
+    private fun menuKey(accountKey: String): String = "menu_$accountKey"
+
+    private fun playlistKey(accountKey: String, playlistId: String): String =
+        "pl_${sha256("$accountKey\u0000$playlistId").take(32)}"
 
     internal fun menuFile(dir: File, accountKey: String): File =
-        File(dir, "menu_$accountKey.json")
+        File(dir, "${menuKey(accountKey)}.json")
 
     internal fun playlistFile(dir: File, accountKey: String, playlistId: String): File =
-        File(dir, "pl_${sha256("$accountKey\u0000$playlistId").take(32)}.json")
+        File(dir, "${playlistKey(accountKey, playlistId)}.json")
 
-    internal fun readMenuFromDisk(dir: File, accountKey: String): Pair<List<SpotifyPlaylist>, Long>? {
-        val file = menuFile(dir, accountKey)
-        if (!file.exists() || file.length() <= 0L || file.length() > MAX_SNAPSHOT_BYTES) return null
+    private fun readMenu(context: Context, accountKey: String): Pair<List<SpotifyPlaylist>, Long>? {
+        ReChordStoreBridge.awaitMigrationOffMainThread()
+        val key = menuKey(accountKey)
+        val store = ReChordStoreBridge.store(context)
+        if (store != null) {
+            val sqlResult = runCatching { store.getKvBlob(KV_MENU_NAMESPACE, key) }
+            if (sqlResult.isFailure) return null
+            val raw = sqlResult.getOrNull()
+            if (raw != null && raw.length <= MAX_SNAPSHOT_BYTES) {
+                val parsed = runCatching {
+                    val stored = json.decodeFromString<StoredMenu>(raw)
+                    if (stored.schema == SCHEMA && stored.accountKey == accountKey) {
+                        stored.playlists.map { it.toModel() } to stored.checkedAt
+                    } else null
+                }.getOrNull()
+                if (parsed != null) return parsed
+            }
+        }
+        val legacy = menuFile(legacyCacheDir(context), accountKey)
+        if (!legacy.exists() || legacy.length() <= 0L || legacy.length() > MAX_SNAPSHOT_BYTES) return null
         return runCatching {
-            val raw = AtomicFile(file).openRead().bufferedReader().use { it.readText() }
+            val raw = AtomicFile(legacy).openRead().bufferedReader().use { it.readText() }
             val stored = json.decodeFromString<StoredMenu>(raw)
             if (stored.schema != SCHEMA || stored.accountKey != accountKey) return null
+            val durable = store != null && runCatching {
+                store.putKvBlob(KV_MENU_NAMESPACE, key, SCHEMA, raw)
+                store.checkpointDurable()
+                true
+            }.getOrDefault(false)
+            if (durable) {
+                runCatching { legacy.renameTo(File(legacy.parentFile, "${legacy.name}.bak")) }
+            }
             stored.playlists.map { it.toModel() } to stored.checkedAt
         }.getOrNull()
     }
@@ -870,7 +902,7 @@ object SpotifySnapshotCache {
     private val Pair<List<SpotifyPlaylist>, Long>.playlists get() = first
     private val Pair<List<SpotifyPlaylist>, Long>.checkedAt get() = second
 
-    internal fun writeMenuToDisk(dir: File, accountKey: String, playlists: List<SpotifyPlaylist>, checkedAt: Long) {
+    private fun writeMenu(context: Context, accountKey: String, playlists: List<SpotifyPlaylist>, checkedAt: Long) {
         val raw = json.encodeToString(
             StoredMenu(
                 accountKey = accountKey,
@@ -878,43 +910,66 @@ object SpotifySnapshotCache {
                 playlists = playlists.map(StoredPlaylist::from),
             ),
         )
-        val bytes = raw.toByteArray(Charsets.UTF_8)
-        if (bytes.size > MAX_SNAPSHOT_BYTES) return
-        val atomic = AtomicFile(menuFile(dir, accountKey))
-        val out = atomic.startWrite()
-        try {
-            out.write(bytes)
-            atomic.finishWrite(out)
-        } catch (e: Exception) {
-            atomic.failWrite(out)
-            throw e
+        if (raw.toByteArray(Charsets.UTF_8).size > MAX_SNAPSHOT_BYTES) return
+        val store = ReChordStoreBridge.store(context) ?: return
+        val key = menuKey(accountKey)
+        store.putKvBlob(KV_MENU_NAMESPACE, key, SCHEMA, raw)
+        val legacy = menuFile(legacyCacheDir(context), accountKey)
+        if (legacy.isFile && runCatching { store.checkpointDurable() }.isSuccess) {
+            runCatching { legacy.renameTo(File(legacy.parentFile, "${legacy.name}.bak")) }
         }
     }
 
-    private fun readPlaylistLocked(dir: File, key: PlaylistKey): PlaylistSnapshot? {
+    private fun readPlaylistLocked(context: Context, key: PlaylistKey): PlaylistSnapshot? {
         synchronized(memoryLock) { memory[key] }?.let { return it }
-        val file = playlistFile(dir, key.accountKey, key.playlistId)
-        if (!file.exists() || file.length() <= 0L || file.length() > MAX_SNAPSHOT_BYTES) return null
+        ReChordStoreBridge.awaitMigrationOffMainThread()
+        val plKey = playlistKey(key.accountKey, key.playlistId)
+        val store = ReChordStoreBridge.store(context)
+        if (store != null) {
+            val sqlResult = runCatching { store.getKvBlob(KV_PLAYLIST_NAMESPACE, plKey) }
+            if (sqlResult.isFailure) return null
+            val raw = sqlResult.getOrNull()
+            if (raw != null && raw.length <= MAX_SNAPSHOT_BYTES) {
+                val parsed = decodePlaylistSnapshot(raw, key)
+                if (parsed != null) {
+                    synchronized(memoryLock) { memory[key] = parsed }
+                    return parsed
+                }
+            }
+        }
+        val legacy = playlistFile(legacyCacheDir(context), key.accountKey, key.playlistId)
+        if (!legacy.exists() || legacy.length() <= 0L || legacy.length() > MAX_SNAPSHOT_BYTES) return null
         return runCatching {
-            val raw = AtomicFile(file).openRead().bufferedReader().use { it.readText() }
-            val stored = json.decodeFromString<StoredPlaylistSnapshot>(raw)
-            if (stored.schema != SCHEMA || stored.accountKey != key.accountKey ||
-                stored.playlistId != key.playlistId
-            ) return null
-            val snapshot = PlaylistSnapshot(
-                playlistId = stored.playlistId,
-                title = stored.title,
-                subtitle = stored.subtitle,
-                coverUrl = stored.coverUrl,
-                checkedAt = stored.checkedAt,
-                entries = stored.entries,
-                matchVersion = stored.matchVersion,
-            )
+            val raw = AtomicFile(legacy).openRead().bufferedReader().use { it.readText() }
+            val snapshot = decodePlaylistSnapshot(raw, key) ?: return null
+            val durable = store != null && runCatching {
+                store.putKvBlob(KV_PLAYLIST_NAMESPACE, plKey, SCHEMA, raw)
+                store.checkpointDurable()
+                true
+            }.getOrDefault(false)
+            if (durable) {
+                runCatching { legacy.renameTo(File(legacy.parentFile, "${legacy.name}.bak")) }
+            }
             synchronized(memoryLock) { memory[key] = snapshot }
-            file.setLastModified(System.currentTimeMillis())
             snapshot
         }.getOrNull()
     }
+
+    private fun decodePlaylistSnapshot(raw: String, key: PlaylistKey): PlaylistSnapshot? = runCatching {
+        val stored = json.decodeFromString<StoredPlaylistSnapshot>(raw)
+        if (stored.schema != SCHEMA || stored.accountKey != key.accountKey ||
+            stored.playlistId != key.playlistId
+        ) return null
+        PlaylistSnapshot(
+            playlistId = stored.playlistId,
+            title = stored.title,
+            subtitle = stored.subtitle,
+            coverUrl = stored.coverUrl,
+            checkedAt = stored.checkedAt,
+            entries = stored.entries,
+            matchVersion = stored.matchVersion,
+        )
+    }.getOrNull()
 
     /**
      * Retries YouTube Music matching for a single unavailable Spotify track in
@@ -933,9 +988,9 @@ object SpotifySnapshotCache {
     ): Result<Song?> = withContext(Dispatchers.IO) {
         val accKey = accountKey(cookie)
         if (accKey.isEmpty() || spotifyTrackId.isBlank()) return@withContext Result.success(null)
-        val dir = cacheDir(context)
+        val appCtx = context.applicationContext ?: context
         val key = PlaylistKey(accKey, playlistId)
-        val snapshot = readPlaylist(context, cookie, playlistId)
+        val snapshot = readPlaylist(appCtx, cookie, playlistId)
         val sample = snapshot?.entries?.firstOrNull { it.spotifyId == spotifyTrackId }
         val track = when {
             sample != null -> SpotifyTrack(
@@ -979,7 +1034,7 @@ object SpotifySnapshotCache {
         val storedMatch = StoredSong.from(resolvedSong)
         val updatedSnapshot = synchronized(lock(key)) {
             retriedMatches.computeIfAbsent(key) { ConcurrentHashMap() }[spotifyTrackId] = storedMatch
-            val latest = readPlaylistLocked(dir, key) ?: snapshot ?: return@synchronized null
+            val latest = readPlaylistLocked(appCtx, key) ?: snapshot ?: return@synchronized null
             val updatedEntries = latest.entries.map { entry ->
                 if (entry.spotifyId == spotifyTrackId) {
                     entry.copy(
@@ -996,7 +1051,7 @@ object SpotifySnapshotCache {
                 entries = updatedEntries,
                 matchVersion = CURRENT_MATCH_VERSION,
             )
-            writePlaylistLocked(dir, key, next)
+            writePlaylistLocked(appCtx, key, next)
             next
         }
 
@@ -1041,7 +1096,7 @@ object SpotifySnapshotCache {
         }
     }
 
-    private fun writePlaylistLocked(dir: File, key: PlaylistKey, snapshot: PlaylistSnapshot) {
+    private fun writePlaylistLocked(context: Context, key: PlaylistKey, snapshot: PlaylistSnapshot) {
         val mergedSnapshot = snapshot.copy(entries = applyRetriedMatches(key, snapshot.entries))
         val raw = json.encodeToString(
             StoredPlaylistSnapshot(
@@ -1055,31 +1110,23 @@ object SpotifySnapshotCache {
                 entries = mergedSnapshot.entries,
             ),
         )
-        val bytes = raw.toByteArray(Charsets.UTF_8)
-        if (bytes.size > MAX_SNAPSHOT_BYTES) return
-        val atomic = AtomicFile(playlistFile(dir, key.accountKey, key.playlistId))
-        val out = atomic.startWrite()
-        try {
-            out.write(bytes)
-            atomic.finishWrite(out)
-            synchronized(memoryLock) { memory[key] = mergedSnapshot }
-        } catch (e: Exception) {
-            atomic.failWrite(out)
-            throw e
+        if (raw.toByteArray(Charsets.UTF_8).size > MAX_SNAPSHOT_BYTES) return
+        val store = ReChordStoreBridge.store(context) ?: return
+        val plKey = playlistKey(key.accountKey, key.playlistId)
+        store.putKvBlob(KV_PLAYLIST_NAMESPACE, plKey, SCHEMA, raw)
+        synchronized(memoryLock) { memory[key] = mergedSnapshot }
+        val legacy = playlistFile(legacyCacheDir(context), key.accountKey, key.playlistId)
+        if (legacy.isFile && runCatching { store.checkpointDurable() }.isSuccess) {
+            runCatching { legacy.renameTo(File(legacy.parentFile, "${legacy.name}.bak")) }
         }
-        prune(dir)
+        prune(context)
     }
 
-    private fun prune(dir: File) {
-        val now = System.currentTimeMillis()
-        val files = dir.listFiles()?.filter { it.isFile && it.name.startsWith("pl_") }.orEmpty()
-            .sortedBy { it.lastModified() }
-        var totalBytes = files.sumOf { it.length() }
-        for (file in files) {
-            val expired = now - file.lastModified() > MAX_IDLE_MS
-            if (!expired && totalBytes <= MAX_DISK_BYTES) break
-            val len = file.length()
-            if (file.delete()) totalBytes -= len
+    private fun prune(context: Context) {
+        val store = ReChordStoreBridge.store(context) ?: return
+        runCatching {
+            store.pruneKvNamespaceOlderThan(KV_PLAYLIST_NAMESPACE, MAX_IDLE_MS)
+            store.pruneKvNamespaceBytes(KV_PLAYLIST_NAMESPACE, MAX_DISK_BYTES)
         }
     }
 

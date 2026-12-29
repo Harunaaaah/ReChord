@@ -1,5 +1,6 @@
 pub mod migrate;
 pub mod schema;
+pub mod stats;
 
 use std::path::Path;
 use std::sync::Mutex;
@@ -23,6 +24,8 @@ pub enum StoreError {
     LockPoisoned,
     #[error("sqlite integrity check failed")]
     IntegrityCheckFailed,
+    #[error("sqlite wal checkpoint busy")]
+    CheckpointBusy,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -89,6 +92,28 @@ pub struct PlayHistoryEntry {
     pub last_played_ms: i64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct KvBlobEntry {
+    pub item_key: String,
+    pub payload_json: String,
+    pub updated_at_ms: i64,
+    pub last_accessed_ms: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct KvWriteOp {
+    pub item_key: String,
+    pub payload_json: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PeerDeviceRecord {
+    pub device_id: String,
+    pub name: String,
+    pub updated_at_ms: i64,
+    pub months: Vec<(String, String)>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrackSortOrder {
     TitleAsc,
@@ -109,6 +134,16 @@ fn now_ms() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
+}
+
+/// Deterministic 64-bit FNV-1a hash stable across all Rust compiler versions and targets.
+fn fnv1a_64(bytes: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for &b in bytes {
+        hash ^= b as u64;
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
 }
 
 impl ReChordStore {
@@ -170,9 +205,13 @@ impl ReChordStore {
     }
 
     /// Durably checkpoints WAL to the main DB file before destructive filesystem renames.
+    /// Fails closed if another reader/writer prevents checkpointing (`busy != 0`).
     pub fn checkpoint_durable(&self) -> Result<(), StoreError> {
         self.with_conn(|conn| {
-            conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
+            let busy: i64 = conn.query_row("PRAGMA wal_checkpoint(TRUNCATE);", [], |r| r.get(0))?;
+            if busy != 0 {
+                return Err(StoreError::CheckpointBusy);
+            }
             Ok(())
         })
     }
@@ -240,14 +279,14 @@ impl ReChordStore {
         schema_version: i32,
         payload_json: &str,
         updated_at_ms: i64,
-    ) -> Result<(), StoreError> {
+    ) -> Result<bool, StoreError> {
         if namespace.trim().is_empty() || item_key.trim().is_empty() || payload_json.trim().is_empty()
         {
-            return Ok(());
+            return Ok(false);
         }
         let size_bytes = payload_json.len() as i64;
         self.with_conn(|conn| {
-            conn.execute(
+            let changed = conn.execute(
                 r#"
                 INSERT INTO kv_blobs (namespace, item_key, schema_version, payload_json, size_bytes, updated_at_ms, last_accessed_ms)
                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
@@ -261,7 +300,7 @@ impl ReChordStore {
                 "#,
                 params![namespace, item_key, schema_version, payload_json, size_bytes, updated_at_ms],
             )?;
-            Ok(())
+            Ok(changed > 0)
         })
     }
 
@@ -279,6 +318,170 @@ impl ReChordStore {
         self.with_conn(|conn| {
             conn.execute("DELETE FROM kv_blobs WHERE namespace = ?1", params![namespace])?;
             Ok(())
+        })
+    }
+
+    pub fn put_kv_blobs_batch(
+        &self,
+        namespace: &str,
+        schema_version: i32,
+        ops: &[KvWriteOp],
+    ) -> Result<(), StoreError> {
+        if namespace.trim().is_empty() || ops.is_empty() {
+            return Ok(());
+        }
+        let ts = now_ms();
+        self.with_conn(|conn| {
+            let tx = conn.transaction()?;
+            {
+                let mut upsert = tx.prepare(
+                    r#"
+                    INSERT INTO kv_blobs (namespace, item_key, schema_version, payload_json, size_bytes, updated_at_ms, last_accessed_ms)
+                    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
+                    ON CONFLICT(namespace, item_key) DO UPDATE SET
+                        schema_version = excluded.schema_version,
+                        payload_json = excluded.payload_json,
+                        size_bytes = excluded.size_bytes,
+                        updated_at_ms = excluded.updated_at_ms,
+                        last_accessed_ms = excluded.last_accessed_ms
+                    "#,
+                )?;
+                let mut delete = tx.prepare(
+                    "DELETE FROM kv_blobs WHERE namespace = ?1 AND item_key = ?2",
+                )?;
+                for op in ops {
+                    if op.item_key.trim().is_empty() {
+                        continue;
+                    }
+                    match op.payload_json.as_deref() {
+                        Some(payload) if !payload.trim().is_empty() => {
+                            let size_bytes = payload.len() as i64;
+                            upsert.execute(params![
+                                namespace,
+                                op.item_key,
+                                schema_version,
+                                payload,
+                                size_bytes,
+                                ts
+                            ])?;
+                        }
+                        _ => {
+                            delete.execute(params![namespace, op.item_key])?;
+                        }
+                    }
+                }
+            }
+            tx.commit()?;
+            Ok(())
+        })
+    }
+
+    pub fn get_kv_namespace(&self, namespace: &str) -> Result<Vec<KvBlobEntry>, StoreError> {
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                r#"
+                SELECT item_key, payload_json, updated_at_ms, last_accessed_ms
+                FROM kv_blobs
+                WHERE namespace = ?1
+                ORDER BY item_key ASC
+                "#,
+            )?;
+            let rows = stmt
+                .query_map(params![namespace], |r| {
+                    Ok(KvBlobEntry {
+                        item_key: r.get(0)?,
+                        payload_json: r.get(1)?,
+                        updated_at_ms: r.get(2)?,
+                        last_accessed_ms: r.get(3)?,
+                    })
+                })?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(rows)
+        })
+    }
+
+    pub fn list_kv_keys_by_recent(
+        &self,
+        namespace: &str,
+        max_age_ms: i64,
+        limit: i64,
+    ) -> Result<Vec<String>, StoreError> {
+        let clamped_limit = limit.clamp(1, 5000);
+        let cutoff = if max_age_ms > 0 {
+            now_ms().saturating_sub(max_age_ms)
+        } else {
+            0
+        };
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                r#"
+                SELECT item_key
+                FROM kv_blobs
+                WHERE namespace = ?1 AND MAX(updated_at_ms, last_accessed_ms) >= ?2
+                ORDER BY MAX(updated_at_ms, last_accessed_ms) DESC, item_key ASC
+                LIMIT ?3
+                "#,
+            )?;
+            let rows = stmt
+                .query_map(params![namespace, cutoff, clamped_limit], |r| {
+                    r.get::<_, String>(0)
+                })?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(rows)
+        })
+    }
+
+    pub fn list_kv_entries_by_recent(
+        &self,
+        namespace: &str,
+        max_age_ms: i64,
+        limit: i64,
+    ) -> Result<Vec<KvBlobEntry>, StoreError> {
+        let clamped_limit = limit.clamp(1, 5000);
+        let cutoff = if max_age_ms > 0 {
+            now_ms().saturating_sub(max_age_ms)
+        } else {
+            0
+        };
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                r#"
+                SELECT item_key, payload_json, updated_at_ms, last_accessed_ms
+                FROM kv_blobs
+                WHERE namespace = ?1 AND MAX(updated_at_ms, last_accessed_ms) >= ?2
+                ORDER BY MAX(updated_at_ms, last_accessed_ms) DESC, item_key ASC
+                LIMIT ?3
+                "#,
+            )?;
+            let rows = stmt
+                .query_map(params![namespace, cutoff, clamped_limit], |r| {
+                    Ok(KvBlobEntry {
+                        item_key: r.get(0)?,
+                        payload_json: r.get(1)?,
+                        updated_at_ms: r.get(2)?,
+                        last_accessed_ms: r.get(3)?,
+                    })
+                })?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(rows)
+        })
+    }
+
+    pub fn prune_kv_namespace_older_than(
+        &self,
+        namespace: &str,
+        max_age_ms: i64,
+    ) -> Result<u32, StoreError> {
+        if max_age_ms <= 0 {
+            return Ok(0);
+        }
+        let cutoff = now_ms().saturating_sub(max_age_ms);
+        self.with_conn(|conn| {
+            let deleted = conn.execute(
+                "DELETE FROM kv_blobs WHERE namespace = ?1 AND MAX(updated_at_ms, last_accessed_ms) < ?2",
+                params![namespace, cutoff],
+            )?;
+            Ok(deleted as u32)
         })
     }
 
@@ -941,6 +1144,454 @@ impl ReChordStore {
             Ok(())
         })
     }
+
+    // ---- Listening Buckets & Peer Listening (Schema v2) ----
+
+    pub fn get_listening_bucket(&self, month: &str) -> Result<Option<String>, StoreError> {
+        if !stats::is_valid_month(month) {
+            return Ok(None);
+        }
+        self.with_conn(|conn| {
+            let payload: Option<String> = conn
+                .query_row(
+                    "SELECT payload_json FROM listening_buckets WHERE month = ?1",
+                    params![month],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            Ok(payload)
+        })
+    }
+
+    pub fn put_listening_bucket(
+        &self,
+        month: &str,
+        payload_json: &str,
+        updated_at_ms: i64,
+    ) -> Result<(), StoreError> {
+        if !stats::is_valid_month(month) || payload_json.trim().is_empty() {
+            return Ok(());
+        }
+        let ts = if updated_at_ms > 0 {
+            updated_at_ms
+        } else {
+            now_ms()
+        };
+        self.with_conn(|conn| {
+            conn.execute(
+                r#"
+                INSERT INTO listening_buckets (month, payload_json, updated_at_ms)
+                VALUES (?1, ?2, ?3)
+                ON CONFLICT(month) DO UPDATE SET
+                    payload_json = excluded.payload_json,
+                    updated_at_ms = excluded.updated_at_ms
+                "#,
+                params![month, payload_json, ts],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn put_listening_bucket_if_newer(
+        &self,
+        month: &str,
+        payload_json: &str,
+        updated_at_ms: i64,
+    ) -> Result<bool, StoreError> {
+        if !stats::is_valid_month(month) || payload_json.trim().is_empty() {
+            return Ok(false);
+        }
+        let ts = updated_at_ms.max(1);
+        self.with_conn(|conn| {
+            let changed = conn.execute(
+                r#"
+                INSERT INTO listening_buckets (month, payload_json, updated_at_ms)
+                VALUES (?1, ?2, ?3)
+                ON CONFLICT(month) DO UPDATE SET
+                    payload_json = excluded.payload_json,
+                    updated_at_ms = excluded.updated_at_ms
+                WHERE excluded.updated_at_ms > listening_buckets.updated_at_ms
+                "#,
+                params![month, payload_json, ts],
+            )?;
+            Ok(changed > 0)
+        })
+    }
+
+    /// Atomically imports a legacy listening bucket for `month`. If the DB already
+    /// holds a live row for `month` (e.g., from a cold-start play before migration ran),
+    /// merges the legacy history into the live row so zero listening history is lost.
+    ///
+    /// Idempotent inside its own transaction via a deterministic content-hash marker in
+    /// `migrations_log`, so re-running on the same file after a crash or concurrent
+    /// migrator never double-counts listening totals.
+    pub fn merge_legacy_listening_bucket(
+        &self,
+        month: &str,
+        legacy_json: &str,
+        updated_at_ms: i64,
+    ) -> Result<(), StoreError> {
+        if !stats::is_valid_month(month) || legacy_json.trim().is_empty() {
+            return Ok(());
+        }
+        let ts = updated_at_ms.max(1);
+        let marker = format!(
+            "listening_import:{month}:{:016x}",
+            fnv1a_64(legacy_json.as_bytes())
+        );
+        self.with_conn(|conn| {
+            let tx = conn.transaction()?;
+            let already_imported: Option<i64> = tx
+                .query_row(
+                    "SELECT completed_at_ms FROM migrations_log WHERE migration_name = ?1",
+                    params![marker],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            if already_imported.is_some() {
+                return Ok(());
+            }
+            let existing: Option<(String, i64)> = tx
+                .query_row(
+                    "SELECT payload_json, updated_at_ms FROM listening_buckets WHERE month = ?1",
+                    params![month],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?;
+            match existing {
+                None => {
+                    tx.execute(
+                        "INSERT INTO listening_buckets (month, payload_json, updated_at_ms) VALUES (?1, ?2, ?3)",
+                        params![month, legacy_json, ts],
+                    )?;
+                }
+                Some((existing_json, existing_ts)) => {
+                    let merged = stats::merge_stored_bucket_json(&existing_json, legacy_json)?;
+                    tx.execute(
+                        "UPDATE listening_buckets SET payload_json = ?2, updated_at_ms = ?3 WHERE month = ?1",
+                        params![month, merged, existing_ts.max(ts)],
+                    )?;
+                }
+            }
+            tx.execute(
+                "INSERT INTO migrations_log (migration_name, completed_at_ms) VALUES (?1, ?2)",
+                params![marker, now_ms()],
+            )?;
+            tx.commit()?;
+            Ok(())
+        })
+    }
+
+    pub fn replace_all_listening_buckets(
+        &self,
+        buckets: &[(String, String)],
+    ) -> Result<(), StoreError> {
+        let ts = now_ms();
+        self.with_conn(|conn| {
+            let tx = conn.transaction()?;
+            tx.execute("DELETE FROM listening_buckets", [])?;
+            {
+                let mut stmt = tx.prepare(
+                    "INSERT OR REPLACE INTO listening_buckets (month, payload_json, updated_at_ms) VALUES (?1, ?2, ?3)",
+                )?;
+                for (month, payload) in buckets {
+                    if !stats::is_valid_month(month) || payload.trim().is_empty() {
+                        continue;
+                    }
+                    stmt.execute(params![month, payload, ts])?;
+                }
+            }
+            tx.commit()?;
+            Ok(())
+        })
+    }
+
+    pub fn delete_listening_bucket(&self, month: &str) -> Result<(), StoreError> {
+        self.with_conn(|conn| {
+            conn.execute(
+                "DELETE FROM listening_buckets WHERE month = ?1",
+                params![month],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn clear_listening_buckets(&self) -> Result<(), StoreError> {
+        self.with_conn(|conn| {
+            conn.execute("DELETE FROM listening_buckets", [])?;
+            Ok(())
+        })
+    }
+
+    pub fn list_listening_months(&self) -> Result<Vec<String>, StoreError> {
+        self.with_conn(|conn| {
+            let mut stmt =
+                conn.prepare("SELECT month FROM listening_buckets ORDER BY month ASC")?;
+            let rows = stmt
+                .query_map([], |r| r.get::<_, String>(0))?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(rows)
+        })
+    }
+
+    pub fn export_all_listening_buckets(&self) -> Result<Vec<String>, StoreError> {
+        self.with_conn(|conn| {
+            let mut stmt =
+                conn.prepare("SELECT payload_json FROM listening_buckets ORDER BY month ASC")?;
+            let rows = stmt
+                .query_map([], |r| r.get::<_, String>(0))?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(rows)
+        })
+    }
+
+    pub fn prune_listening_months(&self, keep_months: i64) -> Result<u32, StoreError> {
+        if keep_months <= 0 {
+            return Ok(0);
+        }
+        self.with_conn(|conn| {
+            let total: i64 =
+                conn.query_row("SELECT COUNT(*) FROM listening_buckets", [], |r| r.get(0))?;
+            if total <= keep_months {
+                return Ok(0);
+            }
+            let excess = total - keep_months;
+            let deleted = conn.execute(
+                r#"
+                DELETE FROM listening_buckets
+                WHERE month IN (
+                    SELECT month FROM listening_buckets ORDER BY month ASC LIMIT ?1
+                )
+                "#,
+                params![excess],
+            )?;
+            Ok(deleted as u32)
+        })
+    }
+
+    pub fn list_peer_devices(&self) -> Result<Vec<PeerDeviceRecord>, StoreError> {
+        self.with_conn(|conn| {
+            let mut dev_stmt = conn.prepare(
+                "SELECT device_id, name, updated_at_ms FROM peer_devices ORDER BY device_id ASC",
+            )?;
+            let mut devices: Vec<PeerDeviceRecord> = dev_stmt
+                .query_map([], |r| {
+                    Ok(PeerDeviceRecord {
+                        device_id: r.get(0)?,
+                        name: r.get(1)?,
+                        updated_at_ms: r.get(2)?,
+                        months: Vec::new(),
+                    })
+                })?
+                .collect::<Result<Vec<_>, _>>()?;
+
+            let mut month_stmt = conn.prepare(
+                "SELECT device_id, month, COALESCE(md5, '') FROM peer_listening_buckets ORDER BY device_id ASC, month ASC",
+            )?;
+            let month_rows: Vec<(String, String, String)> = month_stmt
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+                .collect::<Result<Vec<_>, _>>()?;
+
+            for (dev_id, month, md5) in month_rows {
+                if let Some(dev) = devices.iter_mut().find(|d| d.device_id == dev_id) {
+                    dev.months.push((month, md5));
+                }
+            }
+            Ok(devices)
+        })
+    }
+
+    pub fn list_peer_months(&self) -> Result<Vec<String>, StoreError> {
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT DISTINCT month FROM peer_listening_buckets ORDER BY month ASC",
+            )?;
+            let rows = stmt
+                .query_map([], |r| r.get::<_, String>(0))?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(rows)
+        })
+    }
+
+    pub fn get_peer_buckets_for_month(&self, month: &str) -> Result<Vec<String>, StoreError> {
+        if !stats::is_valid_month(month) {
+            return Ok(Vec::new());
+        }
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                r#"
+                SELECT payload_json
+                FROM peer_listening_buckets
+                WHERE month = ?1
+                ORDER BY device_id ASC
+                "#,
+            )?;
+            let rows = stmt
+                .query_map(params![month], |r| r.get::<_, String>(0))?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(rows)
+        })
+    }
+
+    pub fn put_peer_month(
+        &self,
+        device_id: &str,
+        name: &str,
+        updated_at_ms: i64,
+        month: &str,
+        payload_json: &str,
+        md5: &str,
+    ) -> Result<(), StoreError> {
+        if !stats::is_valid_device_id(device_id)
+            || !stats::is_valid_month(month)
+            || payload_json.trim().is_empty()
+        {
+            return Ok(());
+        }
+        self.with_conn(|conn| {
+            let tx = conn.transaction()?;
+            tx.execute(
+                r#"
+                INSERT INTO peer_devices (device_id, name, updated_at_ms)
+                VALUES (?1, ?2, ?3)
+                ON CONFLICT(device_id) DO UPDATE SET
+                    name = excluded.name,
+                    updated_at_ms = excluded.updated_at_ms
+                "#,
+                params![device_id, name, updated_at_ms],
+            )?;
+            tx.execute(
+                r#"
+                INSERT INTO peer_listening_buckets (device_id, month, payload_json, md5, updated_at_ms)
+                VALUES (?1, ?2, ?3, ?4, ?5)
+                ON CONFLICT(device_id, month) DO UPDATE SET
+                    payload_json = excluded.payload_json,
+                    md5 = excluded.md5,
+                    updated_at_ms = excluded.updated_at_ms
+                "#,
+                params![device_id, month, payload_json, md5, updated_at_ms],
+            )?;
+            tx.commit()?;
+            Ok(())
+        })
+    }
+
+    pub fn put_peer_month_if_absent(
+        &self,
+        device_id: &str,
+        name: &str,
+        updated_at_ms: i64,
+        month: &str,
+        payload_json: &str,
+        md5: &str,
+    ) -> Result<(), StoreError> {
+        if !stats::is_valid_device_id(device_id)
+            || !stats::is_valid_month(month)
+            || payload_json.trim().is_empty()
+        {
+            return Ok(());
+        }
+        self.with_conn(|conn| {
+            let tx = conn.transaction()?;
+            tx.execute(
+                r#"
+                INSERT OR IGNORE INTO peer_devices (device_id, name, updated_at_ms)
+                VALUES (?1, ?2, ?3)
+                "#,
+                params![device_id, name, updated_at_ms],
+            )?;
+            tx.execute(
+                r#"
+                INSERT OR IGNORE INTO peer_listening_buckets (device_id, month, payload_json, md5, updated_at_ms)
+                VALUES (?1, ?2, ?3, ?4, ?5)
+                "#,
+                params![device_id, month, payload_json, md5, updated_at_ms],
+            )?;
+            tx.commit()?;
+            Ok(())
+        })
+    }
+
+    pub fn touch_peer_device(
+        &self,
+        device_id: &str,
+        name: &str,
+        updated_at_ms: i64,
+    ) -> Result<(), StoreError> {
+        if !stats::is_valid_device_id(device_id) {
+            return Ok(());
+        }
+        self.with_conn(|conn| {
+            conn.execute(
+                r#"
+                INSERT INTO peer_devices (device_id, name, updated_at_ms)
+                VALUES (?1, ?2, ?3)
+                ON CONFLICT(device_id) DO UPDATE SET
+                    name = excluded.name,
+                    updated_at_ms = excluded.updated_at_ms
+                "#,
+                params![device_id, name, updated_at_ms],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn touch_peer_device_if_absent(
+        &self,
+        device_id: &str,
+        name: &str,
+        updated_at_ms: i64,
+    ) -> Result<(), StoreError> {
+        if !stats::is_valid_device_id(device_id) {
+            return Ok(());
+        }
+        self.with_conn(|conn| {
+            conn.execute(
+                r#"
+                INSERT OR IGNORE INTO peer_devices (device_id, name, updated_at_ms)
+                VALUES (?1, ?2, ?3)
+                "#,
+                params![device_id, name, updated_at_ms],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn remove_peer_month(&self, device_id: &str, month: &str) -> Result<(), StoreError> {
+        if !stats::is_valid_device_id(device_id) || !stats::is_valid_month(month) {
+            return Ok(());
+        }
+        self.with_conn(|conn| {
+            conn.execute(
+                "DELETE FROM peer_listening_buckets WHERE device_id = ?1 AND month = ?2",
+                params![device_id, month],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn remove_peer_device(&self, device_id: &str) -> Result<(), StoreError> {
+        if !stats::is_valid_device_id(device_id) {
+            return Ok(());
+        }
+        self.with_conn(|conn| {
+            conn.execute(
+                "DELETE FROM peer_devices WHERE device_id = ?1",
+                params![device_id],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn clear_peer_listening(&self) -> Result<(), StoreError> {
+        self.with_conn(|conn| {
+            let tx = conn.transaction()?;
+            tx.execute("DELETE FROM peer_listening_buckets", [])?;
+            tx.execute("DELETE FROM peer_devices", [])?;
+            tx.commit()?;
+            Ok(())
+        })
+    }
 }
 
 /// Sanitizes arbitrary user search input into safe FTS5 prefix tokens (`"tok"*`),
@@ -1127,5 +1778,192 @@ mod tests {
         let most = store.most_played_local(10).unwrap();
         assert_eq!(most[0].track_key, "t1");
         assert_eq!(most[1].track_key, "t2");
+    }
+
+    #[test]
+    fn schema_v1_upgrades_to_v2_and_supports_kv_batch_and_peers() {
+        let dir = tempdir().unwrap();
+        let db_path = dir.path().join("upgrade.db");
+        {
+            let conn = Connection::open(&db_path).unwrap();
+            conn.execute_batch(schema::INIT_PRAGMAS).unwrap();
+            conn.execute_batch(schema::SCHEMA_V1).unwrap();
+            conn.pragma_update(None, "user_version", 1i32).unwrap();
+        }
+        let store = ReChordStore::open(&db_path).unwrap();
+        assert!(store.quick_check().unwrap());
+
+        store
+            .put_kv_blobs_batch(
+                "downloads",
+                1,
+                &[
+                    KvWriteOp {
+                        item_key: "saved".into(),
+                        payload_json: Some(r#"{"v1":"uri1"}"#.into()),
+                    },
+                    KvWriteOp {
+                        item_key: "pending".into(),
+                        payload_json: Some(r#"[]"#.into()),
+                    },
+                ],
+            )
+            .unwrap();
+        assert_eq!(store.get_kv_namespace("downloads").unwrap().len(), 2);
+
+        store
+            .put_kv_blobs_batch(
+                "downloads",
+                1,
+                &[KvWriteOp {
+                    item_key: "pending".into(),
+                    payload_json: None,
+                }],
+            )
+            .unwrap();
+        assert_eq!(store.get_kv_namespace("downloads").unwrap().len(), 1);
+
+        store
+            .put_peer_month("dev1", "Pixel", 100, "2026-10", r#"{"month":"2026-10"}"#, "abc")
+            .unwrap();
+        assert_eq!(store.list_peer_devices().unwrap().len(), 1);
+        assert_eq!(store.list_peer_months().unwrap(), vec!["2026-10"]);
+        store.remove_peer_device("dev1").unwrap();
+        assert!(store.list_peer_devices().unwrap().is_empty());
+        assert!(store.list_peer_months().unwrap().is_empty());
+    }
+
+    #[test]
+    fn legacy_json_v2_migration_imports_all_phase3b_stores_idempotently() {
+        let dir = tempdir().unwrap();
+        let files_dir = dir.path().join("files");
+        std::fs::create_dir_all(files_dir.join("listening")).unwrap();
+        std::fs::create_dir_all(files_dir.join("listening-peers/peerA")).unwrap();
+        std::fs::create_dir_all(files_dir.join("taste_memory")).unwrap();
+        std::fs::create_dir_all(files_dir.join("playlist-snapshots")).unwrap();
+        std::fs::create_dir_all(files_dir.join("spotify_snapshots")).unwrap();
+        std::fs::create_dir_all(files_dir.join("bounded_context")).unwrap();
+
+        std::fs::write(
+            files_dir.join("listening/2026-11.json"),
+            r#"{"version":1,"month":"2026-11","tracks":[]}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            files_dir.join("listening-peers/peerA/index.json"),
+            r#"{"deviceId":"peerA","name":"Tablet","updatedAt":500,"months":{"2026-11":"md5x"}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            files_dir.join("listening-peers/peerA/2026-11.json"),
+            r#"{"version":1,"month":"2026-11","tracks":[]}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            files_dir.join("artist_facts.json"),
+            r#"{"version":2,"artists":[]}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            files_dir.join("time_of_day_taste.json"),
+            r#"{"schema":1,"buckets":{}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            files_dir.join("taste_memory/abc123.json"),
+            r#"{"schema":1,"updatedAtMs":10}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            files_dir.join("playlist-snapshots/snap1.json"),
+            r#"{"schema":1,"listener":"u","browseId":"VL1","checkedAt":1,"songs":[]}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            files_dir.join("spotify_snapshots/menu_acc1.json"),
+            r#"{"schema":1,"accountKey":"acc1","checkedAt":1,"playlists":[]}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            files_dir.join("spotify_snapshots/pl_xyz.json"),
+            r#"{"schema":1,"accountKey":"acc1","playlistId":"p1","checkedAt":1,"entries":[]}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            files_dir.join("bounded_context/context.json"),
+            r#"{"schemaVersion":1}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            files_dir.join("bounded_context/window.json"),
+            r#"{"schemaVersion":1}"#,
+        )
+        .unwrap();
+
+        let store = ReChordStore::open(dir.path().join("rechord.db")).unwrap();
+        let r1 = migrate::migrate_legacy_json_dir(&store, &files_dir, None).unwrap();
+        assert_eq!(r1.failed_files, 0);
+        assert_eq!(r1.migrated_files, 11);
+
+        assert!(store.get_listening_bucket("2026-11").unwrap().is_some());
+        assert_eq!(store.list_peer_devices().unwrap()[0].name, "Tablet");
+        assert!(store.get_kv_blob("artist_facts", "v2").unwrap().is_some());
+        assert!(store.get_kv_blob("time_of_day_taste", "v1").unwrap().is_some());
+        assert!(store.get_kv_blob("taste_memory", "abc123").unwrap().is_some());
+        assert!(store.get_kv_blob("playlist_snapshot", "snap1").unwrap().is_some());
+        assert!(store.get_kv_blob("spotify_snapshot_menu", "menu_acc1").unwrap().is_some());
+        assert!(store.get_kv_blob("spotify_snapshot_playlist", "pl_xyz").unwrap().is_some());
+        assert!(store.get_kv_blob("bounded_context", "context").unwrap().is_some());
+        assert!(store.get_kv_blob("bounded_context", "window").unwrap().is_some());
+        assert!(files_dir.join("artist_facts.json.bak").exists());
+
+        // Second run is a clean no-op
+        let r2 = migrate::migrate_legacy_json_dir(&store, &files_dir, None).unwrap();
+        assert_eq!(r2.migrated_files, 0);
+    }
+
+    #[test]
+    fn legacy_listening_migration_merges_with_existing_live_row_without_data_loss() {
+        let dir = tempdir().unwrap();
+        let files_dir = dir.path().join("files");
+        std::fs::create_dir_all(files_dir.join("listening")).unwrap();
+        std::fs::write(
+            files_dir.join("listening/2026-12.json"),
+            r#"{"version":1,"month":"2026-12","tracks":[{"id":"old1","title":"Old","artist":"A","ms":60000,"plays":1}],"days":{"1":60000}}"#,
+        )
+        .unwrap();
+
+        let store = ReChordStore::open(dir.path().join("rechord.db")).unwrap();
+        // Simulate a cold-start play landing in SQLite BEFORE legacy migration runs.
+        store
+            .put_listening_bucket(
+                "2026-12",
+                r#"{"version":1,"month":"2026-12","tracks":[{"id":"new1","title":"New","artist":"B","ms":30000,"plays":1}],"days":{"2":30000}}"#,
+                i64::MAX / 2,
+            )
+            .unwrap();
+
+        let report = migrate::migrate_legacy_json_dir(&store, &files_dir, None).unwrap();
+        assert_eq!(report.failed_files, 0);
+        assert!(files_dir.join("listening/2026-12.json.bak").exists());
+
+        let agg = store
+            .compute_replay_summary(&["2026-12".to_string()], None, None)
+            .unwrap();
+        assert_eq!(agg.total_ms, 90_000);
+        assert_eq!(agg.songs.len(), 2);
+        assert!(agg.songs.iter().any(|s| s.id == "old1" && s.ms == 60_000));
+        assert!(agg.songs.iter().any(|s| s.id == "new1" && s.ms == 30_000));
+
+        // Re-invoking merge_legacy_listening_bucket with the exact same JSON must NOT double totals.
+        let same_legacy = r#"{"version":1,"month":"2026-12","tracks":[{"id":"old1","title":"Old","artist":"A","ms":60000,"plays":1}],"days":{"1":60000}}"#;
+        store
+            .merge_legacy_listening_bucket("2026-12", same_legacy, 1234)
+            .unwrap();
+        let agg2 = store
+            .compute_replay_summary(&["2026-12".to_string()], None, None)
+            .unwrap();
+        assert_eq!(agg2.total_ms, 90_000);
+        assert_eq!(agg2.songs.len(), 2);
     }
 }

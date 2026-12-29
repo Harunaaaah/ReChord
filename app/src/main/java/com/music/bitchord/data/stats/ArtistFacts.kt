@@ -6,6 +6,7 @@ import android.util.Log
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.LocalLibraryIndex
+import com.music.bitchord.data.ReChordStoreBridge
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
@@ -78,7 +79,8 @@ import java.util.concurrent.TimeUnit
  */
 object ArtistFacts {
 
-    private lateinit var file: File
+    private var appContext: Context? = null
+    private lateinit var legacyFile: File
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -106,8 +108,11 @@ object ArtistFacts {
     val revision: StateFlow<Int> = _revision.asStateFlow()
 
     fun init(context: Context) {
-        file = File(context.filesDir, FILE_NAME)
+        val appCtx = context.applicationContext ?: context
+        appContext = appCtx
+        legacyFile = File(appCtx.filesDir, FILE_NAME)
         scope.launch {
+            ReChordStoreBridge.awaitMigrationOffMainThread()
             load()
             worker()
         }
@@ -123,7 +128,7 @@ object ArtistFacts {
         }
     }
 
-    private val ready: Boolean get() = this::file.isInitialized
+    private val ready: Boolean get() = appContext != null
 
     /** Whether a genre chart can be drawn at all on this build and these settings. */
     val genresAvailable: Boolean
@@ -365,27 +370,59 @@ object ArtistFacts {
     // ── Persistence ─────────────────────────────────────────────────────────
 
     private fun load() {
-        if (!ready || !file.exists()) return
-        runCatching {
-            json.decodeFromString(Stored.serializer(), file.readText())
-        }.onSuccess { stored ->
-            stored.artists.forEach { known[it.key] = it }
-        }.onFailure {
-            Log.w(TAG, "Discarding unreadable artist cache", it)
-            file.delete()
+        val ctx = appContext ?: return
+        val store = ReChordStoreBridge.store(ctx) ?: return
+        val sqlResult = runCatching { store.getKvBlob(KV_NAMESPACE, KV_KEY) }
+        if (sqlResult.isFailure) {
+            Log.w(TAG, "Failed to read artist cache from SQLite", sqlResult.exceptionOrNull())
+            return
+        }
+        val raw = sqlResult.getOrNull()
+        if (raw != null) {
+            runCatching { json.decodeFromString(Stored.serializer(), raw) }
+                .onSuccess { stored -> stored.artists.forEach { known[it.key] = it } }
+                .onFailure {
+                    Log.w(TAG, "Discarding unreadable artist cache from SQLite", it)
+                    runCatching { store.deleteKvBlob(KV_NAMESPACE, KV_KEY) }
+                }
+            return
+        }
+        if (this::legacyFile.isInitialized && legacyFile.isFile) {
+            val legacyRaw = runCatching { legacyFile.readText() }.getOrNull() ?: return
+            runCatching { json.decodeFromString(Stored.serializer(), legacyRaw) }
+                .onSuccess { stored ->
+                    stored.artists.forEach { known[it.key] = it }
+                    val durable = runCatching {
+                        store.putKvBlob(KV_NAMESPACE, KV_KEY, 2, legacyRaw)
+                        store.checkpointDurable()
+                        true
+                    }.getOrDefault(false)
+                    if (durable) {
+                        runCatching { legacyFile.renameTo(File(legacyFile.parentFile, "${legacyFile.name}.bak")) }
+                    }
+                }
+                .onFailure {
+                    Log.w(TAG, "Discarding unreadable legacy artist cache", it)
+                    legacyFile.delete()
+                }
         }
     }
 
     private fun save() {
-        if (!ready || !dirty) return
+        val ctx = appContext ?: return
+        if (!dirty) return
         dirty = false
+        val store = ReChordStoreBridge.store(ctx) ?: return
         runCatching {
             val stored = Stored(
                 artists = known.values
                     .sortedByDescending { maxOf(it.cardAt, it.genresAt) }
                     .take(MAX_ARTISTS),
             )
-            file.writeText(json.encodeToString(Stored.serializer(), stored))
+            store.putKvBlob(KV_NAMESPACE, KV_KEY, 2, json.encodeToString(Stored.serializer(), stored))
+            if (this::legacyFile.isInitialized && legacyFile.isFile && runCatching { store.checkpointDurable() }.isSuccess) {
+                runCatching { legacyFile.renameTo(File(legacyFile.parentFile, "${legacyFile.name}.bak")) }
+            }
         }.onFailure { Log.w(TAG, "Could not write artist cache", it) }
     }
 
@@ -404,6 +441,8 @@ object ArtistFacts {
 
     private const val TAG = "BitChordArtists"
     private const val FILE_NAME = "artist_facts.json"
+    private const val KV_NAMESPACE = "artist_facts"
+    private const val KV_KEY = "v2"
     private const val USER_AGENT = "ReChord/${BuildConfig.VERSION_NAME}"
     private const val MAX_NAME_LENGTH = 120
     private const val MAX_GENRES_PER_ARTIST = 2

@@ -2,6 +2,7 @@ package com.music.bitchord.data.spotify
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.music.bitchord.data.ReChordStoreBridge
 import com.music.bitchord.data.model.ArtistRef
 import com.music.bitchord.data.model.Song
 import kotlinx.coroutines.CoroutineScope
@@ -15,6 +16,8 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import uniffi.rechord_core.FfiKvWriteOp
+import uniffi.rechord_core.StoreHandle
 
 data class LocalPlaylist(
     val id: String,
@@ -27,10 +30,49 @@ data class LocalPlaylist(
 
 object LocalPlaylistStore {
     private const val PREF_NAME = "bitchord_local_playlists"
+    private const val KV_NAMESPACE = "imported_playlists"
+    private const val KV_SCHEMA = 1
+    private const val KEY_MIGRATED_PREFS = "_migrated_prefs_v1"
     private const val KEY_PLAYLISTS = "playlists_json"
     private const val KEY_PLAYLISTS_CORRUPT_PREFIX = "playlists_json_corrupt_"
 
-    private var prefs: SharedPreferences? = null
+    private sealed interface ReadOutcome {
+        data class Value(val raw: String?) : ReadOutcome
+        data object Error : ReadOutcome
+    }
+
+    private interface BlobBacking {
+        fun get(key: String): ReadOutcome
+        fun put(key: String, value: String): Boolean
+    }
+
+    private class PrefsBacking(private val prefs: SharedPreferences) : BlobBacking {
+        override fun get(key: String): ReadOutcome =
+            runCatching { ReadOutcome.Value(prefs.getString(key, null)) }.getOrElse { ReadOutcome.Error }
+
+        override fun put(key: String, value: String): Boolean =
+            runCatching { prefs.edit().putString(key, value).commit() }.getOrDefault(false)
+    }
+
+    private class SqliteBacking(private val store: StoreHandle) : BlobBacking {
+        override fun get(key: String): ReadOutcome =
+            runCatching { ReadOutcome.Value(store.getKvBlob(KV_NAMESPACE, key)) }
+                .getOrElse { ReadOutcome.Error }
+
+        override fun put(key: String, value: String): Boolean =
+            runCatching {
+                store.putKvBlob(KV_NAMESPACE, key, KV_SCHEMA, value)
+                true
+            }.getOrDefault(false)
+    }
+
+    /** Fail-closed backing used when `rechord.db` exists on disk but failed to open. */
+    private object LockedErrorBacking : BlobBacking {
+        override fun get(key: String): ReadOutcome = ReadOutcome.Error
+        override fun put(key: String, value: String): Boolean = false
+    }
+
+    private var backing: BlobBacking? = null
     private val lock = Any()
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var initStarted = false
@@ -60,13 +102,24 @@ object LocalPlaylistStore {
             gen = ++loadGeneration
         }
         io.launch {
-            val store = appContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            val parsed = parsePlaylists(store, store.getString(KEY_PLAYLISTS, null))
+            val sqlStore = ReChordStoreBridge.store(appContext)
+            val store: BlobBacking = when {
+                sqlStore != null -> {
+                    when (migrateLegacyPrefsToSqlite(appContext, sqlStore)) {
+                        MigrationOutcome.USE_SQLITE -> SqliteBacking(sqlStore)
+                        MigrationOutcome.USE_PREFS -> PrefsBacking(appContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE))
+                        MigrationOutcome.LOCK_WRITES -> LockedErrorBacking
+                    }
+                }
+                ReChordStoreBridge.dbFile(appContext).isFile -> LockedErrorBacking
+                else -> PrefsBacking(appContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE))
+            }
+            val parsed = parseFromBacking(store)
             val baseline: List<LocalPlaylist>
             val hadPending: Boolean
             synchronized(lock) {
                 if (loadGeneration != gen) return@launch
-                prefs = store
+                backing = store
                 loadFailed = parsed.lockWrites
                 var merged = parsed.playlists
                 hadPending = pendingMutations.isNotEmpty()
@@ -76,9 +129,9 @@ object LocalPlaylistStore {
                 _playlists.value = merged
                 baseline = merged
             }
-            if (hadPending) writeToPrefs(store, baseline)
+            if (hadPending) writeToBacking(store, baseline)
             val collector = io.launch {
-                playlists.filter { it !== baseline }.conflate().collect { writeToPrefs(store, it) }
+                playlists.filter { it !== baseline }.conflate().collect { writeToBacking(store, it) }
             }
             synchronized(lock) {
                 if (loadGeneration == gen) {
@@ -105,26 +158,28 @@ object LocalPlaylistStore {
             gen = ++loadGeneration
             if (!asyncLoad) {
                 synchronousPersistForTests = true
-                prefs = testPrefs
+                val testBacking = PrefsBacking(testPrefs)
+                backing = testBacking
                 loadedFromDisk = true
-                val parsed = parseForTesting(testPrefs, diskLoader)
+                val parsed = parseForTesting(testBacking, diskLoader)
                 loadFailed = parsed.lockWrites
                 _playlists.value = parsed.playlists
                 return null
             }
             synchronousPersistForTests = false
-            prefs = null
+            backing = null
             loadedFromDisk = false
             loadFailed = false
             _playlists.value = emptyList()
         }
         return io.launch {
-            val parsed = parseForTesting(testPrefs, diskLoader)
+            val testBacking = PrefsBacking(testPrefs)
+            val parsed = parseForTesting(testBacking, diskLoader)
             val baseline: List<LocalPlaylist>
             val hadPending: Boolean
             synchronized(lock) {
                 if (loadGeneration != gen) return@launch
-                prefs = testPrefs
+                backing = testBacking
                 loadFailed = parsed.lockWrites
                 var merged = parsed.playlists
                 hadPending = pendingMutations.isNotEmpty()
@@ -134,8 +189,39 @@ object LocalPlaylistStore {
                 _playlists.value = merged
                 baseline = merged
             }
-            if (hadPending) writeToPrefs(testPrefs, baseline)
+            if (hadPending) writeToBacking(testBacking, baseline)
         }
+    }
+
+    private enum class MigrationOutcome { USE_SQLITE, USE_PREFS, LOCK_WRITES }
+
+    private fun migrateLegacyPrefsToSqlite(context: Context, store: StoreHandle): MigrationOutcome {
+        val markerCheck = runCatching { store.getKvBlob(KV_NAMESPACE, KEY_MIGRATED_PREFS) }
+        if (markerCheck.isFailure) return MigrationOutcome.LOCK_WRITES
+        if (markerCheck.getOrNull() != null) return MigrationOutcome.USE_SQLITE
+
+        val legacyPrefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val allEntries = legacyPrefs.all
+        val dataOps = ArrayList<FfiKvWriteOp>(allEntries.size)
+        for ((k, v) in allEntries) {
+            val str = v as? String ?: continue
+            if (str.isBlank()) continue
+            dataOps += FfiKvWriteOp(k, str)
+        }
+        val markerCommitted = runCatching {
+            if (dataOps.isNotEmpty()) {
+                store.putKvBlobsBatch(KV_NAMESPACE, KV_SCHEMA, dataOps)
+                store.checkpointDurable()
+            }
+            store.putKvBlob(KV_NAMESPACE, KEY_MIGRATED_PREFS, KV_SCHEMA, "1")
+            true
+        }.getOrDefault(false)
+        if (!markerCommitted) return MigrationOutcome.USE_PREFS
+
+        if (dataOps.isNotEmpty() && runCatching { store.checkpointDurable() }.isSuccess) {
+            legacyPrefs.edit().clear().apply()
+        }
+        return MigrationOutcome.USE_SQLITE
     }
 
     fun isImportedPlaylist(browseId: String): Boolean =
@@ -146,16 +232,23 @@ object LocalPlaylistStore {
         val lockWrites: Boolean,
     )
 
+    private fun parseFromBacking(store: BlobBacking): ParsedPlaylists {
+        return when (val outcome = store.get(KEY_PLAYLISTS)) {
+            is ReadOutcome.Error -> ParsedPlaylists(emptyList(), lockWrites = true)
+            is ReadOutcome.Value -> parsePlaylists(store, outcome.raw)
+        }
+    }
+
     private fun parseForTesting(
-        store: SharedPreferences,
+        store: BlobBacking,
         diskLoader: (() -> List<LocalPlaylist>)?,
     ): ParsedPlaylists = if (diskLoader != null) {
         ParsedPlaylists(diskLoader(), lockWrites = false)
     } else {
-        parsePlaylists(store, store.getString(KEY_PLAYLISTS, null))
+        parseFromBacking(store)
     }
 
-    private fun parsePlaylists(store: SharedPreferences, raw: String?): ParsedPlaylists {
+    private fun parsePlaylists(store: BlobBacking, raw: String?): ParsedPlaylists {
         if (raw == null) return ParsedPlaylists(emptyList(), lockWrites = false)
         val jsonArray = try {
             JSONArray(raw)
@@ -190,16 +283,16 @@ object LocalPlaylistStore {
 
     private fun mutate(change: (List<LocalPlaylist>) -> List<LocalPlaylist>): List<LocalPlaylist> {
         val updated: List<LocalPlaylist>
-        val syncStore: SharedPreferences?
+        val syncStore: BlobBacking?
         synchronized(lock) {
             if (!loadedFromDisk && pendingMutations.size < MAX_PENDING_PRELOAD_MUTATIONS) {
                 pendingMutations.add(change)
             }
             updated = change(_playlists.value)
             _playlists.value = updated
-            syncStore = if (synchronousPersistForTests) prefs else null
+            syncStore = if (synchronousPersistForTests) backing else null
         }
-        if (syncStore != null) writeToPrefs(syncStore, updated)
+        if (syncStore != null) writeToBacking(syncStore, updated)
         return updated
     }
 
@@ -295,7 +388,7 @@ object LocalPlaylistStore {
         val cleanId = id.removePrefix("local:playlist:").removePrefix("VL")
         var succeeded = false
         val updated: List<LocalPlaylist>?
-        val syncStore: SharedPreferences?
+        val syncStore: BlobBacking?
         synchronized(lock) {
             val current = _playlists.value
             val targetIndex = current.indexOfFirst { it.id == cleanId || it.id == id || it.browseId == id }
@@ -325,9 +418,9 @@ object LocalPlaylistStore {
             _playlists.value = next
             succeeded = true
             updated = next
-            syncStore = if (synchronousPersistForTests) prefs else null
+            syncStore = if (synchronousPersistForTests) backing else null
         }
-        if (succeeded && syncStore != null && updated != null) writeToPrefs(syncStore, updated)
+        if (succeeded && syncStore != null && updated != null) writeToBacking(syncStore, updated)
         return succeeded
     }
 
@@ -336,7 +429,7 @@ object LocalPlaylistStore {
         return _playlists.value.firstOrNull { it.id == cleanId || it.id == id || it.browseId == id }
     }
 
-    private fun writeToPrefs(store: SharedPreferences, list: List<LocalPlaylist>) {
+    private fun writeToBacking(store: BlobBacking, list: List<LocalPlaylist>) {
         if (loadFailed) return
         runCatching {
             val jsonArray = JSONArray()
@@ -381,7 +474,7 @@ object LocalPlaylistStore {
                 pObj.put("songs", songsArray)
                 jsonArray.put(pObj)
             }
-            store.edit().putString(KEY_PLAYLISTS, jsonArray.toString()).apply()
+            store.put(KEY_PLAYLISTS, jsonArray.toString())
         }
     }
 
@@ -414,20 +507,20 @@ object LocalPlaylistStore {
         )
     }
 
-    private fun quarantineRaw(store: SharedPreferences, raw: String): Boolean {
+    private fun quarantineRaw(store: BlobBacking, raw: String): Boolean {
         val hash = (raw.hashCode().toLong() and 0xFFFFFFFFL).toString(16)
         val baseKey = KEY_PLAYLISTS_CORRUPT_PREFIX + hash
         var key = baseKey
         var suffix = 1
         while (true) {
-            val existing = store.getString(key, null)
+            val outcome = store.get(key)
+            if (outcome is ReadOutcome.Error) return false
+            val existing = (outcome as ReadOutcome.Value).raw
             if (existing == raw) return true
             if (existing == null) break
             key = baseKey + "_" + suffix++
         }
-        return runCatching {
-            store.edit().putString(key, raw).commit()
-        }.getOrDefault(false)
+        return store.put(key, raw)
     }
 }
 

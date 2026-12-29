@@ -10,6 +10,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.music.bitchord.data.DebugLog as Log
+import com.music.bitchord.data.ReChordStoreBridge
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +42,9 @@ object ScrobbleRetry {
     private const val TAG = "ScrobbleRetry"
     private const val PREFS_NAME = "bitchord_scrobble_outbox"
     private const val PREF_KEY = "pending"
+    private const val KV_NAMESPACE = "scrobble_outbox"
+    private const val KV_SCHEMA = 1
+    private const val KEY_MIGRATED_PREFS = "_migrated_prefs_v1"
     private const val WORK_NAME = "scrobble-outbox"
     private const val RETRY_BACKOFF_SECONDS = 30L
 
@@ -58,7 +62,7 @@ object ScrobbleRetry {
         appContext = context.applicationContext
         if (outbox == null) {
             synchronized(this) {
-                if (outbox == null) outbox = ScrobbleOutbox(SharedPreferencesStore(context.applicationContext))
+                if (outbox == null) outbox = ScrobbleOutbox(SqliteScrobbleStore(context.applicationContext))
             }
         }
     }
@@ -93,27 +97,41 @@ object ScrobbleRetry {
         val listenedAt = clampListenedAt(startMs / 1000L)
         val queued =
             withContext(Dispatchers.IO) {
-                box.enqueue(
-                    PendingScrobble(
-                        provider = ScrobbleProvider.LISTENBRAINZ,
-                        account = account,
-                        artist = artist,
-                        track = song.title,
-                        album = song.albumName,
-                        durationSeconds = durationSeconds,
-                        timestampSeconds = listenedAt,
-                        listenedAtSeconds = listenedAt,
-                        startMs = startMs,
-                        endMs = endMs,
-                    ),
-                )
+                try {
+                    box.enqueue(
+                        PendingScrobble(
+                            provider = ScrobbleProvider.LISTENBRAINZ,
+                            account = account,
+                            artist = artist,
+                            track = song.title,
+                            album = song.albumName,
+                            durationSeconds = durationSeconds,
+                            timestampSeconds = listenedAt,
+                            listenedAtSeconds = listenedAt,
+                            startMs = startMs,
+                            endMs = endMs,
+                        ),
+                    )
+                } catch (e: IOException) {
+                    Log.w(TAG, "Failed to enqueue ListenBrainz scrobble: ${e.message}")
+                    false
+                }
             }
         if (queued) flushAsync() else scheduleRetry()
     }
 
     /** Starts a delivery pass without blocking the caller. */
     fun flushAsync() {
-        scope.launch { flush() }
+        scope.launch {
+            try {
+                flush()
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (e: IOException) {
+                Log.w(TAG, "Scrobble flush I/O failure; scheduling retry: ${e.message}")
+                scheduleRetry()
+            }
+        }
     }
 
     /**
@@ -161,15 +179,17 @@ object ScrobbleRetry {
     }
 
     /** Number of listens still waiting, for diagnostics. */
-    fun pendingCount(): Int = requireOutbox()?.pendingCount() ?: 0
+    fun pendingCount(): Int = runCatching { requireOutbox()?.pendingCount() ?: 0 }.getOrDefault(0)
 
     /** Sign-out: the listens belong to the account that just left. */
     fun clearListenBrainz() {
-        requireOutbox()?.clearProvider(ScrobbleProvider.LISTENBRAINZ)
+        runCatching { requireOutbox()?.clearProvider(ScrobbleProvider.LISTENBRAINZ) }
+            .onFailure { Log.w(TAG, "Failed to clear ListenBrainz outbox: ${it.message}") }
     }
 
     fun clearAll() {
-        requireOutbox()?.clearProvider(ScrobbleProvider.LISTENBRAINZ)
+        runCatching { requireOutbox()?.clearProvider(ScrobbleProvider.LISTENBRAINZ) }
+            .onFailure { Log.w(TAG, "Failed to clear scrobble outbox: ${it.message}") }
     }
 
     private suspend fun deliver(event: PendingScrobble): ScrobbleDelivery =
@@ -244,18 +264,103 @@ object ScrobbleRetry {
     private const val MIN_LISTEN_TIMESTAMP = 1_033_430_400L
     private const val RETRY_AFTER_RATE_LIMIT_MS = 15 * 60 * 1000L
 
-    private class SharedPreferencesStore(
-        context: Context,
-    ) : ScrobbleStore {
-        private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private enum class MigrationState { USE_SQLITE, USE_PREFS, ERROR }
 
-        override fun read(): String? = prefs.getString(PREF_KEY, null)
+    private class SqliteScrobbleStore(
+        private val context: Context,
+    ) : ScrobbleStore {
+        private val lock = Any()
+        private val legacyPrefs by lazy { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
+        @Volatile
+        private var migrated = false
+
+        private fun ensureMigrated(store: uniffi.rechord_core.StoreHandle): MigrationState {
+            if (migrated) return MigrationState.USE_SQLITE
+            synchronized(lock) {
+                if (migrated) return MigrationState.USE_SQLITE
+                val markerCheck = runCatching { store.getKvBlob(KV_NAMESPACE, KEY_MIGRATED_PREFS) }
+                if (markerCheck.isFailure) return MigrationState.ERROR
+                if (markerCheck.getOrNull() != null) {
+                    migrated = true
+                    return MigrationState.USE_SQLITE
+                }
+                // While the marker is absent, the app never writes to SQLite, so legacy prefs are
+                // authoritative; overwriting any partial pre-marker copy recovers interrupted migrations.
+                val legacyRaw = legacyPrefs.getString(PREF_KEY, null)?.takeIf { it.isNotBlank() }
+                val markerCommitted = runCatching {
+                    if (legacyRaw != null) {
+                        store.putKvBlob(KV_NAMESPACE, PREF_KEY, KV_SCHEMA, legacyRaw)
+                        store.checkpointDurable()
+                    } else {
+                        store.deleteKvBlob(KV_NAMESPACE, PREF_KEY)
+                    }
+                    store.putKvBlob(KV_NAMESPACE, KEY_MIGRATED_PREFS, KV_SCHEMA, "1")
+                    true
+                }.onFailure { Log.w(TAG, "Scrobble outbox SQLite migration failed: ${it.message}") }
+                    .getOrDefault(false)
+                if (!markerCommitted) return MigrationState.USE_PREFS
+
+                migrated = true
+                if (legacyRaw != null && runCatching { store.checkpointDurable() }.isSuccess) {
+                    legacyPrefs.edit().clear().apply()
+                }
+                return MigrationState.USE_SQLITE
+            }
+        }
+
+        override fun read(): String? {
+            val store = ReChordStoreBridge.store(context)
+            if (store != null) {
+                return when (ensureMigrated(store)) {
+                    MigrationState.USE_SQLITE -> try {
+                        store.getKvBlob(KV_NAMESPACE, PREF_KEY)
+                    } catch (e: Exception) {
+                        throw IOException("Failed to read scrobble outbox from SQLite", e)
+                    }
+                    MigrationState.USE_PREFS -> legacyPrefs.getString(PREF_KEY, null)
+                    MigrationState.ERROR -> throw IOException("Scrobble outbox SQLite migration check failed")
+                }
+            }
+            if (!migrated && !ReChordStoreBridge.dbFile(context).isFile) {
+                return legacyPrefs.getString(PREF_KEY, null)
+            }
+            throw IOException("Scrobble outbox store unavailable")
+        }
 
         override fun write(text: String) {
-            // commit(), not apply(): the caller has just accepted a listen and
-            // is about to be allowed to move on, so the row has to be on disk
-            // when this returns. It runs on an IO dispatcher.
-            prefs.edit().putString(PREF_KEY, text).commit()
+            val store = ReChordStoreBridge.store(context)
+            if (store != null) {
+                when (ensureMigrated(store)) {
+                    MigrationState.USE_SQLITE -> {
+                        try {
+                            if (text.isBlank()) {
+                                store.deleteKvBlob(KV_NAMESPACE, PREF_KEY)
+                            } else {
+                                store.putKvBlob(KV_NAMESPACE, PREF_KEY, KV_SCHEMA, text)
+                            }
+                            store.checkpointDurable()
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Failed to persist scrobble outbox to SQLite: ${e.message}")
+                            throw IOException("Failed to persist scrobble outbox", e)
+                        }
+                        return
+                    }
+                    MigrationState.USE_PREFS -> {
+                        if (!legacyPrefs.edit().putString(PREF_KEY, text).commit()) {
+                            throw IOException("Failed to commit legacy scrobble outbox")
+                        }
+                        return
+                    }
+                    MigrationState.ERROR -> throw IOException("Scrobble outbox SQLite migration check failed")
+                }
+            }
+            if (!migrated && !ReChordStoreBridge.dbFile(context).isFile) {
+                if (!legacyPrefs.edit().putString(PREF_KEY, text).commit()) {
+                    throw IOException("Failed to commit legacy scrobble outbox")
+                }
+                return
+            }
+            throw IOException("Scrobble outbox store unavailable")
         }
     }
 }

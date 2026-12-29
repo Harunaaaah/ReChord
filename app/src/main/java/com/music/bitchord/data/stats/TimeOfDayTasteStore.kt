@@ -3,6 +3,7 @@ package com.music.bitchord.data.stats
 import android.content.Context
 import android.util.AtomicFile
 import android.util.Log
+import com.music.bitchord.data.ReChordStoreBridge
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.playback.SessionTasteFeedback
 import kotlinx.serialization.Serializable
@@ -22,6 +23,8 @@ import java.time.LocalDateTime
 object TimeOfDayTasteStore {
     private const val TAG = "TimeOfDayTasteStore"
     private const val FILE_NAME = "time_of_day_taste.json"
+    private const val KV_NAMESPACE = "time_of_day_taste"
+    private const val KV_KEY = "v1"
     private const val MAX_PER_BUCKET = 60
     private const val SCHEMA = 1
 
@@ -87,7 +90,9 @@ object TimeOfDayTasteStore {
         appContext = appCtx
         synchronized(lock) {
             cached = StoredTaste()
+            ReChordStoreBridge.store(appCtx)?.let { runCatching { it.deleteKvBlob(KV_NAMESPACE, KV_KEY) } }
             runCatching { AtomicFile(File(appCtx.filesDir, FILE_NAME)).delete() }
+            runCatching { File(appCtx.filesDir, "$FILE_NAME.bak").delete() }
         }
     }
 
@@ -104,30 +109,56 @@ object TimeOfDayTasteStore {
 
     private fun readLocked(context: Context): StoredTaste {
         cached?.let { return it }
-        val file = File(context.filesDir, FILE_NAME)
-        val loaded = if (!file.exists()) {
-            StoredTaste()
-        } else {
+        val store = ReChordStoreBridge.store(context)
+        val sqlResult = store?.let { runCatching { it.getKvBlob(KV_NAMESPACE, KV_KEY) } }
+        if (sqlResult?.isFailure == true) {
+            Log.w(TAG, "Failed to read time-of-day taste from SQLite", sqlResult.exceptionOrNull())
+            return StoredTaste()
+        }
+        val raw = sqlResult?.getOrNull()
+        val loaded = if (raw != null) {
             runCatching {
-                val parsed = json.decodeFromString<StoredTaste>(AtomicFile(file).readFully().decodeToString())
+                val parsed = json.decodeFromString<StoredTaste>(raw)
                 if (parsed.schema == SCHEMA) parsed else StoredTaste()
-            }.onFailure { Log.w(TAG, "Failed to read time-of-day taste", it) }
+            }.onFailure { Log.w(TAG, "Failed to parse time-of-day taste from SQLite", it) }
                 .getOrDefault(StoredTaste())
+        } else {
+            val file = File(context.filesDir, FILE_NAME)
+            if (!file.exists()) {
+                StoredTaste()
+            } else {
+                runCatching {
+                    val legacyRaw = AtomicFile(file).readFully().decodeToString()
+                    val parsed = json.decodeFromString<StoredTaste>(legacyRaw)
+                    if (parsed.schema == SCHEMA) {
+                        val durable = store != null && runCatching {
+                            store.putKvBlob(KV_NAMESPACE, KV_KEY, SCHEMA, legacyRaw)
+                            store.checkpointDurable()
+                            true
+                        }.getOrDefault(false)
+                        if (durable) {
+                            runCatching { file.renameTo(File(file.parentFile, "${file.name}.bak")) }
+                        }
+                        parsed
+                    } else {
+                        StoredTaste()
+                    }
+                }.onFailure { Log.w(TAG, "Failed to read legacy time-of-day taste", it) }
+                    .getOrDefault(StoredTaste())
+            }
         }
         cached = loaded
         return loaded
     }
 
     private fun writeLocked(context: Context, state: StoredTaste) {
-        val file = File(context.filesDir, FILE_NAME)
-        val atomic = AtomicFile(file)
-        val stream = atomic.startWrite()
-        try {
-            stream.write(json.encodeToString(state).encodeToByteArray())
-            atomic.finishWrite(stream)
-        } catch (t: Throwable) {
-            atomic.failWrite(stream)
-            Log.w(TAG, "Failed to save time-of-day taste", t)
-        }
+        val store = ReChordStoreBridge.store(context) ?: return
+        runCatching {
+            store.putKvBlob(KV_NAMESPACE, KV_KEY, SCHEMA, json.encodeToString(state))
+            val legacy = File(context.filesDir, FILE_NAME)
+            if (legacy.isFile && runCatching { store.checkpointDurable() }.isSuccess) {
+                runCatching { legacy.renameTo(File(legacy.parentFile, "${legacy.name}.bak")) }
+            }
+        }.onFailure { Log.w(TAG, "Failed to save time-of-day taste", it) }
     }
 }

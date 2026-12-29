@@ -1487,28 +1487,29 @@ object PlaylistSnapshotCache {
         return enqueueMutation(key) {
             synchronized(lock(key)) {
                 memoryRemove(key)
-                AtomicFile(fileFor(appContext, key)).delete()
+                ReChordStoreBridge.store(appContext)?.let { store ->
+                    runCatching { store.deleteKvBlob(KV_NAMESPACE, keyHash(key)) }
+                }
+                val legacy = fileFor(appContext, key)
+                if (legacy.exists()) runCatching { AtomicFile(legacy).delete() }
             }
         }
     }
 
     suspend fun recentlyOpened(context: Context, listener: String): List<String> =
         withContext(Dispatchers.IO) {
-            val dir = cacheDirectory(context)
-            val now = System.currentTimeMillis()
-            dir.listFiles().orEmpty()
-                .filter { it.isFile && now - it.lastModified() <= RECENT_DAYS * 24 * 60 * 60 * 1000 }
-                .sortedByDescending(File::lastModified)
-                .mapNotNull { file ->
-                    runCatching {
-                        if (file.length() > MAX_SNAPSHOT_BYTES) return@runCatching null
-                        val parsed = json.decodeFromString<StoredSnapshot>(
-                            AtomicFile(file).openRead().bufferedReader().use { it.readText() },
-                        )
-                        parsed.browseId.takeIf { parsed.schema == SCHEMA && parsed.listener == listener }
-                    }.getOrNull()
-                }
-                .distinct().take(2)
+            ReChordStoreBridge.awaitMigrationOffMainThread()
+            val store = ReChordStoreBridge.store(context) ?: return@withContext emptyList()
+            val entries = runCatching {
+                store.listKvEntriesByRecent(KV_NAMESPACE, RECENT_DAYS * 24 * 60 * 60 * 1000L, 64)
+            }.getOrDefault(emptyList())
+            entries.mapNotNull { entry ->
+                runCatching {
+                    if (entry.payloadJson.length > MAX_SNAPSHOT_BYTES) return@runCatching null
+                    val parsed = json.decodeFromString<StoredSnapshot>(entry.payloadJson)
+                    parsed.browseId.takeIf { parsed.schema == SCHEMA && parsed.listener == listener }
+                }.getOrNull()
+            }.distinct().take(2)
         }
 
     private data class Quad(
@@ -1579,16 +1580,44 @@ object PlaylistSnapshotCache {
         )
     }
 
+    private const val KV_NAMESPACE = "playlist_snapshot"
+
+    private fun keyHash(key: Key): String = MessageDigest.getInstance("SHA-256")
+        .digest((key.listener + "\u0000" + key.browseId).toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+
     private fun readLocked(context: Context, key: Key): Snapshot? {
         memoryGet(key)?.let { return it }
         if (!diskIoEnabled) return null
+        ReChordStoreBridge.awaitMigrationOffMainThread()
+        val hash = keyHash(key)
+        val store = ReChordStoreBridge.store(context)
+        if (store != null) {
+            val sqlResult = runCatching { store.getKvBlob(KV_NAMESPACE, hash) }
+            if (sqlResult.isFailure) return null
+            val raw = sqlResult.getOrNull()
+            if (raw != null && raw.length <= MAX_SNAPSHOT_BYTES) {
+                val snapshot = runCatching { decodeSnapshotJson(raw, key.listener, key.browseId) }.getOrNull()
+                if (snapshot != null) {
+                    memoryPut(key, snapshot)
+                    return snapshot
+                }
+            }
+        }
         val file = fileFor(context, key)
         if (!file.exists() || (file.length() <= 0L || file.length() > MAX_SNAPSHOT_BYTES)) return null
         return runCatching {
             val raw = AtomicFile(file).openRead().bufferedReader().use { it.readText() }
             val snapshot = decodeSnapshotJson(raw, key.listener, key.browseId) ?: return null
+            val durable = store != null && runCatching {
+                store.putKvBlob(KV_NAMESPACE, hash, SCHEMA, raw)
+                store.checkpointDurable()
+                true
+            }.getOrDefault(false)
+            if (durable) {
+                runCatching { file.renameTo(File(file.parentFile, "${file.name}.bak")) }
+            }
             memoryPut(key, snapshot)
-            file.setLastModified(System.currentTimeMillis())
             snapshot
         }.getOrNull()
     }
@@ -1601,38 +1630,25 @@ object PlaylistSnapshotCache {
             memoryPut(key, snapshot)
             return
         }
-        val atomic = AtomicFile(fileFor(context, key))
-        val output = atomic.startWrite()
-        try {
-            output.write(bytes)
-            atomic.finishWrite(output)
-            memoryPut(key, snapshot)
-        } catch (e: Exception) {
-            atomic.failWrite(output)
-            throw e
+        val store = ReChordStoreBridge.store(context) ?: return
+        val hash = keyHash(key)
+        store.putKvBlob(KV_NAMESPACE, hash, SCHEMA, raw)
+        memoryPut(key, snapshot)
+        val legacy = fileFor(context, key)
+        if (legacy.isFile && runCatching { store.checkpointDurable() }.isSuccess) {
+            runCatching { legacy.renameTo(File(legacy.parentFile, "${legacy.name}.bak")) }
         }
         prune(context)
     }
 
-    private fun fileFor(context: Context, key: Key): File {
-        val hash = MessageDigest.getInstance("SHA-256")
-            .digest((key.listener + "\u0000" + key.browseId).toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
-        return File(cacheDirectory(context), "$hash.json")
-    }
-    private fun cacheDirectory(context: Context) =
-        File(context.filesDir, "playlist-snapshots").apply { mkdirs() }
+    private fun fileFor(context: Context, key: Key): File =
+        File(File(context.filesDir, "playlist-snapshots"), "${keyHash(key)}.json")
 
     private fun prune(context: Context) {
-        val files = cacheDirectory(context).listFiles().orEmpty()
-            .filter { it.isFile }.sortedByDescending(File::lastModified)
-        val now = System.currentTimeMillis()
-        var size = 0L
-        files.forEach { file ->
-            size += file.length()
-            if (now - file.lastModified() > MAX_IDLE_MS || size > MAX_CACHE_BYTES) {
-                file.delete()
-            }
+        val store = ReChordStoreBridge.store(context) ?: return
+        runCatching {
+            store.pruneKvNamespaceOlderThan(KV_NAMESPACE, MAX_IDLE_MS)
+            store.pruneKvNamespaceBytes(KV_NAMESPACE, MAX_CACHE_BYTES)
         }
     }
 

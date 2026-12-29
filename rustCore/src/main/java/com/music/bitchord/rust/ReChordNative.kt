@@ -72,6 +72,7 @@ import uniffi.rechord_core.readEmbeddedPictureFromBytes
 import uniffi.rechord_core.readEmbeddedPictureFromPath
 import uniffi.rechord_core.readId3v2TagsFromBytes
 import uniffi.rechord_core.renderDownloadTemplate
+import uniffi.rechord_core.replayPrimaryArtist
 import uniffi.rechord_core.repairSwappedUtf16Ascii
 import uniffi.rechord_core.resolveId3ReleaseDateValue
 import uniffi.rechord_core.rewriteAudioTagsBytes
@@ -537,6 +538,11 @@ object ReChordNative {
     fun extractAlbumArtistFromSubtitle(subtitle: String?): String? {
         requireLoaded()
         return extractAlbumArtistSubtitle(subtitle)
+    }
+
+    fun replayPrimaryArtist(credit: String): String? {
+        requireLoaded()
+        return uniffi.rechord_core.replayPrimaryArtist(credit)
     }
 
     inline fun <T> unwrapDownload(block: () -> T): T = try {

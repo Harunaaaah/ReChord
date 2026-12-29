@@ -1,6 +1,6 @@
 use rusqlite::Connection;
 
-pub const SCHEMA_VERSION: i32 = 1;
+pub const SCHEMA_VERSION: i32 = 2;
 
 pub const INIT_PRAGMAS: &str = r#"
 PRAGMA journal_mode = WAL;
@@ -122,11 +122,46 @@ CREATE TABLE IF NOT EXISTS migrations_log (
 );
 "#;
 
+pub const SCHEMA_V2: &str = r#"
+CREATE INDEX IF NOT EXISTS idx_kv_blobs_updated
+    ON kv_blobs(namespace, updated_at_ms DESC);
+
+CREATE TABLE IF NOT EXISTS listening_buckets (
+    month TEXT PRIMARY KEY NOT NULL,
+    payload_json TEXT NOT NULL,
+    updated_at_ms INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS peer_devices (
+    device_id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL DEFAULT '',
+    updated_at_ms INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS peer_listening_buckets (
+    device_id TEXT NOT NULL,
+    month TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    md5 TEXT,
+    updated_at_ms INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (device_id, month),
+    FOREIGN KEY (device_id) REFERENCES peer_devices(device_id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_peer_listening_buckets_month
+    ON peer_listening_buckets(month);
+"#;
+
 pub fn apply_migrations(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute_batch(INIT_PRAGMAS)?;
     let current: i32 = conn.query_row("PRAGMA user_version;", [], |row| row.get(0))?;
-    if current < SCHEMA_VERSION {
+    if current < 1 {
         conn.execute_batch(SCHEMA_V1)?;
+    }
+    if current < 2 {
+        conn.execute_batch(SCHEMA_V2)?;
+    }
+    if current < SCHEMA_VERSION {
         conn.pragma_update(None, "user_version", SCHEMA_VERSION)?;
     }
     Ok(())

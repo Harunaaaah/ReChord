@@ -3,6 +3,7 @@ package com.music.bitchord.data.stats
 import android.content.Context
 import android.util.AtomicFile
 import android.util.Log
+import com.music.bitchord.data.ReChordStoreBridge
 import com.music.bitchord.playback.SessionTasteFeedback
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +31,7 @@ import kotlin.math.pow
 object PersistentTasteStore {
     private const val TAG = "PersistentTasteStore"
     private const val DIR_NAME = "taste_memory"
+    private const val KV_NAMESPACE = "taste_memory"
     private const val SCHEMA = 1
     private const val HALF_LIFE_MS = 14.0 * 24 * 60 * 60 * 1000
     private const val MAX_ARTISTS = 200
@@ -126,32 +128,62 @@ object PersistentTasteStore {
     }
 
     private fun readLocked(context: Context, listener: String): StoredTasteMemory {
-        val file = fileFor(context, listener)
+        val key = keyFor(listener)
+        val store = ReChordStoreBridge.store(context)
+        if (store != null) {
+            val sqlResult = runCatching { store.getKvBlob(KV_NAMESPACE, key) }
+            if (sqlResult.isFailure) {
+                Log.w(TAG, "Failed to read taste memory from SQLite", sqlResult.exceptionOrNull())
+                return StoredTasteMemory()
+            }
+            val raw = sqlResult.getOrNull()
+            if (raw != null) {
+                return runCatching {
+                    val parsed = json.decodeFromString<StoredTasteMemory>(raw)
+                    if (parsed.schema == SCHEMA) parsed else StoredTasteMemory()
+                }.onFailure { Log.w(TAG, "Failed to parse taste memory from SQLite", it) }
+                    .getOrDefault(StoredTasteMemory())
+            }
+        }
+        val file = legacyFileFor(context, key)
         if (!file.exists()) return StoredTasteMemory()
         return runCatching {
-            val parsed = json.decodeFromString<StoredTasteMemory>(AtomicFile(file).readFully().decodeToString())
-            if (parsed.schema == SCHEMA) parsed else StoredTasteMemory()
-        }.onFailure { Log.w(TAG, "Failed to read taste memory", it) }
+            val raw = AtomicFile(file).readFully().decodeToString()
+            val parsed = json.decodeFromString<StoredTasteMemory>(raw)
+            if (parsed.schema == SCHEMA) {
+                val durable = store != null && runCatching {
+                    store.putKvBlob(KV_NAMESPACE, key, SCHEMA, raw)
+                    store.checkpointDurable()
+                    true
+                }.getOrDefault(false)
+                if (durable) {
+                    runCatching { file.renameTo(File(file.parentFile, "${file.name}.bak")) }
+                }
+                parsed
+            } else {
+                StoredTasteMemory()
+            }
+        }.onFailure { Log.w(TAG, "Failed to read legacy taste memory", it) }
             .getOrDefault(StoredTasteMemory())
     }
 
     private fun writeLocked(context: Context, listener: String, state: StoredTasteMemory) {
-        val file = fileFor(context, listener)
-        file.parentFile?.mkdirs()
-        val atomic = AtomicFile(file)
-        val stream = atomic.startWrite()
-        try {
-            stream.write(json.encodeToString(state).encodeToByteArray())
-            atomic.finishWrite(stream)
-        } catch (t: Throwable) {
-            atomic.failWrite(stream)
-            Log.w(TAG, "Failed to save taste memory", t)
-        }
+        val store = ReChordStoreBridge.store(context) ?: return
+        val key = keyFor(listener)
+        runCatching {
+            store.putKvBlob(KV_NAMESPACE, key, SCHEMA, json.encodeToString(state))
+            val legacy = legacyFileFor(context, key)
+            if (legacy.isFile && runCatching { store.checkpointDurable() }.isSuccess) {
+                runCatching { legacy.renameTo(File(legacy.parentFile, "${legacy.name}.bak")) }
+            }
+        }.onFailure { Log.w(TAG, "Failed to save taste memory", it) }
     }
 
-    private fun fileFor(context: Context, listener: String): File {
+    private fun keyFor(listener: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(listener.encodeToByteArray())
-        val hex = digest.joinToString("") { "%02x".format(it) }
-        return File(File(context.filesDir, DIR_NAME), "$hex.json")
+        return digest.joinToString("") { "%02x".format(it) }
     }
+
+    private fun legacyFileFor(context: Context, key: String): File =
+        File(File(context.filesDir, DIR_NAME), "$key.json")
 }

@@ -74,7 +74,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         com.music.bitchord.data.AppDiagnostics.install(this)
         // Begin preference parsing before the first dependent read, as in Auris.
         listOf("bitchord_auth", "bitchord_auth_plain", "bitchord_settings",
-            "bitchord_last_played", "bitchord_bounded_context", "bitchord_listen_together",
+            "bitchord_listen_together",
             "bitchord_original_versions", "audio_cache_state").forEach {
             getSharedPreferences(it, MODE_PRIVATE)
         }
@@ -196,6 +196,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             AudioCache.init(this)
         }
         val recordInit = thread(name = "startup-records") {
+            com.music.bitchord.data.ReChordStoreBridge.store(this)
             Downloads.init(this)
         }
         ScrobbleRetry.install(this)
