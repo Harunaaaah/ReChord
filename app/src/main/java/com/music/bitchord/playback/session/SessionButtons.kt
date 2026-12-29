@@ -78,7 +78,13 @@ internal class SessionButtons(host: SessionButtonsHost) : SessionButtonsHost by 
         if (song == null) return null
         val localOnly = AppSettings.appMode.value == AppMode.LOCAL_ONLY
         return when (song.resolveMutationTarget(SignedIn.state(context).value, localOnly)) {
-            TrackMutationTarget.OFFLINE -> OfflinePlaylists.isLiked(song)
+            TrackMutationTarget.OFFLINE -> {
+                if (com.music.bitchord.data.subsonic.SubsonicConfig.isSubsonicId(song.videoId)) {
+                    com.music.bitchord.data.subsonic.SubsonicRepository.isStarred(song)
+                } else {
+                    OfflinePlaylists.isLiked(song)
+                }
+            }
             TrackMutationTarget.YOUTUBE -> LikeState.overrides.value[song.videoId]?.let { it == LikeStatus.LIKE }
             TrackMutationTarget.NONE -> false
         }

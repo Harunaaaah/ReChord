@@ -1,6 +1,7 @@
 package com.music.bitchord.data.settings
 
 import com.music.bitchord.data.jellyfin.updateFromUrl
+import com.music.bitchord.data.subsonic.updateFromUrl as updateSubsonicFromUrl
 import com.music.bitchord.data.webdav.update
 import com.music.bitchord.ui.components.VideoThumbnails
 import android.content.Context
@@ -1174,6 +1175,19 @@ object AppSettings {
     val jellyfinToken = MutableStateFlow("")
     val jellyfinDeviceId = MutableStateFlow("")
 
+    // ── Subsonic / OpenSubsonic ───────────────────────────────────────────
+
+    /**
+     * Remote music library on a Subsonic / OpenSubsonic server (Navidrome, Gonic, etc.).
+     *
+     * Server URL and username live in plain prefs; the password is stored
+     * encrypted in [AuthStore] and bound to its `scheme://host:port` origin so
+     * it stays out of backup exports and is never forwarded to another server.
+     */
+    val subsonicUrl = MutableStateFlow("")
+    val subsonicUsername = MutableStateFlow("")
+    val subsonicPassword = MutableStateFlow("")
+
     /**
      * Browse ids of the playlists pinned to the top of the Library tab, in the
      * order they were pinned.
@@ -1916,6 +1930,16 @@ object AppSettings {
             jellyfinUrl.value,
             jellyfinToken.value,
             jellyfinUserId.value,
+        )
+        subsonicUrl.value = prefs.getString(KEY_SUBSONIC_URL, "").orEmpty()
+        subsonicUsername.value = prefs.getString(KEY_SUBSONIC_USERNAME, "").orEmpty()
+        val subsonicOriginMatches = com.music.bitchord.data.subsonic.SubsonicConfig
+            .matchesSavedOrigin(subsonicUrl.value, authStore.subsonicOrigin)
+        subsonicPassword.value = if (subsonicOriginMatches) authStore.subsonicPassword.orEmpty() else ""
+        com.music.bitchord.data.subsonic.SubsonicAuth.updateSubsonicFromUrl(
+            subsonicUrl.value,
+            subsonicUsername.value,
+            subsonicPassword.value,
         )
         pinnedPlaylists.value = readPinnedPlaylists()
         favoriteLocalArtists.value = readFavoriteLocalArtists()
@@ -4035,6 +4059,44 @@ object AppSettings {
         )
     }
 
+    fun saveSubsonicSession(url: String, username: String, password: String) {
+        val normalizedUrl = com.music.bitchord.data.subsonic.SubsonicConfig.normalizeUrl(url)
+        val cleanUser = username.trim()
+        subsonicUrl.value = normalizedUrl
+        subsonicUsername.value = cleanUser
+        subsonicPassword.value = password
+        prefs.edit()
+            .putString(KEY_SUBSONIC_URL, normalizedUrl)
+            .putString(KEY_SUBSONIC_USERNAME, cleanUser)
+            .apply()
+        authStore.subsonicPassword = password.ifEmpty { null }
+        authStore.subsonicOrigin = com.music.bitchord.data.subsonic.SubsonicConfig
+            .originOf(normalizedUrl)
+        publishSubsonicAuth()
+    }
+
+    fun clearSubsonic() {
+        subsonicUrl.value = ""
+        subsonicUsername.value = ""
+        subsonicPassword.value = ""
+        prefs.edit()
+            .remove(KEY_SUBSONIC_URL)
+            .remove(KEY_SUBSONIC_USERNAME)
+            .apply()
+        authStore.subsonicPassword = null
+        authStore.subsonicOrigin = null
+        publishSubsonicAuth()
+    }
+
+    private fun publishSubsonicAuth() {
+        if (!this::prefs.isInitialized || !this::authStore.isInitialized) return
+        com.music.bitchord.data.subsonic.SubsonicAuth.updateSubsonicFromUrl(
+            subsonicUrl.value,
+            subsonicUsername.value,
+            subsonicPassword.value,
+        )
+    }
+
     private fun readLocalMusicSort(key: String): LocalMusicSort {
         val saved = prefs.getString(key, null)
         return LocalMusicSort.entries.firstOrNull { it.name == saved } ?: LocalMusicSort.TITLE_ASC
@@ -4533,6 +4595,8 @@ object AppSettings {
     private const val KEY_JELLYFIN_USERNAME = "jellyfin_username"
     private const val KEY_JELLYFIN_USER_ID = "jellyfin_user_id"
     private const val KEY_JELLYFIN_DEVICE_ID = "jellyfin_device_id"
+    private const val KEY_SUBSONIC_URL = "subsonic_url"
+    private const val KEY_SUBSONIC_USERNAME = "subsonic_username"
     private const val KEY_PINNED_PLAYLISTS = "pinned_playlists"
     private const val KEY_FAVORITE_LOCAL_ARTISTS = "favorite_local_artists_json"
 

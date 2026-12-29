@@ -13,6 +13,7 @@ import coil3.SingletonImageLoader
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.jellyfin.JellyfinAuth
 import com.music.bitchord.data.jellyfin.JellyfinConfig
+import com.music.bitchord.data.subsonic.SubsonicAuth
 import com.music.bitchord.data.model.NOTIFICATION_ART_PX
 import com.music.bitchord.data.webdav.WebDavAuth
 import coil3.request.ImageRequest
@@ -95,7 +96,9 @@ internal class SessionArtworkLoader(
                 val host = uri.host ?: return false
                 val port = if (uri.port in 1..65535) uri.port else JellyfinConfig.defaultPort(scheme)
                 val isHttps = scheme.equals("https", ignoreCase = true)
-                return WebDavAuth.shouldAuthorize(host) || JellyfinAuth.shouldAuthorize(host, port, isHttps)
+                return WebDavAuth.shouldAuthorize(host) ||
+                    JellyfinAuth.shouldAuthorize(host, port, isHttps) ||
+                    SubsonicAuth.shouldAuthorize(host, port, isHttps)
             }
             return false
         }

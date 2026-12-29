@@ -974,6 +974,14 @@
     <string name="jellyfin_server_url_hint">https://jellyfin.example.com</string>
     <string name="jellyfin_disconnect">Disconnect</string>
     <string name="jellyfin_test_failed">Couldn’t connect: %1$s</string>
+    <string name="subsonic">OpenSubsonic</string>
+    <string name="subsonic_subtitle">Music on your Subsonic / Navidrome server</string>
+    <string name="subsonic_not_configured">Connect a server under Sources</string>
+    <string name="subsonic_empty">No audio files found on the Subsonic server. Check the server in Sources.</string>
+    <string name="subsonic_description">Connect ReChord to a Subsonic or OpenSubsonic server (Navidrome, Gonic, etc.) to browse and stream your original audio files directly.</string>
+    <string name="subsonic_server_url_hint">https://navidrome.example.com</string>
+    <string name="subsonic_disconnect">Disconnect</string>
+    <string name="subsonic_test_failed">Couldn’t connect: %1$s</string>
     <string name="playlist">playlist</string>
     <string name="playlist_action">Playlist</string>
     <string name="open">Open</string>

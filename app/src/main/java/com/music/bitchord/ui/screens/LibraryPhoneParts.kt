@@ -47,6 +47,9 @@ fun libraryLinks(localOnly: Boolean = false): List<LibraryLink> {
     val jellyfinUrl by AppSettings.jellyfinUrl.collectAsStateWithLifecycle()
     val jellyfinUserId by AppSettings.jellyfinUserId.collectAsStateWithLifecycle()
     val jellyfinToken by AppSettings.jellyfinToken.collectAsStateWithLifecycle()
+    val subsonicUrl by AppSettings.subsonicUrl.collectAsStateWithLifecycle()
+    val subsonicUsername by AppSettings.subsonicUsername.collectAsStateWithLifecycle()
+    val subsonicPassword by AppSettings.subsonicPassword.collectAsStateWithLifecycle()
     val showCacheFolder by AppSettings.showCacheFolder.collectAsStateWithLifecycle()
     val spotifyConnected by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
     fun link(title: String, subtitle: String, browseId: String, icon: ImageVector = deviceFolderIcon(browseId) ?: Icons.Rounded.Cloud) = LibraryLink(
@@ -88,6 +91,11 @@ fun libraryLinks(localOnly: Boolean = false): List<LibraryLink> {
             stringResource(R.string.jellyfin_subtitle),
             com.music.bitchord.data.jellyfin.JellyfinConfig.BROWSE_ID,
         ).takeIf { jellyfinUrl.isNotBlank() && jellyfinUserId.isNotBlank() && jellyfinToken.isNotBlank() },
+        link(
+            stringResource(R.string.subsonic),
+            stringResource(R.string.subsonic_subtitle),
+            com.music.bitchord.data.subsonic.SubsonicConfig.BROWSE_ID,
+        ).takeIf { subsonicUrl.isNotBlank() && subsonicUsername.isNotBlank() && subsonicPassword.isNotBlank() },
         // Only while signed in to Spotify in Settings → Accounts; it opens that
         // account's playlists rather than a browse page.
         link(
@@ -166,6 +174,7 @@ fun deviceFolderIcon(browseId: String): ImageVector? = when (browseId) {
     com.music.bitchord.data.webdav.WebDavConfig.BROWSE_ID -> Icons.Rounded.Cloud
     com.music.bitchord.data.smb.SmbConfig.BROWSE_ID -> Icons.Rounded.Lan
     com.music.bitchord.data.jellyfin.JellyfinConfig.BROWSE_ID -> Icons.Rounded.Cloud
+    com.music.bitchord.data.subsonic.SubsonicConfig.BROWSE_ID -> Icons.Rounded.Cloud
     else -> null
 }
 

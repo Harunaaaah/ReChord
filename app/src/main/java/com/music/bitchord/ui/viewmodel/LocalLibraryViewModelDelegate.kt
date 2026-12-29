@@ -174,6 +174,16 @@ internal class LocalLibraryViewModelDelegate(
                 .debounce(300)
                 .collect { reloadRemoteDetail(com.music.bitchord.data.jellyfin.JellyfinConfig.BROWSE_ID) }
         }
+        scope.launch {
+            combine(
+                AppSettings.subsonicUrl,
+                AppSettings.subsonicUsername,
+                AppSettings.subsonicPassword,
+            ) { fields -> fields.toList() }
+                .drop(1)
+                .debounce(300)
+                .collect { reloadRemoteDetail(com.music.bitchord.data.subsonic.SubsonicConfig.BROWSE_ID) }
+        }
     }
 
     private data class RemoteLibrary(
@@ -196,6 +206,11 @@ internal class LocalLibraryViewModelDelegate(
             RemoteLibrary(
                 R.string.jellyfin_empty,
                 com.music.bitchord.data.jellyfin.JellyfinRepository::getSongs,
+            )
+        com.music.bitchord.data.subsonic.SubsonicConfig.BROWSE_ID ->
+            RemoteLibrary(
+                R.string.subsonic_empty,
+                com.music.bitchord.data.subsonic.SubsonicRepository::getSongs,
             )
         else -> null
     }
@@ -482,6 +497,20 @@ internal class LocalLibraryViewModelDelegate(
             return nonEmpty(playlist.songs) { text(R.string.spotify_import_empty_playlist) }
         }
         remoteLibrary(browseId)?.let { return remoteSongsState(it) }
+        if (browseId == com.music.bitchord.data.subsonic.SubsonicConfig.STARRED_BROWSE_ID) {
+            return com.music.bitchord.data.remote.RemoteListing.state(
+                runCatching { com.music.bitchord.data.subsonic.SubsonicRepository.getStarredSongs() }
+                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it },
+                text(R.string.offline_liked_empty),
+            )
+        }
+        com.music.bitchord.data.subsonic.SubsonicConfig.playlistIdOf(browseId)?.let { playlistId ->
+            return com.music.bitchord.data.remote.RemoteListing.state(
+                runCatching { com.music.bitchord.data.subsonic.SubsonicRepository.getPlaylistSongs(playlistId) }
+                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it },
+                text(R.string.no_tracks_here),
+            )
+        }
         LocalGroups.folderOf(browseId)?.let { folderId ->
             return when (val folder = localPageState(folderId)) {
                 is UiState.Success -> nonEmpty(withContext(Dispatchers.Default) { LocalGroups.songsOf(browseId, folder.data) }) {

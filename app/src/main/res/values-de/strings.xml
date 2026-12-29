@@ -2181,6 +2181,14 @@
     <string name="jellyfin_server_url_hint">https://jellyfin.example.com</string>
     <string name="jellyfin_disconnect">Trennen</string>
     <string name="jellyfin_test_failed">Verbindung fehlgeschlagen: %1$s</string>
+    <string name="subsonic">OpenSubsonic</string>
+    <string name="subsonic_subtitle">Musik auf deinem Subsonic- / Navidrome-Server</string>
+    <string name="subsonic_not_configured">Verbinde einen Server unter Quellen</string>
+    <string name="subsonic_empty">Keine Audiodateien auf dem Subsonic-Server gefunden. Überprüfe den Server unter Quellen.</string>
+    <string name="subsonic_description">Verbinde ReChord mit einem Subsonic- oder OpenSubsonic-Server (Navidrome, Gonic usw.), um deine Original-Audiodateien direkt zu durchsuchen und zu streamen.</string>
+    <string name="subsonic_server_url_hint">https://navidrome.example.com</string>
+    <string name="subsonic_disconnect">Trennen</string>
+    <string name="subsonic_test_failed">Verbindung fehlgeschlagen: %1$s</string>
     <string name="built_in_dac_mode_title">Kopfhöreranschluss-Erkennung</string>
     <string name="built_in_dac_mode_auto">Auto</string>
     <string name="built_in_dac_mode_jack">Buchse</string>

@@ -1570,6 +1570,7 @@ internal fun SettingsAndIntegrationRoute(
                 onEditWebDav = { showWebDavEditor = true },
                 onEditSmb = { showSmbEditor = true },
                 onEditJellyfin = { showJellyfinEditor = true },
+                onEditSubsonic = { showSubsonicEditor = true },
                 onConfirmJioSaavn = { confirmJioSaavn = true },
             )
             AppRoute.Downloads -> DownloadManagerPage(

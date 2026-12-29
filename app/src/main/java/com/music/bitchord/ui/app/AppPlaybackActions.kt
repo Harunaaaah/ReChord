@@ -125,8 +125,16 @@ internal class AppPlaybackActions(
     fun likeStatusOf(song: Song): LikeStatus =
         when (song.resolveMutationTarget(signedIn = signedInState.value, localOnlyMode = localOnlyState.value)) {
             TrackMutationTarget.OFFLINE -> {
-                val key = OfflinePlaylists.likeKey(song)
-                if (key != null && key in offlineLikedState.value) LikeStatus.LIKE else LikeStatus.INDIFFERENT
+                if (com.music.bitchord.data.subsonic.SubsonicConfig.isSubsonicId(song.videoId)) {
+                    if (song.videoId in com.music.bitchord.data.subsonic.SubsonicRepository.starredIdsComposeState.value) {
+                        LikeStatus.LIKE
+                    } else {
+                        LikeStatus.INDIFFERENT
+                    }
+                } else {
+                    val key = OfflinePlaylists.likeKey(song)
+                    if (key != null && key in offlineLikedState.value) LikeStatus.LIKE else LikeStatus.INDIFFERENT
+                }
             }
             TrackMutationTarget.YOUTUBE -> likeStatusesState.value[song.videoId] ?: LikeStatus.INDIFFERENT
             TrackMutationTarget.NONE -> LikeStatus.INDIFFERENT
@@ -134,7 +142,13 @@ internal class AppPlaybackActions(
 
     fun toggleLikeOf(song: Song) {
         when (song.resolveMutationTarget(signedIn = signedInState.value, localOnlyMode = localOnlyState.value)) {
-            TrackMutationTarget.OFFLINE -> OfflinePlaylists.toggleLike(song)
+            TrackMutationTarget.OFFLINE -> {
+                if (com.music.bitchord.data.subsonic.SubsonicConfig.isSubsonicId(song.videoId)) {
+                    com.music.bitchord.data.subsonic.SubsonicRepository.toggleStar(song)
+                } else {
+                    OfflinePlaylists.toggleLike(song)
+                }
+            }
             TrackMutationTarget.YOUTUBE -> viewModel.toggleLike(song.videoId, song)
             TrackMutationTarget.NONE -> Unit
         }

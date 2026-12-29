@@ -2138,6 +2138,14 @@
     <string name="jellyfin_server_url_hint">https://jellyfin.example.com</string>
     <string name="jellyfin_disconnect">Bağlantıyı kes</string>
     <string name="jellyfin_test_failed">Bağlanılamadı: %1$s</string>
+    <string name="subsonic">OpenSubsonic</string>
+    <string name="subsonic_subtitle">Subsonic / Navidrome sunucunuzdaki müzikler</string>
+    <string name="subsonic_not_configured">Kaynaklar altından bir sunucu bağlayın</string>
+    <string name="subsonic_empty">Subsonic sunucusunda ses dosyası bulunamadı. Kaynaklar altından sunucuyu kontrol edin.</string>
+    <string name="subsonic_description">Orijinal ses dosyalarınıza doğrudan göz atmak ve çalmak için ReChord’u bir Subsonic veya OpenSubsonic sunucusuna (Navidrome, Gonic vb.) bağlayın.</string>
+    <string name="subsonic_server_url_hint">https://navidrome.example.com</string>
+    <string name="subsonic_disconnect">Bağlantıyı kes</string>
+    <string name="subsonic_test_failed">Bağlanılamadı: %1$s</string>
     <string name="built_in_dac_mode_title">Kulaklık jakı algılama</string>
     <string name="built_in_dac_mode_auto">Oto</string>
     <string name="built_in_dac_mode_jack">Jak</string>

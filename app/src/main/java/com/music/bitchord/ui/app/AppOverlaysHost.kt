@@ -68,6 +68,7 @@ import com.music.bitchord.data.settings.LocalMusicSort
 import com.music.bitchord.data.settings.SongSort
 import com.music.bitchord.data.jellyfin.JellyfinRepository
 import com.music.bitchord.data.smb.SmbRepository
+import com.music.bitchord.data.subsonic.SubsonicRepository
 import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.data.sources.SourceRegistry
 import com.music.bitchord.data.webdav.WebDavRepository
@@ -718,6 +719,56 @@ private fun AppServerAndUploadDialogs(shell: AppShellState) {
             },
             onSave = { modals.showJellyfinEditor = false },
             onDismiss = { modals.showJellyfinEditor = false },
+        )
+    }
+
+    if (modals.showSubsonicEditor) {
+        val savedUrl by AppSettings.subsonicUrl.collectAsStateWithLifecycle()
+        val savedUser by AppSettings.subsonicUsername.collectAsStateWithLifecycle()
+        val savedPass by AppSettings.subsonicPassword.collectAsStateWithLifecycle()
+        fun resolvePassword(url: String, username: String, typed: String): String {
+            if (typed.isNotEmpty()) return typed
+            // Reuse the saved password only when the normalized URL and username still match,
+            // so editing another server can never forward the previous server's password.
+            val sameTarget = com.music.bitchord.data.subsonic.SubsonicConfig.normalizeUrl(url) == savedUrl &&
+                username.trim() == savedUser
+            return if (sameTarget) savedPass else ""
+        }
+        ServerEditorHost(
+            hazeState = shell.hazeState,
+            title = stringResource(R.string.subsonic),
+            description = stringResource(R.string.subsonic_description),
+            fields = listOf(
+                FieldConfig(
+                    initial = savedUrl,
+                    placeholder = stringResource(R.string.subsonic_server_url_hint),
+                    keyboardType = KeyboardType.Uri,
+                ),
+                FieldConfig(
+                    initial = savedUser,
+                    placeholder = stringResource(R.string.username),
+                ),
+                FieldConfig(
+                    initial = "",
+                    placeholder = stringResource(R.string.password),
+                    keyboardType = KeyboardType.Password,
+                    isPassword = true,
+                ),
+            ),
+            canSubmit = { (url, username, typed) ->
+                url.isNotBlank() && username.isNotBlank() && resolvePassword(url, username, typed).isNotEmpty()
+            },
+            testFailedRes = R.string.subsonic_test_failed,
+            onTest = { (url, username, typed) ->
+                val effectivePassword = resolvePassword(url, username, typed)
+                SubsonicRepository.testConnection(url.trim(), username.trim(), effectivePassword)
+            },
+            onSaveSuspend = { (url, username, typed) ->
+                val effectivePassword = resolvePassword(url, username, typed)
+                SubsonicRepository.signInAndSave(url.trim(), username.trim(), effectivePassword)
+            },
+            onSave = { modals.showSubsonicEditor = false },
+            onDismiss = { modals.showSubsonicEditor = false },
         )
     }
 

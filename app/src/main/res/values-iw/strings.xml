@@ -2186,6 +2186,14 @@
     <string name="jellyfin_server_url_hint">https://jellyfin.example.com</string>
     <string name="jellyfin_disconnect">התנתק</string>
     <string name="jellyfin_test_failed">לא ניתן להתחבר: %1$s</string>
+    <string name="subsonic">OpenSubsonic</string>
+    <string name="subsonic_subtitle">מוזיקה בשרת ה-Subsonic / Navidrome שלך</string>
+    <string name="subsonic_not_configured">חבר שרת תחת מקורות</string>
+    <string name="subsonic_empty">לא נמצאו קובצי שמע בשרת ה-Subsonic. בדוק את השרת תחת מקורות.</string>
+    <string name="subsonic_description">חבר את ReChord לשרת Subsonic או OpenSubsonic (Navidrome, Gonic וכו׳) כדי לעיין ולהזרים ישירות את קובצי השמע המקוריים שלך.</string>
+    <string name="subsonic_server_url_hint">https://navidrome.example.com</string>
+    <string name="subsonic_disconnect">התנתק</string>
+    <string name="subsonic_test_failed">לא ניתן להתחבר: %1$s</string>
     <string name="built_in_dac_mode_title">זיהוי שקע אוזניות</string>
     <string name="built_in_dac_mode_auto">אוטומטי</string>
     <string name="built_in_dac_mode_jack">שקע</string>
