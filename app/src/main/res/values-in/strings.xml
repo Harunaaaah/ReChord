@@ -2313,4 +2313,27 @@
     <string name="graphics_frame_rate">Frekuensi bingkai animasi</string>
     <string name="graphics_frame_rate_subtitle">Bingkai per detik untuk tata letak bergerak dan lirik</string>
     <string name="graphics_frame_rate_max">Maks</string>
+    <string name="graphics_aurora_backdrop">Latar aurora</string>
+    <string name="graphics_aurora_backdrop_subtitle">Gradien warna bergerak halus di belakang pemutar</string>
+    <string name="graphics_ambient_chrome">Pendar ambien</string>
+    <string name="graphics_ambient_chrome_subtitle">Nuansa warna sampul lembut di Beranda, Pustaka, dan pemutar mini</string>
+    <string name="graphics_colored_shadows">Bayangan sampul berwarna</string>
+    <string name="graphics_colored_shadows_subtitle">Mewarnai bayangan album dan pemutar mengikuti sampul</string>
+    <string name="graphics_audio_visualizer">Visualizer audio</string>
+    <string name="graphics_audio_visualizer_subtitle">Spektrum langsung yang bergerak mengikuti musik</string>
+    <string name="accent_color">Skema warna</string>
+    <string name="accent_style_rechord">ReChord</string>
+    <string name="accent_style_rechord_subtitle">Biru gelap obsidian khas dengan aksen ungu ke merah muda</string>
+    <string name="accent_style_dynamic">Dinamis</string>
+    <string name="accent_style_dynamic_subtitle">Mengikuti sampul album yang sedang diputar</string>
+    <string name="accent_style_monochrome">Monokrom</string>
+    <string name="accent_style_monochrome_subtitle">Hitam putih netral klasik</string>
+    <string name="accent_style_amber">Amber</string>
+    <string name="accent_style_amber_subtitle">Aksen amber studio hangat</string>
+    <string name="accent_style_cobalt">Kobalt</string>
+    <string name="accent_style_cobalt_subtitle">Aksen biru kobalt studio tegas</string>
+    <string name="accent_style_crimson">Krimson</string>
+    <string name="accent_style_crimson_subtitle">Aksen merah krimson kaya</string>
+    <string name="accent_style_emerald">Zamrud</string>
+    <string name="accent_style_emerald_subtitle">Aksen hijau zamrud bersih</string>
 </resources>

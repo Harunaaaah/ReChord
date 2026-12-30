@@ -2318,4 +2318,27 @@
     <string name="graphics_frame_rate">Fotogramas de animación</string>
     <string name="graphics_frame_rate_subtitle">Fotogramas por segundo para diseños animados y letras</string>
     <string name="graphics_frame_rate_max">Máx</string>
+    <string name="graphics_aurora_backdrop">Fondo aurora</string>
+    <string name="graphics_aurora_backdrop_subtitle">Malla de color en movimiento lento detrás del reproductor</string>
+    <string name="graphics_ambient_chrome">Resplandor ambiental</string>
+    <string name="graphics_ambient_chrome_subtitle">Suave velo de color en Inicio, Biblioteca y el minireproductor</string>
+    <string name="graphics_colored_shadows">Sombras de portada en color</string>
+    <string name="graphics_colored_shadows_subtitle">Tiñe las sombras de álbumes y del reproductor con la carátula</string>
+    <string name="graphics_audio_visualizer">Visualizador de audio</string>
+    <string name="graphics_audio_visualizer_subtitle">Espectro en vivo que se mueve con la música</string>
+    <string name="accent_color">Esquema de color</string>
+    <string name="accent_style_rechord">ReChord</string>
+    <string name="accent_style_rechord_subtitle">Azul obsidiana con acentos de violeta a rosa</string>
+    <string name="accent_style_dynamic">Dinámico</string>
+    <string name="accent_style_dynamic_subtitle">Sigue la portada de la canción actual</string>
+    <string name="accent_style_monochrome">Monocromo</string>
+    <string name="accent_style_monochrome_subtitle">Blanco y negro neutro clásico</string>
+    <string name="accent_style_amber">Ámbar</string>
+    <string name="accent_style_amber_subtitle">Acentos cálidos en ámbar de estudio</string>
+    <string name="accent_style_cobalt">Cobalto</string>
+    <string name="accent_style_cobalt_subtitle">Acentos nítidos en azul cobalto</string>
+    <string name="accent_style_crimson">Carmesí</string>
+    <string name="accent_style_crimson_subtitle">Acentos intensos en rojo carmesí</string>
+    <string name="accent_style_emerald">Esmeralda</string>
+    <string name="accent_style_emerald_subtitle">Acentos limpios en verde esmeralda</string>
 </resources>

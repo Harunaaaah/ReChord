@@ -2346,4 +2346,27 @@
     <string name="graphics_frame_rate">Animationsbildrate</string>
     <string name="graphics_frame_rate_subtitle">Bilder pro Sekunde für bewegte Layouts und Songtexte</string>
     <string name="graphics_frame_rate_max">Max</string>
+    <string name="graphics_aurora_backdrop">Aurora-Hintergrund</string>
+    <string name="graphics_aurora_backdrop_subtitle">Langsam fließendes Farbnetz im Player</string>
+    <string name="graphics_ambient_chrome">Umgebungsleuchten</string>
+    <string name="graphics_ambient_chrome_subtitle">Sanfter Cover-Farbschein auf Startseite, Mediathek und Mini-Player</string>
+    <string name="graphics_colored_shadows">Farbige Cover-Schatten</string>
+    <string name="graphics_colored_shadows_subtitle">Färbt Album- und Player-Schatten passend zum Cover</string>
+    <string name="graphics_audio_visualizer">Audio-Visualizer</string>
+    <string name="graphics_audio_visualizer_subtitle">Live-Spektrum, das sich zur Musik bewegt</string>
+    <string name="accent_color">Farbschema</string>
+    <string name="accent_style_rechord">ReChord</string>
+    <string name="accent_style_rechord_subtitle">Obsidian-Marineblau mit Violett-zu-Rosa-Akzenten</string>
+    <string name="accent_style_dynamic">Dynamisch</string>
+    <string name="accent_style_dynamic_subtitle">Passt sich dem aktuellen Albumcover an</string>
+    <string name="accent_style_monochrome">Monochrom</string>
+    <string name="accent_style_monochrome_subtitle">Klassisches neutrales Schwarz-Weiß</string>
+    <string name="accent_style_amber">Bernstein</string>
+    <string name="accent_style_amber_subtitle">Warme Studio-Bernstein-Akzente</string>
+    <string name="accent_style_cobalt">Kobalt</string>
+    <string name="accent_style_cobalt_subtitle">Klare Studio-Kobaltblau-Akzente</string>
+    <string name="accent_style_crimson">Karmin</string>
+    <string name="accent_style_crimson_subtitle">Satte Karminrot-Akzente</string>
+    <string name="accent_style_emerald">Smaragd</string>
+    <string name="accent_style_emerald_subtitle">Klare Smaragdgrün-Akzente</string>
 </resources>

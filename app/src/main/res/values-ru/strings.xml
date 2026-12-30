@@ -2398,4 +2398,27 @@
     <string name="graphics_frame_rate">Частота кадров анимации</string>
     <string name="graphics_frame_rate_subtitle">Кадров в секунду для движущихся макетов и текстов</string>
     <string name="graphics_frame_rate_max">Макс.</string>
+    <string name="graphics_aurora_backdrop">Фон «Аврора»</string>
+    <string name="graphics_aurora_backdrop_subtitle">Плавно переливающаяся цветовая сетка в плеере</string>
+    <string name="graphics_ambient_chrome">Фоновое свечение</string>
+    <string name="graphics_ambient_chrome_subtitle">Мягкий оттенок обложки на главной, в медиатеке и мини-плеере</string>
+    <string name="graphics_colored_shadows">Цветные тени обложек</string>
+    <string name="graphics_colored_shadows_subtitle">Окрашивает тени альбомов и плеера в тон обложки</string>
+    <string name="graphics_audio_visualizer">Аудиовизуализатор</string>
+    <string name="graphics_audio_visualizer_subtitle">Живой спектр, реагирующий на музыку</string>
+    <string name="accent_color">Цветовая схема</string>
+    <string name="accent_style_rechord">ReChord</string>
+    <string name="accent_style_rechord_subtitle">Фирменный обсидианово-синий с градиентом от фиолетового к розовому</string>
+    <string name="accent_style_dynamic">Динамическая</string>
+    <string name="accent_style_dynamic_subtitle">Подстраивается под текущую обложку</string>
+    <string name="accent_style_monochrome">Монохром</string>
+    <string name="accent_style_monochrome_subtitle">Классический нейтральный чёрно-белый</string>
+    <string name="accent_style_amber">Янтарь</string>
+    <string name="accent_style_amber_subtitle">Тёплые студийные янтарные акценты</string>
+    <string name="accent_style_cobalt">Кобальт</string>
+    <string name="accent_style_cobalt_subtitle">Чёткие студийные кобальтово-синие акценты</string>
+    <string name="accent_style_crimson">Малиновый</string>
+    <string name="accent_style_crimson_subtitle">Насыщенные малиновые акценты</string>
+    <string name="accent_style_emerald">Изумруд</string>
+    <string name="accent_style_emerald_subtitle">Чистые изумрудно-зелёные акценты</string>
 </resources>

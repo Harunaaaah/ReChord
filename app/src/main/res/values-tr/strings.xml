@@ -2303,4 +2303,27 @@
     <string name="graphics_frame_rate">Animasyon kare hızı</string>
     <string name="graphics_frame_rate_subtitle">Hareketli düzenler ve sözler için saniyedeki kare sayısı</string>
     <string name="graphics_frame_rate_max">Maks</string>
+    <string name="graphics_aurora_backdrop">Aurora arka planı</string>
+    <string name="graphics_aurora_backdrop_subtitle">Oynatıcının arkasında yavaşça akan renk ağı</string>
+    <string name="graphics_ambient_chrome">Ortam parıltısı</string>
+    <string name="graphics_ambient_chrome_subtitle">Ana sayfa, Kitaplık ve mini oynatıcıda yumuşak kapak tonu</string>
+    <string name="graphics_colored_shadows">Renkli kapak gölgeleri</string>
+    <string name="graphics_colored_shadows_subtitle">Albüm ve oynatıcı gölgelerini kapak rengiyle tonlar</string>
+    <string name="graphics_audio_visualizer">Ses görselleştirici</string>
+    <string name="graphics_audio_visualizer_subtitle">Müzikle birlikte hareket eden canlı spektrum</string>
+    <string name="accent_color">Renk teması</string>
+    <string name="accent_style_rechord">ReChord</string>
+    <string name="accent_style_rechord_subtitle">Mordan güle vurgularla özgün obsidyen lacivert</string>
+    <string name="accent_style_dynamic">Dinamik</string>
+    <string name="accent_style_dynamic_subtitle">Çalan albüm kapağına uyum sağlar</string>
+    <string name="accent_style_monochrome">Monokrom</string>
+    <string name="accent_style_monochrome_subtitle">Klasik nötr siyah ve beyaz</string>
+    <string name="accent_style_amber">Kehribar</string>
+    <string name="accent_style_amber_subtitle">Sıcak stüdyo kehribarı vurgular</string>
+    <string name="accent_style_cobalt">Kobalt</string>
+    <string name="accent_style_cobalt_subtitle">Net stüdyo kobalt mavisi vurgular</string>
+    <string name="accent_style_crimson">Kızıl</string>
+    <string name="accent_style_crimson_subtitle">Zengin kızıl gül vurgular</string>
+    <string name="accent_style_emerald">Zümrüt</string>
+    <string name="accent_style_emerald_subtitle">Temiz zümrüt yeşili vurgular</string>
 </resources>

@@ -18,6 +18,10 @@ fun rememberGraphicsEffects(): GraphicsEffects {
     val motionFrameRate by AppSettings.motionFrameRate.collectAsStateWithLifecycle()
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
+    val auroraBackdrop by AppSettings.auroraBackdrop.collectAsStateWithLifecycle()
+    val ambientChrome by AppSettings.ambientChrome.collectAsStateWithLifecycle()
+    val coloredShadows by AppSettings.coloredShadows.collectAsStateWithLifecycle()
+    val audioVisualizer by AppSettings.audioVisualizer.collectAsStateWithLifecycle()
     return GraphicsEffects(
         shadows = shadows,
         blur = !blurReduced,
@@ -28,5 +32,9 @@ fun rememberGraphicsEffects(): GraphicsEffects {
         motionFrameRate = motionFrameRate,
         liquidGlass = liquidGlass,
         progressiveBlur = progressiveBlur,
+        auroraBackdrop = auroraBackdrop,
+        ambientChrome = ambientChrome,
+        coloredShadows = coloredShadows,
+        audioVisualizer = audioVisualizer,
     )
 }

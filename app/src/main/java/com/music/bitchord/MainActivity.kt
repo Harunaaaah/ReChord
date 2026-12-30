@@ -110,7 +110,7 @@ import com.music.bitchord.ui.performance.resolvePerformanceRefreshRate
 import com.music.bitchord.ui.rememberIsForeground
 import com.music.bitchord.ui.screens.local.rememberLocalPlaylistExportLauncher
 import com.music.bitchord.ui.screens.local.rememberLocalPlaylistImportLauncher
-import com.music.bitchord.ui.theme.BitChordTheme
+import com.music.bitchord.ui.theme.ReChordThemeHost
 import com.music.bitchord.ui.utils.rememberIosOverscrollFactory
 
 internal fun shouldSkipAfterDislike(
@@ -180,7 +180,7 @@ class MainActivity : AppCompatActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK, ThemeMode.AMOLED -> true
             }
-            BitChordTheme(darkTheme = darkTheme, amoled = theme == ThemeMode.AMOLED, font = appFont) {
+            ReChordThemeHost(darkTheme = darkTheme, amoled = theme == ThemeMode.AMOLED, font = appFont) {
                 val windowBackground = MaterialTheme.colorScheme.background
                 val paintBackdrop: ContentDrawScope.() -> Unit = remember(windowBackground) {
                     {

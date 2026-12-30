@@ -77,6 +77,27 @@ private fun GraphicsEffectSwitches(effects: GraphicsEffects, localOnly: Boolean)
             SfIcons.Appearance, R.string.graphics_detailed_textures, R.string.graphics_detailed_textures_subtitle,
             effects.detailedTextures, AppSettings::setDetailedTextures,
         )
+        RowDivider()
+        EffectSwitch(
+            SfIcons.AutoAwesome, R.string.graphics_aurora_backdrop, R.string.graphics_aurora_backdrop_subtitle,
+            effects.auroraBackdrop, AppSettings::setAuroraBackdrop,
+        )
+        RowDivider()
+        EffectSwitch(
+            SfIcons.Gradient, R.string.graphics_ambient_chrome, R.string.graphics_ambient_chrome_subtitle,
+            effects.ambientChrome, AppSettings::setAmbientChrome,
+        )
+        RowDivider()
+        EffectSwitch(
+            SfIcons.Album, R.string.graphics_colored_shadows, R.string.graphics_colored_shadows_subtitle,
+            effects.coloredShadows && effects.shadows, AppSettings::setColoredShadows,
+            enabled = effects.shadows,
+        )
+        RowDivider()
+        EffectSwitch(
+            SfIcons.GraphicEq, R.string.graphics_audio_visualizer, R.string.graphics_audio_visualizer_subtitle,
+            effects.audioVisualizer, AppSettings::setAudioVisualizer,
+        )
     }
 }
 
@@ -192,6 +213,10 @@ private val GRAPHICS_SEARCH = listOf(
     R.string.graphics_blur to listOf("reduce dynamic blur", "frosted", "glass"),
     R.string.graphics_color_blending to listOf("blend effects", "blending", "colour", "color", "tint", "menu"),
     R.string.graphics_detailed_textures to listOf("texture", "vinyl", "tape", "speaker", "grain", "grooves"),
+    R.string.graphics_aurora_backdrop to listOf("aurora", "mesh", "backdrop", "gradient", "now playing"),
+    R.string.graphics_ambient_chrome to listOf("ambient", "glow", "home", "library", "miniplayer", "tint"),
+    R.string.graphics_colored_shadows to listOf("colored", "shadow", "glow", "cover", "depth"),
+    R.string.graphics_audio_visualizer to listOf("visualizer", "spectrum", "bars", "audio", "reactive"),
     R.string.graphics_frame_rate to listOf("fps", "frame rate", "motion", "smooth"),
     R.string.liquid_glass to listOf("glass", "blur", "refraction"),
     R.string.glass_performance to listOf("glass", "refraction", "frosted", "lag"),

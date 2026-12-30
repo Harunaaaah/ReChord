@@ -2253,4 +2253,27 @@
     <string name="graphics_frame_rate">Tốc độ khung hình hoạt ảnh</string>
     <string name="graphics_frame_rate_subtitle">Số khung hình mỗi giây cho bố cục chuyển động và lời bài hát</string>
     <string name="graphics_frame_rate_max">Tối đa</string>
+    <string name="graphics_aurora_backdrop">Nền cực quang</string>
+    <string name="graphics_aurora_backdrop_subtitle">Lưới màu chuyển động chậm phía sau trình phát</string>
+    <string name="graphics_ambient_chrome">Ánh sáng nền</string>
+    <string name="graphics_ambient_chrome_subtitle">Sắc màu ảnh bìa dịu nhẹ ở Trang chủ, Thư viện và trình phát nhỏ</string>
+    <string name="graphics_colored_shadows">Bóng bìa có màu</string>
+    <string name="graphics_colored_shadows_subtitle">Nhuộm bóng album và trình phát theo màu ảnh bìa</string>
+    <string name="graphics_audio_visualizer">Trình hiển thị âm thanh</string>
+    <string name="graphics_audio_visualizer_subtitle">Dải phổ trực tiếp chuyển động theo nhạc</string>
+    <string name="accent_color">Bảng màu</string>
+    <string name="accent_style_rechord">ReChord</string>
+    <string name="accent_style_rechord_subtitle">Xanh đen obsidian đặc trưng với điểm nhấn tím sang hồng</string>
+    <string name="accent_style_dynamic">Tự động</string>
+    <string name="accent_style_dynamic_subtitle">Thay đổi theo ảnh bìa đang phát</string>
+    <string name="accent_style_monochrome">Đơn sắc</string>
+    <string name="accent_style_monochrome_subtitle">Đen trắng trung tính cổ điển</string>
+    <string name="accent_style_amber">Hổ phách</string>
+    <string name="accent_style_amber_subtitle">Điểm nhấn hổ phách phòng thu ấm áp</string>
+    <string name="accent_style_cobalt">Cô-ban</string>
+    <string name="accent_style_cobalt_subtitle">Điểm nhấn xanh cô-ban sắc nét</string>
+    <string name="accent_style_crimson">Đỏ thẫm</string>
+    <string name="accent_style_crimson_subtitle">Điểm nhấn đỏ thẫm rực rỡ</string>
+    <string name="accent_style_emerald">Ngọc lục bảo</string>
+    <string name="accent_style_emerald_subtitle">Điểm nhấn xanh ngọc thanh lịch</string>
 </resources>

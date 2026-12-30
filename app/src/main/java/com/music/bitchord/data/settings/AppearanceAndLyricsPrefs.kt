@@ -44,6 +44,11 @@ internal fun AppSettings.setThemeModeImpl(value: ThemeMode) {
     prefs.edit().putString(KEY_THEME, value.name).apply()
 }
 
+internal fun AppSettings.setAccentStyleImpl(value: AccentStyle) {
+    accentStyle.value = value
+    prefs.edit().putString(KEY_ACCENT_STYLE, value.name).apply()
+}
+
 internal fun AppSettings.setAppFontImpl(value: AppFont) {
     appFont.value = value
     prefs.edit().putString(KEY_APP_FONT, value.name).apply()
@@ -242,6 +247,26 @@ internal fun AppSettings.setMotionFrameRateImpl(value: MotionFrameRate) {
     prefs.edit().putString(KEY_MOTION_FRAME_RATE, value.name).apply()
 }
 
+internal fun AppSettings.setAuroraBackdropImpl(value: Boolean) {
+    auroraBackdrop.value = value
+    prefs.edit().putBoolean(KEY_AURORA_BACKDROP, value).apply()
+}
+
+internal fun AppSettings.setAmbientChromeImpl(value: Boolean) {
+    ambientChrome.value = value
+    prefs.edit().putBoolean(KEY_AMBIENT_CHROME, value).apply()
+}
+
+internal fun AppSettings.setColoredShadowsImpl(value: Boolean) {
+    coloredShadows.value = value
+    prefs.edit().putBoolean(KEY_COLORED_SHADOWS, value).apply()
+}
+
+internal fun AppSettings.setAudioVisualizerImpl(value: Boolean) {
+    audioVisualizer.value = value
+    prefs.edit().putBoolean(KEY_AUDIO_VISUALIZER, value).apply()
+}
+
 /** Sets every effect a graphics preset decides, saved together so a preset is never left half applied. */
 internal fun AppSettings.applyGraphicsEffectsImpl(effects: GraphicsEffects) {
     graphicsShadows.value = effects.shadows
@@ -253,6 +278,10 @@ internal fun AppSettings.applyGraphicsEffectsImpl(effects: GraphicsEffects) {
     motionFrameRate.value = effects.motionFrameRate
     liquidGlass.value = effects.liquidGlass
     progressiveBlur.value = effects.progressiveBlur
+    auroraBackdrop.value = effects.auroraBackdrop
+    ambientChrome.value = effects.ambientChrome
+    coloredShadows.value = effects.coloredShadows
+    audioVisualizer.value = effects.audioVisualizer
     val editor = prefs.edit()
         .putBoolean(KEY_GRAPHICS_SHADOWS, effects.shadows)
         .putBoolean(KEY_REDUCE_BLUR, !effects.blur)
@@ -263,6 +292,10 @@ internal fun AppSettings.applyGraphicsEffectsImpl(effects: GraphicsEffects) {
         .putString(KEY_MOTION_FRAME_RATE, effects.motionFrameRate.name)
         .putBoolean(KEY_LIQUID_GLASS, effects.liquidGlass)
         .putBoolean(KEY_PROGRESSIVE_BLUR, effects.progressiveBlur)
+        .putBoolean(KEY_AURORA_BACKDROP, effects.auroraBackdrop)
+        .putBoolean(KEY_AMBIENT_CHROME, effects.ambientChrome)
+        .putBoolean(KEY_COLORED_SHADOWS, effects.coloredShadows)
+        .putBoolean(KEY_AUDIO_VISUALIZER, effects.audioVisualizer)
     if (!effects.blur) {
         // The two exclude each other, as in setReduceDynamicBlur.
         highPerformanceMode.value = false

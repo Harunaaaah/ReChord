@@ -2351,4 +2351,27 @@
     <string name="graphics_frame_rate">קצב פריימים של אנימציה</string>
     <string name="graphics_frame_rate_subtitle">פריימים לשנייה לפריסות נעות ולמילות השיר</string>
     <string name="graphics_frame_rate_max">מקס</string>
+    <string name="graphics_aurora_backdrop">רקע אורורה</string>
+    <string name="graphics_aurora_backdrop_subtitle">רשת צבעים נעה לאט מאחורי הנגן</string>
+    <string name="graphics_ambient_chrome">זוהר אווירה</string>
+    <string name="graphics_ambient_chrome_subtitle">שטיפת צבע עדינה בדף הבית, בספרייה ובמיני-נגן</string>
+    <string name="graphics_colored_shadows">צלליות עטיפה צבעוניות</string>
+    <string name="graphics_colored_shadows_subtitle">צובע צלליות של אלבומים והנגן לפי העטיפה</string>
+    <string name="graphics_audio_visualizer">ויזואלייזר שמע</string>
+    <string name="graphics_audio_visualizer_subtitle">ספקטרום חי הנע לפי המוזיקה</string>
+    <string name="accent_color">ערכת צבעים</string>
+    <string name="accent_style_rechord">ReChord</string>
+    <string name="accent_style_rechord_subtitle">כחול אובסידיאן עם הדגשות מסגול לוורוד</string>
+    <string name="accent_style_dynamic">דינמי</string>
+    <string name="accent_style_dynamic_subtitle">מותאם לעטיפת האלבום המתנגן כעת</string>
+    <string name="accent_style_monochrome">מונוכרום</string>
+    <string name="accent_style_monochrome_subtitle">שחור ולבן קלאסי וניטרלי</string>
+    <string name="accent_style_amber">ענבר</string>
+    <string name="accent_style_amber_subtitle">הדגשות ענבר חמימות</string>
+    <string name="accent_style_cobalt">קובלט</string>
+    <string name="accent_style_cobalt_subtitle">הדגשות כחול קובלט חדות</string>
+    <string name="accent_style_crimson">ארגמן</string>
+    <string name="accent_style_crimson_subtitle">הדגשות אדום ארגמן עשיר</string>
+    <string name="accent_style_emerald">אזמרגד</string>
+    <string name="accent_style_emerald_subtitle">הדגשות ירוק אזמרגד נקי</string>
 </resources>

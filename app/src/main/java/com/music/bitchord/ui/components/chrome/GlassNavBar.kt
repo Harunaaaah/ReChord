@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.stringResource
@@ -70,9 +71,12 @@ import com.music.bitchord.ui.player.controls.rememberPlayerPlayPauseMotion
 import com.music.bitchord.ui.player.AndroidMusicVideo
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.fillMaxSize
+import com.music.bitchord.data.settings.AccentStyle
 import com.music.bitchord.ui.components.ExplicitSongTitle
 import com.music.bitchord.ui.components.FadingLine
 import com.music.bitchord.ui.components.VideoThumbnails
+import com.music.bitchord.ui.theme.LocalAccentStyle
+import com.music.bitchord.ui.theme.LocalReChordAccent
 
 /**
  * The liquid glass navigation bar: the iOS 26 shape where the now playing
@@ -125,8 +129,23 @@ fun GlassNavBar(
     // lambda, which the tab bar sees as a changed argument and recomposes on.
     val pillShape = remember { RoundedCornerShape(percent = 50) }
     val contentColor = glassContentColor()
+    val accent = LocalReChordAccent.current
+    val accentStyle = LocalAccentStyle.current
+    val activeAccent = if (accent != Color.Unspecified && accentStyle != AccentStyle.MONOCHROME) {
+        accent
+    } else {
+        null
+    }
+    // Keep pure black/white glassContentColor() on glass glyphs so bright artwork behind
+    // the bar never loses legibility; carry the ReChord accent on the glass indicator pill.
     val selectedColor = contentColor
     val unselectedColor = contentColor.copy(alpha = 0.65f)
+    val baseIndicator = glassIndicatorColor()
+    val indicatorColor = if (activeAccent != null) {
+        lerp(baseIndicator, activeAccent.copy(alpha = baseIndicator.alpha), 0.45f)
+    } else {
+        baseIndicator
+    }
     val haptics = rememberHaptics()
 
     // The tab content lambdas below are captured once per contentKey and held
@@ -205,7 +224,7 @@ fun GlassNavBar(
         colors = FloatingTabBarDefaults.colors(
             backgroundColor = Color.Transparent,
             accessoryBackgroundColor = Color.Transparent,
-            indicatorColor = glassIndicatorColor(),
+            indicatorColor = indicatorColor,
         ),
         // Flat, because the glass is not. Every surface here already draws its
         // own [Shadow.Default] as part of the backdrop pass, and the library's

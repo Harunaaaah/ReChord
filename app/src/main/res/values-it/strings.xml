@@ -2285,4 +2285,27 @@
     <string name="graphics_frame_rate">Frequenza fotogrammi</string>
     <string name="graphics_frame_rate_subtitle">Fotogrammi al secondo per layout animati e testi</string>
     <string name="graphics_frame_rate_max">Max</string>
+    <string name="graphics_aurora_backdrop">Sfondo aurora</string>
+    <string name="graphics_aurora_backdrop_subtitle">Trama di colori a movimento lento dietro il lettore</string>
+    <string name="graphics_ambient_chrome">Bagliore ambientale</string>
+    <string name="graphics_ambient_chrome_subtitle">Soffice tinta copertina su Home, Libreria e mini player</string>
+    <string name="graphics_colored_shadows">Ombre copertina colorate</string>
+    <string name="graphics_colored_shadows_subtitle">Tinge le ombre degli album e del lettore con la copertina</string>
+    <string name="graphics_audio_visualizer">Visualizzatore audio</string>
+    <string name="graphics_audio_visualizer_subtitle">Spettro dal vivo che si muove con la musica</string>
+    <string name="accent_color">Tema colori</string>
+    <string name="accent_style_rechord">ReChord</string>
+    <string name="accent_style_rechord_subtitle">Blu ossidiana con accenti dal viola al rosa</string>
+    <string name="accent_style_dynamic">Dinamico</string>
+    <string name="accent_style_dynamic_subtitle">Segue la copertina del brano in riproduzione</string>
+    <string name="accent_style_monochrome">Monocromo</string>
+    <string name="accent_style_monochrome_subtitle">Classico bianco e nero neutro</string>
+    <string name="accent_style_amber">Ambra</string>
+    <string name="accent_style_amber_subtitle">Caldi accenti ambra da studio</string>
+    <string name="accent_style_cobalt">Cobalto</string>
+    <string name="accent_style_cobalt_subtitle">Nitidi accenti blu cobalto</string>
+    <string name="accent_style_crimson">Cremisi</string>
+    <string name="accent_style_crimson_subtitle">Ricchi accenti rosso cremisi</string>
+    <string name="accent_style_emerald">Smeraldo</string>
+    <string name="accent_style_emerald_subtitle">Puliti accenti verde smeraldo</string>
 </resources>

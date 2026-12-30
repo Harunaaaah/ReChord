@@ -2346,4 +2346,27 @@
     <string name="graphics_frame_rate">एनिमेशन फ़्रेम रेट</string>
     <string name="graphics_frame_rate_subtitle">चलते लेआउट और बोल के लिए प्रति सेकंड फ़्रेम</string>
     <string name="graphics_frame_rate_max">अधिकतम</string>
+    <string name="graphics_aurora_backdrop">ऑरोरा बैकड्रॉप</string>
+    <string name="graphics_aurora_backdrop_subtitle">प्लेयर के पीछे धीरे-धीरे बहता रंगीन मेश</string>
+    <string name="graphics_ambient_chrome">एम्बिएंट ग्लो</string>
+    <string name="graphics_ambient_chrome_subtitle">होम, लाइब्रेरी और मिनी प्लेयर पर हल्की कवर चमक</string>
+    <string name="graphics_colored_shadows">रंगीन कवर शैडो</string>
+    <string name="graphics_colored_shadows_subtitle">एल्बम और प्लेयर की छाया को कवर के रंग से सजाता है</string>
+    <string name="graphics_audio_visualizer">ऑडियो विज़ुअलाइज़र</string>
+    <string name="graphics_audio_visualizer_subtitle">संगीत के साथ चलने वाला लाइव स्पेक्ट्रम</string>
+    <string name="accent_color">रंग थीम</string>
+    <string name="accent_style_rechord">ReChord</string>
+    <string name="accent_style_rechord_subtitle">बैंगनी से गुलाबी चमक के साथ ऑब्सीडियन नेवी</string>
+    <string name="accent_style_dynamic">डायनामिक</string>
+    <string name="accent_style_dynamic_subtitle">चल रहे एल्बम कवर के रंग अपनाता है</string>
+    <string name="accent_style_monochrome">मोनोक्रोम</string>
+    <string name="accent_style_monochrome_subtitle">क्लासिक न्यूट्रल काला और सफ़ेद</string>
+    <string name="accent_style_amber">एम्बर</string>
+    <string name="accent_style_amber_subtitle">वॉर्म स्टूडियो एम्बर हाइलाइट्स</string>
+    <string name="accent_style_cobalt">कोबाल्ट</string>
+    <string name="accent_style_cobalt_subtitle">स्पष्ट स्टूडियो कोबाल्ट नीले हाइलाइट्स</string>
+    <string name="accent_style_crimson">क्रिमसन</string>
+    <string name="accent_style_crimson_subtitle">गहरे क्रिमसन गुलाबी हाइलाइट्स</string>
+    <string name="accent_style_emerald">एमराल्ड</string>
+    <string name="accent_style_emerald_subtitle">स्वच्छ पन्ना हरे हाइलाइट्स</string>
 </resources>

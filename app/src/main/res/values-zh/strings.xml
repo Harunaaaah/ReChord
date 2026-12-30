@@ -2313,4 +2313,27 @@
     <string name="graphics_frame_rate">动画帧率</string>
     <string name="graphics_frame_rate_subtitle">动态布局和歌词的每秒帧数</string>
     <string name="graphics_frame_rate_max">最大</string>
+    <string name="graphics_aurora_backdrop">极光背景</string>
+    <string name="graphics_aurora_backdrop_subtitle">播放界面后方缓慢流动的色彩网格</string>
+    <string name="graphics_ambient_chrome">环境光晕</string>
+    <string name="graphics_ambient_chrome_subtitle">在首页、媒体库和迷你播放器呈现柔和封面光影</string>
+    <string name="graphics_colored_shadows">彩色封面阴影</string>
+    <string name="graphics_colored_shadows_subtitle">根据专辑封面为卡片和播放器阴影着色</string>
+    <string name="graphics_audio_visualizer">音频可视化</string>
+    <string name="graphics_audio_visualizer_subtitle">随音乐实时律动的频谱条</string>
+    <string name="accent_color">配色方案</string>
+    <string name="accent_style_rechord">ReChord</string>
+    <string name="accent_style_rechord_subtitle">标志性黑曜深蓝配紫红渐变高亮</string>
+    <string name="accent_style_dynamic">动态取色</string>
+    <string name="accent_style_dynamic_subtitle">跟随当前播放的专辑封面变化</string>
+    <string name="accent_style_monochrome">纯黑白</string>
+    <string name="accent_style_monochrome_subtitle">经典中性黑白配色</string>
+    <string name="accent_style_amber">琥珀</string>
+    <string name="accent_style_amber_subtitle">温暖监听琥珀高亮</string>
+    <string name="accent_style_cobalt">钴蓝</string>
+    <string name="accent_style_cobalt_subtitle">清澈监听钴蓝高亮</string>
+    <string name="accent_style_crimson">绯红</string>
+    <string name="accent_style_crimson_subtitle">浓郁绯红玫瑰高亮</string>
+    <string name="accent_style_emerald">祖母绿</string>
+    <string name="accent_style_emerald_subtitle">纯净祖母绿高亮</string>
 </resources>

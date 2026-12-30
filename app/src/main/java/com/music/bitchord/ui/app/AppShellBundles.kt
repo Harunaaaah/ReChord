@@ -78,6 +78,7 @@ import com.music.bitchord.ui.replay.year.rememberReplayYear
 import com.music.bitchord.ui.screens.ReplayYearBadge
 import com.music.bitchord.ui.screens.detail.detailSortKey
 import com.music.bitchord.ui.screens.detail.songSortForBrowseId
+import com.music.bitchord.ui.theme.ReChordAccentBus
 import com.music.bitchord.ui.theme.SystemBarIcons
 import com.music.bitchord.ui.theme.rememberArtworkPalette
 import kotlinx.coroutines.delay
@@ -454,6 +455,11 @@ internal fun AppShellLifecycleEffects(
     val webdavUrl by AppSettings.webdavUrl.collectAsStateWithLifecycle()
 
     SideEffect { VolumeHud.suppressed = shell.showNowPlaying }
+
+    val activeArtworkUrl = player.song?.thumbnailUrl
+    LaunchedEffect(activeArtworkUrl) {
+        ReChordAccentBus.currentArtworkUrl.value = activeArtworkUrl
+    }
 
     LaunchedEffect(shell.selectedTab) {
         if (shell.selectedTab == TAB_LOCAL) viewModel.refreshLocalLibraryIfConfigured()

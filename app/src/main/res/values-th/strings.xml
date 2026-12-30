@@ -2319,4 +2319,27 @@
     <string name="graphics_frame_rate">อัตราเฟรมแอนิเมชัน</string>
     <string name="graphics_frame_rate_subtitle">เฟรมต่อวินาทีสำหรับเลย์เอาต์ที่เคลื่อนไหวและเนื้อเพลง</string>
     <string name="graphics_frame_rate_max">สูงสุด</string>
+    <string name="graphics_aurora_backdrop">พื้นหลังออโรรา</string>
+    <string name="graphics_aurora_backdrop_subtitle">แถบสีเคลื่อนไหวช้าๆ ด้านหลังหน้าเครื่องเล่น</string>
+    <string name="graphics_ambient_chrome">แสงบรรยากาศ</string>
+    <string name="graphics_ambient_chrome_subtitle">แสงสีปกอัลบั้มนุ่มนวลบนหน้าแรก คลัง และมินิเพลเยอร์</string>
+    <string name="graphics_colored_shadows">เงาปกแบบมีสี</string>
+    <string name="graphics_colored_shadows_subtitle">ย้อมเงาปกอัลบั้มและเครื่องเล่นตามสีปก</string>
+    <string name="graphics_audio_visualizer">แถบเสียงตามจังหวะ</string>
+    <string name="graphics_audio_visualizer_subtitle">แถบสเปกตรัมสดที่เคลื่อนไหวตามเสียงเพลง</string>
+    <string name="accent_color">โทนสี</string>
+    <string name="accent_style_rechord">ReChord</string>
+    <string name="accent_style_rechord_subtitle">กรมท่าออบซิเดียนพร้อมไฮไลต์ม่วงถึงชมพู</string>
+    <string name="accent_style_dynamic">ไดนามิก</string>
+    <string name="accent_style_dynamic_subtitle">ปรับสีตามปกอัลบั้มที่กำลังเล่น</string>
+    <string name="accent_style_monochrome">โมโนโครม</string>
+    <string name="accent_style_monochrome_subtitle">ขาวดำคลาสสิกเรียบง่าย</string>
+    <string name="accent_style_amber">อำพัน</string>
+    <string name="accent_style_amber_subtitle">ไฮไลต์สีอำพันอบอุ่นสไตล์สตูดิโอ</string>
+    <string name="accent_style_cobalt">โคบอลต์</string>
+    <string name="accent_style_cobalt_subtitle">ไฮไลต์สีน้ำเงินโคบอลต์คมชัด</string>
+    <string name="accent_style_crimson">แดงเข้ม</string>
+    <string name="accent_style_crimson_subtitle">ไฮไลต์สีแดงกุหลาบเข้มข้น</string>
+    <string name="accent_style_emerald">มรกต</string>
+    <string name="accent_style_emerald_subtitle">ไฮไลต์สีเขียวมรกตสะอาดตา</string>
 </resources>

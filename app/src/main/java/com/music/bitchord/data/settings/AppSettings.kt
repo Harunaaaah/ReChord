@@ -352,6 +352,7 @@ object AppSettings {
     val playbackPitchSemitones = MutableStateFlow(0f)
     val concertTuning = MutableStateFlow(com.music.bitchord.playback.ConcertTuning.STANDARD_440)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
+    val accentStyle = MutableStateFlow(AccentStyle.RECHORD)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
 
     /** Keep playing similar music once the queue runs out. */
@@ -523,6 +524,18 @@ object AppSettings {
 
     /** The most frames a second that continuous player animations draw. */
     val motionFrameRate = MutableStateFlow(MotionFrameRate.DISPLAY)
+
+    /** Animated zero-blur aurora mesh backdrop in Now Playing. */
+    val auroraBackdrop = MutableStateFlow(true)
+
+    /** Ambient top cover-art glow on Home/Library and tint inside the MiniPlayer. */
+    val ambientChrome = MutableStateFlow(true)
+
+    /** Artwork-tinted shadows and subtle tactile depth on album covers and cards. */
+    val coloredShadows = MutableStateFlow(true)
+
+    /** Live audio-reactive spectrum visualizer in Now Playing. */
+    val audioVisualizer = MutableStateFlow(true)
 
     /** Positive values delay synced lyrics; negative values bring them forward. */
     val lyricsOffsetMs = MutableStateFlow(0)
@@ -1251,6 +1264,11 @@ object AppSettings {
     fun setGraphicsShadows(value: Boolean)= setGraphicsShadowsImpl(value)
     fun setDetailedTextures(value: Boolean)= setDetailedTexturesImpl(value)
     fun setMotionFrameRate(value: MotionFrameRate)= setMotionFrameRateImpl(value)
+    fun setAuroraBackdrop(value: Boolean)= setAuroraBackdropImpl(value)
+    fun setAmbientChrome(value: Boolean)= setAmbientChromeImpl(value)
+    fun setColoredShadows(value: Boolean)= setColoredShadowsImpl(value)
+    fun setAudioVisualizer(value: Boolean)= setAudioVisualizerImpl(value)
+    fun setAccentStyle(value: AccentStyle)= setAccentStyleImpl(value)
     fun applyGraphicsEffects(effects: GraphicsEffects)= applyGraphicsEffectsImpl(effects)
     fun setLyricsOffsetMs(value: Int)= setLyricsOffsetMsImpl(value)
     fun effectiveLyricsOffsetFor(songId: String): Int = effectiveLyricsOffsetForImpl(songId)

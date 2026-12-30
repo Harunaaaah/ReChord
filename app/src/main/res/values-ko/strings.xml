@@ -2193,4 +2193,27 @@
     <string name="graphics_frame_rate">애니메이션 프레임 레이트</string>
     <string name="graphics_frame_rate_subtitle">움직이는 레이아웃과 가사의 초당 프레임 수</string>
     <string name="graphics_frame_rate_max">최대</string>
+    <string name="graphics_aurora_backdrop">오로라 배경</string>
+    <string name="graphics_aurora_backdrop_subtitle">재생 화면 뒤에서 천천히 흐르는 컬러 메시</string>
+    <string name="graphics_ambient_chrome">앰비언트 글로우</string>
+    <string name="graphics_ambient_chrome_subtitle">홈, 보관함, 미니 플레이어에 은은한 커버 색상 번짐</string>
+    <string name="graphics_colored_shadows">컬러 커버 그림자</string>
+    <string name="graphics_colored_shadows_subtitle">앨범과 플레이어 그림자에 아트워크 색상을 입힘</string>
+    <string name="graphics_audio_visualizer">오디오 비주얼라이저</string>
+    <string name="graphics_audio_visualizer_subtitle">음악에 맞춰 움직이는 실시간 스펙트럼</string>
+    <string name="accent_color">컬러 테마</string>
+    <string name="accent_style_rechord">ReChord</string>
+    <string name="accent_style_rechord_subtitle">바이올렛-로즈 포인트의 시그니처 옵시디언 네이비</string>
+    <string name="accent_style_dynamic">다이내믹</string>
+    <string name="accent_style_dynamic_subtitle">현재 재생 중인 앨범 커버 색상 적용</string>
+    <string name="accent_style_monochrome">모노크롬</string>
+    <string name="accent_style_monochrome_subtitle">클래식한 무채색 흑백 테마</string>
+    <string name="accent_style_amber">앰버</string>
+    <string name="accent_style_amber_subtitle">따뜻한 스튜디오 앰버 포인트</string>
+    <string name="accent_style_cobalt">코발트</string>
+    <string name="accent_style_cobalt_subtitle">선명한 스튜디오 코발트 블루 포인트</string>
+    <string name="accent_style_crimson">크림슨</string>
+    <string name="accent_style_crimson_subtitle">깊이 있는 크림슨 로즈 포인트</string>
+    <string name="accent_style_emerald">에메랄드</string>
+    <string name="accent_style_emerald_subtitle">깔끔한 에메랄드 그린 포인트</string>
 </resources>

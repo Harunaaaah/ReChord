@@ -2308,4 +2308,27 @@
     <string name="graphics_frame_rate">動畫影格率</string>
     <string name="graphics_frame_rate_subtitle">動態版面和歌詞的每秒影格數</string>
     <string name="graphics_frame_rate_max">最大</string>
+    <string name="graphics_aurora_backdrop">極光背景</string>
+    <string name="graphics_aurora_backdrop_subtitle">播放介面後方緩慢流動的色彩網格</string>
+    <string name="graphics_ambient_chrome">環境光暈</string>
+    <string name="graphics_ambient_chrome_subtitle">在首頁、媒體庫和迷你播放器呈現柔和封面光影</string>
+    <string name="graphics_colored_shadows">彩色封面陰影</string>
+    <string name="graphics_colored_shadows_subtitle">依專輯封面為卡片和播放器陰影著色</string>
+    <string name="graphics_audio_visualizer">音訊視覺化</string>
+    <string name="graphics_audio_visualizer_subtitle">隨音樂即時律動的頻譜條</string>
+    <string name="accent_color">配色方案</string>
+    <string name="accent_style_rechord">ReChord</string>
+    <string name="accent_style_rechord_subtitle">標誌性黑曜深藍配紫紅漸層亮點</string>
+    <string name="accent_style_dynamic">動態取色</string>
+    <string name="accent_style_dynamic_subtitle">跟隨目前播放的專輯封面變化</string>
+    <string name="accent_style_monochrome">純黑白</string>
+    <string name="accent_style_monochrome_subtitle">經典中性黑白配色</string>
+    <string name="accent_style_amber">琥珀</string>
+    <string name="accent_style_amber_subtitle">溫暖監聽琥珀亮點</string>
+    <string name="accent_style_cobalt">鈷藍</string>
+    <string name="accent_style_cobalt_subtitle">清澈監聽鈷藍亮點</string>
+    <string name="accent_style_crimson">緋紅</string>
+    <string name="accent_style_crimson_subtitle">濃郁緋紅玫瑰亮點</string>
+    <string name="accent_style_emerald">祖母綠</string>
+    <string name="accent_style_emerald_subtitle">純淨祖母綠亮點</string>
 </resources>

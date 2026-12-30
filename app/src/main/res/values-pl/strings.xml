@@ -2404,4 +2404,27 @@
     <string name="graphics_frame_rate">Liczba klatek animacji</string>
     <string name="graphics_frame_rate_subtitle">Klatki na sekundę dla ruchomych układów i tekstów</string>
     <string name="graphics_frame_rate_max">Maks.</string>
+    <string name="graphics_aurora_backdrop">Tło zorzy</string>
+    <string name="graphics_aurora_backdrop_subtitle">Powoli płynąca siatka kolorów za odtwarzaczem</string>
+    <string name="graphics_ambient_chrome">Poświata otoczenia</string>
+    <string name="graphics_ambient_chrome_subtitle">Delikatny blask okładki na ekranie głównym, w bibliotece i miniodtwarzaczu</string>
+    <string name="graphics_colored_shadows">Kolorowe cienie okładek</string>
+    <string name="graphics_colored_shadows_subtitle">Barwi cienie albumów i odtwarzacza kolorem okładki</string>
+    <string name="graphics_audio_visualizer">Wizualizator dźwięku</string>
+    <string name="graphics_audio_visualizer_subtitle">Widmo na żywo poruszające się w rytm muzyki</string>
+    <string name="accent_color">Motyw kolorów</string>
+    <string name="accent_style_rechord">ReChord</string>
+    <string name="accent_style_rechord_subtitle">Obsydianowy granat z akcentem fioletu i różu</string>
+    <string name="accent_style_dynamic">Dynamiczny</string>
+    <string name="accent_style_dynamic_subtitle">Dopasowuje się do aktualnej okładki albumu</string>
+    <string name="accent_style_monochrome">Monochromatyczny</string>
+    <string name="accent_style_monochrome_subtitle">Klasyczna neutralna czerń i biel</string>
+    <string name="accent_style_amber">Bursztyn</string>
+    <string name="accent_style_amber_subtitle">Ciepłe studyjne akcenty bursztynowe</string>
+    <string name="accent_style_cobalt">Kobalt</string>
+    <string name="accent_style_cobalt_subtitle">Wyraziste studyjne akcenty kobaltowe</string>
+    <string name="accent_style_crimson">Karmazyn</string>
+    <string name="accent_style_crimson_subtitle">Głębokie akcenty karmazynowe</string>
+    <string name="accent_style_emerald">Szmaragd</string>
+    <string name="accent_style_emerald_subtitle">Czyste akcenty szmaragdowe</string>
 </resources>

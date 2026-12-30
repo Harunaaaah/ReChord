@@ -2347,4 +2347,27 @@
     <string name="graphics_frame_rate">Fréquence d\'animation</string>
     <string name="graphics_frame_rate_subtitle">Images par seconde pour les mises en page animées et les paroles</string>
     <string name="graphics_frame_rate_max">Max</string>
+    <string name="graphics_aurora_backdrop">Arrière-plan aurore</string>
+    <string name="graphics_aurora_backdrop_subtitle">Maillage coloré à dérive lente derrière le lecteur</string>
+    <string name="graphics_ambient_chrome">Halo ambiant</string>
+    <string name="graphics_ambient_chrome_subtitle">Douce teinte de pochette sur Accueil, Bibliothèque et mini-lecteur</string>
+    <string name="graphics_colored_shadows">Ombres colorées</string>
+    <string name="graphics_colored_shadows_subtitle">Teinte les ombres des pochettes avec leurs couleurs</string>
+    <string name="graphics_audio_visualizer">Visualiseur audio</string>
+    <string name="graphics_audio_visualizer_subtitle">Spectre en direct animé au rythme de la musique</string>
+    <string name="accent_color">Palette de couleurs</string>
+    <string name="accent_style_rechord">ReChord</string>
+    <string name="accent_style_rechord_subtitle">Bleu nuit obsidienne avec touches violet à rose</string>
+    <string name="accent_style_dynamic">Dynamique</string>
+    <string name="accent_style_dynamic_subtitle">S’adapte à la pochette en cours de lecture</string>
+    <string name="accent_style_monochrome">Monochrome</string>
+    <string name="accent_style_monochrome_subtitle">Noir et blanc neutre classique</string>
+    <string name="accent_style_amber">Ambre</string>
+    <string name="accent_style_amber_subtitle">Touches ambre studio chaleureuses</string>
+    <string name="accent_style_cobalt">Cobalt</string>
+    <string name="accent_style_cobalt_subtitle">Touches bleu cobalt nettes</string>
+    <string name="accent_style_crimson">Cramoisi</string>
+    <string name="accent_style_crimson_subtitle">Touches rouge cramoisi profond</string>
+    <string name="accent_style_emerald">Émeraude</string>
+    <string name="accent_style_emerald_subtitle">Touches vert émeraude épurées</string>
 </resources>

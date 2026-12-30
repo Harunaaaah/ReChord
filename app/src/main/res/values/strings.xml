@@ -2231,4 +2231,27 @@
     <string name="graphics_frame_rate">Animation frame rate</string>
     <string name="graphics_frame_rate_subtitle">Frames per second for moving layouts and lyrics</string>
     <string name="graphics_frame_rate_max">Max</string>
+    <string name="graphics_aurora_backdrop">Aurora backdrop</string>
+    <string name="graphics_aurora_backdrop_subtitle">Slow-drifting color mesh behind Now Playing</string>
+    <string name="graphics_ambient_chrome">Ambient glow</string>
+    <string name="graphics_ambient_chrome_subtitle">Soft cover-art wash on Home, Library and the mini player</string>
+    <string name="graphics_colored_shadows">Colored cover shadows</string>
+    <string name="graphics_colored_shadows_subtitle">Tints album and player shadows with the artwork</string>
+    <string name="graphics_audio_visualizer">Audio visualizer</string>
+    <string name="graphics_audio_visualizer_subtitle">Live spectrum ribbon that moves with the music</string>
+    <string name="accent_color">Color theme</string>
+    <string name="accent_style_rechord">ReChord</string>
+    <string name="accent_style_rechord_subtitle">Signature obsidian navy with violet-to-rose highlights</string>
+    <string name="accent_style_dynamic">Dynamic</string>
+    <string name="accent_style_dynamic_subtitle">Follows the currently playing album cover</string>
+    <string name="accent_style_monochrome">Monochrome</string>
+    <string name="accent_style_monochrome_subtitle">Classic neutral black and white</string>
+    <string name="accent_style_amber">Amber</string>
+    <string name="accent_style_amber_subtitle">Warm studio amber highlights</string>
+    <string name="accent_style_cobalt">Cobalt</string>
+    <string name="accent_style_cobalt_subtitle">Crisp studio cobalt blue highlights</string>
+    <string name="accent_style_crimson">Crimson</string>
+    <string name="accent_style_crimson_subtitle">Rich crimson rose highlights</string>
+    <string name="accent_style_emerald">Emerald</string>
+    <string name="accent_style_emerald_subtitle">Clean emerald green highlights</string>
 </resources>
