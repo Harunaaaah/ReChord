@@ -2253,4 +2253,18 @@
     <string name="graphics_frame_rate">Tốc độ khung hình hoạt ảnh</string>
     <string name="graphics_frame_rate_subtitle">Số khung hình mỗi giây cho bố cục chuyển động và lời bài hát</string>
     <string name="graphics_frame_rate_max">Tối đa</string>
+    <string name="receipt_title">Hóa đơn</string>
+    <string name="receipt_make">Tạo hóa đơn</string>
+    <string name="receipt_dac_detected">DAC / Ngõ ra: %1$s</string>
+    <string name="receipt_edit_dac">Sửa DAC hoặc ngõ ra</string>
+    <string name="receipt_show_dac">Hiện DAC / ngõ ra</string>
+    <string name="receipt_dac_label">DAC / Ngõ ra</string>
+    <string name="receipt_dac_placeholder">vd. FiiO KA17</string>
+    <string name="receipt_theme_classic">Cổ điển</string>
+    <string name="receipt_theme_vintage">Vintage</string>
+    <string name="receipt_format_receipt">Hóa đơn</string>
+    <string name="receipt_format_story">Story 9:16</string>
+    <string name="receipt_metric_time">Thời gian</string>
+    <string name="receipt_metric_plays">Lượt phát</string>
+    <string name="receipt_save">Lưu</string>
 </resources>

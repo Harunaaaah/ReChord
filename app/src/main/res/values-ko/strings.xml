@@ -2193,4 +2193,18 @@
     <string name="graphics_frame_rate">애니메이션 프레임 레이트</string>
     <string name="graphics_frame_rate_subtitle">움직이는 레이아웃과 가사의 초당 프레임 수</string>
     <string name="graphics_frame_rate_max">최대</string>
+    <string name="receipt_title">영수증</string>
+    <string name="receipt_make">영수증 만들기</string>
+    <string name="receipt_dac_detected">DAC / 출력: %1$s</string>
+    <string name="receipt_edit_dac">DAC 또는 출력 편집</string>
+    <string name="receipt_show_dac">DAC / 출력 표시</string>
+    <string name="receipt_dac_label">DAC / 출력</string>
+    <string name="receipt_dac_placeholder">예: FiiO KA17</string>
+    <string name="receipt_theme_classic">클래식</string>
+    <string name="receipt_theme_vintage">빈티지</string>
+    <string name="receipt_format_receipt">영수증</string>
+    <string name="receipt_format_story">스토리 9:16</string>
+    <string name="receipt_metric_time">시간</string>
+    <string name="receipt_metric_plays">재생 수</string>
+    <string name="receipt_save">저장</string>
 </resources>

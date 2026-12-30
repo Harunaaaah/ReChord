@@ -2404,4 +2404,18 @@
     <string name="graphics_frame_rate">Liczba klatek animacji</string>
     <string name="graphics_frame_rate_subtitle">Klatki na sekundę dla ruchomych układów i tekstów</string>
     <string name="graphics_frame_rate_max">Maks.</string>
+    <string name="receipt_title">Paragon</string>
+    <string name="receipt_make">Utwórz paragon</string>
+    <string name="receipt_dac_detected">DAC / Wyjście: %1$s</string>
+    <string name="receipt_edit_dac">Edytuj DAC lub wyjście</string>
+    <string name="receipt_show_dac">Pokaż DAC / wyjście</string>
+    <string name="receipt_dac_label">DAC / Wyjście</string>
+    <string name="receipt_dac_placeholder">np. FiiO KA17</string>
+    <string name="receipt_theme_classic">Klasyczny</string>
+    <string name="receipt_theme_vintage">Vintage</string>
+    <string name="receipt_format_receipt">Paragon</string>
+    <string name="receipt_format_story">Relacja 9:16</string>
+    <string name="receipt_metric_time">Czas</string>
+    <string name="receipt_metric_plays">Odtworzenia</string>
+    <string name="receipt_save">Zapisz</string>
 </resources>

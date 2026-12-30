@@ -2346,4 +2346,18 @@
     <string name="graphics_frame_rate">Animationsbildrate</string>
     <string name="graphics_frame_rate_subtitle">Bilder pro Sekunde für bewegte Layouts und Songtexte</string>
     <string name="graphics_frame_rate_max">Max</string>
+    <string name="receipt_title">Beleg</string>
+    <string name="receipt_make">Beleg erstellen</string>
+    <string name="receipt_dac_detected">DAC / Ausgang: %1$s</string>
+    <string name="receipt_edit_dac">DAC oder Ausgang bearbeiten</string>
+    <string name="receipt_show_dac">DAC / Ausgang anzeigen</string>
+    <string name="receipt_dac_label">DAC / Ausgang</string>
+    <string name="receipt_dac_placeholder">z. B. FiiO KA17</string>
+    <string name="receipt_theme_classic">Klassisch</string>
+    <string name="receipt_theme_vintage">Vintage</string>
+    <string name="receipt_format_receipt">Beleg</string>
+    <string name="receipt_format_story">Story 9:16</string>
+    <string name="receipt_metric_time">Zeit</string>
+    <string name="receipt_metric_plays">Wiedergaben</string>
+    <string name="receipt_save">Speichern</string>
 </resources>
