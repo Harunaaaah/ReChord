@@ -107,6 +107,8 @@ internal fun HomeHeroSpotlightCard(
     onClick: (TopPick, String) -> Unit,
     onLongPress: ((TopPick) -> Unit)?,
     onContinuePlayPause: (() -> Unit)? = null,
+    compact: Boolean = false,
+    embeddedInRow: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val text = cardText(pick, listenerName)
@@ -125,15 +127,17 @@ internal fun HomeHeroSpotlightCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER)
-            .padding(bottom = 18.dp),
+            .then(
+                if (embeddedInRow) Modifier
+                else Modifier.padding(horizontal = PAGE_GUTTER).padding(bottom = 18.dp),
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .widthIn(max = 640.dp)
+                .then(if (embeddedInRow) Modifier else Modifier.widthIn(max = 640.dp))
                 .fillMaxWidth()
-                .heightIn(min = 196.dp)
+                .heightIn(min = if (compact) 148.dp else 196.dp)
                 .tactileCardPress(interactionSource)
                 .coloredArtworkShadow(
                     tint = shadowTint,

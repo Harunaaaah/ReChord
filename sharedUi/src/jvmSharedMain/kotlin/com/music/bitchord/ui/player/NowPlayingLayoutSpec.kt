@@ -20,6 +20,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
+import com.music.bitchord.ui.components.glass.resolveLandscapePlayerAvailable
 import com.music.bitchord.ui.player.layouts.NowPlayingLayoutHost
 import com.music.bitchord.ui.player.layouts.common.LayoutAutoMixHost
 import com.music.bitchord.ui.player.layouts.common.LayoutPlayerArgs
@@ -584,7 +585,7 @@ internal fun tabletSizedPlayer(windowWidth: Dp): Boolean =
  * is the shape it was drawn for.
  */
 fun landscapePlayerAvailable(windowWidth: Dp, windowHeight: Dp): Boolean =
-    windowWidth > windowHeight && windowWidth >= LANDSCAPE_PLAYER_MIN_WIDTH
+    resolveLandscapePlayerAvailable(windowWidth.value, windowHeight.value)
 
 /**
  * The smallest window side from which a music video's full screen is a layout

@@ -48,6 +48,7 @@ import androidx.media3.session.MediaController
 import com.music.bitchord.R
 import com.music.bitchord.auth.DiscordOAuthFlow
 import com.music.bitchord.auth.WebSessionMode
+import com.music.bitchord.ui.components.glass.resolveReChordWindowClass
 import com.music.bitchord.data.local.LocalGroups
 import com.music.bitchord.data.local.LocalLibraryIndex
 import com.music.bitchord.data.model.selectSpeedDialSongs
@@ -297,7 +298,10 @@ private fun HomeTabContent(
     val pinnedSpeedDialSet = remember(pinnedSpeedDial) { pinnedSpeedDial.mapTo(HashSet()) { it.videoId } }
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
-    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
+    val isLandscape = resolveReChordWindowClass(
+        maxWidthDp = configuration.screenWidthDp.toFloat(),
+        maxHeightDp = configuration.screenHeightDp.toFloat(),
+    ).useLandscapeDensity
     val speedDialLabel = stringResource(R.string.home_speed_dial)
     val navigator = viewModel.navigator
 

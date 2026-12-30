@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import com.music.bitchord.ui.components.glass.resolveSideBySideChrome
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -965,8 +966,9 @@ internal suspend fun LazyListState.scrollToTopEased() {
 
 private fun Float?.orZero(): Float = this ?: 0f
 
-/** Landscape windows (DAP, car head units, phones) put the menu and Now Playing side by side. */
-internal fun landscapeChrome(width: Dp, height: Dp): Boolean = width >= 560.dp && width > height
+/** Landscape & unfolded foldable windows put the menu and Now Playing side by side. */
+internal fun landscapeChrome(width: Dp, height: Dp): Boolean =
+    resolveSideBySideChrome(width.value, height.value)
 
 /** Bar row width, leaving free edge strips for the A–Z rail when side by side. */
 internal fun chromeMaxWidth(sideBySide: Boolean, width: Dp): Dp =

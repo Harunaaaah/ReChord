@@ -936,6 +936,7 @@ fun DetailScreen(
     val searchStop = with(LocalDensity.current) { topBarContentPadding().roundToPx() }
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val activeDetailListState = listState
+    val searchItemIndex = remember { androidx.compose.runtime.mutableIntStateOf(SEARCH_ITEM_INDEX) }
     LaunchedEffect(searching, activeDetailListState, activeShelf?.title) {
         if (activeShelf != null) {
             if (searching) {
@@ -951,7 +952,7 @@ fun DetailScreen(
             // A local page folds its Play and Shuffle away as the search opens:
             // let that finish, or the scroll chases a header still changing height.
             if (localPage && !reduceAnimation) delay(HEADER_COLLAPSE_MS)
-            activeDetailListState.animateScrollToItem(SEARCH_ITEM_INDEX, -searchStop)
+            activeDetailListState.animateScrollToItem(searchItemIndex.intValue, -searchStop)
         } else {
             query = ""
         }
@@ -1017,27 +1018,12 @@ fun DetailScreen(
                     fallback = pageColor,
                     modifier = Modifier.matchParentSize(),
                 )
-                val layoutDir = LocalLayoutDirection.current
-                val safeHorizontal = horizontalSafeInsets.asPaddingValues()
-                val safeStart = safeHorizontal.calculateStartPadding(layoutDir)
-                val safeEnd = safeHorizontal.calculateEndPadding(layoutDir)
-                val safeWidth = (maxWidth - safeStart - safeEnd).coerceAtLeast(240.dp)
-                // Measured rather than read off the window. The player runs
-                // full-screen at every window size, so this page's own width in
-                // landscape is the *whole* window. Straight off that width, the ratio hands back
-                // a picture taller than the window itself — the artwork and track list
-                // end up scrolled out of sight beneath what reads as a blank page.
-                // Capping against the window's own height is what keeps the ratio's
-                // math honest once the width it's fed is no longer guaranteed to be
-                // the narrow one it was written for.
-                val artHeight = (maxWidth / ARTIST_PHOTO_RATIO).coerceAtMost(maxHeight * 0.6f)
-                val sleeveSize = (maxWidth * SLEEVE_FRACTION).coerceAtMost(maxHeight * SLEEVE_MAX_HEIGHT)
-                val isCompactLandscape = maxWidth > maxHeight && maxHeight < 480.dp
-                val fullBleedMaxHeight = maxHeight * if (isCompactLandscape) FULL_BLEED_COMPACT_MAX_HEIGHT else FULL_BLEED_MAX_HEIGHT
                 // A folder's grid view: the same column count the Library's
                 // "Show all" grids reach at this width.
                 val tab = folderState?.tab
                 val grouped = tab != null && !tab.isTrackList
+                val adaptive = rememberDetailAdaptiveMetrics(maxWidth, maxHeight, isArtistLayout, isLocalHub, grouped, isLocalRootLibrary, folder?.tabs?.size ?: 0)
+                androidx.compose.runtime.SideEffect { searchItemIndex.intValue = if (adaptive.useTwoPane) 0 else SEARCH_ITEM_INDEX }
                 val titleSort = if (grouped) groupSort else folderSort
                 val alphabetic = titleSort == LocalMusicSort.TITLE_ASC || titleSort == LocalMusicSort.TITLE_DESC ||
                     (titleSort == null && songSort in setOf(SongSort.TITLE_ASC, SongSort.TITLE_DESC))
@@ -1124,7 +1110,7 @@ fun DetailScreen(
                     SideEffect { keptGutter = wantedGutter }
                 }
                 val gutter = if (searching) keptGutter else wantedGutter
-                val gridColumns = libraryGrid(safeWidth - PAGE_GUTTER * 2 - gutter).columns
+                val gridColumns = libraryGrid(adaptive.safeWidth - PAGE_GUTTER * 2 - gutter).columns
                 val tabFadeAlpha = remember(page.browseId) { Animatable(1f) }
                 val tabSlideOffset = remember(page.browseId) { Animatable(0f) }
                 var previousFolderTab by remember(page.browseId) { mutableStateOf(folderState?.tab) }
@@ -1170,6 +1156,7 @@ fun DetailScreen(
                 val showTreePrefix = localDirectoryPath != null && !searching && onOpenLocalGroup != null
                 val listLayoutSpec = computeDetailListLayoutSpec(
                     searching = searching,
+                    hasHeader = !adaptive.useTwoPane,
                     hasAlbumAbout = hasAlbumAbout,
                     hasTabsOrNote = (folder?.tabs?.size ?: 0) > 1 || hasTabNote,
                     hasScanBanner = scanProgress.phase != com.music.bitchord.data.local.LocalLibraryIndex.ScanPhase.IDLE ||
@@ -1208,7 +1195,7 @@ fun DetailScreen(
                         page = page,
                         palette = palette,
                         canvas = visibleCanvas,
-                        artHeight = artHeight,
+                        artHeight = adaptive.artHeight,
                         listState = effectiveListState,
                         heroUrl = artistHeroUrl,
                         overMesh = paletteState.useMesh,
@@ -1222,7 +1209,7 @@ fun DetailScreen(
                 val canPinTabs = !isLocalHub && folder != null && folderState != null && folder.tabs.size > 1 &&
                     !folder.isNotConfigured && !folderState.selecting
                 val stickyTopPx = with(LocalDensity.current) { topBarContentPadding().roundToPx() }
-                val pinnedBarHeight = if (isCompactLandscape) 48.dp else 56.dp
+                val pinnedBarHeight = if (adaptive.isCompactLandscape) 48.dp else 56.dp
                 val pinnedBarHeightPx = with(LocalDensity.current) { pinnedBarHeight.toPx().coerceAtLeast(1f) }
                 val showStickyTabs by remember(effectiveListState, stickyTopPx, searchBarPx, canPinTabs, tabsRowIndex) {
                     derivedStateOf {
@@ -1280,17 +1267,17 @@ fun DetailScreen(
                         isArtistLayout = isArtistLayout,
                         page = page,
                         palette = palette,
-                        artHeight = artHeight,
+                        artHeight = adaptive.artHeight,
                         appleArt = appleArt,
                         signature = signature,
                         appleChecked = appleChecked,
-                        sleeveSize = sleeveSize,
+                        sleeveSize = adaptive.sleeveSize,
                         fullBleed = fullBleedArtwork,
-                        fullBleedMaxHeight = fullBleedMaxHeight,
+                        fullBleedMaxHeight = adaptive.fullBleedMaxHeight,
                         showSleeve = !isLocalRootLibrary,
                         allowFallbackBestCover = !isLocalRootLibrary,
                         heroUrl = artistHeroUrl,
-                        compactLandscape = isCompactLandscape && folder != null,
+                        compactLandscape = adaptive.isCompactLandscape && folder != null,
                         isSyncing = isPlaylistSyncing,
                         manualRefreshing = manualPlaylistRefreshing,
                         collageCovers = collageCovers,
@@ -1309,28 +1296,18 @@ fun DetailScreen(
                         com.music.bitchord.ui.components.ProvideShimmerClock(
                             active = page.songs is UiState.Loading && page.browseId != "local:all",
                         ) {
-                        LazyColumn(
-                            state = effectiveListState,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .then(
-                                    if (stickyTabsBackdrop != null) {
-                                        Modifier.layerBackdrop(
-                                            backdrop = stickyTabsBackdrop,
-                                            frozen = { !showStickyTabs },
-                                        )
-                                    } else {
-                                        Modifier
-                                    },
-                                )
-                                .windowInsetsPadding(horizontalSafeInsets),
-                            // The artist photo runs edge-to-edge up under the glass bar;
-                            // a release header clears the bar itself, see [ReleaseHeader].
-                            contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+                        DetailAdaptiveListHost(
+                            useTwoPane = adaptive.useTwoPane,
+                            searching = searching,
+                            paneHeight = maxHeight,
+                            headerBundle = headerBundle,
+                            listState = effectiveListState,
+                            backdropModifier = if (stickyTabsBackdrop != null) {
+                                Modifier.layerBackdrop(backdrop = stickyTabsBackdrop, frozen = { !showStickyTabs })
+                            } else Modifier,
+                            bottomPadding = contentPadding.calculateBottomPadding(),
+                            topBarClearance = topBarContentPadding(),
                         ) {
-            item(key = "header") {
-                DetailHeaderSlot(headerBundle)
-            }
 
             if (searching) {
                 item(key = "search") {
@@ -1460,8 +1437,8 @@ fun DetailScreen(
                 currentQueueRow = currentQueueRow,
                 gridColumns = gridColumns,
                 gutter = gutter,
-                safeWidth = safeWidth,
-                isCompactLandscape = isCompactLandscape,
+                safeWidth = adaptive.safeWidth,
+                isCompactLandscape = adaptive.isCompactLandscape,
                 folderTabsScroll = folderTabsScroll,
                 tabTransitionModifier = tabTransitionModifier,
                 onReselectFolderTab = onReselectFolderTab,
@@ -1528,9 +1505,9 @@ fun DetailScreen(
                 // The filter field's own pin, for a local search: it takes over from the
                 // one in the list as that one reaches the top bar. Not while a selection
                 // is under way, whose bar occupies the same place.
-                val showPinnedSearch by remember(effectiveListState, stickyTopPx, pinSearch, folderState, showStickyTabs) {
+                val showPinnedSearch by remember(effectiveListState, stickyTopPx, pinSearch, folderState, showStickyTabs, adaptive.useTwoPane) {
                     derivedStateOf {
-                        if (!pinSearch || folderState?.selecting == true) {
+                        if (!pinSearch || adaptive.useTwoPane || folderState?.selecting == true) {
                             false
                         } else if (showStickyTabs) {
                             // The tabs are pinned below it, so it is always up with them.
@@ -1611,7 +1588,7 @@ fun DetailScreen(
                     pageColor = pageColor,
                     maxWidth = maxWidth,
                     maxHeight = maxHeight,
-                    isCompactLandscape = isCompactLandscape,
+                    isCompactLandscape = adaptive.isCompactLandscape,
                     isArtistLayout = isArtistLayout,
                     isLocalHub = isLocalHub,
                     effectiveListState = effectiveListState,
