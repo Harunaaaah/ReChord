@@ -72,6 +72,7 @@ import com.music.bitchord.ui.player.layouts.vinyl.buildGrooveOverlayCache
 import com.music.bitchord.ui.player.layouts.vinyl.buildVinylWaxCache
 import com.music.bitchord.ui.player.layouts.vinyl.drawArm
 import com.music.bitchord.ui.player.layouts.vinyl.drawGrooveOverlay
+import com.music.bitchord.ui.player.layouts.vinyl.drawTonearmMount
 import com.music.bitchord.ui.player.layouts.vinyl.drawVinylWax
 import com.music.bitchord.ui.player.layouts.vinyl.resolveVinylColors
 import com.music.bitchord.ui.theme.artworkPlayerAccent
@@ -190,6 +191,12 @@ object WidgetSkinCanvas {
     }
 
     /**
+     * Skins whose `4×1` Pill paints its own full-bleed curved artwork slice inside [WidgetSkinForm.PILL_BODY]
+     * instead of showing the separate circular `widget_art` badge (avoiding circle-vs-curved-rim clash).
+     */
+    fun usesFullBleedPillArt(skin: NowPlayingLayout): Boolean = skin == NowPlayingLayout.POSTER
+
+    /**
      * Resolves whether a Speaker widget renders the whole driver (vs close-up Start-edge crop),
      * matching Now Playing [com.music.bitchord.ui.player.layouts.speaker.SpeakerLayout]:
      * `fullSpeaker` shows whole everywhere; `landscapeFullDisc` also shows whole on `WIDE` (`4×2`).
@@ -268,17 +275,18 @@ object WidgetSkinCanvas {
         )
     }
 
-    private const val VINYL_LABEL_FRACTION = 0.38f
+    /** Exact Now Playing Vinyl center-label proportion (`VinylDisc.kt`), meeting `drawGrooveOverlay`'s 0.534r inner ring. */
+    internal const val VINYL_LABEL_FRACTION = 0.516f
 
     /**
      * Pure close-up Vinyl platter & tonearm geometry matching Now Playing Vinyl's Start-edge crop:
-     * - On `WIDE` (`4×2` split): fills the Start 45% stage while keeping the center album label
-     *   100% unclipped inside the Start edge (on Black/Colored/Gold wax) and keeping the outer
-     *   wax rim clear of both the top-right gimbal and the End text/controls column.
+     * - On `WIDE` (`4×2` split): fills the Start 45% stage while keeping the `0.516r` center album
+     *   label 100% unclipped inside the Start edge and keeping the outer wax rim clear of both the
+     *   top-right turntable plinth mount and the End text/controls column.
      * - On `COMPACT` / `LARGE` (`2×2`, `3×2`, `4×3`, `4×4`, wide tablets): bold Start-edge platter
-     *   with the center album label strictly inside card bounds and strictly above the bottom
-     *   transport band, and a tonearm `reach` guaranteed to satisfy the law-of-cosines triangle
-     *   inequality for both playing (0.84r groove) and paused (1.08r parked) positions.
+     *   with the `0.516r` center album label strictly inside card bounds and strictly above the bottom
+     *   transport band, generous top-right plinth mount clearance, and a tonearm `reach` guaranteed to
+     *   satisfy the law-of-cosines triangle inequality for both playing (0.84r) and paused (1.08r).
      */
     internal fun resolveWidgetCloseUpVinylGeometry(
         width: Float,
@@ -300,10 +308,10 @@ object WidgetSkinCanvas {
         val localPivotY: Float
 
         if (wideSplit) {
-            // 1.38 * 0.60 + 0.04 = 0.868 <= 0.88 -> center label stays unclipped AND platter clears gimbal + text column.
-            radius = min(safeH * 0.54f, stageW * 0.60f).coerceAtLeast(12f)
+            // 1.516 * 0.55 + 0.03 = 0.864 <= 0.88 -> 0.516r label stays unclipped AND platter clears plinth mount + text column.
+            radius = min(safeH * 0.54f, stageW * 0.55f).coerceAtLeast(12f)
             labelRadius = radius * VINYL_LABEL_FRACTION
-            val minLocalCx = labelRadius + stageW * 0.04f
+            val minLocalCx = labelRadius + stageW * 0.03f
             val startCropCap = (radius * 0.72f).coerceAtLeast(minLocalCx)
             val maxLocalCx = min(stageW * 0.88f - radius, startCropCap).coerceAtLeast(minLocalCx)
             localCx = max(stageW * 0.28f, minLocalCx).coerceAtMost(maxLocalCx)
@@ -315,15 +323,15 @@ object WidgetSkinCanvas {
             val availStageH = (safeH - bandPx).coerceAtLeast(safeH * 0.22f)
             val topPad = max(2f, safeH * 0.04f).coerceAtMost(availStageH * 0.20f)
             val maxRadiusForLabel = ((availStageH - topPad) / (2f * VINYL_LABEL_FRACTION)).coerceAtLeast(12f)
-            radius = min(min(safeW * 0.58f, safeH * 0.72f), maxRadiusForLabel).coerceAtLeast(12f)
+            radius = min(min(safeW * 0.53f, safeH * 0.72f), maxRadiusForLabel).coerceAtLeast(12f)
             labelRadius = radius * VINYL_LABEL_FRACTION
-            val minLocalCx = labelRadius + safeW * 0.05f
+            val minLocalCx = labelRadius + safeW * 0.03f
             val startCropCap = (radius * 0.75f).coerceAtLeast(minLocalCx)
-            val maxLocalCx = min(safeW * 0.76f - radius, startCropCap).coerceAtLeast(minLocalCx)
-            localCx = (safeW * 0.74f - radius).coerceIn(minLocalCx, maxLocalCx)
+            val maxLocalCx = min(safeW * 0.84f - radius, startCropCap).coerceAtLeast(minLocalCx)
+            localCx = (safeW * 0.82f - radius).coerceIn(minLocalCx, maxLocalCx)
             val minCy = labelRadius + topPad
             val maxCy = (availStageH - labelRadius).coerceAtLeast(minCy)
-            localCy = (radius * 0.86f).coerceIn(minCy, maxCy)
+            localCy = (radius * 0.84f).coerceIn(minCy, maxCy)
             val minPivotX = (localCx + radius * 1.04f).coerceAtMost(safeW * 0.92f)
             localPivotX = min(safeW * 0.89f, localCx + radius * 1.48f).coerceAtLeast(minPivotX)
             localPivotY = safeH * 0.14f
@@ -383,14 +391,14 @@ object WidgetSkinCanvas {
     }
 
     /**
-     * Width of the curved sideways Poster rim accent panel on a `4×1` Pill capsule.
-     * Keeps the rim (`topX = 0.90 * width`) tucked beside the Start circular cover badge
-     * (`~0.91 * height`) and strictly clear of the title & heart column (`~1.10 * height`).
+     * Width of the curved sideways Poster cover slice on a `4×1` Pill capsule (`widget_art` is hidden).
+     * Keeps the curved rim (`topX = 0.90 * width`) cleanly inside the reserved Start column (`~86dp`)
+     * so it stops clear of the title and heart icon while filling the left capsule end seamlessly.
      */
     internal fun resolvePosterPillAccentWidth(width: Float, height: Float): Float {
         val safeW = width.coerceAtLeast(1f)
         val safeH = height.coerceAtLeast(1f)
-        return min(safeH * 1.04f, safeW * 0.24f).coerceAtLeast(1f)
+        return min(safeH * 1.12f, safeW * 0.25f).coerceAtLeast(1f)
     }
 
     /**
@@ -589,7 +597,7 @@ object WidgetSkinCanvas {
                     cover = cover,
                     artKey = artKey,
                     palette = palette,
-                    labelFraction = 0.44f,
+                    labelFraction = VINYL_LABEL_FRACTION,
                     detailed = false,
                 )
             }
@@ -627,7 +635,7 @@ object WidgetSkinCanvas {
                         cover = cover,
                         artKey = artKey,
                         palette = palette,
-                        labelFraction = 0.37f,
+                        labelFraction = VINYL_LABEL_FRACTION,
                         detailed = true,
                     )
                     drawWholeWidgetTonearm(
@@ -722,15 +730,11 @@ object WidgetSkinCanvas {
                 labelFraction = VINYL_LABEL_FRACTION,
                 detailed = true,
             )
-            // Gimbal housing & sweeping tonearm.
+            // Exact Now Playing turntable plinth mount, cue lever & sweeping tonearm.
             val pivot = placement.pivot
-            drawCircle(Color.Black.copy(alpha = 0.42f), u * 0.068f, pivot + Offset(0f, u * 0.012f))
-            drawCircle(Color(0xFF2B2E36), u * 0.062f, pivot)
-            drawCircle(Color(0xFF8B929E), u * 0.044f, pivot)
-            drawCircle(Color(0xFFE5EAF2), u * 0.028f, pivot)
-
             val liftShift = if (spec.isPlaying) u * 0.012f else u * 0.024f
-            val paintArm: DrawScope.() -> Unit = {
+            val paintArmAssembly: DrawScope.() -> Unit = {
+                drawTonearmMount(pivot, u, shadows = true)
                 rotate(swingDeg, pivot) {
                     translate(liftShift, liftShift * 1.25f) {
                         drawArm(pivot, reach, u, Color.Black.copy(alpha = 0.28f))
@@ -742,9 +746,9 @@ object WidgetSkinCanvas {
                 }
             }
             if (spec.isRtl) {
-                withTransform({ scale(-1f, 1f, pivot = pivot) }) { paintArm() }
+                withTransform({ scale(-1f, 1f, pivot = pivot) }) { paintArmAssembly() }
             } else {
-                paintArm()
+                paintArmAssembly()
             }
         }
     }
@@ -837,21 +841,13 @@ object WidgetSkinCanvas {
                     )
                 }
             }
-            drawCircle(Color.Black.copy(alpha = 0.45f), labelR, center, style = Stroke((radius * 0.014f).coerceAtLeast(1f)))
+            // Match VinylDisc.kt subtle double-hairline label rim (no center hole or metallic spindle).
+            val d = spec.density.coerceAtLeast(1f)
+            val outerStroke = (0.8f * d).coerceAtLeast(1.2f)
+            val innerStroke = (0.5f * d).coerceAtLeast(0.8f)
+            drawCircle(Color.Black.copy(alpha = 0.28f), (labelR - outerStroke * 0.5f).coerceAtLeast(1f), center, style = Stroke(outerStroke))
+            drawCircle(Color.White.copy(alpha = 0.14f), labelR * 0.94f, center, style = Stroke(innerStroke))
         }
-        // Machined metallic center spindle.
-        val spindleR = (radius * 0.068f).coerceAtLeast(2.2f)
-        drawCircle(Color.Black.copy(alpha = 0.65f), spindleR * 1.45f, center)
-        drawCircle(
-            Brush.linearGradient(
-                listOf(Color(0xFFF3F6FA), Color(0xFF8B929E)),
-                start = center - Offset(spindleR, spindleR),
-                end = center + Offset(spindleR, spindleR),
-            ),
-            radius = spindleR,
-            center = center,
-        )
-        drawCircle(Color(0xFF14151A), spindleR * 0.34f, center)
     }
 
     private fun DrawScope.drawWholeWidgetTonearm(
@@ -867,14 +863,10 @@ object WidgetSkinCanvas {
         val pivotY = (discCenter.y - discRadius * 0.80f).coerceAtLeast(discRadius * 0.18f)
         val pivot = Offset(pivotX, pivotY)
         val reach = discRadius * 1.12f
-        drawCircle(Color.Black.copy(alpha = 0.42f), u * 0.068f, pivot + Offset(0f, u * 0.012f))
-        drawCircle(Color(0xFF2B2E36), u * 0.062f, pivot)
-        drawCircle(Color(0xFF8B929E), u * 0.044f, pivot)
-        drawCircle(Color(0xFFE5EAF2), u * 0.028f, pivot)
-
         val swing = if (isPlaying) 114f else 90f
         val liftShift = if (isPlaying) u * 0.012f else u * 0.024f
-        val drawRotated: DrawScope.() -> Unit = {
+        val drawAssembly: DrawScope.() -> Unit = {
+            drawTonearmMount(pivot, u, shadows = true)
             rotate(swing, pivot) {
                 translate(liftShift, liftShift * 1.25f) {
                     drawArm(pivot, reach, u, Color.Black.copy(alpha = 0.28f))
@@ -886,9 +878,9 @@ object WidgetSkinCanvas {
             }
         }
         if (isRtl) {
-            withTransform({ scale(-1f, 1f, pivot = pivot) }) { drawRotated() }
+            withTransform({ scale(-1f, 1f, pivot = pivot) }) { drawAssembly() }
         } else {
-            drawRotated()
+            drawAssembly()
         }
     }
 
@@ -928,42 +920,23 @@ object WidgetSkinCanvas {
                 drawThemedSkinBackdrop(spec, cover, blurredBackdrop, artKey, palette, accent) {
                     drawPosterCardBackdrop(palette, spec.isMonochrome)
                 }
-                // Keep white title & transport icons legible over bright Blend/Aura/Blur covers without dimming the Start rim accent.
+                // Keep white title & transport icons legible over bright Blend/Aura/Blur covers without dimming the Start cover slice.
                 drawRect(
                     Brush.horizontalGradient(
-                        0f to Color.Black.copy(alpha = 0.14f),
-                        0.32f to Color.Black.copy(alpha = 0.34f),
+                        0f to Color.Black.copy(alpha = 0.10f),
+                        0.28f to Color.Black.copy(alpha = 0.34f),
                         1f to Color.Black.copy(alpha = 0.44f),
                         startX = if (spec.isRtl) w else 0f,
                         endX = if (spec.isRtl) 0f else w,
                     ),
                 )
+                // Full-bleed curved sideways Poster cover slice (`widget_art` is hidden on POSTER pills).
                 val accentW = resolvePosterPillAccentWidth(w, h)
                 val gutter = (w - accentW).coerceAtLeast(1f)
-                val accentSize = Size(accentW, h)
+                val coverSize = Size(accentW, h)
                 val mask = Path().apply { addPosterSidewaysMask(size, gutter) }
-                val arc = PosterSidewaysArc(accentSize, outward = 0f, verticalInset = 0f)
-                val panelTop = if (spec.isMonochrome) Color(0xFF282B33) else lerp(accent, Color.Black, 0.48f)
-                val panelBottom = if (spec.isMonochrome) Color(0xFF14161B) else lerp(palette, Color.Black, 0.72f)
-                val paintPillAccent: DrawScope.() -> Unit = {
-                    clipPath(mask) {
-                        drawRect(
-                            Brush.linearGradient(
-                                listOf(panelTop, panelBottom),
-                                start = Offset.Zero,
-                                end = Offset(accentW, h),
-                            ),
-                            size = accentSize,
-                        )
-                    }
-                    drawPath(arc.path, rimInk.copy(alpha = 0.26f), style = Stroke(3.6f * d, cap = StrokeCap.Round))
-                    drawPath(arc.path, rimInk.copy(alpha = 0.88f), style = Stroke(1.4f * d, cap = StrokeCap.Round))
-                }
-                if (spec.isRtl) {
-                    withTransform({ scale(-1f, 1f, pivot = Offset(w / 2f, h / 2f)) }) { paintPillAccent() }
-                } else {
-                    paintPillAccent()
-                }
+                val arc = PosterSidewaysArc(coverSize, outward = 0f, verticalInset = 0f)
+                drawPosterClippedSideways(mask, arc.path, cover, Rect(0f, 0f, accentW, h), rimInk, d, spec.isRtl)
                 drawCapsuleRimHighlight(rimInk, d, spec.isMonochrome)
             }
             WidgetSkinForm.WIDE -> {

@@ -14,6 +14,7 @@ import android.widget.RemoteViews
 import com.music.bitchord.MainActivity
 import com.music.bitchord.R
 import com.music.bitchord.playback.PlayerDeepLink
+import com.music.bitchord.ui.player.WidgetSkinCanvas
 import com.music.bitchord.ui.player.WidgetSkinForm
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -107,7 +108,8 @@ class MediaWidgetPill : AppWidgetProvider() {
             val discDensity = (density * discScale).coerceAtLeast(1f)
             val rawHeightPx = resources.getDimensionPixelSize(R.dimen.widget_pill_height)
             val activeSkin = visual.playerLayout
-            val discSpec = visual.toSpec(
+            val hideBadge = WidgetSkinCanvas.usesFullBleedPillArt(activeSkin)
+            val discSpec = if (hideBadge) null else visual.toSpec(
                 skin = activeSkin,
                 form = WidgetSkinForm.PILL_BADGE,
                 widthPx = discPx,
@@ -138,31 +140,44 @@ class MediaWidgetPill : AppWidgetProvider() {
                     isPlaying = snapshot.isPlaying,
                     isRtl = isRtl,
                 )
-                val cachedDisc = MediaWidgetArt.peekCircle(artKey, discSpec)
+                val cachedDisc = discSpec?.let { MediaWidgetArt.peekCircle(artKey, it) }
                 val cachedBody = key?.let { MediaWidgetArt.peekPill(it, bodySpec) }
-                if (cachedDisc == null || cachedBody == null) {
+                if ((!hideBadge && cachedDisc == null) || cachedBody == null) {
                     var stale = false
                     synchronized(genCounter) {
                         if (genCounter.get() != generation) {
                             stale = true
                         } else {
-                            manager.push(id, buildViews(context, snapshot, cachedDisc ?: lastDisc, cachedBody ?: lastBody[id]))
+                            manager.push(
+                                id,
+                                buildViews(
+                                    context,
+                                    snapshot,
+                                    if (hideBadge) null else (cachedDisc ?: lastDisc),
+                                    cachedBody ?: lastBody[id],
+                                    hideBadge = hideBadge,
+                                ),
+                            )
                         }
                     }
                     if (stale) continue
                 }
                 val drawn = withTimeoutOrNull(RENDER_TIMEOUT_MS) {
-                    val disc = cachedDisc ?: MediaWidgetArt.circle(
-                        context = context,
-                        artworkUrl = snapshot.artworkUrl,
-                        sizePx = discPx,
-                        key = key,
-                        skin = activeSkin,
-                        isPlaying = snapshot.isPlaying,
-                        isRtl = isRtl,
-                        visual = visual,
-                        density = discDensity,
-                    )
+                    val disc = if (hideBadge) {
+                        null
+                    } else {
+                        cachedDisc ?: MediaWidgetArt.circle(
+                            context = context,
+                            artworkUrl = snapshot.artworkUrl,
+                            sizePx = discPx,
+                            key = key,
+                            skin = activeSkin,
+                            isPlaying = snapshot.isPlaying,
+                            isRtl = isRtl,
+                            visual = visual,
+                            density = discDensity,
+                        )
+                    }
                     val body = cachedBody ?: MediaWidgetArt.pill(
                         context = context,
                         artworkUrl = snapshot.artworkUrl,
@@ -180,9 +195,9 @@ class MediaWidgetPill : AppWidgetProvider() {
                 synchronized(genCounter) {
                     if (genCounter.get() == generation) {
                         val (disc, body) = drawn
-                        lastDisc = disc
+                        if (!hideBadge) lastDisc = disc
                         lastBody[id] = body
-                        manager.push(id, buildViews(context, snapshot, disc, body))
+                        manager.push(id, buildViews(context, snapshot, disc, body, hideBadge = hideBadge))
                     }
                 }
             }
@@ -207,9 +222,13 @@ class MediaWidgetPill : AppWidgetProvider() {
             snapshot: MediaWidgetSnapshot,
             disc: Bitmap?,
             body: Bitmap?,
+            hideBadge: Boolean = false,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_media_pill)
-            disc?.let { views.setImageViewBitmap(R.id.widget_art, it) }
+            views.setViewVisibility(R.id.widget_art, if (hideBadge) View.INVISIBLE else View.VISIBLE)
+            if (!hideBadge) {
+                disc?.let { views.setImageViewBitmap(R.id.widget_art, it) }
+            }
             body?.let {
                 views.setImageViewBitmap(R.id.widget_pill_bg, it)
                 views.setInt(R.id.widget_pill_bg, "setBackgroundResource", 0)

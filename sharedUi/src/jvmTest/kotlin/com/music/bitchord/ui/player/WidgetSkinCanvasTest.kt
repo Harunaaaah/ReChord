@@ -248,7 +248,7 @@ class WidgetSkinCanvasTest {
     }
 
     @Test
-    fun `close-up Vinyl geometry keeps center label unclipped above band and tonearm reach valid`() {
+    fun `close-up Vinyl geometry matches Now Playing 0_516 label unclipped above band and clears plinth mount`() {
         val footprints = listOf(
             Triple(110f, 110f, 66f), // 2×2 compact 4-col phone
             Triple(175f, 224f, 66f), // 2×2 tall Pixel Launcher
@@ -262,12 +262,15 @@ class WidgetSkinCanvasTest {
             val ltr = WidgetSkinCanvas.resolveWidgetCloseUpVinylGeometry(w, h, band, wideSplit = false, isRtl = false)
             val rtl = WidgetSkinCanvas.resolveWidgetCloseUpVinylGeometry(w, h, band, wideSplit = false, isRtl = true)
 
-            // Hero presence: platter sweeps boldly across >= 70% and <= 88% width leaving top-right gimbal clearance.
+            // Matches Now Playing VinylDisc.kt 0.516r label proportion (zero ungrooved moat).
+            assertEquals(ltr.radius * 0.516f, ltr.labelRadius, 0.01f)
+
+            // Hero presence: platter sweeps boldly while leaving top-right plinth mount clearance.
             val rightFraction = (ltr.center.x + ltr.radius) / w
-            assertTrue("Expected vinyl right edge >= 0.70 on ${w}x$h, got $rightFraction", rightFraction >= 0.70f)
+            assertTrue("Expected vinyl right edge >= 0.60 on ${w}x$h, got $rightFraction", rightFraction >= 0.60f)
             assertTrue("Expected vinyl right edge <= 0.88 on ${w}x$h, got $rightFraction", rightFraction <= 0.88f)
 
-            // Close-up Start-edge crop + 100% unclipped center album label strictly above bottom transport band.
+            // Close-up Start-edge crop + 100% unclipped 0.516r center label strictly above bottom transport band.
             assertTrue("Expected Start-edge crop on ${w}x$h", ltr.center.x - ltr.radius < 0f)
             assertTrue("Center label left clipped on ${w}x$h", ltr.center.x - ltr.labelRadius > 0f)
             assertTrue("Center label top clipped on ${w}x$h", ltr.center.y - ltr.labelRadius > 0f)
@@ -276,9 +279,9 @@ class WidgetSkinCanvasTest {
                 ltr.center.y + ltr.labelRadius <= (h - band) + 0.01f,
             )
 
-            // Tonearm reach strictly satisfies law-of-cosines triangle inequality for play (0.84r) & pause (1.08r).
+            // Plinth mount clears outer wax rim (`>= 1.12r`) and tonearm reach satisfies triangle inequality.
             val dist = (ltr.center - ltr.pivot).getDistance()
-            assertTrue("Gimbal overlaps platter on ${w}x$h (dist=$dist, r=${ltr.radius})", dist > ltr.radius)
+            assertTrue("Plinth mount overlaps platter on ${w}x$h (dist=$dist, r=${ltr.radius})", dist > ltr.radius * 1.12f)
             for (target in listOf(ltr.radius * 0.84f, ltr.radius * 1.08f)) {
                 assertTrue("Tonearm too short on ${w}x$h", ltr.reach > kotlin.math.abs(dist - target))
                 assertTrue("Tonearm too long on ${w}x$h", ltr.reach < dist + target)
@@ -304,7 +307,7 @@ class WidgetSkinCanvasTest {
     }
 
     @Test
-    fun `close-up Vinyl 4x2 wide split keeps center label unclipped and platter clear of gimbal and text column`() {
+    fun `close-up Vinyl 4x2 wide split keeps 0_516 label unclipped and platter clear of plinth mount and text`() {
         val wideSizes = listOf(
             250f to 110f, // 4×2 compact 4-col phone
             355f to 224f, // 4×2 tall Pixel Launcher
@@ -315,6 +318,7 @@ class WidgetSkinCanvasTest {
             val ltr = WidgetSkinCanvas.resolveWidgetCloseUpVinylGeometry(w, h, bandPx = 0f, wideSplit = true, isRtl = false)
             val rtl = WidgetSkinCanvas.resolveWidgetCloseUpVinylGeometry(w, h, bandPx = 0f, wideSplit = true, isRtl = true)
 
+            assertEquals(ltr.radius * 0.516f, ltr.labelRadius, 0.01f)
             assertTrue("Center label left clipped in wide split ${w}x$h", ltr.center.x - ltr.labelRadius > 0f)
             assertTrue("Expected Start-edge crop in wide split ${w}x$h", ltr.center.x - ltr.radius < 0f)
             assertTrue(
@@ -323,7 +327,7 @@ class WidgetSkinCanvasTest {
             )
 
             val dist = (ltr.center - ltr.pivot).getDistance()
-            assertTrue("Gimbal overlaps platter in wide split ${w}x$h", dist > ltr.radius)
+            assertTrue("Plinth mount overlaps platter in wide split ${w}x$h", dist > ltr.radius * 1.12f)
             for (target in listOf(ltr.radius * 0.84f, ltr.radius * 1.08f)) {
                 assertTrue("Tonearm too short in wide split ${w}x$h", ltr.reach > kotlin.math.abs(dist - target))
                 assertTrue("Tonearm too long in wide split ${w}x$h", ltr.reach < dist + target)
@@ -386,10 +390,16 @@ class WidgetSkinCanvasTest {
     }
 
     @Test
-    fun `poster 4x1 pill curved rim stays strictly left of title and heart column`() {
+    fun `poster 4x1 pill hides circular badge and keeps full-bleed curved rim strictly left of title and heart`() {
+        assertTrue(WidgetSkinCanvas.usesFullBleedPillArt(NowPlayingLayout.POSTER))
+        assertFalse(WidgetSkinCanvas.usesFullBleedPillArt(NowPlayingLayout.VINYL))
+        assertFalse(WidgetSkinCanvas.usesFullBleedPillArt(NowPlayingLayout.SPEAKER))
+        assertFalse(WidgetSkinCanvas.usesFullBleedPillArt(NowPlayingLayout.TAPE_DECK))
+        assertFalse(WidgetSkinCanvas.usesFullBleedPillArt(NowPlayingLayout.DEFAULT))
+
         val pillWidths = listOf(250f, 320f, 355f, 420f, 480f)
         val pillH = 78f
-        // widget_media_pill.xml: 7dp pad + 64dp badge + 6dp margin + 9dp glyph pad = 86dp (~1.10 * h)
+        // widget_media_pill.xml: 7dp pad + 64dp invisible spacer + 6dp margin + 9dp glyph pad = 86dp (~1.10 * h)
         val titleColumnStart = pillH * 1.10f
         for (w in pillWidths) {
             val accentW = WidgetSkinCanvas.resolvePosterPillAccentWidth(w, pillH)
@@ -398,9 +408,9 @@ class WidgetSkinCanvasTest {
             }
             assertTrue(
                 "Poster 4x1 rim collided with text column on ${w}x$pillH (rimMaxX=$rimMaxX, textStart=$titleColumnStart)",
-                rimMaxX < titleColumnStart - 8f,
+                rimMaxX < titleColumnStart - 6f,
             )
-            assertTrue("Poster 4x1 accent too wide on ${w}x$pillH", accentW <= w * 0.24f + 0.01f)
+            assertTrue("Poster 4x1 cover slice too wide on ${w}x$pillH", accentW <= w * 0.25f + 0.01f)
         }
     }
 

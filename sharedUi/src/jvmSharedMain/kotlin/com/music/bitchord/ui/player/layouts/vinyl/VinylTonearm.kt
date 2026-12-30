@@ -197,48 +197,10 @@ internal fun VinylTonearm(
         // smooth machined shading with zero harsh stroke outlines.
         Box(Modifier.fillMaxSize().drawWithCache {
             val g = RecordGeometry(size, mountTopInset, maxDiscBottom, landscape, wholeDisc)
-            val u = g.unit
-            val mountSize = Size(u * 0.148f, u * 0.248f)
-            val mount = g.pivot - Offset(mountSize.width * 0.5f, mountSize.height * 0.34f)
-            val round = CornerRadius(mountSize.width * 0.46f)
-            val cueBase = g.pivot + Offset(u * 0.044f, u * 0.095f)
-            val mountFill = Brush.verticalGradient(
-                listOf(Color(0xFF353A43), Color(0xFF1A1D24), Color(0xFF0E1015)),
-                mount.y,
-                mount.y + mountSize.height,
-            )
-            val outerRingFill = Brush.radialGradient(
-                listOf(Color(0xFFDCE3EC), Color(0xFF9EA6B2), Color(0xFF535A66)),
-                center = g.pivot - Offset(u * 0.014f, u * 0.016f),
-                radius = (u * 0.066f).coerceAtLeast(1f),
-            )
-            val bearingWellFill = Brush.radialGradient(
-                listOf(Color(0xFF1F232B), Color(0xFF0D0F14)),
-                center = g.pivot + Offset(u * 0.008f, u * 0.008f),
-                radius = (u * 0.048f).coerceAtLeast(1f),
-            )
-            val innerCapFill = Brush.radialGradient(
-                listOf(Color(0xFFC8D0DA), Color(0xFF7B8390), Color(0xFF3B404A)),
-                center = g.pivot - Offset(u * 0.010f, u * 0.010f),
-                radius = (u * 0.042f).coerceAtLeast(1f),
-            )
+            val mountBrushes = buildTonearmMountBrushes(g.pivot, g.unit)
             onDrawBehind {
                 if (g.radius <= 1f) return@onDrawBehind
-                if (shadows) for (i in 1..4) {
-                    val spread = i * u * 0.003f
-                    drawRoundRect(
-                        Color.Black.copy(alpha = 0.07f),
-                        mount + Offset(u * 0.011f - spread, u * 0.017f - spread),
-                        Size(mountSize.width + spread * 2f, mountSize.height + spread * 2f),
-                        round,
-                    )
-                }
-                drawRoundRect(mountFill, mount, mountSize, round)
-                drawLine(Color(0xFFB6BFC9), cueBase, cueBase + Offset(u * 0.022f, u * 0.014f), u * 0.0055f, StrokeCap.Round)
-                drawCircle(Color(0xFFE3E8F0), u * 0.0065f, cueBase + Offset(u * 0.024f, u * 0.015f))
-                drawCircle(outerRingFill, u * 0.058f, g.pivot)
-                drawCircle(bearingWellFill, u * 0.047f, g.pivot)
-                drawCircle(innerCapFill, u * 0.039f, g.pivot)
+                drawTonearmMount(g.pivot, g.unit, shadows, mountBrushes)
             }
         })
         Canvas(Modifier.fillMaxSize().then(gesture).artworkSeekControls(shown, durationMs, onScrub, onFinish)) {
@@ -298,6 +260,67 @@ internal fun VinylTonearm(
             }
         }
     }
+}
+
+internal class TonearmMountBrushes(
+    val mountFill: Brush,
+    val outerRingFill: Brush,
+    val bearingWellFill: Brush,
+    val innerCapFill: Brush,
+)
+
+internal fun buildTonearmMountBrushes(pivot: Offset, unit: Float): TonearmMountBrushes {
+    val mountHeight = unit * 0.248f
+    val mountTop = pivot.y - mountHeight * 0.34f
+    return TonearmMountBrushes(
+        mountFill = Brush.verticalGradient(
+            listOf(Color(0xFF353A43), Color(0xFF1A1D24), Color(0xFF0E1015)),
+            mountTop,
+            mountTop + mountHeight,
+        ),
+        outerRingFill = Brush.radialGradient(
+            listOf(Color(0xFFDCE3EC), Color(0xFF9EA6B2), Color(0xFF535A66)),
+            center = pivot - Offset(unit * 0.014f, unit * 0.016f),
+            radius = (unit * 0.066f).coerceAtLeast(1f),
+        ),
+        bearingWellFill = Brush.radialGradient(
+            listOf(Color(0xFF1F232B), Color(0xFF0D0F14)),
+            center = pivot + Offset(unit * 0.008f, unit * 0.008f),
+            radius = (unit * 0.048f).coerceAtLeast(1f),
+        ),
+        innerCapFill = Brush.radialGradient(
+            listOf(Color(0xFFC8D0DA), Color(0xFF7B8390), Color(0xFF3B404A)),
+            center = pivot - Offset(unit * 0.010f, unit * 0.010f),
+            radius = (unit * 0.042f).coerceAtLeast(1f),
+        ),
+    )
+}
+
+internal fun DrawScope.drawTonearmMount(
+    pivot: Offset,
+    unit: Float,
+    shadows: Boolean = true,
+    brushes: TonearmMountBrushes = buildTonearmMountBrushes(pivot, unit),
+) {
+    val mountSize = Size(unit * 0.148f, unit * 0.248f)
+    val mount = pivot - Offset(mountSize.width * 0.5f, mountSize.height * 0.34f)
+    val round = CornerRadius(mountSize.width * 0.46f)
+    val cueBase = pivot + Offset(unit * 0.044f, unit * 0.095f)
+    if (shadows) for (i in 1..4) {
+        val spread = i * unit * 0.003f
+        drawRoundRect(
+            Color.Black.copy(alpha = 0.07f),
+            mount + Offset(unit * 0.011f - spread, unit * 0.017f - spread),
+            Size(mountSize.width + spread * 2f, mountSize.height + spread * 2f),
+            round,
+        )
+    }
+    drawRoundRect(brushes.mountFill, mount, mountSize, round)
+    drawLine(Color(0xFFB6BFC9), cueBase, cueBase + Offset(unit * 0.022f, unit * 0.014f), unit * 0.0055f, StrokeCap.Round)
+    drawCircle(Color(0xFFE3E8F0), unit * 0.0065f, cueBase + Offset(unit * 0.024f, unit * 0.015f))
+    drawCircle(brushes.outerRingFill, unit * 0.058f, pivot)
+    drawCircle(brushes.bearingWellFill, unit * 0.047f, pivot)
+    drawCircle(brushes.innerCapFill, unit * 0.039f, pivot)
 }
 
 internal fun DrawScope.drawArm(pivot: Offset, length: Float, unit: Float, shadow: Color?) {
