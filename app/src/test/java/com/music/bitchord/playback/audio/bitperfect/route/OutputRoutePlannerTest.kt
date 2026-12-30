@@ -310,12 +310,20 @@ class OutputRoutePlannerTest {
         assertTrue(lg.preferDirectPcm)
         assertFalse(lg.allowFloatDirectPcm)
         assertFalse(lg.allowPowerSavingDirectPcm)
-        assertEquals(listOf(24, 32, 16), lg.depthOrder)
+        assertEquals(listOf(32, 24, 16), lg.depthOrder)
 
         val v50 = DeviceProfiles.forWiredJack("Headset", manufacturer = "LGE", model = "LM-V500N")
         assertTrue(v50.preferDirectPcm)
         assertFalse(v50.allowFloatDirectPcm)
         assertFalse(v50.allowPowerSavingDirectPcm)
+        assertEquals(
+            listOf(32, 24),
+            OutputRoutePlanner.directDepthLadder(24, setOf(16, 24, 32), convert = false, preferred = v50.depthOrder),
+        )
+        assertEquals(
+            listOf(32, 24, 16),
+            OutputRoutePlanner.directDepthLadder(16, setOf(16, 24, 32), convert = false, preferred = v50.depthOrder),
+        )
 
         val v30 = DeviceProfiles.forWiredJack("Headset", manufacturer = "lge", model = "LG-H930")
         assertTrue(v30.preferDirectPcm)
@@ -369,7 +377,7 @@ class OutputRoutePlannerTest {
         assertTrue(externalUsb.allowFloatDirectPcm)
         assertFalse(externalUsb.allowPowerSavingDirectPcm)
 
-        // LG Quad DAC in AUTO mode tries 24/32/16-bit Direct PCM before AAudio Exclusive on API 31+.
+        // LG Quad DAC in AUTO mode tries 32/24/16-bit Direct PCM before AAudio Exclusive on API 31+.
         val lgJack = wired.copy(
             aaudioExclusive = true,
             directDepths = linkedMapOf(44_100 to setOf(16, 24, 32)),
@@ -379,7 +387,7 @@ class OutputRoutePlannerTest {
             it.copy(format = it.format.copy(sampleRate = 44_100))
         }
         assertEquals(
-            listOf(DIRECT_PCM to 24, DIRECT_PCM to 32, DIRECT_PCM to 16, AAUDIO_EXCLUSIVE to 16),
+            listOf(DIRECT_PCM to 32, DIRECT_PCM to 24, DIRECT_PCM to 16, AAUDIO_EXCLUSIVE to 16),
             route(lgInputs),
         )
 

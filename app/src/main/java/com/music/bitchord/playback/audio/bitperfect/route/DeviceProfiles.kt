@@ -40,12 +40,14 @@ internal object DeviceProfiles {
     /**
      * LG Quad DAC phones expose ESS `direct_pcm` on integer PCM only (`PCM_16_BIT`,
      * `PCM_8_24_BIT`, `PCM_24_BIT_PACKED`, `PCM_32_BIT` — verified on LM-V500N audio policy),
-     * never `PCM_FLOAT`. On Android 12+ (API 31+), widening 16-bit losslessly to integer 24/32-bit
-     * avoids the 48 kHz primary mixer; on Android 10-11 (API 29-30), public `AudioFormat` lacks
+     * never `PCM_FLOAT`. On Android 12+ (API 31+), preferring `PCM_32_BIT` (0x3) over
+     * `PCM_24_BIT_PACKED` (0x6) opens `AUDIO_OUTPUT_FLAG_DIRECT` on LM-V500N custom Android 16
+     * where `0x6` silently falls back to `deep_buffer` mixer, and also avoids the ROM XML typo
+     * that drops 44.1 kHz from `PCM_16_BIT`. On Android 10-11 (API 29-30), public `AudioFormat` lacks
      * integer 24/32-bit encodings so `PCM_FLOAT` must stay disabled to prevent silent mixer fallback.
      */
     private val LG_QUAD_DAC_PROFILE = DeviceProfile(
-        depthOrder = listOf(24, 32, 16),
+        depthOrder = listOf(32, 24, 16),
         preferDirectPcm = true,
         progressTimeoutMs = 2_000L,
         allowFloatDirectPcm = false,
