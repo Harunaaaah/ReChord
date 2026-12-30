@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.data.settings.PlayerTheme
+import com.music.bitchord.ui.effects.LocalGraphicsEffects
 import com.music.bitchord.ui.player.automix.ArtworkMeshBackdrop
 import com.music.bitchord.ui.player.automix.FullArtworkBlurBackdrop
 import com.music.bitchord.ui.player.automix.MeshGradientBackground
@@ -36,7 +37,31 @@ internal fun LayoutThemeBackdrop(
 ) {
     when (args.theme) {
         PlayerTheme.SOLID -> solid()
-        PlayerTheme.DEFAULT -> LayoutCoverColors(args, swipe, covers, showsNeighbors)
+        PlayerTheme.DEFAULT -> if (LocalGraphicsEffects.current.auroraBackdrop && !args.reduceAnimation) {
+            val prevPalette = if (showsNeighbors && covers.previousUrl != null) {
+                rememberArtworkColors(covers.previousUrl)
+            } else {
+                null
+            }
+            val nextPalette = if (showsNeighbors && covers.nextUrl != null) {
+                rememberArtworkColors(covers.nextUrl)
+            } else {
+                null
+            }
+            AuroraMeshBackdrop(
+                palette = rememberArtworkColors(args.artworkUrl),
+                isPlaying = args.isPlaying,
+                paused = args.preview,
+                reduceAnimation = args.reduceAnimation,
+                snapColors = swipe.isSwipeCommittedPending(args.song.swipeIdentity),
+                previousPalette = prevPalette,
+                nextPalette = nextPalette,
+                swipeOffset = if (showsNeighbors) ({ swipe.artworkOffset(args.song) }) else ({ 0f }),
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            LayoutCoverColors(args, swipe, covers, showsNeighbors)
+        }
         PlayerTheme.LEGACY -> MeshGradientBackground(
             palette = rememberArtworkColors(args.artworkUrl),
             modifier = Modifier.fillMaxSize(),

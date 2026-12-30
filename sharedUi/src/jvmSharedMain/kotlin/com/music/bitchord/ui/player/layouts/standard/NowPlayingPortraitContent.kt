@@ -6,7 +6,9 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.constrain
 import androidx.compose.ui.unit.Constraints
+import com.music.bitchord.ui.effects.castsColoredShadows
 import com.music.bitchord.ui.effects.effectShadow
+import com.music.bitchord.ui.effects.resolveColoredShadowColor
 import com.music.bitchord.ui.graphics.FADE_CURVE_STOPS
 import com.music.bitchord.ui.graphics.smootherStep
 import com.music.bitchord.playback.PlaybackPosition
@@ -132,6 +134,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.DefaultShadowColor
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.scale
@@ -808,26 +811,39 @@ internal fun NowPlayingPortraitBranch(
                                         // thumbnail, and what flies to the mini player.
                                         (if (!videoMode || docking()) 1f else (p() * 2f - 1f).coerceIn(0f, 1f))
                                 }
-                                .graphicsLayer {
-                                    val shown = sleeveShown()
-                                    // A drop shadow grounds a photo; on the flat
-                                    // placeholder tile it has nothing to sit behind, so
-                                    // it just reads as a second, darker square ringing
-                                    // the first. Only cast it once there's actually art,
-                                    // and only as a card: the banner has no edge to cast
-                                    // one from, so it comes in over the second half of a
-                                    // collapse, once the dissolve has all but gone. Let
-                                    // go of on the way to the mini player, whose cover
-                                    // sits flat in its bar.
-                                    shadowElevation = if (castsShadows && coverLoaded()) {
-                                        10.dp.toPx() * (1f - 2f * shown).coerceAtLeast(0f) * dockT()
-                                    } else {
-                                        0f
-                                    }
-                                    shape = dockFrame.cornerShape(sleeveCorner())
-                                    // What `.shadow` did: it clips only when it casts.
-                                    clip = coverLoaded()
-                                }
+                                .then(
+                                    run {
+                                        val coloredShadows = castsColoredShadows
+                                        val coverGlow = resolveColoredShadowColor(
+                                            tint = resolvedAccent ?: accentTarget,
+                                            enabled = coloredShadows,
+                                        )
+                                        Modifier.graphicsLayer {
+                                            val shown = sleeveShown()
+                                            // A drop shadow grounds a photo; on the flat
+                                            // placeholder tile it has nothing to sit behind, so
+                                            // it just reads as a second, darker square ringing
+                                            // the first. Only cast it once there's actually art,
+                                            // and only as a card: the banner has no edge to cast
+                                            // one from, so it comes in over the second half of a
+                                            // collapse, once the dissolve has all but gone. Let
+                                            // go of on the way to the mini player, whose cover
+                                            // sits flat in its bar.
+                                            val hasTint = coverGlow != DefaultShadowColor
+                                            val baseElevation = if (hasTint) 18.dp else 10.dp
+                                            shadowElevation = if (castsShadows && coverLoaded()) {
+                                                baseElevation.toPx() * (1f - 2f * shown).coerceAtLeast(0f) * dockT()
+                                            } else {
+                                                0f
+                                            }
+                                            ambientShadowColor = coverGlow
+                                            spotShadowColor = coverGlow
+                                            shape = dockFrame.cornerShape(sleeveCorner())
+                                            // What `.shadow` did: it clips only when it casts.
+                                            clip = coverLoaded()
+                                        }
+                                    },
+                                )
                                 .graphicsLayer {
                                     // Clipped a second time, as `.shadow` and then
                                     // `.clip` always did: a card's anti-aliased corners

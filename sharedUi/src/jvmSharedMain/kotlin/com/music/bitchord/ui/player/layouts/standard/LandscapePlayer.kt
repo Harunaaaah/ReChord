@@ -3,8 +3,10 @@ package com.music.bitchord.ui.player.layouts.standard
 import dev.chrisbanes.haze.HazeState
 import com.music.bitchord.sharedui.resources.*
 import com.music.bitchord.ui.player.layouts.common.LANDSCAPE_COMPACT_HEIGHT
+import com.music.bitchord.ui.effects.castsColoredShadows
 import com.music.bitchord.ui.effects.castsShadows
 import com.music.bitchord.ui.effects.effectShadow
+import com.music.bitchord.ui.effects.resolveColoredShadowColor
 import com.music.bitchord.ui.player.layouts.common.LayoutArtwork
 import com.music.bitchord.ui.player.layouts.common.PlayerPane
 import com.music.bitchord.ui.player.layouts.common.landscapeFooterBottomPadding
@@ -71,6 +73,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.DefaultShadowColor
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
@@ -581,11 +584,14 @@ internal fun LandscapeArtwork(
     prevKey: String? = null,
     nextKey: String? = null,
     fullBleed: Boolean = false,
+    shadowTint: Color = Color.Unspecified,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val bleed = fullBleed && !videoRendered
     val lifted = !bleed && (artLoaded || canvasRendered || videoRendered)
     val casts = lifted && castsShadows
+    val coloredShadows = lifted && castsColoredShadows
+    val coverGlow = resolveColoredShadowColor(shadowTint, coloredShadows)
     val effectiveAutoMixFrames = if (videoRendered) null else autoMixFrames
     val effectiveCanvasPair = if (videoRendered) null else canvasPair
     var canvasCover by remember(canvas) { mutableFloatStateOf(0f) }
@@ -595,7 +601,11 @@ internal fun LandscapeArtwork(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    shadowElevation = if (casts) 14.dp.toPx() * shadowFraction() else 0f
+                    val hasTint = coverGlow != DefaultShadowColor
+                    val baseElevation = if (hasTint) 20.dp else 14.dp
+                    shadowElevation = if (casts) baseElevation.toPx() * shadowFraction() else 0f
+                    ambientShadowColor = coverGlow
+                    spotShadowColor = coverGlow
                     shape = sleeveShape()
                     clip = lifted
                 }
@@ -761,6 +771,8 @@ internal fun LandscapeMainPane(
     lyricSlotHeight: Dp = 32.dp,
     clipLyricSlot: Boolean = false,
     originHeight: Dp = 18.dp,
+    /** Optional live audio visualizer ribbon above the scrubber. */
+    visualizer: (@Composable () -> Unit)? = null,
     scrubber: @Composable () -> Unit,
     transport: @Composable () -> Unit,
     /** Null where Settings hides the volume bar. */
@@ -803,6 +815,10 @@ internal fun LandscapeMainPane(
             ) {
                 lyricStrip()
             }
+        }
+        if (visualizer != null) {
+            visualizer()
+            Spacer(Modifier.height(4.dp))
         }
         scrubber()
         if (nerdStats != null) {

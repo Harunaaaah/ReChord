@@ -25,9 +25,12 @@ import androidx.compose.foundation.Image
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.music.bitchord.ui.components.longPressMenuClickable
+import com.music.bitchord.ui.effects.tactileCardPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -1076,9 +1079,16 @@ fun VideoShelfCard(
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     placeholderColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val reduceAnimation by com.music.bitchord.ui.player.PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     Column(
         modifier = modifier
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .longPressMenuClickable(
+                onClick = onClick,
+                onLongClick = onLongPress,
+                interactionSource = interactionSource,
+            )
+            .tactileCardPress(interactionSource, reduceAnimation)
             .contextClick(onLongPress),
     ) {
         Box(
@@ -1142,8 +1152,16 @@ internal fun NewShelfCard(
     /** A full-colour mark drawn in place of [icon], for a card that stands for a brand. */
     logo: DrawableResource? = null,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val reduceAnimation by com.music.bitchord.ui.player.PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     Column(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier
+            .tactileCardPress(interactionSource, reduceAnimation)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick,
+            ),
     ) {
         Box(
             modifier = Modifier
@@ -1231,9 +1249,16 @@ internal fun ShelfCard(
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val reduceAnimation by com.music.bitchord.ui.player.PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     Column(
         modifier = modifier
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .longPressMenuClickable(
+                onClick = onClick,
+                onLongClick = onLongPress,
+                interactionSource = interactionSource,
+            )
+            .tactileCardPress(interactionSource, reduceAnimation)
             .contextClick(onLongPress),
     ) {
         when (item.browseId) {

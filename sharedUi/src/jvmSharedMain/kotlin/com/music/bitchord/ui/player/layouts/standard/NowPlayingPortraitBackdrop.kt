@@ -202,6 +202,7 @@ import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.BoxScope
+import com.music.bitchord.ui.effects.LocalGraphicsEffects
 import com.music.bitchord.ui.haptics.Haptics
 import com.music.bitchord.ui.player.CANVAS_FRAME_CAPTURE_PX
 import com.music.bitchord.ui.player.CanvasArtworkPlayer
@@ -284,28 +285,48 @@ internal fun BoxScope.NowPlayingPortraitBackdropAndHero(
                         )
                     }
                     if (artworkMeshBackdrop) {
-                        PlayerMeshBackdrop(
-                            artPx = artPx,
-                            ambient = ambient,
-                            entry = coverEntry,
-                            trackKey = song.videoId,
-                            imageUrl = remoteArt,
-                            canvasFrame = { canvasFrame.takeIf { canvasOwnsAmbient } },
-                            canvasKey = ambientCanvasKey,
-                            modifier = if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier,
-                            seamTarget = {
-                                val stillBottom = stillBottomPx()
-                                when {
-                                    clipPortrait -> clipBottom
-                                    stillBottom > 0f -> with(density) { stillBottom.toDp() }
-                                    heroMode -> heroHeight
-                                    else -> 0.dp
-                                }
-                            },
-                            alpha = {
-                                if (spotifyCanvasPresentation || fullArtworkBackdropAlpha >= 1f) 0f else 1f
-                            },
-                        )
+                        val useAurora = playerTheme == PlayerTheme.DEFAULT &&
+                            LocalGraphicsEffects.current.auroraBackdrop &&
+                            !reduceAnimation
+                        if (useAurora) {
+                            PlayerAuroraBackdrop(
+                                imageUrl = remoteArt,
+                                canvasFrame = { canvasFrame.takeIf { canvasOwnsAmbient } },
+                                canvasKey = ambientCanvasKey,
+                                isPlaying = isPlaying,
+                                paused = lyricsOpen || queueOpen || spotifyCanvasPresentation ||
+                                    dockMoving || overlayOpen.value || layoutPreview,
+                                reduceAnimation = reduceAnimation,
+                                ambient = ambient,
+                                modifier = if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier,
+                                alpha = {
+                                    if (spotifyCanvasPresentation || fullArtworkBackdropAlpha >= 1f) 0f else 1f
+                                },
+                            )
+                        } else {
+                            PlayerMeshBackdrop(
+                                artPx = artPx,
+                                ambient = ambient,
+                                entry = coverEntry,
+                                trackKey = song.videoId,
+                                imageUrl = remoteArt,
+                                canvasFrame = { canvasFrame.takeIf { canvasOwnsAmbient } },
+                                canvasKey = ambientCanvasKey,
+                                modifier = if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier,
+                                seamTarget = {
+                                    val stillBottom = stillBottomPx()
+                                    when {
+                                        clipPortrait -> clipBottom
+                                        stillBottom > 0f -> with(density) { stillBottom.toDp() }
+                                        heroMode -> heroHeight
+                                        else -> 0.dp
+                                    }
+                                },
+                                alpha = {
+                                    if (spotifyCanvasPresentation || fullArtworkBackdropAlpha >= 1f) 0f else 1f
+                                },
+                            )
+                        }
                     }
                     fullArtworkBlurContent(
                         Modifier

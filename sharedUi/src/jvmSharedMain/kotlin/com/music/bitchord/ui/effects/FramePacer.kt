@@ -38,10 +38,13 @@ class FramePacer(maxFps: Int) {
     }
 }
 
+/** Resolves the effective FPS cap from user Graphics quality setting and caller [limit]. */
+internal fun effectiveFrameRateCap(chosenMaxFps: Int, limit: Int): Int =
+    if (chosenMaxFps <= 0 || limit in 1 until chosenMaxFps) limit else chosenMaxFps
+
 /** A pacer for the frame rate chosen under Graphics quality, and never above [limit] where one is given. */
 @Composable
 fun rememberFramePacer(limit: Int = 0): FramePacer {
-    val chosen = LocalGraphicsEffects.current.motionFrameRate.maxFps
-    val maxFps = if (chosen <= 0 || limit in 1 until chosen) limit else chosen
+    val maxFps = effectiveFrameRateCap(LocalGraphicsEffects.current.motionFrameRate.maxFps, limit)
     return remember(maxFps) { FramePacer(maxFps) }
 }

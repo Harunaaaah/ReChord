@@ -90,8 +90,15 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         },
     )
 
+    private val visualizerConsumers = java.util.concurrent.atomic.AtomicInteger(0)
+
     override fun setVisualizerActive(active: Boolean) {
-        com.music.bitchord.playback.audio.PosterSpectrumTap.active = active
+        val count = if (active) {
+            visualizerConsumers.incrementAndGet()
+        } else {
+            visualizerConsumers.updateAndGet { (it - 1).coerceAtLeast(0) }
+        }
+        com.music.bitchord.playback.audio.PosterSpectrumTap.active = count > 0
     }
 
     override fun readVisualizerSpectrum(out: FloatArray): Boolean =

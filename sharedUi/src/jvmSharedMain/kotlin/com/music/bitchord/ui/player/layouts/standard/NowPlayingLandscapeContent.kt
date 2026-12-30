@@ -20,6 +20,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
+import com.music.bitchord.ui.effects.LocalGraphicsEffects
+import com.music.bitchord.ui.player.controls.NowPlayingVisualizer
+import com.music.bitchord.ui.player.controls.isNowPlayingVisualizerAllowed
 import com.music.bitchord.ui.player.layouts.NowPlayingLayoutHost
 import com.music.bitchord.ui.player.layouts.common.LayoutAutoMixHost
 import com.music.bitchord.ui.player.layouts.common.LayoutPlayerArgs
@@ -570,6 +573,9 @@ internal fun NowPlayingLandscapeBranch(
                             canvasFrame = { canvasFrame.takeIf { canvasOwnsAmbient } },
                             canvasKey = ambientCanvasKey,
                             fullArtworkBlurContent = fullArtworkBlurContent,
+                            isPlaying = isPlaying,
+                            paused = dockMoving || overlayOpen.value || layoutPreview || panelOpen,
+                            reduceAnimation = reduceAnimation,
                             modifier = backgroundModifier
                                 .recordBackdrop(backdropLayer)
                                 .then(
@@ -631,6 +637,7 @@ internal fun NowPlayingLandscapeBranch(
                             prevKey = defaultCoverSwipe.previousSong?.swipeIdentity,
                             nextKey = defaultCoverSwipe.nextSong?.swipeIdentity,
                             fullBleed = landscapeFullBleed,
+                            shadowTint = resolvedAccent ?: accentTarget,
                             modifier = artworkModifier
                                 .onSizeChanged { defaultCoverSwipe.artworkWidthPx = it.width.toFloat() }
                                 .then(
@@ -758,6 +765,29 @@ internal fun NowPlayingLandscapeBranch(
                             lyricSlotHeight = lyricSlotHeight,
                             clipLyricSlot = lyricsStyle != LyricsStyle.DEFAULT,
                             originHeight = portraitOriginHeight.coerceAtLeast(18.dp),
+                            visualizer = if (
+                                !compact &&
+                                !layoutPreview &&
+                                !videoMode &&
+                                isNowPlayingVisualizerAllowed(
+                                    audioVisualizerEnabled = LocalGraphicsEffects.current.audioVisualizer,
+                                    reduceAnimation = reduceAnimation,
+                                    lyricsOpen = lyricsOpen,
+                                    queueOpen = queueOpen,
+                                    containerHeightDp = windowHeight.value,
+                                )
+                            ) {
+                                {
+                                    NowPlayingVisualizer(
+                                        isPlaying = isPlaying && position.advancing && !overlayOpen.value && !dockMoving,
+                                        reduceAnimation = reduceAnimation,
+                                        visible = true,
+                                        tint = resolvedAccent ?: accentTarget,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
                             scrubber = {
                                 PlayerScrubber(
                                     shown = shown,

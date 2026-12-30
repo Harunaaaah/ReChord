@@ -201,7 +201,9 @@ import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import com.music.bitchord.ui.effects.LocalGraphicsEffects
 import com.music.bitchord.ui.player.automix.ArtworkMeshBackdrop
+import com.music.bitchord.ui.player.layouts.common.AuroraMeshBackdrop
 import com.music.bitchord.ui.player.automix.AutoMixAmbient
 import com.music.bitchord.ui.player.automix.MeshGradientBackground
 import com.music.bitchord.ui.player.automix.cachedArtworkPalette
@@ -317,8 +319,40 @@ internal fun LegacyMeshBackdrop(
     )
 }
 
+/** The zero-blur aurora backdrop for [PlayerTheme.DEFAULT], scoped so palette/frame updates stay local. */
+@Composable
+internal fun PlayerAuroraBackdrop(
+    imageUrl: String?,
+    canvasFrame: () -> ImageBitmap?,
+    canvasKey: Any?,
+    isPlaying: Boolean,
+    paused: Boolean,
+    reduceAnimation: Boolean,
+    modifier: Modifier = Modifier,
+    ambient: AutoMixAmbient,
+    alpha: () -> Float = { 1f },
+) {
+    val url = imageUrl ?: ambient.incoming?.resolvedUrl
+    val settled = ambient.incoming?.palette
+    val requestedSnap = ambient.snapKey(settled != null)
+    val snapKey = rememberAmbientSnapKey(requestedSnap)
+    val seed = settled ?: cachedArtworkPalette(url).takeIf { ambient.cancelled || ambient.direct != null }
+    val frame = canvasFrame()
+    val palette = key(snapKey) { rememberArtworkColors(url, frame, seed, canvasKey) }
+    val snapRequested = requestedSnap != null || (ambient.direct != null && frame == null)
+    AuroraMeshBackdrop(
+        palette = palette,
+        isPlaying = isPlaying,
+        modifier = modifier,
+        paused = paused,
+        reduceAnimation = reduceAnimation,
+        snapColors = snapRequested,
+        alpha = alpha,
+    )
+}
+
 /**
- * Landscape player backdrop honoring [PlayerTheme] (`DEFAULT` artwork mesh,
+ * Landscape player backdrop honoring [PlayerTheme] (`DEFAULT` aurora/artwork mesh,
  * `LEGACY` mesh gradient, or `SIMPLE` blurred full cover) in a dedicated scope
  * so [NowPlayingScreenBody] stays within its DEX register budget.
  */
@@ -334,7 +368,13 @@ internal fun LandscapeThemedBackdrop(
     canvasKey: Any?,
     fullArtworkBlurContent: @Composable (Modifier) -> Unit,
     modifier: Modifier = Modifier,
+    isPlaying: Boolean = true,
+    paused: Boolean = false,
+    reduceAnimation: Boolean = false,
 ) {
+    val auroraEnabled = playerTheme == PlayerTheme.DEFAULT &&
+        LocalGraphicsEffects.current.auroraBackdrop &&
+        !reduceAnimation
     Box(modifier = modifier) {
         when (playerTheme) {
             PlayerTheme.LEGACY -> LegacyMeshBackdrop(
@@ -346,18 +386,31 @@ internal fun LandscapeThemedBackdrop(
                 trackKey = trackKey,
                 modifier = Modifier.fillMaxSize(),
             )
-            PlayerTheme.DEFAULT, PlayerTheme.SOLID -> PlayerMeshBackdrop(
-                artPx = artPx,
-                ambient = ambient,
-                entry = entry,
-                trackKey = trackKey,
-                imageUrl = imageUrl,
-                canvasFrame = canvasFrame,
-                canvasKey = canvasKey,
-                seamTarget = { 0.dp },
-                alpha = { 1f },
-                modifier = Modifier.fillMaxSize(),
-            )
+            PlayerTheme.DEFAULT, PlayerTheme.SOLID -> if (auroraEnabled) {
+                PlayerAuroraBackdrop(
+                    imageUrl = imageUrl,
+                    canvasFrame = canvasFrame,
+                    canvasKey = canvasKey,
+                    isPlaying = isPlaying,
+                    paused = paused,
+                    reduceAnimation = reduceAnimation,
+                    ambient = ambient,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                PlayerMeshBackdrop(
+                    artPx = artPx,
+                    ambient = ambient,
+                    entry = entry,
+                    trackKey = trackKey,
+                    imageUrl = imageUrl,
+                    canvasFrame = canvasFrame,
+                    canvasKey = canvasKey,
+                    seamTarget = { 0.dp },
+                    alpha = { 1f },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             PlayerTheme.SIMPLE -> fullArtworkBlurContent(Modifier.fillMaxSize())
         }
     }
