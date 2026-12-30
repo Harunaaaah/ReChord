@@ -129,7 +129,9 @@ internal object DeviceProfiles {
     ): Boolean {
         val mfg = manufacturer.trim().uppercase()
         val mdl = model.trim().uppercase()
+        val modelBrand = mdl.substringBefore(' ').substringBefore('-').substringBefore('_')
         return mfg in DAP_MANUFACTURERS ||
+            modelBrand in DAP_MANUFACTURERS ||
             (mfg == "SONY" && mdl.startsWith("NW-")) ||
             (mfg == "ONKYO" && mdl.startsWith("DP-")) ||
             (mfg == "PIONEER" && mdl.startsWith("XDP-"))

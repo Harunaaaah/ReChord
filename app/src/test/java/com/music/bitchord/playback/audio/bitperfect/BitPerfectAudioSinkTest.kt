@@ -114,7 +114,7 @@ class BitPerfectAudioSinkTest {
         }
     }
 
-    internal class FakeOutputs : BitPerfectOutputs {
+    internal open class FakeOutputs : BitPerfectOutputs {
         val opened = mutableListOf<FakeTransport>()
         val statuses = mutableListOf<BitPerfectOutput.Status>()
         var available = true
@@ -128,7 +128,7 @@ class BitPerfectAudioSinkTest {
         var releases = 0
         var policyCurrent = true
         var maxWriteFrames = Int.MAX_VALUE
-        private var owner: Any? = null
+        protected var owner: Any? = null
 
         override fun canOpen(sampleRate: Int, channels: Int, sourceBits: Int, requester: Any) =
             available && (owner == null || owner === requester)
@@ -2568,6 +2568,160 @@ class BitPerfectAudioSinkTest {
         assertEquals("a seek is not one", 1, jumps.size)
         afterSeek.offer(pcm16(441), 500_000)
         assertEquals("repeated audio counts too", listOf(500L, -510L), jumps)
+    }
+
+    @Test
+    fun usbDisconnectDuringPauseKeepsRendererReadyAndResumesOnPlayWithoutDroppingFrames() {
+        var now = 1_000L
+        val outputs = FakeOutputs().apply {
+            driver = BitPerfectDriver.USB_DIRECT
+            remainingCandidates = 0
+        }
+        val normal = RecordingSink()
+        val bitPerfect = BitPerfectAudioSink(outputs, clock = { now })
+        val router = BitPerfectRoutingSink(normal, bitPerfect, nowMs = { now })
+
+        router.configure(config(format()))
+        router.play()
+        assertTrue(router.handleBuffer(pcm16(10), 0, 1))
+        val first = outputs.opened.single()
+        first.advance(4L)
+        router.getCurrentPositionUs(false)
+
+        // User pauses, then the USB DAC suspends/disconnects while paused.
+        router.pause()
+        first.fault = TransportFailure(FailureKind.ROUTE_CHANGED, "USB DAC suspended", disconnected = true)
+        router.getCurrentPositionUs(false)
+
+        // Staged frames remain while paused on disconnect: hasPendingData() must stay true
+        // so ExoPlayer stays READY and invokes play() on resume instead of deadlocking in BUFFERING.
+        assertTrue("Renderer must remain ready while paused on disconnect", router.hasPendingData())
+
+        // User presses Play -> exits disconnect hold and replays staged frames without dropping them.
+        router.play()
+        assertTrue(normal.configured != null)
+        assertTrue(router.handleBuffer(pcm16(4), 10_000, 1))
+        assertTrue(normal.samples.isNotEmpty())
+    }
+
+    @Test
+    fun reSelectingBitPerfectAfterNormalHandoffClearsStaleHandingOffLatch() {
+        var now = 1_000L
+        var openAttempt = 0
+        val outputs = object : FakeOutputs() {
+            override fun open(
+                sampleRate: Int,
+                channels: Int,
+                sourceBits: Int,
+                requester: Any,
+            ): BitPerfectTransport {
+                openAttempt++
+                // Track 1: immediate failure -> hands off to normal (sets handingOff = true).
+                if (openAttempt == 1) {
+                    throw BitPerfectTransportException("direct_routed_to_mixer", kind = FailureKind.IO)
+                }
+                // Track 2 attempt 1: MixerAnswerRetry (awaitsHandback=true, retrySame=true).
+                if (openAttempt == 2) {
+                    pendingNormal = true
+                    throw BitPerfectTransportException(
+                        "direct_routed_to_mixer",
+                        kind = FailureKind.IO,
+                        awaitsHandback = true,
+                        retrySame = true,
+                    )
+                }
+                // Track 2 attempt 2 (after handback completes): succeeds!
+                return super.open(sampleRate, channels, sourceBits, requester)
+            }
+        }
+        outputs.remainingCandidates = 0
+        val normal = NoOpSink()
+        val bitPerfect = BitPerfectAudioSink(outputs, clock = { now })
+        val router = BitPerfectRoutingSink(normal, bitPerfect, nowMs = { now })
+
+        // Track 1 fails over to normal output.
+        router.configure(config(format()))
+        router.play()
+        assertTrue(router.handleBuffer(pcm16(441), 0, 1))
+        assertEquals(1, openAttempt)
+
+        // Track 2 re-selects bitPerfect without flushing bitPerfect directly (active was normal).
+        router.flush()
+        router.configure(config(format(rate = 48_000)))
+        assertFalse(router.handleBuffer(pcm16(480), 0, 1))
+        assertEquals(2, openAttempt)
+
+        outputs.pendingNormal = false
+        now += 150L
+        assertTrue("Track 2 must retry and open after MixerAnswerRetry delay", router.handleBuffer(pcm16(480), 0, 1))
+        assertEquals(3, openAttempt)
+        assertEquals(1, outputs.opened.size)
+    }
+
+    @Test
+    fun gaplessContinueStreamResetsPerTrackLostFramesBaselineAndBlocker() {
+        var reportedLost = 6L
+        val outputs = object : FakeOutputs() {
+            override fun open(
+                sampleRate: Int,
+                channels: Int,
+                sourceBits: Int,
+                requester: Any,
+            ): BitPerfectTransport {
+                check(owner == null)
+                owner = requester
+                val t = object : FakeTransport(sampleRate, channelCount = channels, outputBits = maxOf(sourceBits, 24), driver = BitPerfectDriver.USB_DIRECT) {
+                    override val verification: TransportVerification
+                        get() = TransportVerification(
+                            tier = if (reportedLost > 0L) VerificationTier.DIRECT_UNVERIFIED else VerificationTier.VERIFIED,
+                            blockerCode = if (reportedLost > 0L) {
+                                com.music.bitchord.playback.audio.bitperfect.usb.UsbdacTelemetry.BLOCKER_LOST_FRAMES
+                            } else {
+                                null
+                            },
+                            lostFrames = reportedLost,
+                        )
+                }
+                opened += t
+                return t
+            }
+        }
+        val sink = BitPerfectAudioSink(outputs)
+        sink.configure(config(format()))
+        sink.play()
+        assertTrue(sink.handleBuffer(pcm16(441), 0, 1))
+        val transport = outputs.opened.single()
+        transport.advance(200L)
+        sink.tick()
+        assertEquals(6L, outputs.statuses.last().verification?.lostFrames)
+        assertEquals(VerificationTier.DIRECT_UNVERIFIED, outputs.statuses.last().verification?.tier)
+
+        // Track 2 joins the same gapless stream.
+        sink.configure(config(format()))
+        assertTrue(sink.handleBuffer(pcm16(441), 10_000, 1))
+        // Advance past Track 1 into Track 2 so joinedFrame commits.
+        transport.advance(600L)
+        sink.tick()
+        val track2Verification = outputs.statuses.last().verification
+        assertEquals(
+            "Track 2 must start with 0 track-local lostFrames after Track 1's transient underrun",
+            0L,
+            track2Verification?.lostFrames,
+        )
+        assertEquals(null, track2Verification?.blockerCode)
+        // Tier must never be artificially promoted to VERIFIED (other checks may still be unverified).
+        assertEquals(VerificationTier.DIRECT_UNVERIFIED, track2Verification?.tier)
+
+        // A new underrun during Track 2 must still be reported with its blocker.
+        reportedLost = 9L
+        sink.tick()
+        val afterNewLoss = outputs.statuses.last().verification
+        assertEquals(3L, afterNewLoss?.lostFrames)
+        assertEquals(
+            com.music.bitchord.playback.audio.bitperfect.usb.UsbdacTelemetry.BLOCKER_LOST_FRAMES,
+            afterNewLoss?.blockerCode,
+        )
+        assertEquals(VerificationTier.DIRECT_UNVERIFIED, afterNewLoss?.tier)
     }
 }
 

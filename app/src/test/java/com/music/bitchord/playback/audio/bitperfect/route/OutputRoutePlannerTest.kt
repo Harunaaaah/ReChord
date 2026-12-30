@@ -918,4 +918,37 @@ class OutputRoutePlannerTest {
             ),
         )
     }
+
+    @Test fun qualcommManufacturerFiioModelIsRecognizedAsDedicatedDap() {
+        assertTrue(DeviceProfiles.isDedicatedDap(manufacturer = "QUALCOMM", model = "FIIO M33 R2R"))
+        assertTrue(DeviceProfiles.isDedicatedDap(manufacturer = "qualcomm", model = "HiBy-M500"))
+        assertFalse(DeviceProfiles.isDedicatedDap(manufacturer = "QUALCOMM", model = "SM8550"))
+        val profile = DeviceProfiles.forWiredJack(
+            productName = "speaker",
+            isPromotedBuiltInSink = true,
+            manufacturer = "QUALCOMM",
+            model = "FIIO M33 R2R",
+        )
+        assertTrue(profile.allowPowerSavingDirectPcm)
+    }
+
+    @Test fun advertisedDirectRatesSkipsUnadvertisedUsbDacRates() {
+        val ja56Rates = intArrayOf(44_100, 48_000, 96_000, 192_000, 384_000)
+        assertEquals(
+            emptyList<Int>(),
+            com.music.bitchord.playback.audio.bitperfect.advertisedDirectRates(ja56Rates, 88_200),
+        )
+        assertEquals(
+            emptyList<Int>(),
+            com.music.bitchord.playback.audio.bitperfect.advertisedDirectRates(ja56Rates, 176_400),
+        )
+        assertEquals(
+            listOf(96_000),
+            com.music.bitchord.playback.audio.bitperfect.advertisedDirectRates(ja56Rates, 96_000),
+        )
+        assertEquals(
+            listOf(88_200),
+            com.music.bitchord.playback.audio.bitperfect.advertisedDirectRates(intArrayOf(), 88_200),
+        )
+    }
 }

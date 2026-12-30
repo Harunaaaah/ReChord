@@ -80,8 +80,8 @@ class ChunkedDataSource(
             // handed anywhere. A dead Tidal URL surfaced as a bare
             // ExoPlaybackException with not one line naming the server that
             // produced it or the status it produced.
-            try {
-                return upstream.open(dataSpec)
+            val opened = try {
+                upstream.open(dataSpec)
             } catch (e: Exception) {
                 if (e !is InterruptedIOException) {
                     // `host` is null exactly when the URL was too broken to
@@ -93,6 +93,23 @@ class ChunkedDataSource(
                 }
                 throw e
             }
+            // Some addon proxies cap HTTP 206 Partial Content responses to a fixed
+            // slice (e.g. 2 MB) even for unbounded or long bounded requests while
+            // declaring the full stream size in `Content-Range: bytes start-end/total`.
+            // OkHttpDataSource.open() returns `dataSpec.length` for bounded requests
+            // rather than the capped slice size, so inspect `Content-Range` end + total
+            // directly. If the server capped the slice short of `desiredEnd`, exit
+            // passthrough and continue fetching bounded ranges up to `desiredEnd`.
+            val contentRange = parseContentRange(upstream.responseHeaders)
+            val plan = planCappedRange(position, dataSpec.length, contentRange, chunkBytes)
+            if (plan != null) {
+                passthrough = false
+                bytesRemaining = plan.bytesRemaining
+                chunkRemaining = plan.chunkRemaining
+                rangeBytes = plan.rangeBytes
+                return bytesRemaining
+            }
+            return opened
         }
 
         passthrough = false
@@ -113,7 +130,7 @@ class ChunkedDataSource(
             .setPosition(position)
             .setLength(length)
             .build()
-        try {
+        val opened = try {
             upstream.open(spec)
         } catch (e: Exception) {
             // Which client minted the URL is the first thing worth knowing when
@@ -133,7 +150,14 @@ class ChunkedDataSource(
             }
             throw e
         }
-        chunkRemaining = length
+        val rangeDelivered = parseContentRange(upstream.responseHeaders)
+            ?.let { (it.end + 1L - position).coerceAtLeast(0L) }
+            ?.takeIf { it > 0L }
+        chunkRemaining = when {
+            rangeDelivered != null -> minOf(length, rangeDelivered)
+            opened > 0L -> minOf(length, opened)
+            else -> length
+        }
         chunkOpen = true
     }
 
@@ -208,4 +232,54 @@ class ChunkedDataSource(
         override fun createDataSource(): DataSource =
             ChunkedDataSource(upstream.createDataSource(), chunkBytes)
     }
+}
+
+/** Minimum proxy chunk size when adapting to a server-capped 206 slice. */
+private const val MIN_PROXY_CHUNK_BYTES = 64L * 1024L
+
+private val CONTENT_RANGE_REGEX = Regex("""bytes\s+(\d+)-(\d+)/(\d+)""", RegexOption.IGNORE_CASE)
+
+internal data class ContentRange(val start: Long, val end: Long, val total: Long)
+
+internal data class CappedRangePlan(
+    val bytesRemaining: Long,
+    val chunkRemaining: Long,
+    val rangeBytes: Long,
+)
+
+internal fun planCappedRange(
+    position: Long,
+    requestedLength: Long,
+    contentRange: ContentRange?,
+    chunkBytes: Long,
+): CappedRangePlan? {
+    if (contentRange == null) return null
+    val desiredEnd = if (requestedLength == C.LENGTH_UNSET.toLong()) {
+        contentRange.total
+    } else {
+        minOf(contentRange.total, position + requestedLength)
+    }
+    val deliveredEnd = contentRange.end + 1L
+    if (deliveredEnd !in (position + 1L) until desiredEnd) return null
+    val remaining = (desiredEnd - position).coerceAtLeast(0L)
+    val sliceBytes = (deliveredEnd - position).coerceAtLeast(0L)
+    return CappedRangePlan(
+        bytesRemaining = remaining,
+        chunkRemaining = minOf(sliceBytes, remaining),
+        rangeBytes = minOf(chunkBytes, maxOf(sliceBytes, MIN_PROXY_CHUNK_BYTES)),
+    )
+}
+
+internal fun parseContentRange(headers: Map<String, List<String>>): ContentRange? {
+    val values = headers.entries.firstOrNull { (k, _) ->
+        k.equals("Content-Range", ignoreCase = true)
+    }?.value ?: return null
+    for (raw in values) {
+        val match = CONTENT_RANGE_REGEX.find(raw) ?: continue
+        val start = match.groupValues[1].toLongOrNull() ?: continue
+        val end = match.groupValues[2].toLongOrNull() ?: continue
+        val total = match.groupValues[3].toLongOrNull() ?: continue
+        if (end >= start && total > end) return ContentRange(start, end, total)
+    }
+    return null
 }
