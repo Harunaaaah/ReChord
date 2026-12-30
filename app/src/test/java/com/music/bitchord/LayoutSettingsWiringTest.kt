@@ -331,4 +331,96 @@ class LayoutSettingsWiringTest {
             AppSettings.effectiveSpotifyCanvasAutoHide.value = previousEffectiveAutoHide
         }
     }
+
+    @Test
+    fun `setPlayerThemeFor persists immediately per skin and notifies visual observers`() {
+        val prefsField = AppSettings::class.java.getDeclaredField("prefs").apply { isAccessible = true }
+        val previousPrefs = runCatching { prefsField.get(AppSettings) }.getOrNull()
+        val previousLayout = AppSettings.nowPlayingLayout.value
+        val previousDefault = AppSettings.playerTheme.value
+        val previousVinyl = AppSettings.vinylPlayerTheme.value
+        val previousPoster = AppSettings.posterPlayerTheme.value
+        val previousTapeDeck = AppSettings.tapeDeckPlayerTheme.value
+        val previousSpeaker = AppSettings.speakerPlayerTheme.value
+        val previousFullDisc = AppSettings.vinylLandscapeFullDisc.value
+        val previousWholeReels = AppSettings.tapeDeckWholeReels.value
+        val previousLevelReels = AppSettings.tapeDeckReelsLevel.value
+        val previousHideDefault = AppSettings.hideVolumeBar.value
+        val previousHideVinyl = AppSettings.hideVinylVolumeBar.value
+        val previousHidePoster = AppSettings.hidePosterVolumeBar.value
+        val previousFullBleed = AppSettings.fullBleedArtwork.value
+        val previousCellular = AppSettings.canvasOverCellular.value
+        val previousAutoHide = AppSettings.spotifyCanvasAutoHide.value
+        val previousEffectiveAutoHide = AppSettings.effectiveSpotifyCanvasAutoHide.value
+        val previousCallback = AppSettings.onVisualAppearanceChanged
+        val prefs = MemoryPrefs()
+        var callbackCount = 0
+        try {
+            prefsField.set(AppSettings, prefs)
+            AppSettings.playerTheme.value = PlayerTheme.DEFAULT
+            AppSettings.vinylPlayerTheme.value = PlayerTheme.SOLID
+            AppSettings.posterPlayerTheme.value = PlayerTheme.SOLID
+            AppSettings.tapeDeckPlayerTheme.value = PlayerTheme.SOLID
+            AppSettings.speakerPlayerTheme.value = PlayerTheme.SOLID
+            AppSettings.vinylLandscapeFullDisc.value = false
+            AppSettings.tapeDeckWholeReels.value = true
+            AppSettings.tapeDeckReelsLevel.value = false
+            AppSettings.onVisualAppearanceChanged = { callbackCount++ }
+
+            AppSettings.setPlayerThemeFor(NowPlayingLayout.VINYL, PlayerTheme.SIMPLE)
+            assertTrue(AppSettings.vinylPlayerTheme.value == PlayerTheme.SIMPLE)
+            assertTrue(prefs.getString("vinyl_player_theme", null) == PlayerTheme.SIMPLE.name)
+            assertTrue(AppSettings.speakerPlayerTheme.value == PlayerTheme.SOLID)
+            assertTrue(callbackCount == 1)
+
+            // Idempotent repeat does not re-fire callback.
+            AppSettings.setPlayerThemeFor(NowPlayingLayout.VINYL, PlayerTheme.SIMPLE)
+            assertTrue(callbackCount == 1)
+
+            AppSettings.setPlayerThemeFor(NowPlayingLayout.SPEAKER, PlayerTheme.LEGACY)
+            assertTrue(AppSettings.speakerPlayerTheme.value == PlayerTheme.LEGACY)
+            assertTrue(prefs.getString("speaker_player_theme", null) == PlayerTheme.LEGACY.name)
+            assertTrue(callbackCount == 2)
+
+            AppSettings.setVinylLandscapeFullDisc(true)
+            AppSettings.setTapeDeckWholeReels(false)
+            AppSettings.setTapeDeckReelsLevel(true)
+            assertTrue(callbackCount == 5)
+
+            AppSettings.setPlayerTheme(PlayerTheme.SIMPLE)
+            assertTrue(AppSettings.playerTheme.value == PlayerTheme.SIMPLE)
+            assertTrue(callbackCount == 6)
+
+            AppSettings.applyNowPlayingLayoutSettings(
+                layout = NowPlayingLayout.VINYL,
+                defaultHideVolume = false,
+                vinylHideVolume = false,
+                posterHideVolume = false,
+                fullBleed = true,
+                theme = PlayerTheme.DEFAULT,
+                coverOverCellular = false,
+                canvasAutoHide = false,
+            )
+            assertTrue(callbackCount == 7)
+        } finally {
+            if (previousPrefs != null) prefsField.set(AppSettings, previousPrefs)
+            AppSettings.onVisualAppearanceChanged = previousCallback
+            AppSettings.nowPlayingLayout.value = previousLayout
+            AppSettings.playerTheme.value = previousDefault
+            AppSettings.vinylPlayerTheme.value = previousVinyl
+            AppSettings.posterPlayerTheme.value = previousPoster
+            AppSettings.tapeDeckPlayerTheme.value = previousTapeDeck
+            AppSettings.speakerPlayerTheme.value = previousSpeaker
+            AppSettings.vinylLandscapeFullDisc.value = previousFullDisc
+            AppSettings.tapeDeckWholeReels.value = previousWholeReels
+            AppSettings.tapeDeckReelsLevel.value = previousLevelReels
+            AppSettings.hideVolumeBar.value = previousHideDefault
+            AppSettings.hideVinylVolumeBar.value = previousHideVinyl
+            AppSettings.hidePosterVolumeBar.value = previousHidePoster
+            AppSettings.fullBleedArtwork.value = previousFullBleed
+            AppSettings.canvasOverCellular.value = previousCellular
+            AppSettings.spotifyCanvasAutoHide.value = previousAutoHide
+            AppSettings.effectiveSpotifyCanvasAutoHide.value = previousEffectiveAutoHide
+        }
+    }
 }

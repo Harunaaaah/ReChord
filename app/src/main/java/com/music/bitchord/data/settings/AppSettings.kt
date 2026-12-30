@@ -1316,6 +1316,7 @@ object AppSettings {
     fun setLyricsStyle(value: LyricsStyle)= setLyricsStyleImpl(value)
     fun setShowTotalDuration(value: Boolean)= setShowTotalDurationImpl(value)
     fun setPlayerTheme(value: PlayerTheme)= setPlayerThemeImpl(value)
+    fun setPlayerThemeFor(layout: NowPlayingLayout, value: PlayerTheme)= setPlayerThemeForImpl(layout, value)
     fun setLastPlayerScreen(value: LastPlayerScreen)= setLastPlayerScreenImpl(value)
     fun setAudioCacheLimitBytes(value: Long)= setAudioCacheLimitBytesImpl(value)
     fun setShowCacheFolder(value: Boolean)= setShowCacheFolderImpl(value)

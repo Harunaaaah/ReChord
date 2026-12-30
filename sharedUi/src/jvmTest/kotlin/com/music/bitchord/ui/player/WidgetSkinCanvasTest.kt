@@ -2,6 +2,7 @@ package com.music.bitchord.ui.player
 
 import androidx.compose.ui.graphics.Color
 import com.music.bitchord.data.settings.NowPlayingLayout
+import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.data.settings.ReelCover
 import com.music.bitchord.data.settings.ReelFinish
 import com.music.bitchord.data.settings.SpeakerAppearance
@@ -25,6 +26,10 @@ class WidgetSkinCanvasTest {
         isRtl: Boolean = false,
         accentArgb: Int = 0xFFA78BFA.toInt(),
         isMonochrome: Boolean = false,
+        playerTheme: PlayerTheme = PlayerTheme.SOLID,
+        vinylFullDisc: Boolean = false,
+        tapeWholeReels: Boolean = true,
+        tapeLevelReels: Boolean = false,
         vinyl: VinylAppearance = VinylAppearance(),
         tape: TapeDeckAppearance = TapeDeckAppearance(),
         speaker: SpeakerAppearance = SpeakerAppearance(),
@@ -39,6 +44,10 @@ class WidgetSkinCanvasTest {
         isRtl = isRtl,
         accentArgb = accentArgb,
         isMonochrome = isMonochrome,
+        playerTheme = playerTheme,
+        vinylLandscapeFullDisc = vinylFullDisc,
+        tapeDeckWholeReels = tapeWholeReels,
+        tapeDeckReelsLevel = tapeLevelReels,
         vinylAppearance = vinyl,
         tapeDeckAppearance = tape,
         speakerAppearance = speaker,
@@ -113,6 +122,46 @@ class WidgetSkinCanvasTest {
     }
 
     @Test
+    fun `cache keys distinguish all four PlayerThemes and framing toggles`() {
+        val themeKeys = PlayerTheme.entries
+            .map { baseSpec(skin = NowPlayingLayout.VINYL, playerTheme = it).cacheKey("cover") }
+            .toSet()
+        assertEquals(PlayerTheme.entries.size, themeKeys.size)
+
+        // Close-up vs whole framing must never collide for Vinyl, Speaker, or Tape Deck.
+        assertNotEquals(
+            baseSpec(skin = NowPlayingLayout.VINYL, vinylFullDisc = false).cacheKey("cover"),
+            baseSpec(skin = NowPlayingLayout.VINYL, vinylFullDisc = true).cacheKey("cover"),
+        )
+        assertNotEquals(
+            baseSpec(skin = NowPlayingLayout.SPEAKER, speaker = SpeakerAppearance(fullSpeaker = false)).cacheKey("cover"),
+            baseSpec(skin = NowPlayingLayout.SPEAKER, speaker = SpeakerAppearance(fullSpeaker = true)).cacheKey("cover"),
+        )
+        assertNotEquals(
+            baseSpec(skin = NowPlayingLayout.TAPE_DECK, tapeWholeReels = true, tapeLevelReels = false).cacheKey("cover"),
+            baseSpec(skin = NowPlayingLayout.TAPE_DECK, tapeWholeReels = false, tapeLevelReels = false).cacheKey("cover"),
+        )
+        assertNotEquals(
+            baseSpec(skin = NowPlayingLayout.TAPE_DECK, tapeWholeReels = true, tapeLevelReels = false).cacheKey("cover"),
+            baseSpec(skin = NowPlayingLayout.TAPE_DECK, tapeWholeReels = true, tapeLevelReels = true).cacheKey("cover"),
+        )
+    }
+
+    @Test
+    fun `deterministicSpinAngle is bounded and shifts on play state and track change`() {
+        val pausedA = WidgetSkinCanvas.deterministicSpinAngle("track-a", isPlaying = false, salt = 1)
+        val playingA = WidgetSkinCanvas.deterministicSpinAngle("track-a", isPlaying = true, salt = 1)
+        val pausedB = WidgetSkinCanvas.deterministicSpinAngle("track-b", isPlaying = false, salt = 1)
+
+        assertTrue(pausedA in 0f..<360f)
+        assertTrue(playingA in 0f..<360f)
+        assertTrue(pausedB in 0f..<360f)
+        assertEquals(pausedA, WidgetSkinCanvas.deterministicSpinAngle("track-a", isPlaying = false, salt = 1), 0.001f)
+        assertNotEquals(pausedA, playingA, 0.5f)
+        assertNotEquals(pausedA, pausedB, 0.5f)
+    }
+
+    @Test
     fun `palette resolution respects monochrome neutrality and fallback accent`() {
         val mono = WidgetSkinCanvas.resolvePaletteColor(
             cover = null,
@@ -137,6 +186,7 @@ class WidgetSkinCanvasTest {
                 val (w, h) = when (form) {
                     WidgetSkinForm.COMPACT -> 160 to 160
                     WidgetSkinForm.WIDE -> 320 to 140
+                    WidgetSkinForm.LARGE -> 480 to 480
                     WidgetSkinForm.PILL_BODY -> 320 to 84
                     WidgetSkinForm.PILL_BADGE -> 84 to 84
                 }

@@ -585,12 +585,12 @@ private fun LayoutPreview(
         layout, artworkKey, landscape, volumeHidden, line, themeSignature, materialSignature,
     ) {
         listOf(
-            "theme-v4", artworkKey, layout.name, if (landscape) "landscape" else "portrait",
+            "theme-v5", artworkKey, layout.name, if (landscape) "landscape" else "portrait",
             volumeHidden, line, themeSignature, materialSignature,
         ).joinToString("|")
     }
     val slot = remember(layout, landscape, artworkKey) {
-        "theme-v4_${layout.name}_${if (landscape) "landscape" else "portrait"}_$artworkKey"
+        "theme-v5_${layout.name}_${if (landscape) "landscape" else "portrait"}_$artworkKey"
     }
     var exact by remember(key, cache) { mutableStateOf(cache?.memory(key)) }
     var stale by remember(slot, cache) { mutableStateOf(cache?.memoryLatest(slot)) }

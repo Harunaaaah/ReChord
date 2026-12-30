@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -14,6 +15,7 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -25,17 +27,22 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import com.music.bitchord.data.settings.GraphicsEffects
 import com.music.bitchord.data.settings.NowPlayingLayout
+import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.data.settings.ReelCover
 import com.music.bitchord.data.settings.SpeakerAppearance
 import com.music.bitchord.data.settings.TapeDeckAppearance
 import com.music.bitchord.data.settings.VinylAppearance
 import com.music.bitchord.data.settings.VinylFinish
+import com.music.bitchord.ui.player.automix.artworkMeshColors
+import com.music.bitchord.ui.player.layouts.common.computeAuroraBlob
+import com.music.bitchord.ui.player.layouts.common.tuneAuroraPalette
 import com.music.bitchord.ui.player.layouts.poster.PosterArc
 import com.music.bitchord.ui.player.layouts.poster.PosterSidewaysArc
 import com.music.bitchord.ui.player.layouts.poster.addPosterMask
 import com.music.bitchord.ui.player.layouts.poster.addPosterSidewaysMask
 import com.music.bitchord.ui.player.layouts.speaker.BezelLight
 import com.music.bitchord.ui.player.layouts.speaker.ConeTexture
+import com.music.bitchord.ui.player.layouts.speaker.SpeakerColors
 import com.music.bitchord.ui.player.layouts.speaker.SpeakerGeometry
 import com.music.bitchord.ui.player.layouts.speaker.SpeakerGrain
 import com.music.bitchord.ui.player.layouts.speaker.SurroundLight
@@ -47,6 +54,7 @@ import com.music.bitchord.ui.player.layouts.speaker.speakerColors
 import com.music.bitchord.ui.player.layouts.tapedeck.DeckArt
 import com.music.bitchord.ui.player.layouts.tapedeck.REEL_HUB_FRACTION
 import com.music.bitchord.ui.player.layouts.tapedeck.ReelArt
+import com.music.bitchord.ui.player.layouts.tapedeck.ReelColors
 import com.music.bitchord.ui.player.layouts.tapedeck.ReelsGeometry
 import com.music.bitchord.ui.player.layouts.tapedeck.drawDeck
 import com.music.bitchord.ui.player.layouts.tapedeck.drawHubFittings
@@ -62,16 +70,22 @@ import com.music.bitchord.ui.player.layouts.vinyl.drawGrooveOverlay
 import com.music.bitchord.ui.player.layouts.vinyl.drawVinylWax
 import com.music.bitchord.ui.player.layouts.vinyl.resolveVinylColors
 import com.music.bitchord.ui.theme.artworkPlayerAccent
+import kotlin.math.PI
+import kotlin.math.acos
+import kotlin.math.atan2
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** Surface shape a home-screen widget asks [WidgetSkinCanvas] to compose. */
 enum class WidgetSkinForm {
-    /** 2×2 (or < 215dp) square widget: skin stage above a stacked title + transport band. */
+    /** 2×2 (or < 215dp wide) square widget: skin stage above a stacked title + transport band. */
     COMPACT,
 
-    /** 4×2 (or >= 215dp) wide widget: split layout for Vinyl/Poster/Speaker, full-deck for Tape Deck. */
+    /** 4×2 (or >= 215dp wide, < 196dp tall) wide widget: split for Vinyl/Poster/Speaker, full-deck for Tape Deck. */
     WIDE,
+
+    /** 4×3 / 4×4 (>= 196dp tall) full showcase card: generous skin stage above a 5-button transport deck. */
+    LARGE,
 
     /** 4×1 capsule body background. */
     PILL_BODY,
@@ -92,6 +106,10 @@ data class WidgetSkinSpec(
     val isRtl: Boolean,
     val accentArgb: Int,
     val isMonochrome: Boolean,
+    val playerTheme: PlayerTheme = PlayerTheme.SOLID,
+    val vinylLandscapeFullDisc: Boolean = false,
+    val tapeDeckWholeReels: Boolean = true,
+    val tapeDeckReelsLevel: Boolean = false,
     val vinylAppearance: VinylAppearance = VinylAppearance(),
     val tapeDeckAppearance: TapeDeckAppearance = TapeDeckAppearance(),
     val speakerAppearance: SpeakerAppearance = SpeakerAppearance(),
@@ -100,29 +118,30 @@ data class WidgetSkinSpec(
     fun cacheKey(artKey: String): String {
         val appearanceTag = when (skin) {
             NowPlayingLayout.VINYL ->
-                "${vinylAppearance.colorMode.ordinal}:${vinylAppearance.finish.ordinal}:${vinylAppearance.customColor}:${vinylAppearance.secondaryColor ?: "n"}"
+                "${vinylAppearance.colorMode.ordinal}:${vinylAppearance.finish.ordinal}:${vinylAppearance.customColor}:${vinylAppearance.secondaryColor ?: "n"}:${if (vinylLandscapeFullDisc) 1 else 0}"
             NowPlayingLayout.TAPE_DECK ->
-                "${tapeDeckAppearance.finish.ordinal}:${tapeDeckAppearance.colorMode.ordinal}:${tapeDeckAppearance.customColor}:${tapeDeckAppearance.tape.ordinal}:${tapeDeckAppearance.cover.ordinal}"
+                "${tapeDeckAppearance.finish.ordinal}:${tapeDeckAppearance.colorMode.ordinal}:${tapeDeckAppearance.customColor}:${tapeDeckAppearance.tape.ordinal}:${tapeDeckAppearance.cover.ordinal}:${if (tapeDeckWholeReels) 1 else 0}:${if (tapeDeckReelsLevel) 1 else 0}"
             NowPlayingLayout.SPEAKER ->
-                "${speakerAppearance.finish.ordinal}:${speakerAppearance.colorMode.ordinal}:${speakerAppearance.customColor}"
+                "${speakerAppearance.finish.ordinal}:${speakerAppearance.colorMode.ordinal}:${speakerAppearance.customColor}:${if (speakerAppearance.fullSpeaker) 1 else 0}"
             NowPlayingLayout.POSTER,
             NowPlayingLayout.DEFAULT,
             -> "base"
         }
         val stateSensitive = skin == NowPlayingLayout.VINYL ||
             skin == NowPlayingLayout.TAPE_DECK ||
-            skin == NowPlayingLayout.SPEAKER
+            skin == NowPlayingLayout.SPEAKER ||
+            playerTheme == PlayerTheme.LEGACY
         val playTag = if (stateSensitive && isPlaying) "1" else "0"
         val rtlTag = if (isRtl) "r" else "l"
         val monoTag = if (isMonochrome) "m" else accentArgb.toString(16)
-        return "wskin|${skin.ordinal}|${form.ordinal}|$artKey|${widthPx}x${heightPx}|$bandPx|$playTag|$rtlTag|$monoTag|$appearanceTag"
+        return "wskin|${skin.ordinal}|${form.ordinal}|t${playerTheme.ordinal}|$artKey|${widthPx}x${heightPx}|$bandPx|$playTag|$rtlTag|$monoTag|$appearanceTag"
     }
 }
 
 /**
  * Headless offscreen widget renderer reusing the exact same Compose [DrawScope] skin code
  * as Now Playing (Vinyl wax/tonearm, Poster curved rim, Tape Deck open reels/head/sensor,
- * and Speaker cast-metal driver/14-ridge cone/glass bezel).
+ * and Speaker cast-metal driver/14-ridge cone/glass bezel) plus all 4 [PlayerTheme] backgrounds.
  *
  * Lives directly in `ui.player` (outside `layouts/common`) so [LayoutIsolationTest] stays green
  * and zero artwork geometry is duplicated in Android XML or custom Canvas code.
@@ -144,6 +163,18 @@ object WidgetSkinCanvas {
     }
 
     /**
+     * Deterministic zero-battery rotation angle (`0f..<360f`) for platter grooves and tape reel
+     * spokes so every track change and play/pause toggle subtly shifts the hardware position
+     * without running a background animation timer.
+     */
+    fun deterministicSpinAngle(artKey: String, isPlaying: Boolean, salt: Int = 0): Float {
+        val mixed = (artKey.hashCode() * 31) + (salt * 997)
+        val base = ((mixed and 0x7FFFFFFF) % 360).toFloat()
+        val shift = if (isPlaying) 28f else 0f
+        return (base + shift) % 360f
+    }
+
+    /**
      * Resolves the album-driven highlight color for a widget skin, falling back to the user's
      * active accent (or neutral light silver in Monochrome) when no artwork is available.
      */
@@ -161,8 +192,16 @@ object WidgetSkinCanvas {
     /**
      * Renders the requested [spec] headlessly onto a fresh [ImageBitmap] (ARGB_8888).
      * Safe to invoke from background threads (`Dispatchers.Default`); requires no Activity.
+     *
+     * [blurredBackdrop] is an optional pre-blurred cover image supplied by `MediaWidgetArt`
+     * for [PlayerTheme.DEFAULT] (soft color wash) and [PlayerTheme.SIMPLE] (full blurred cover).
      */
-    fun render(spec: WidgetSkinSpec, cover: ImageBitmap?, artKey: String): ImageBitmap {
+    fun render(
+        spec: WidgetSkinSpec,
+        cover: ImageBitmap?,
+        artKey: String,
+        blurredBackdrop: ImageBitmap? = null,
+    ): ImageBitmap {
         val w = spec.widthPx.coerceAtLeast(1)
         val h = spec.heightPx.coerceAtLeast(1)
         val bitmap = ImageBitmap(w, h)
@@ -178,14 +217,134 @@ object WidgetSkinCanvas {
             size = Size(w.toFloat(), h.toFloat()),
         ) {
             when (spec.skin) {
-                NowPlayingLayout.VINYL -> drawVinylSkin(spec, cover, artKey, palette, accent)
-                NowPlayingLayout.POSTER -> drawPosterSkin(spec, cover, palette, accent)
-                NowPlayingLayout.TAPE_DECK -> drawTapeDeckSkin(spec, cover, palette, accent)
-                NowPlayingLayout.SPEAKER -> drawSpeakerSkin(spec, cover, palette, accent)
-                NowPlayingLayout.DEFAULT -> drawStandardFallback(spec, cover, palette, accent)
+                NowPlayingLayout.VINYL -> drawVinylSkin(spec, cover, blurredBackdrop, artKey, palette, accent)
+                NowPlayingLayout.POSTER -> drawPosterSkin(spec, cover, blurredBackdrop, artKey, palette, accent)
+                NowPlayingLayout.TAPE_DECK -> drawTapeDeckSkin(spec, cover, blurredBackdrop, artKey, palette, accent)
+                NowPlayingLayout.SPEAKER -> drawSpeakerSkin(spec, cover, blurredBackdrop, artKey, palette, accent)
+                NowPlayingLayout.DEFAULT -> drawStandardFallback(spec, cover, blurredBackdrop, artKey, palette, accent)
             }
         }
         return bitmap
+    }
+
+    // ---- Shared PlayerTheme Backdrops (Solid / Blend / Aura / Blur) ----
+
+    private fun DrawScope.drawThemedSkinBackdrop(
+        spec: WidgetSkinSpec,
+        cover: ImageBitmap?,
+        blurredBackdrop: ImageBitmap?,
+        artKey: String,
+        palette: Color,
+        accent: Color,
+        solidDrawer: DrawScope.() -> Unit,
+    ) {
+        when (spec.playerTheme) {
+            PlayerTheme.SOLID -> solidDrawer()
+            PlayerTheme.DEFAULT -> {
+                // Blend: cover's own deeply diffused colours carrying across the widget.
+                if (blurredBackdrop != null && !spec.isMonochrome) {
+                    drawCroppedCover(blurredBackdrop, Rect(Offset.Zero, size))
+                    // Soft radial bloom and contrast veil so Blend feels lush while keeping white text crisp.
+                    drawRect(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.22f),
+                            0.55f to Color.Black.copy(alpha = 0.26f),
+                            1f to Color.Black.copy(alpha = 0.44f),
+                        ),
+                    )
+                } else {
+                    val top = if (spec.isMonochrome) Color(0xFF23252B) else lerp(Color(0xFF141620), palette, 0.56f)
+                    val mid = if (spec.isMonochrome) Color(0xFF15171C) else lerp(Color(0xFF0E1018), accent, 0.36f)
+                    val bottom = if (spec.isMonochrome) Color(0xFF0B0C0F) else lerp(Color(0xFF07080D), palette, 0.22f)
+                    drawRect(
+                        Brush.linearGradient(
+                            listOf(top, mid, bottom),
+                            start = Offset.Zero,
+                            end = Offset(size.width, size.height),
+                        ),
+                    )
+                }
+            }
+            PlayerTheme.LEGACY -> {
+                // Aura: 4 vivid radial aurora blobs tuned from the real cover palette.
+                val rawColors = if (spec.isMonochrome) {
+                    listOf(Color(0xFF42464F), Color(0xFF2F333B), Color(0xFF565B66), Color(0xFF22252B))
+                } else {
+                    val extracted = cover?.let { runCatching { artworkMeshColors(it) }.getOrNull() }
+                    if (!extracted.isNullOrEmpty()) extracted else listOf(palette, accent)
+                }
+                val tuned = tuneAuroraPalette(rawColors)
+                val baseColor = lerp(Color(0xFF121318), tuned.first(), 0.34f)
+                drawRect(baseColor)
+                val phaseRad = deterministicSpinAngle(artKey, false, salt = 7) * (PI.toFloat() / 180f)
+                val bloom = if (spec.isPlaying) 0.08f else 0f
+                val maxDim = size.maxDimension.coerceAtLeast(1f)
+                for (i in 0 until 4) {
+                    val blob = computeAuroraBlob(i, phaseRad, bloom)
+                    val center = Offset(blob.centerXFraction * size.width, blob.centerYFraction * size.height)
+                    val radius = (blob.radiusFraction * maxDim).coerceAtLeast(1f)
+                    val color = tuned[i]
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            0f to color.copy(alpha = blob.alpha),
+                            0.35f to color.copy(alpha = blob.alpha * 0.68f),
+                            0.72f to color.copy(alpha = blob.alpha * 0.22f),
+                            1f to Color.Transparent,
+                            center = center,
+                            radius = radius,
+                        ),
+                        radius = radius,
+                        center = center,
+                    )
+                }
+                drawRect(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.16f),
+                        0.5f to Color.Black.copy(alpha = 0.12f),
+                        1f to Color.Black.copy(alpha = 0.36f),
+                    ),
+                )
+            }
+            PlayerTheme.SIMPLE -> {
+                // Blur: full blurred album artwork behind the skin stage.
+                if (blurredBackdrop != null) {
+                    drawCroppedCover(blurredBackdrop, Rect(Offset.Zero, size))
+                    drawRect(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.26f),
+                            0.55f to Color.Black.copy(alpha = 0.30f),
+                            1f to Color.Black.copy(alpha = 0.48f),
+                        ),
+                    )
+                } else {
+                    solidDrawer()
+                }
+            }
+        }
+    }
+
+    /** Protects End-side title/artist/controls in 4×2 split widgets over bright Blur/Blend/Aura art. */
+    private fun DrawScope.drawSplitEndReadabilityScrim(spec: WidgetSkinSpec) {
+        if (spec.playerTheme == PlayerTheme.SOLID) return
+        val w = size.width
+        val brush = if (spec.isRtl) {
+            Brush.horizontalGradient(
+                0f to Color.Black.copy(alpha = 0.42f),
+                0.56f to Color.Black.copy(alpha = 0.26f),
+                0.76f to Color.Transparent,
+                startX = 0f,
+                endX = w,
+            )
+        } else {
+            Brush.horizontalGradient(
+                0.24f to Color.Transparent,
+                0.44f to Color.Black.copy(alpha = 0.26f),
+                1f to Color.Black.copy(alpha = 0.42f),
+                startX = 0f,
+                endX = w,
+            )
+        }
+        drawRect(brush)
     }
 
     // ---- Vinyl ----
@@ -193,6 +352,7 @@ object WidgetSkinCanvas {
     private fun DrawScope.drawVinylSkin(
         spec: WidgetSkinSpec,
         cover: ImageBitmap?,
+        blurredBackdrop: ImageBitmap?,
         artKey: String,
         palette: Color,
         accent: Color,
@@ -200,6 +360,7 @@ object WidgetSkinCanvas {
         val w = size.width
         val h = size.height
         val d = spec.density.coerceAtLeast(1f)
+        val spinAngle = deterministicSpinAngle(artKey, spec.isPlaying, salt = 3)
         when (spec.form) {
             WidgetSkinForm.PILL_BADGE -> {
                 val r = min(w, h) * 0.495f
@@ -213,16 +374,18 @@ object WidgetSkinCanvas {
                     palette = palette,
                     labelFraction = 0.44f,
                     detailed = false,
+                    spinAngle = spinAngle,
                 )
             }
             WidgetSkinForm.PILL_BODY -> {
-                drawStudioBackdrop(palette, accent, tintAmount = 0.24f, isMonochrome = spec.isMonochrome)
-                // Subtle diagonal turntable plinth sheen across the capsule.
+                drawThemedSkinBackdrop(spec, cover, blurredBackdrop, artKey, palette, accent) {
+                    drawStudioBackdrop(palette, accent, tintAmount = 0.24f, isMonochrome = spec.isMonochrome)
+                }
                 drawRect(
                     Brush.linearGradient(
                         0f to Color.White.copy(alpha = 0.08f),
                         0.45f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = 0.34f),
+                        1f to Color.Black.copy(alpha = 0.36f),
                         start = Offset.Zero,
                         end = Offset(w, h),
                     ),
@@ -230,77 +393,203 @@ object WidgetSkinCanvas {
                 drawCapsuleRimHighlight(accent, d, spec.isMonochrome)
             }
             WidgetSkinForm.WIDE -> {
-                drawStudioBackdrop(palette, accent, tintAmount = 0.22f, isMonochrome = spec.isMonochrome)
-                val discR = min(h * 0.43f, w * 0.205f).coerceAtLeast(8f)
-                val cx = if (spec.isRtl) w * 0.765f else w * 0.235f
-                val cy = h * 0.50f
-                val center = Offset(cx, cy)
-                drawCircle(
-                    Brush.radialGradient(
-                        0.72f to Color.Black.copy(alpha = 0.55f),
-                        1f to Color.Transparent,
-                        center = center + Offset(0f, discR * 0.06f),
-                        radius = discR * 1.18f,
-                    ),
-                    radius = discR * 1.18f,
-                    center = center + Offset(0f, discR * 0.06f),
-                )
-                drawVinylRecord(
-                    center = center,
-                    radius = discR,
-                    spec = spec,
-                    cover = cover,
-                    artKey = artKey,
-                    palette = palette,
-                    labelFraction = 0.37f,
-                    detailed = true,
-                )
-                // Brushed gimbal & real VinylTonearm positioned at the inner upper corner of the plinth stage.
-                drawWidgetTonearm(
-                    discCenter = center,
-                    discRadius = discR,
-                    isPlaying = spec.isPlaying,
-                    isRtl = spec.isRtl,
-                    compact = false,
-                )
+                drawThemedSkinBackdrop(spec, cover, blurredBackdrop, artKey, palette, accent) {
+                    drawStudioBackdrop(palette, accent, tintAmount = 0.22f, isMonochrome = spec.isMonochrome)
+                }
+                drawSplitEndReadabilityScrim(spec)
+                if (spec.vinylLandscapeFullDisc) {
+                    // Whole circular vinyl disc inside the Start ~44% stage.
+                    val discR = min(h * 0.43f, w * 0.205f).coerceAtLeast(8f)
+                    val cx = if (spec.isRtl) w * 0.765f else w * 0.235f
+                    val cy = h * 0.50f
+                    val center = Offset(cx, cy)
+                    drawVinylShadow(center, discR)
+                    drawVinylRecord(
+                        center = center,
+                        radius = discR,
+                        spec = spec,
+                        cover = cover,
+                        artKey = artKey,
+                        palette = palette,
+                        labelFraction = 0.37f,
+                        detailed = true,
+                        spinAngle = spinAngle,
+                    )
+                    drawWholeWidgetTonearm(
+                        discCenter = center,
+                        discRadius = discR,
+                        isPlaying = spec.isPlaying,
+                        isRtl = spec.isRtl,
+                        compact = false,
+                    )
+                } else {
+                    // Default close-up Start-edge cropped record matching Now Playing Vinyl.
+                    val stageW = w * 0.45f
+                    drawCloseUpVinylStage(
+                        stageWidth = stageW,
+                        stageHeight = h,
+                        stageOffsetX = if (spec.isRtl) w - stageW else 0f,
+                        wideSplit = true,
+                        spec = spec,
+                        cover = cover,
+                        artKey = artKey,
+                        palette = palette,
+                        spinAngle = spinAngle,
+                    )
+                }
                 drawTopSpecularSheen(d)
             }
-            WidgetSkinForm.COMPACT -> {
-                drawStudioBackdrop(palette, accent, tintAmount = 0.22f, isMonochrome = spec.isMonochrome)
-                val stageH = (h - spec.bandPx * 0.86f).coerceAtLeast(h * 0.48f)
-                val discR = min(w * 0.36f, stageH * 0.46f).coerceAtLeast(8f)
-                val center = Offset(w * 0.50f, stageH * 0.52f)
-                drawCircle(
-                    Brush.radialGradient(
-                        0.72f to Color.Black.copy(alpha = 0.52f),
-                        1f to Color.Transparent,
-                        center = center + Offset(0f, discR * 0.06f),
-                        radius = discR * 1.16f,
-                    ),
-                    radius = discR * 1.16f,
-                    center = center + Offset(0f, discR * 0.06f),
+            WidgetSkinForm.COMPACT,
+            WidgetSkinForm.LARGE,
+            -> {
+                drawThemedSkinBackdrop(spec, cover, blurredBackdrop, artKey, palette, accent) {
+                    drawStudioBackdrop(palette, accent, tintAmount = 0.22f, isMonochrome = spec.isMonochrome)
+                }
+                val bandFactor = if (spec.form == WidgetSkinForm.LARGE) 0.90f else 0.86f
+                val stageH = (h - spec.bandPx * bandFactor).coerceAtLeast(h * 0.48f)
+                if (spec.vinylLandscapeFullDisc) {
+                    val discR = min(w * 0.36f, stageH * 0.46f).coerceAtLeast(8f)
+                    val center = Offset(w * 0.50f, stageH * 0.52f)
+                    drawVinylShadow(center, discR)
+                    drawVinylRecord(
+                        center = center,
+                        radius = discR,
+                        spec = spec,
+                        cover = cover,
+                        artKey = artKey,
+                        palette = palette,
+                        labelFraction = 0.39f,
+                        detailed = true,
+                        spinAngle = spinAngle,
+                    )
+                    drawWholeWidgetTonearm(
+                        discCenter = center,
+                        discRadius = discR,
+                        isPlaying = spec.isPlaying,
+                        isRtl = spec.isRtl,
+                        compact = true,
+                    )
+                } else {
+                    drawCloseUpVinylStage(
+                        stageWidth = w,
+                        stageHeight = stageH,
+                        stageOffsetX = 0f,
+                        wideSplit = false,
+                        spec = spec,
+                        cover = cover,
+                        artKey = artKey,
+                        palette = palette,
+                        spinAngle = spinAngle,
+                    )
+                }
+                drawBottomLegibilityScrim(
+                    spec.bandPx.toFloat(),
+                    strength = if (spec.playerTheme == PlayerTheme.SOLID) 0.84f else 0.90f,
                 )
-                drawVinylRecord(
-                    center = center,
-                    radius = discR,
-                    spec = spec,
-                    cover = cover,
-                    artKey = artKey,
-                    palette = palette,
-                    labelFraction = 0.39f,
-                    detailed = true,
-                )
-                drawWidgetTonearm(
-                    discCenter = center,
-                    discRadius = discR,
-                    isPlaying = spec.isPlaying,
-                    isRtl = spec.isRtl,
-                    compact = true,
-                )
-                drawBottomLegibilityScrim(spec.bandPx.toFloat(), strength = 0.84f)
                 drawTopSpecularSheen(d)
             }
         }
+    }
+
+    private fun DrawScope.drawCloseUpVinylStage(
+        stageWidth: Float,
+        stageHeight: Float,
+        stageOffsetX: Float,
+        wideSplit: Boolean,
+        spec: WidgetSkinSpec,
+        cover: ImageBitmap?,
+        artKey: String,
+        palette: Color,
+        spinAngle: Float,
+    ) {
+        val radius = if (wideSplit) {
+            min(stageHeight * 0.56f, stageWidth * 0.78f)
+        } else {
+            min(stageWidth * 0.60f, stageHeight * 0.66f)
+        }.coerceAtLeast(8f)
+        val localCenterX = if (wideSplit) stageWidth * 0.22f else stageWidth * 0.20f
+        val localCenterY = if (wideSplit) stageHeight * 0.50f else stageHeight * 0.36f
+        val localPivotX = if (wideSplit) stageWidth * 0.90f else stageWidth * 0.89f
+        val localPivotY = if (wideSplit) stageHeight * 0.16f else stageHeight * 0.15f
+
+        val ltrCenter = Offset(localCenterX, localCenterY)
+        val ltrPivot = Offset(localPivotX, localPivotY)
+        val reach = (radius * if (wideSplit) 1.12f else 1.24f).coerceAtLeast(1f)
+        val u = radius / 0.703f
+
+        // Compute law-of-cosines groove angle in canonical LTR space so needle lands cleanly on the groove.
+        val dist = (ltrCenter - ltrPivot).getDistance().coerceAtLeast(1f)
+        val towardCenter = atan2(ltrCenter.y - ltrPivot.y, ltrCenter.x - ltrPivot.x)
+        val targetGroove = if (spec.isPlaying) radius * 0.84f else radius * 1.08f
+        val cosVal = ((reach * reach + dist * dist - targetGroove * targetGroove) / (2f * reach * dist))
+            .coerceIn(-1f, 1f)
+        val swingDeg = (towardCenter - acos(cosVal)) * (180f / PI.toFloat())
+
+        val center = if (spec.isRtl) {
+            Offset(stageOffsetX + stageWidth - localCenterX, localCenterY)
+        } else {
+            Offset(stageOffsetX + localCenterX, localCenterY)
+        }
+        val pivot = if (spec.isRtl) {
+            Offset(stageOffsetX + stageWidth - localPivotX, localPivotY)
+        } else {
+            Offset(stageOffsetX + localPivotX, localPivotY)
+        }
+        clipRect(
+            left = stageOffsetX,
+            top = 0f,
+            right = (stageOffsetX + stageWidth).coerceAtMost(size.width),
+            bottom = size.height,
+        ) {
+            drawVinylShadow(center, radius)
+            drawVinylRecord(
+                center = center,
+                radius = radius,
+                spec = spec,
+                cover = cover,
+                artKey = artKey,
+                palette = palette,
+                labelFraction = 0.38f,
+                detailed = true,
+                spinAngle = spinAngle,
+            )
+            // Gimbal housing & sweeping tonearm.
+            drawCircle(Color.Black.copy(alpha = 0.42f), u * 0.068f, pivot + Offset(0f, u * 0.012f))
+            drawCircle(Color(0xFF2B2E36), u * 0.062f, pivot)
+            drawCircle(Color(0xFF8B929E), u * 0.044f, pivot)
+            drawCircle(Color(0xFFE5EAF2), u * 0.028f, pivot)
+
+            val liftShift = if (spec.isPlaying) u * 0.012f else u * 0.024f
+            val paintArm: DrawScope.() -> Unit = {
+                rotate(swingDeg, pivot) {
+                    translate(liftShift, liftShift * 1.25f) {
+                        drawArm(pivot, reach, u, Color.Black.copy(alpha = 0.28f))
+                    }
+                    val s = if (spec.isPlaying) 1f else 1.02f
+                    scale(s, s, pivot) {
+                        drawArm(pivot, reach, u, null)
+                    }
+                }
+            }
+            if (spec.isRtl) {
+                withTransform({ scale(-1f, 1f, pivot = pivot) }) { paintArm() }
+            } else {
+                paintArm()
+            }
+        }
+    }
+
+    private fun DrawScope.drawVinylShadow(center: Offset, radius: Float) {
+        drawCircle(
+            Brush.radialGradient(
+                0.72f to Color.Black.copy(alpha = 0.54f),
+                1f to Color.Transparent,
+                center = center + Offset(0f, radius * 0.06f),
+                radius = radius * 1.16f,
+            ),
+            radius = radius * 1.16f,
+            center = center + Offset(0f, radius * 0.06f),
+        )
     }
 
     private fun DrawScope.drawVinylRecord(
@@ -312,6 +601,7 @@ object WidgetSkinCanvas {
         palette: Color,
         labelFraction: Float,
         detailed: Boolean,
+        spinAngle: Float,
     ) {
         val style = spec.vinylAppearance
         val colors = resolveVinylColors(style, palette)
@@ -334,21 +624,27 @@ object WidgetSkinCanvas {
             bandWidthPx = (radius / 26f).coerceAtLeast(1.5f),
             detailed = detailed,
         )
+        // Subtle label tilt stays readable (never upside down) while visibly turning on play/pause & track changes.
+        val labelTilt = ((spinAngle % 44f) - 22f)
         clipPath(discClip) {
             if (pictureCover && cover != null) {
-                drawCroppedCover(cover, Rect(center, radius))
+                rotate(labelTilt, center) {
+                    drawCroppedCover(cover, Rect(center, radius))
+                }
             }
-            drawVinylWax(
-                finish = style.finish,
-                r = radius,
-                center = center,
-                base = colors.base,
-                tint = colors.tint,
-                darkTint = colors.darkTint,
-                accent = colors.accent,
-                hasArtwork = cover != null,
-                cache = waxCache,
-            )
+            rotate(spinAngle, center) {
+                drawVinylWax(
+                    finish = style.finish,
+                    r = radius,
+                    center = center,
+                    base = colors.base,
+                    tint = colors.tint,
+                    darkTint = colors.darkTint,
+                    accent = colors.accent,
+                    hasArtwork = cover != null,
+                    cache = waxCache,
+                )
+            }
             drawGrooveOverlay(
                 c = center,
                 r = radius,
@@ -364,7 +660,9 @@ object WidgetSkinCanvas {
             val labelClip = Path().apply { addOval(labelRect) }
             clipPath(labelClip) {
                 if (cover != null) {
-                    drawCroppedCover(cover, labelRect)
+                    rotate(labelTilt, center) {
+                        drawCroppedCover(cover, labelRect)
+                    }
                 } else {
                     drawCircle(
                         Brush.radialGradient(
@@ -395,7 +693,7 @@ object WidgetSkinCanvas {
         drawCircle(Color(0xFF14151A), spindleR * 0.34f, center)
     }
 
-    private fun DrawScope.drawWidgetTonearm(
+    private fun DrawScope.drawWholeWidgetTonearm(
         discCenter: Offset,
         discRadius: Float,
         isPlaying: Boolean,
@@ -408,13 +706,11 @@ object WidgetSkinCanvas {
         val pivotY = (discCenter.y - discRadius * 0.80f).coerceAtLeast(discRadius * 0.18f)
         val pivot = Offset(pivotX, pivotY)
         val reach = discRadius * 1.12f
-        // Base gimbal housing.
         drawCircle(Color.Black.copy(alpha = 0.42f), u * 0.068f, pivot + Offset(0f, u * 0.012f))
         drawCircle(Color(0xFF2B2E36), u * 0.062f, pivot)
         drawCircle(Color(0xFF8B929E), u * 0.044f, pivot)
         drawCircle(Color(0xFFE5EAF2), u * 0.028f, pivot)
 
-        // Resting on outer vinyl groove when playing; lifted & parked outside the edge when paused.
         val swing = if (isPlaying) 114f else 90f
         val liftShift = if (isPlaying) u * 0.012f else u * 0.024f
         val drawRotated: DrawScope.() -> Unit = {
@@ -440,6 +736,8 @@ object WidgetSkinCanvas {
     private fun DrawScope.drawPosterSkin(
         spec: WidgetSkinSpec,
         cover: ImageBitmap?,
+        blurredBackdrop: ImageBitmap?,
+        artKey: String,
         palette: Color,
         accent: Color,
     ) {
@@ -466,7 +764,9 @@ object WidgetSkinCanvas {
                 )
             }
             WidgetSkinForm.PILL_BODY -> {
-                drawPosterCardBackdrop(palette, spec.isMonochrome)
+                drawThemedSkinBackdrop(spec, cover, blurredBackdrop, artKey, palette, accent) {
+                    drawPosterCardBackdrop(palette, spec.isMonochrome)
+                }
                 val gutter = w * 0.64f
                 val coverSize = Size((w - gutter).coerceAtLeast(1f), h)
                 val mask = Path().apply { addPosterSidewaysMask(size, gutter) }
@@ -475,14 +775,17 @@ object WidgetSkinCanvas {
                 drawRect(
                     Brush.horizontalGradient(
                         0f to Color.Black.copy(alpha = 0.28f),
-                        0.45f to Color.Black.copy(alpha = 0.42f),
+                        0.45f to Color.Black.copy(alpha = 0.44f),
                         1f to Color.Black.copy(alpha = 0.56f),
                     ),
                 )
                 drawCapsuleRimHighlight(rimInk, d, spec.isMonochrome)
             }
             WidgetSkinForm.WIDE -> {
-                drawPosterCardBackdrop(palette, spec.isMonochrome)
+                drawThemedSkinBackdrop(spec, cover, blurredBackdrop, artKey, palette, accent) {
+                    drawPosterCardBackdrop(palette, spec.isMonochrome)
+                }
+                drawSplitEndReadabilityScrim(spec)
                 val gutter = w * 0.50f
                 val coverSize = Size((w - gutter).coerceAtLeast(1f), h)
                 val mask = Path().apply { addPosterSidewaysMask(size, gutter) }
@@ -490,9 +793,14 @@ object WidgetSkinCanvas {
                 drawPosterClippedSideways(mask, arc.path, cover, Rect(0f, 0f, coverSize.width, h), rimInk, d, spec.isRtl)
                 drawTopSpecularSheen(d)
             }
-            WidgetSkinForm.COMPACT -> {
-                drawPosterCardBackdrop(palette, spec.isMonochrome)
-                val footer = (spec.bandPx * 0.86f).coerceIn(h * 0.26f, h * 0.58f)
+            WidgetSkinForm.COMPACT,
+            WidgetSkinForm.LARGE,
+            -> {
+                drawThemedSkinBackdrop(spec, cover, blurredBackdrop, artKey, palette, accent) {
+                    drawPosterCardBackdrop(palette, spec.isMonochrome)
+                }
+                val footerScale = if (spec.form == WidgetSkinForm.LARGE) 0.96f else 0.86f
+                val footer = (spec.bandPx * footerScale).coerceIn(h * 0.24f, h * 0.58f)
                 val coverHeight = (h - footer).coerceAtLeast(1f)
                 val mask = Path().apply { addPosterMask(size, footer = footer, fraction = 1f) }
                 clipPath(mask) {
@@ -501,7 +809,6 @@ object WidgetSkinCanvas {
                     } else {
                         drawStudioBackdrop(palette, accent, tintAmount = 0.40f, isMonochrome = spec.isMonochrome)
                     }
-                    // Subtle lower vignette inside artwork so the curved rim stands out cleanly.
                     drawRect(
                         Brush.verticalGradient(
                             0.62f to Color.Transparent,
@@ -515,7 +822,10 @@ object WidgetSkinCanvas {
                 val arc = PosterArc(Size(w, coverHeight), inward = 0f, horizontalInset = 0f, curveHeight = coverHeight)
                 drawPath(arc.path, rimInk.copy(alpha = 0.26f), style = Stroke(4.5f * d, cap = StrokeCap.Round))
                 drawPath(arc.path, rimInk.copy(alpha = 0.90f), style = Stroke(1.6f * d, cap = StrokeCap.Round))
-                drawBottomLegibilityScrim(spec.bandPx.toFloat(), strength = 0.72f)
+                drawBottomLegibilityScrim(
+                    spec.bandPx.toFloat(),
+                    strength = if (spec.playerTheme == PlayerTheme.SOLID) 0.72f else 0.84f,
+                )
                 drawTopSpecularSheen(d)
             }
         }
@@ -581,6 +891,8 @@ object WidgetSkinCanvas {
     private fun DrawScope.drawTapeDeckSkin(
         spec: WidgetSkinSpec,
         cover: ImageBitmap?,
+        blurredBackdrop: ImageBitmap?,
+        artKey: String,
         palette: Color,
         accent: Color,
     ) {
@@ -589,20 +901,23 @@ object WidgetSkinCanvas {
         val d = spec.density.coerceAtLeast(1f)
         val colors = reelColors(spec.tapeDeckAppearance, palette)
         val effects = GraphicsEffects()
+        val supplyAngle = deterministicSpinAngle(artKey, spec.isPlaying, salt = 1)
+        val takeUpAngle = deterministicSpinAngle(artKey, spec.isPlaying, salt = 2)
         when (spec.form) {
             WidgetSkinForm.PILL_BADGE -> {
                 val wound = widgetWoundTape(colors)
                 val r = min(w, h) * 0.49f
                 val c = Offset(w / 2f, h / 2f)
                 val reel = ReelArt(c, r, colors, d, wound, effects)
-                drawReelBase(reel, r * 0.78f, angle = 24f, onto = false)
-                drawReelFront(reel, angle = 24f, blankHub = false, cover = spec.tapeDeckAppearance.cover)
-                drawReelCoverImage(reel, cover, angle = 24f, mode = spec.tapeDeckAppearance.cover)
-                drawHubFittings(reel, angle = 24f, cover = spec.tapeDeckAppearance.cover)
+                drawReelBase(reel, r * 0.78f, angle = supplyAngle, onto = false)
+                drawReelFront(reel, angle = supplyAngle, blankHub = false, cover = spec.tapeDeckAppearance.cover)
+                drawReelCoverImage(reel, cover, angle = supplyAngle, mode = spec.tapeDeckAppearance.cover)
+                drawHubFittings(reel, angle = supplyAngle, cover = spec.tapeDeckAppearance.cover)
             }
             WidgetSkinForm.PILL_BODY -> {
-                drawTapeFaceplateBackdrop(palette, spec.isMonochrome)
-                // Magnetic tape hairline running along the bottom edge of the capsule.
+                drawThemedSkinBackdrop(spec, cover, blurredBackdrop, artKey, palette, accent) {
+                    drawTapeFaceplateBackdrop(palette, spec.isMonochrome)
+                }
                 val tapeY = h - 4f * d
                 drawLine(
                     colors.tapeLight.copy(alpha = 0.55f),
@@ -611,7 +926,6 @@ object WidgetSkinCanvas {
                     strokeWidth = 1.5f * d,
                     cap = StrokeCap.Round,
                 )
-                // Tiny glowing green optical sensor LED on the End edge when playing.
                 val ledX = if (spec.isRtl) w * 0.08f else w * 0.92f
                 val led = Offset(ledX, h * 0.24f)
                 if (spec.isPlaying) {
@@ -633,24 +947,35 @@ object WidgetSkinCanvas {
             }
             WidgetSkinForm.WIDE,
             WidgetSkinForm.COMPACT,
+            WidgetSkinForm.LARGE,
             -> {
                 val wound = widgetWoundTape(colors)
-                drawTapeFaceplateBackdrop(palette, spec.isMonochrome)
-                val bandShare = if (spec.form == WidgetSkinForm.WIDE) 0.78f else 0.84f
+                drawThemedSkinBackdrop(spec, cover, blurredBackdrop, artKey, palette, accent) {
+                    drawTapeFaceplateBackdrop(palette, spec.isMonochrome)
+                }
+                val bandShare = when (spec.form) {
+                    WidgetSkinForm.WIDE -> 0.72f
+                    WidgetSkinForm.LARGE -> 0.90f
+                    else -> 0.84f
+                }
                 val deckH = (h - spec.bandPx * bandShare).coerceAtLeast(h * 0.50f)
+                // Match Now Playing Tape Deck framing:
+                // - Compact 2×2 uses PORTRAIT diagonal reels
+                // - Wide 4×2 & Large 4×3/4×4 honor tapeDeckWholeReels (default true -> STAGGERED, false -> CROPPED)
+                //   and tapeDeckReelsLevel (true -> LEVEL)
+                val isPortraitCard = spec.form == WidgetSkinForm.COMPACT
                 val g = ReelsGeometry(
                     size = Size(w, deckH),
-                    landscape = true,
-                    wholeReels = true,
-                    levelReels = true,
+                    landscape = !isPortraitCard,
+                    maxBottom = if (isPortraitCard) deckH else null,
+                    wholeReels = spec.tapeDeckWholeReels,
+                    levelReels = spec.tapeDeckReelsLevel,
                 )
                 val supplyArt = ReelArt(g.supply, g.radius, colors, d, wound, effects)
                 val takeUpArt = ReelArt(g.takeUp, g.radius, colors, d, wound, effects)
                 val deck = DeckArt(g, shadows = true)
                 val supplyPack = g.radius * 0.80f
                 val takeUpPack = g.radius * 0.62f
-                val supplyAngle = if (spec.isPlaying) 28f else 12f
-                val takeUpAngle = if (spec.isPlaying) 64f else 48f
 
                 drawReelBase(supplyArt, supplyPack, supplyAngle, onto = false)
                 drawReelBase(takeUpArt, takeUpPack, takeUpAngle, onto = true)
@@ -677,7 +1002,10 @@ object WidgetSkinCanvas {
                 }
                 drawHubFittings(takeUpArt, takeUpAngle, if (coverOnBoth) coverMode else ReelCover.CENTER)
 
-                drawBottomLegibilityScrim(spec.bandPx.toFloat(), strength = 0.88f)
+                drawBottomLegibilityScrim(
+                    spec.bandPx.toFloat(),
+                    strength = if (spec.playerTheme == PlayerTheme.SOLID) 0.88f else 0.92f,
+                )
                 drawTopSpecularSheen(d)
             }
         }
@@ -720,7 +1048,6 @@ object WidgetSkinCanvas {
         val top = if (isMonochrome) Color(0xFF1A1B1F) else lerp(Color(0xFF171920), palette, 0.14f)
         val bottom = Color(0xFF0A0B0F)
         drawRect(Brush.verticalGradient(listOf(top, bottom)))
-        // Brushed aluminum horizontal studio sheen across the deck faceplate.
         drawRect(
             Brush.horizontalGradient(
                 0f to Color.Transparent,
@@ -736,6 +1063,8 @@ object WidgetSkinCanvas {
     private fun DrawScope.drawSpeakerSkin(
         spec: WidgetSkinSpec,
         cover: ImageBitmap?,
+        blurredBackdrop: ImageBitmap?,
+        artKey: String,
         palette: Color,
         accent: Color,
     ) {
@@ -746,10 +1075,11 @@ object WidgetSkinCanvas {
         val grain = SpeakerGrain.brush()
         val push = if (spec.isPlaying) 0.16f else 0f
         val lit = if (spec.isPlaying) 0.90f else 0.35f
+        val showWhole = spec.speakerAppearance.fullSpeaker
         when (spec.form) {
             WidgetSkinForm.PILL_BADGE -> {
                 val side = min(w, h)
-                drawSpeakerDriverAt(
+                drawSpeakerDriverCentered(
                     cx = w / 2f,
                     cy = h / 2f,
                     stageSide = side * 1.06f,
@@ -764,7 +1094,9 @@ object WidgetSkinCanvas {
                 )
             }
             WidgetSkinForm.PILL_BODY -> {
-                drawStudioBackdrop(palette, accent, tintAmount = 0.18f, isMonochrome = spec.isMonochrome)
+                drawThemedSkinBackdrop(spec, cover, blurredBackdrop, artKey, palette, accent) {
+                    drawStudioBackdrop(palette, accent, tintAmount = 0.18f, isMonochrome = spec.isMonochrome)
+                }
                 val glowX = if (spec.isRtl) w * 0.86f else w * 0.14f
                 drawCircle(
                     Brush.radialGradient(
@@ -779,105 +1111,222 @@ object WidgetSkinCanvas {
                 drawCapsuleRimHighlight(accent, d, spec.isMonochrome)
             }
             WidgetSkinForm.WIDE -> {
-                drawStudioBackdrop(palette, accent, tintAmount = 0.16f, isMonochrome = spec.isMonochrome)
-                val stageSide = min(h * 0.96f, w * 0.44f).coerceAtLeast(24f)
-                val cx = if (spec.isRtl) w * 0.765f else w * 0.235f
-                val cy = h * 0.50f
-                drawSpeakerDriverAt(
-                    cx = cx,
-                    cy = cy,
-                    stageSide = stageSide,
-                    spec = spec,
-                    cover = cover,
-                    colors = colors,
-                    accent = accent,
-                    grain = grain,
-                    push = push,
-                    lit = lit,
-                    detailed = true,
-                )
+                drawThemedSkinBackdrop(spec, cover, blurredBackdrop, artKey, palette, accent) {
+                    drawStudioBackdrop(palette, accent, tintAmount = 0.16f, isMonochrome = spec.isMonochrome)
+                }
+                drawSplitEndReadabilityScrim(spec)
+                if (showWhole) {
+                    val stageSide = min(h * 0.96f, w * 0.44f).coerceAtLeast(24f)
+                    val cx = if (spec.isRtl) w * 0.765f else w * 0.235f
+                    val cy = h * 0.50f
+                    drawSpeakerDriverCentered(
+                        cx = cx,
+                        cy = cy,
+                        stageSide = stageSide,
+                        spec = spec,
+                        cover = cover,
+                        colors = colors,
+                        accent = accent,
+                        grain = grain,
+                        push = push,
+                        lit = lit,
+                        detailed = true,
+                    )
+                } else {
+                    // Default close-up Start-edge cropped speaker driver matching Now Playing Speaker.
+                    val stageW = w * 0.45f
+                    drawCloseUpSpeakerStage(
+                        stageWidth = stageW,
+                        stageHeight = h,
+                        stageOffsetX = if (spec.isRtl) w - stageW else 0f,
+                        wideSplit = true,
+                        spec = spec,
+                        cover = cover,
+                        colors = colors,
+                        accent = accent,
+                        grain = grain,
+                        push = push,
+                        lit = lit,
+                    )
+                }
                 drawTopSpecularSheen(d)
             }
-            WidgetSkinForm.COMPACT -> {
-                drawStudioBackdrop(palette, accent, tintAmount = 0.16f, isMonochrome = spec.isMonochrome)
-                val stageH = (h - spec.bandPx * 0.84f).coerceAtLeast(h * 0.48f)
-                val stageSide = min(w * 0.86f, stageH * 0.96f).coerceAtLeast(24f)
-                drawSpeakerDriverAt(
-                    cx = w * 0.50f,
-                    cy = stageH * 0.52f,
-                    stageSide = stageSide,
-                    spec = spec,
-                    cover = cover,
-                    colors = colors,
-                    accent = accent,
-                    grain = grain,
-                    push = push,
-                    lit = lit,
-                    detailed = true,
+            WidgetSkinForm.COMPACT,
+            WidgetSkinForm.LARGE,
+            -> {
+                drawThemedSkinBackdrop(spec, cover, blurredBackdrop, artKey, palette, accent) {
+                    drawStudioBackdrop(palette, accent, tintAmount = 0.16f, isMonochrome = spec.isMonochrome)
+                }
+                val bandFactor = if (spec.form == WidgetSkinForm.LARGE) 0.90f else 0.84f
+                val stageH = (h - spec.bandPx * bandFactor).coerceAtLeast(h * 0.48f)
+                if (showWhole) {
+                    val stageSide = min(w * 0.86f, stageH * 0.96f).coerceAtLeast(24f)
+                    drawSpeakerDriverCentered(
+                        cx = w * 0.50f,
+                        cy = stageH * 0.52f,
+                        stageSide = stageSide,
+                        spec = spec,
+                        cover = cover,
+                        colors = colors,
+                        accent = accent,
+                        grain = grain,
+                        push = push,
+                        lit = lit,
+                        detailed = true,
+                    )
+                } else {
+                    drawCloseUpSpeakerStage(
+                        stageWidth = w,
+                        stageHeight = stageH,
+                        stageOffsetX = 0f,
+                        wideSplit = false,
+                        spec = spec,
+                        cover = cover,
+                        colors = colors,
+                        accent = accent,
+                        grain = grain,
+                        push = push,
+                        lit = lit,
+                    )
+                }
+                drawBottomLegibilityScrim(
+                    spec.bandPx.toFloat(),
+                    strength = if (spec.playerTheme == PlayerTheme.SOLID) 0.84f else 0.90f,
                 )
-                drawBottomLegibilityScrim(spec.bandPx.toFloat(), strength = 0.84f)
                 drawTopSpecularSheen(d)
             }
         }
     }
 
-    private fun DrawScope.drawSpeakerDriverAt(
+    private fun DrawScope.drawCloseUpSpeakerStage(
+        stageWidth: Float,
+        stageHeight: Float,
+        stageOffsetX: Float,
+        wideSplit: Boolean,
+        spec: WidgetSkinSpec,
+        cover: ImageBitmap?,
+        colors: SpeakerColors,
+        accent: Color,
+        grain: Brush?,
+        push: Float,
+        lit: Float,
+    ) {
+        val radius = if (wideSplit) {
+            min(stageHeight * 0.56f, stageWidth * 0.78f)
+        } else {
+            min(stageWidth * 0.60f, stageHeight * 0.66f)
+        }.coerceAtLeast(12f)
+        val stageSide = radius / 0.46f
+        val localCx = stageWidth * 0.20f
+        val cx = if (spec.isRtl) stageOffsetX + stageWidth - localCx else stageOffsetX + localCx
+        val cy = if (wideSplit) stageHeight * 0.50f else stageHeight * 0.38f
+        clipRect(
+            left = stageOffsetX,
+            top = 0f,
+            right = (stageOffsetX + stageWidth).coerceAtMost(size.width),
+            bottom = size.height,
+        ) {
+            drawSpeakerDriverCentered(
+                cx = cx,
+                cy = cy,
+                stageSide = stageSide,
+                spec = spec,
+                cover = cover,
+                colors = colors,
+                accent = accent,
+                grain = grain,
+                push = push,
+                lit = lit,
+                detailed = true,
+            )
+        }
+    }
+
+    private fun DrawScope.drawSpeakerDriverCentered(
         cx: Float,
         cy: Float,
         stageSide: Float,
         spec: WidgetSkinSpec,
         cover: ImageBitmap?,
-        colors: com.music.bitchord.ui.player.layouts.speaker.SpeakerColors,
+        colors: SpeakerColors,
         accent: Color,
         grain: Brush?,
         push: Float,
         lit: Float,
         detailed: Boolean,
     ) {
+        val g = SpeakerGeometry(Size(stageSide, stageSide), centered = true)
+        translate(cx - stageSide / 2f, cy - stageSide / 2f) {
+            drawSpeakerDriverGeometry(
+                g = g,
+                spec = spec,
+                cover = cover,
+                colors = colors,
+                accent = accent,
+                grain = grain,
+                push = push,
+                lit = lit,
+                detailed = detailed,
+                counterMirrorCover = false,
+            )
+        }
+    }
+
+    private fun DrawScope.drawSpeakerDriverGeometry(
+        g: SpeakerGeometry,
+        spec: WidgetSkinSpec,
+        cover: ImageBitmap?,
+        colors: SpeakerColors,
+        accent: Color,
+        grain: Brush?,
+        push: Float,
+        lit: Float,
+        detailed: Boolean,
+        counterMirrorCover: Boolean,
+    ) {
         val d = spec.density.coerceAtLeast(1f)
-        val stageSize = Size(stageSide, stageSide)
-        val g = SpeakerGeometry(stageSize, centered = true)
-        val left = cx - stageSide / 2f
-        val top = cy - stageSide / 2f
-        translate(left, top) {
-            drawSpeakerFrame(g, g.center, colors, grain)
-            drawSpeakerSurround(g, colors, SurroundLight(g.center), grain, push = push, glow = lit)
-            val coneDiam = g.coneRadius * 2f
-            val coneTex = ConeTexture(Size(coneDiam, coneDiam), spec.speakerAppearance.finish, d, detailed)
-            translate(g.center.x - g.coneRadius, g.center.y - g.coneRadius) {
-                drawSpeakerCone(coneTex, colors, spec.speakerAppearance.finish, grain, d)
-            }
-            val bezel = BezelLight(g.center, g.capRadius)
-            drawScreenBezel(bezel, push = push, lit = lit, glowColor = accent)
-            val capRect = Rect(g.center, g.capRadius)
-            clipPath(Path().apply { addOval(capRect) }) {
-                if (cover != null) {
-                    drawCroppedCover(cover, capRect)
+        drawSpeakerFrame(g, g.center, colors, grain)
+        drawSpeakerSurround(g, colors, SurroundLight(g.center), grain, push = push, glow = lit)
+        val coneDiam = (g.coneRadius * 2f).coerceAtLeast(1f)
+        val coneTex = ConeTexture(Size(coneDiam, coneDiam), spec.speakerAppearance.finish, d, detailed)
+        translate(g.center.x - g.coneRadius, g.center.y - g.coneRadius) {
+            drawSpeakerCone(coneTex, colors, spec.speakerAppearance.finish, grain, d)
+        }
+        val bezel = BezelLight(g.center, g.capRadius)
+        drawScreenBezel(bezel, push = push, lit = lit, glowColor = accent)
+        val capRect = Rect(g.center, g.capRadius)
+        clipPath(Path().apply { addOval(capRect) }) {
+            if (cover != null) {
+                if (counterMirrorCover) {
+                    withTransform({ scale(-1f, 1f, pivot = g.center) }) {
+                        drawCroppedCover(cover, capRect)
+                    }
                 } else {
-                    drawCircle(
-                        Brush.radialGradient(
-                            0f to lerp(accent, Color.White, 0.14f),
-                            1f to Color(0xFF101218),
-                            center = g.center,
-                            radius = g.capRadius,
-                        ),
-                        radius = g.capRadius,
-                        center = g.center,
-                    )
+                    drawCroppedCover(cover, capRect)
                 }
-                // Subtle diagonal glass screen reflection matching the Now Playing speaker display.
+            } else {
                 drawCircle(
-                    Brush.linearGradient(
-                        0f to Color.White.copy(alpha = 0.22f),
-                        0.42f to Color.Transparent,
-                        1f to Color.Transparent,
-                        start = capRect.topLeft,
-                        end = capRect.bottomRight,
+                    Brush.radialGradient(
+                        0f to lerp(accent, Color.White, 0.14f),
+                        1f to Color(0xFF101218),
+                        center = g.center,
+                        radius = g.capRadius,
                     ),
                     radius = g.capRadius,
                     center = g.center,
                 )
             }
+            drawCircle(
+                Brush.linearGradient(
+                    0f to Color.White.copy(alpha = 0.22f),
+                    0.42f to Color.Transparent,
+                    1f to Color.Transparent,
+                    start = capRect.topLeft,
+                    end = capRect.bottomRight,
+                ),
+                radius = g.capRadius,
+                center = g.center,
+            )
         }
     }
 
@@ -886,9 +1335,18 @@ object WidgetSkinCanvas {
     private fun DrawScope.drawStandardFallback(
         spec: WidgetSkinSpec,
         cover: ImageBitmap?,
+        blurredBackdrop: ImageBitmap?,
+        artKey: String,
         palette: Color,
         accent: Color,
     ) {
+        if (spec.form == WidgetSkinForm.PILL_BODY) {
+            drawThemedSkinBackdrop(spec, cover, blurredBackdrop, artKey, palette, accent) {
+                drawStudioBackdrop(palette, accent, tintAmount = 0.22f, isMonochrome = spec.isMonochrome)
+            }
+            drawCapsuleRimHighlight(accent, spec.density.coerceAtLeast(1f), spec.isMonochrome)
+            return
+        }
         if (cover != null) {
             drawCroppedCover(cover, Rect(Offset.Zero, size))
         } else {
@@ -928,11 +1386,12 @@ object WidgetSkinCanvas {
 
     private fun DrawScope.drawBottomLegibilityScrim(bandPx: Float, strength: Float) {
         if (bandPx <= 0f) return
-        val top = (size.height - bandPx * 1.45f).coerceAtLeast(0f)
+        val top = (size.height - bandPx * 1.55f).coerceAtLeast(0f)
         drawRect(
             Brush.verticalGradient(
                 0f to Color.Transparent,
-                0.42f to Color.Black.copy(alpha = strength * 0.48f),
+                0.34f to Color.Black.copy(alpha = strength * 0.62f),
+                0.72f to Color.Black.copy(alpha = strength * 0.92f),
                 1f to Color.Black.copy(alpha = strength),
                 startY = top,
                 endY = size.height,
@@ -964,7 +1423,7 @@ object WidgetSkinCanvas {
             color = rimColor,
             topLeft = Offset(inset, inset),
             size = Size((size.width - stroke).coerceAtLeast(1f), (size.height - stroke).coerceAtLeast(1f)),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+            cornerRadius = CornerRadius(r, r),
             style = Stroke(stroke),
         )
     }
@@ -996,7 +1455,7 @@ object WidgetSkinCanvas {
     private var cachedWoundImage: java.lang.ref.WeakReference<ImageBitmap> = java.lang.ref.WeakReference(null)
 
     @Synchronized
-    private fun widgetWoundTape(colors: com.music.bitchord.ui.player.layouts.tapedeck.ReelColors): ImageBitmap {
+    private fun widgetWoundTape(colors: ReelColors): ImageBitmap {
         val existing = cachedWoundImage.get()
         if (existing != null && cachedWoundColor == colors.tapeMid) return existing
         val created = woundTape(colors, WOUND_CACHE_PX)

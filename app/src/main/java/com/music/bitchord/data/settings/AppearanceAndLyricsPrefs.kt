@@ -508,6 +508,7 @@ internal fun AppSettings.applyNowPlayingLayoutSettingsImpl(layout: NowPlayingLay
     spotifyCanvasAutoHide.value = canvasAutoHide
     updateEffectiveSpotifyCanvasSettings()
     nowPlayingLayout.value = layout
+    onVisualAppearanceChanged?.invoke()
 }
 
 internal fun AppSettings.setSeekbarStyleImpl(value: SeekbarStyle) {
@@ -545,12 +546,14 @@ internal fun AppSettings.setTapeDeckWholeReelsImpl(enabled: Boolean) {
     if (tapeDeckWholeReels.value == enabled) return
     tapeDeckWholeReels.value = enabled
     prefs.edit().putBoolean(KEY_TAPE_DECK_WHOLE_REELS, enabled).apply()
+    onVisualAppearanceChanged?.invoke()
 }
 
 internal fun AppSettings.setTapeDeckReelsLevelImpl(enabled: Boolean) {
     if (tapeDeckReelsLevel.value == enabled) return
     tapeDeckReelsLevel.value = enabled
     prefs.edit().putBoolean(KEY_TAPE_DECK_REELS_LEVEL, enabled).apply()
+    onVisualAppearanceChanged?.invoke()
 }
 
 internal fun AppSettings.setTapeDeckAppearanceImpl(value: TapeDeckAppearance) {
@@ -583,6 +586,7 @@ internal fun AppSettings.setVinylLandscapeFullDiscImpl(enabled: Boolean) {
     if (vinylLandscapeFullDisc.value == enabled) return
     vinylLandscapeFullDisc.value = enabled
     prefs.edit().putBoolean(KEY_VINYL_LANDSCAPE_FULL_DISC, enabled).apply()
+    onVisualAppearanceChanged?.invoke()
 }
 
 internal fun AppSettings.setLyricsOffsetForImpl(songId: String, offsetMs: Int) {
@@ -643,8 +647,24 @@ internal fun AppSettings.setShowTotalDurationImpl(value: Boolean) {
 }
 
 internal fun AppSettings.setPlayerThemeImpl(value: PlayerTheme) {
+    if (playerTheme.value == value) return
     playerTheme.value = value
     prefs.edit().putString(KEY_PLAYER_THEME, value.name).apply()
+    onVisualAppearanceChanged?.invoke()
+}
+
+internal fun AppSettings.setPlayerThemeForImpl(layout: NowPlayingLayout, value: PlayerTheme) {
+    val (flow, key) = when (layout) {
+        NowPlayingLayout.DEFAULT -> playerTheme to KEY_PLAYER_THEME
+        NowPlayingLayout.VINYL -> vinylPlayerTheme to KEY_VINYL_PLAYER_THEME
+        NowPlayingLayout.POSTER -> posterPlayerTheme to KEY_POSTER_PLAYER_THEME
+        NowPlayingLayout.TAPE_DECK -> tapeDeckPlayerTheme to KEY_TAPE_DECK_PLAYER_THEME
+        NowPlayingLayout.SPEAKER -> speakerPlayerTheme to KEY_SPEAKER_PLAYER_THEME
+    }
+    if (flow.value == value) return
+    flow.value = value
+    prefs.edit().putString(key, value.name).apply()
+    onVisualAppearanceChanged?.invoke()
 }
 
 internal fun AppSettings.setLastPlayerScreenImpl(value: LastPlayerScreen) {

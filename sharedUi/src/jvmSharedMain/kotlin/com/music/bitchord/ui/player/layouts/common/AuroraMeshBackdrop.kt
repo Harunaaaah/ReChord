@@ -100,7 +100,7 @@ internal fun computeAuroraBlob(
     val cx = AURORA_ANCHORS_X[slot] + 0.16f * cos(phase * speed + slot * 1.65f)
     val cy = AURORA_ANCHORS_Y[slot] + 0.15f * sin(phase * speed * 0.91f + slot * 2.15f)
     val radius = AURORA_BASE_RADII[slot] * (1f + bloom)
-    val alpha = (0.44f + bloom * 0.55f).coerceIn(0f, 0.60f)
+    val alpha = (0.56f + bloom * 1.15f).coerceIn(0f, 0.74f)
     return AuroraBlobSpec(cx, cy, radius, alpha)
 }
 
@@ -117,10 +117,10 @@ internal fun tuneAuroraPalette(colors: List<Color>): List<Color> {
         ColorUtils.colorToHSL(raw.toArgb(), hsl)
         if (chroma < 0.08f) {
             hsl[1] = 0f
-            hsl[2] = hsl[2].coerceIn(0.18f, 0.42f)
+            hsl[2] = hsl[2].coerceIn(0.20f, 0.46f)
         } else {
-            hsl[1] = (hsl[1] * 1.25f).coerceIn(0.18f, 0.90f)
-            hsl[2] = hsl[2].coerceIn(0.24f, 0.52f)
+            hsl[1] = (hsl[1] * 1.35f).coerceIn(0.24f, 0.94f)
+            hsl[2] = hsl[2].coerceIn(0.28f, 0.58f)
         }
         Color(ColorUtils.HSLToColor(hsl))
     }
@@ -149,11 +149,11 @@ internal fun AuroraMeshBackdrop(
 ) {
     val effects = LocalGraphicsEffects.current
     val tuned = remember(palette) { tuneAuroraPalette(palette.colors) }
-    val baseTarget = remember(tuned) { lerp(BACKDROP_BASE, tuned.first(), 0.24f) }
+    val baseTarget = remember(tuned) { lerp(BACKDROP_BASE, tuned.first(), 0.32f) }
     val prevTuned = remember(previousPalette) { previousPalette?.let { tuneAuroraPalette(it.colors) } }
-    val prevBase = remember(prevTuned) { prevTuned?.let { lerp(BACKDROP_BASE, it.first(), 0.24f) } }
+    val prevBase = remember(prevTuned) { prevTuned?.let { lerp(BACKDROP_BASE, it.first(), 0.32f) } }
     val nextTuned = remember(nextPalette) { nextPalette?.let { tuneAuroraPalette(it.colors) } }
-    val nextBase = remember(nextTuned) { nextTuned?.let { lerp(BACKDROP_BASE, it.first(), 0.24f) } }
+    val nextBase = remember(nextTuned) { nextTuned?.let { lerp(BACKDROP_BASE, it.first(), 0.32f) } }
 
     val colorSpec: AnimationSpec<Color> = if (reduceAnimation || snapColors || colorFadeMillis <= 0) {
         snap()
@@ -266,9 +266,9 @@ internal fun AuroraMeshBackdrop(
         // Soft vertical contrast scrim so white titles, lyrics, and transport chrome remain legible.
         drawRect(
             brush = Brush.verticalGradient(
-                0f to Color.Black.copy(alpha = 0.22f),
-                0.45f to Color.Black.copy(alpha = 0.08f),
-                1f to Color.Black.copy(alpha = 0.42f),
+                0f to Color.Black.copy(alpha = 0.18f),
+                0.45f to Color.Black.copy(alpha = 0.06f),
+                1f to Color.Black.copy(alpha = 0.36f),
             ),
         )
     }

@@ -2,6 +2,7 @@ package com.music.bitchord.ui.player.layouts.common
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.DefaultShadowColor
+import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.ui.effects.resolveColoredShadowColor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -51,6 +52,8 @@ class AuroraMeshMathTest {
 
         assertNotEquals(a0.centerXFraction, a1.centerXFraction, 0.01f)
         assertNotEquals(a0.centerXFraction, b0.centerXFraction, 0.001f)
+        assertTrue("Expected boosted Aura base alpha >= 0.55f, got ${b0.alpha}", b0.alpha >= 0.55f)
+        assertTrue("Expected bloomed alpha <= 0.74f, got ${bloomed.alpha}", bloomed.alpha <= 0.74f)
         assertTrue(bloomed.radiusFraction > b0.radiusFraction)
         assertTrue(bloomed.alpha > b0.alpha)
         assertTrue(computeAuroraBlob(-1, Float.NaN, Float.POSITIVE_INFINITY).centerXFraction.isFinite())
@@ -62,9 +65,39 @@ class AuroraMeshMathTest {
         assertEquals(4, fallback.size)
         val expanded = tuneAuroraPalette(listOf(Color(0xFF8B5CF6)))
         assertEquals(4, expanded.size)
+        val twoColor = tuneAuroraPalette(listOf(Color(0xFF8B5CF6), Color(0xFFF43F5E)))
+        assertEquals(4, twoColor.size)
         expanded.forEach { color ->
             assertEquals(1f, color.alpha, 0.01f)
         }
+    }
+
+    @Test
+    fun `resolveThemeBackdropKind keeps Blend on artwork mesh and routes Aura to aurora when enabled`() {
+        assertEquals(
+            ThemeBackdropKind.SOLID,
+            resolveThemeBackdropKind(PlayerTheme.SOLID, auroraEnabled = true, reduceAnimation = false),
+        )
+        assertEquals(
+            ThemeBackdropKind.BLEND_MESH,
+            resolveThemeBackdropKind(PlayerTheme.DEFAULT, auroraEnabled = true, reduceAnimation = false),
+        )
+        assertEquals(
+            ThemeBackdropKind.AURORA,
+            resolveThemeBackdropKind(PlayerTheme.LEGACY, auroraEnabled = true, reduceAnimation = false),
+        )
+        assertEquals(
+            ThemeBackdropKind.LEGACY_MESH,
+            resolveThemeBackdropKind(PlayerTheme.LEGACY, auroraEnabled = false, reduceAnimation = false),
+        )
+        assertEquals(
+            ThemeBackdropKind.LEGACY_MESH,
+            resolveThemeBackdropKind(PlayerTheme.LEGACY, auroraEnabled = true, reduceAnimation = true),
+        )
+        assertEquals(
+            ThemeBackdropKind.BLUR,
+            resolveThemeBackdropKind(PlayerTheme.SIMPLE, auroraEnabled = true, reduceAnimation = false),
+        )
     }
 
     @Test

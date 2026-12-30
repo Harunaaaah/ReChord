@@ -1,79 +1,87 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bespoke Vinyl skin preview backdrop sized to 3×2/4×2 picker aspect ratio so circles stay round. -->
+<!-- Bespoke Vinyl close-up Start-edge cropped preview backdrop (matches default Now Playing framing). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:autoMirrored="true"
-    android:width="266dp"
-    android:height="210dp"
-    android:viewportWidth="266"
-    android:viewportHeight="210">
+    android:width="320dp"
+    android:height="196dp"
+    android:viewportWidth="320"
+    android:viewportHeight="196">
 
-    <!-- Studio plinth -->
-    <path android:pathData="M24,0 L242,0 A24,24 0 0 1 266,24 L266,186 A24,24 0 0 1 242,210 L24,210 A24,24 0 0 1 0,186 L0,24 A24,24 0 0 1 24,0 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="266"
-                android:endY="210"
-                android:startX="0"
-                android:startY="0"
-                android:type="linear">
-                <item android:color="#FF251A36" android:offset="0" />
-                <item android:color="#FF12101A" android:offset="0.55" />
-                <item android:color="#FF09090D" android:offset="1" />
-            </gradient>
-        </aapt:attr>
-    </path>
+    <group>
+        <clip-path android:pathData="M24,0 L296,0 A24,24 0 0 1 320,24 L320,172 A24,24 0 0 1 296,196 L24,196 A24,24 0 0 1 0,172 L0,24 A24,24 0 0 1 24,0 Z" />
 
-    <!-- Vinyl wax disc (perfect circle r=52 at cx=60, cy=105) -->
-    <path
-        android:fillColor="#FF15161B"
-        android:pathData="M60,53 A52,52 0 1 1 59.9,53 Z"
-        android:strokeColor="#38FFFFFF"
-        android:strokeWidth="1.4" />
-    <path
-        android:pathData="M60,62 A43,43 0 1 1 59.9,62 Z"
-        android:strokeColor="#22FFFFFF"
-        android:strokeWidth="1.1" />
-    <path
-        android:pathData="M60,71 A34,34 0 1 1 59.9,71 Z"
-        android:strokeColor="#1AFFFFFF"
-        android:strokeWidth="1.1" />
-    <path
-        android:pathData="M60,80 A25,25 0 1 1 59.9,80 Z"
-        android:strokeColor="#1FFFFFFF"
-        android:strokeWidth="1.1" />
+        <!-- Studio plinth -->
+        <path android:pathData="M0,0 L320,0 L320,196 L0,196 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="320"
+                    android:endY="196"
+                    android:startX="0"
+                    android:startY="0"
+                    android:type="linear">
+                    <item android:color="#FF281C3B" android:offset="0" />
+                    <item android:color="#FF13111C" android:offset="0.55" />
+                    <item android:color="#FF09090D" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
 
-    <!-- Center album label (r=19) -->
-    <path android:pathData="M60,86 A19,19 0 1 1 59.9,86 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="79"
-                android:endY="124"
-                android:startX="41"
-                android:startY="86"
-                android:type="linear">
-                <item android:color="#FF8B5CF6" android:offset="0" />
-                <item android:color="#FFD946EF" android:offset="0.55" />
-                <item android:color="#FFF43F5E" android:offset="1" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <!-- Spindle -->
-    <path android:fillColor="#FFE8EDF5" android:pathData="M60,101.6 A3.4,3.4 0 1 1 59.9,101.6 Z" />
-    <path android:fillColor="#FF14151A" android:pathData="M60,103.6 A1.4,1.4 0 1 1 59.9,103.6 Z" />
+        <!-- Close-up Start-edge cropped vinyl wax disc (r=92 at cx=32, cy=98) -->
+        <path
+            android:fillColor="#FF15161B"
+            android:pathData="M32,6 A92,92 0 1 1 31.9,6 Z"
+            android:strokeColor="#3AFFFFFF"
+            android:strokeWidth="1.6" />
+        <path
+            android:pathData="M32,18 A80,80 0 1 1 31.9,18 Z"
+            android:strokeColor="#22FFFFFF"
+            android:strokeWidth="1.2" />
+        <path
+            android:pathData="M32,30 A68,68 0 1 1 31.9,30 Z"
+            android:strokeColor="#1AFFFFFF"
+            android:strokeWidth="1.2" />
+        <path
+            android:pathData="M32,42 A56,56 0 1 1 31.9,42 Z"
+            android:strokeColor="#20FFFFFF"
+            android:strokeWidth="1.2" />
+        <path
+            android:pathData="M32,54 A44,44 0 1 1 31.9,54 Z"
+            android:strokeColor="#1AFFFFFF"
+            android:strokeWidth="1.1" />
 
-    <!-- Tonearm gimbal & arm resting on groove -->
-    <path android:fillColor="#FF2E323B" android:pathData="M101,55 A7.5,7.5 0 1 1 100.9,55 Z" />
-    <path android:fillColor="#FFC7D0DC" android:pathData="M101,58.2 A4.3,4.3 0 1 1 100.9,58.2 Z" />
-    <path
-        android:pathData="M101,62.5 L94,116 L84,129"
-        android:strokeColor="#FFD5DDE8"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:strokeWidth="2.8" />
-    <path
-        android:pathData="M86,126 L80,134"
-        android:strokeColor="#FF252830"
-        android:strokeLineCap="round"
-        android:strokeWidth="6" />
+        <!-- Center album label (r=33) -->
+        <path android:pathData="M32,65 A33,33 0 1 1 31.9,65 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="65"
+                    android:endY="131"
+                    android:startX="-1"
+                    android:startY="65"
+                    android:type="linear">
+                    <item android:color="#FF8B5CF6" android:offset="0" />
+                    <item android:color="#FFD946EF" android:offset="0.55" />
+                    <item android:color="#FFF43F5E" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- Spindle -->
+        <path android:fillColor="#FFE8EDF5" android:pathData="M32,93.2 A4.8,4.8 0 1 1 31.9,93.2 Z" />
+        <path android:fillColor="#FF14151A" android:pathData="M32,96.1 A1.9,1.9 0 1 1 31.9,96.1 Z" />
+
+        <!-- Corner tonearm gimbal & arm sweeping onto outer groove -->
+        <path android:fillColor="#FF2E323B" android:pathData="M126,28 A9,9 0 1 1 125.9,28 Z" />
+        <path android:fillColor="#FFC7D0DC" android:pathData="M126,31.8 A5.2,5.2 0 1 1 125.9,31.8 Z" />
+        <path
+            android:pathData="M126,37 L115,112 L97,131"
+            android:strokeColor="#FFD5DDE8"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="3.2" />
+        <path
+            android:pathData="M100,127 L91,137"
+            android:strokeColor="#FF252830"
+            android:strokeLineCap="round"
+            android:strokeWidth="7" />
+    </group>
 </vector>

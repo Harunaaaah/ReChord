@@ -1,70 +1,73 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bespoke Speaker circular hi-fi driver preview backdrop sized to 3×2/4×2 picker aspect ratio. -->
+<!-- Bespoke Speaker close-up Start-edge cropped hi-fi driver preview backdrop (matches default Now Playing framing). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:autoMirrored="true"
-    android:width="266dp"
-    android:height="210dp"
-    android:viewportWidth="266"
-    android:viewportHeight="210">
+    android:width="320dp"
+    android:height="196dp"
+    android:viewportWidth="320"
+    android:viewportHeight="196">
 
-    <!-- Dark acoustic baffle -->
-    <path android:pathData="M24,0 L242,0 A24,24 0 0 1 266,24 L266,186 A24,24 0 0 1 242,210 L24,210 A24,24 0 0 1 0,186 L0,24 A24,24 0 0 1 24,0 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="266"
-                android:endY="210"
-                android:startX="0"
-                android:startY="0"
-                android:type="linear">
-                <item android:color="#FF1E202C" android:offset="0" />
-                <item android:color="#FF0E1016" android:offset="0.58" />
-                <item android:color="#FF08090C" android:offset="1" />
-            </gradient>
-        </aapt:attr>
-    </path>
+    <group>
+        <clip-path android:pathData="M24,0 L296,0 A24,24 0 0 1 320,24 L320,172 A24,24 0 0 1 296,196 L24,196 A24,24 0 0 1 0,172 L0,24 A24,24 0 0 1 24,0 Z" />
 
-    <!-- Cast-metal outer speaker frame (perfect circle r=54 at cx=60, cy=105) -->
-    <path
-        android:fillColor="#FF2E303D"
-        android:pathData="M60,51 A54,54 0 1 1 59.9,51 Z"
-        android:strokeColor="#3AFFFFFF"
-        android:strokeWidth="1.6" />
-    <!-- Rubber roll surround (r=45) -->
-    <path
-        android:fillColor="#FF15161D"
-        android:pathData="M60,60 A45,45 0 1 1 59.9,60 Z"
-        android:strokeColor="#28FFFFFF"
-        android:strokeWidth="4.2" />
-    <!-- Speaker cone (r=36) -->
-    <path
-        android:fillColor="#FF484A5A"
-        android:pathData="M60,69 A36,36 0 1 1 59.9,69 Z"
-        android:strokeColor="#24000000"
-        android:strokeWidth="2.4" />
-    <!-- Center glowing glass cover screen (r=20) -->
-    <path
-        android:fillColor="#FF16171E"
-        android:pathData="M60,85 A20,20 0 1 1 59.9,85 Z"
-        android:strokeColor="#66A78BFA"
-        android:strokeWidth="2.4" />
-    <path android:pathData="M60,87.5 A17.5,17.5 0 1 1 59.9,87.5 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="78"
-                android:endY="123"
-                android:startX="42"
-                android:startY="87"
-                android:type="linear">
-                <item android:color="#FF8B5CF6" android:offset="0" />
-                <item android:color="#FFD946EF" android:offset="0.55" />
-                <item android:color="#FFF43F5E" android:offset="1" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <!-- 4 cardinal screw dots hinting the 8-screw bezel -->
-    <path android:fillColor="#FF9699A6" android:pathData="M60,53.5 A1.8,1.8 0 1 1 59.9,53.5 Z" />
-    <path android:fillColor="#FF9699A6" android:pathData="M60,153.5 A1.8,1.8 0 1 1 59.9,153.5 Z" />
-    <path android:fillColor="#FF9699A6" android:pathData="M9.5,103.2 A1.8,1.8 0 1 1 9.4,103.2 Z" />
-    <path android:fillColor="#FF9699A6" android:pathData="M110.5,103.2 A1.8,1.8 0 1 1 110.4,103.2 Z" />
+        <!-- Dark acoustic baffle -->
+        <path android:pathData="M0,0 L320,0 L320,196 L0,196 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="320"
+                    android:endY="196"
+                    android:startX="0"
+                    android:startY="0"
+                    android:type="linear">
+                    <item android:color="#FF1E202C" android:offset="0" />
+                    <item android:color="#FF0E1016" android:offset="0.58" />
+                    <item android:color="#FF08090C" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Close-up Start-edge cropped cast-metal outer speaker frame (r=94 at cx=30, cy=98) -->
+        <path
+            android:fillColor="#FF2E303D"
+            android:pathData="M30,4 A94,94 0 1 1 29.9,4 Z"
+            android:strokeColor="#3AFFFFFF"
+            android:strokeWidth="1.8" />
+        <!-- Rubber roll surround (r=80) -->
+        <path
+            android:fillColor="#FF15161D"
+            android:pathData="M30,18 A80,80 0 1 1 29.9,18 Z"
+            android:strokeColor="#2AFFFFFF"
+            android:strokeWidth="5.2" />
+        <!-- Speaker cone (r=66) -->
+        <path
+            android:fillColor="#FF484A5A"
+            android:pathData="M30,32 A66,66 0 1 1 29.9,32 Z"
+            android:strokeColor="#24000000"
+            android:strokeWidth="2.6" />
+        <!-- Center glowing glass cover screen (r=32) -->
+        <path
+            android:fillColor="#FF16171E"
+            android:pathData="M30,66 A32,32 0 1 1 29.9,66 Z"
+            android:strokeColor="#77A78BFA"
+            android:strokeWidth="2.8" />
+        <path android:pathData="M30,69.5 A28.5,28.5 0 1 1 29.9,69.5 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="59"
+                    android:endY="127"
+                    android:startX="1"
+                    android:startY="69"
+                    android:type="linear">
+                    <item android:color="#FF8B5CF6" android:offset="0" />
+                    <item android:color="#FFD946EF" android:offset="0.55" />
+                    <item android:color="#FFF43F5E" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- Visible right-arc bezel screw dots -->
+        <path android:fillColor="#FF9699A6" android:pathData="M94,34 A2.2,2.2 0 1 1 93.9,34 Z" />
+        <path android:fillColor="#FF9699A6" android:pathData="M118,96 A2.2,2.2 0 1 1 117.9,96 Z" />
+        <path android:fillColor="#FF9699A6" android:pathData="M94,160 A2.2,2.2 0 1 1 93.9,160 Z" />
+    </group>
 </vector>

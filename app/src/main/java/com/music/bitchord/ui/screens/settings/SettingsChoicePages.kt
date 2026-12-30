@@ -1018,6 +1018,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.NowPlayingLayoutChoic
                         NowPlayingLayout.TAPE_DECK -> tapeDeckTheme = selectedTheme
                         NowPlayingLayout.SPEAKER -> speakerTheme = selectedTheme
                     }
+                    AppSettings.setPlayerThemeFor(skin, selectedTheme)
                 }
                 SettingsRow(
                     icon = SfIcons.Gradient,

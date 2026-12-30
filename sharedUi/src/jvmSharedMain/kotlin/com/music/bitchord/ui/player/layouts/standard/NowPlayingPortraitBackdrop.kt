@@ -23,7 +23,9 @@ import androidx.compose.animation.core.snap
 import com.music.bitchord.ui.player.layouts.NowPlayingLayoutHost
 import com.music.bitchord.ui.player.layouts.common.LayoutAutoMixHost
 import com.music.bitchord.ui.player.layouts.common.LayoutPlayerArgs
+import com.music.bitchord.ui.player.layouts.common.ThemeBackdropKind
 import com.music.bitchord.ui.player.layouts.common.openLayoutOnHold
+import com.music.bitchord.ui.player.layouts.common.resolveThemeBackdropKind
 import com.music.bitchord.ui.player.layouts.common.swipeIdentity
 import com.music.bitchord.ui.player.layouts.layoutAccent
 import com.music.bitchord.ui.player.layouts.layoutAccentMs
@@ -272,23 +274,12 @@ internal fun BoxScope.NowPlayingPortraitBackdropAndHero(
                         .then(if (frostOff) Modifier else Modifier.hazeSource(playerHaze, zIndex = -1f)),
                 ) {
                     if (legacyMeshBackdrop) {
-                        LegacyMeshBackdrop(
-                            ambient = ambient,
-                            entry = coverEntry,
-                            imageUrl = remoteArt,
-                            canvasFrame = { canvasFrame.takeIf { canvasOwnsAmbient } },
-                            canvasKey = ambientCanvasKey,
-                            trackKey = song.videoId,
-                            modifier = Modifier
-                                .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
-                                .graphicsLayer { alpha = 1f - fullArtworkBackdropAlpha },
+                        val kind = resolveThemeBackdropKind(
+                            playerTheme,
+                            LocalGraphicsEffects.current.auroraBackdrop,
+                            reduceAnimation,
                         )
-                    }
-                    if (artworkMeshBackdrop) {
-                        val useAurora = playerTheme == PlayerTheme.DEFAULT &&
-                            LocalGraphicsEffects.current.auroraBackdrop &&
-                            !reduceAnimation
-                        if (useAurora) {
+                        if (kind == ThemeBackdropKind.AURORA) {
                             PlayerAuroraBackdrop(
                                 imageUrl = remoteArt,
                                 canvasFrame = { canvasFrame.takeIf { canvasOwnsAmbient } },
@@ -299,34 +290,45 @@ internal fun BoxScope.NowPlayingPortraitBackdropAndHero(
                                 reduceAnimation = reduceAnimation,
                                 ambient = ambient,
                                 modifier = if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier,
-                                alpha = {
-                                    if (spotifyCanvasPresentation || fullArtworkBackdropAlpha >= 1f) 0f else 1f
-                                },
+                                alpha = { 1f - fullArtworkBackdropAlpha },
                             )
                         } else {
-                            PlayerMeshBackdrop(
-                                artPx = artPx,
+                            LegacyMeshBackdrop(
                                 ambient = ambient,
                                 entry = coverEntry,
-                                trackKey = song.videoId,
                                 imageUrl = remoteArt,
                                 canvasFrame = { canvasFrame.takeIf { canvasOwnsAmbient } },
                                 canvasKey = ambientCanvasKey,
-                                modifier = if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier,
-                                seamTarget = {
-                                    val stillBottom = stillBottomPx()
-                                    when {
-                                        clipPortrait -> clipBottom
-                                        stillBottom > 0f -> with(density) { stillBottom.toDp() }
-                                        heroMode -> heroHeight
-                                        else -> 0.dp
-                                    }
-                                },
-                                alpha = {
-                                    if (spotifyCanvasPresentation || fullArtworkBackdropAlpha >= 1f) 0f else 1f
-                                },
+                                trackKey = song.videoId,
+                                modifier = Modifier
+                                    .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
+                                    .graphicsLayer { alpha = 1f - fullArtworkBackdropAlpha },
                             )
                         }
+                    }
+                    if (artworkMeshBackdrop) {
+                        PlayerMeshBackdrop(
+                            artPx = artPx,
+                            ambient = ambient,
+                            entry = coverEntry,
+                            trackKey = song.videoId,
+                            imageUrl = remoteArt,
+                            canvasFrame = { canvasFrame.takeIf { canvasOwnsAmbient } },
+                            canvasKey = ambientCanvasKey,
+                            modifier = if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier,
+                            seamTarget = {
+                                val stillBottom = stillBottomPx()
+                                when {
+                                    clipPortrait -> clipBottom
+                                    stillBottom > 0f -> with(density) { stillBottom.toDp() }
+                                    heroMode -> heroHeight
+                                    else -> 0.dp
+                                }
+                            },
+                            alpha = {
+                                if (spotifyCanvasPresentation || fullArtworkBackdropAlpha >= 1f) 0f else 1f
+                            },
+                        )
                     }
                     fullArtworkBlurContent(
                         Modifier

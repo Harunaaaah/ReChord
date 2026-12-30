@@ -7,15 +7,14 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
-import android.os.Bundle
 import android.graphics.Bitmap
+import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 import com.music.bitchord.MainActivity
 import com.music.bitchord.R
 import com.music.bitchord.playback.PlayerDeepLink
 import com.music.bitchord.ui.player.WidgetSkinForm
-import com.music.bitchord.ui.player.WidgetSkinSpec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,12 +28,6 @@ import kotlin.math.roundToInt
 /**
  * The 4×1 widget: a capsule with the cover in a circle, the track, and Like /
  * previous / play / next / Shuffle.
- *
- * Its own provider rather than a third size of [MediaWidget]: a different
- * shape with a different picture. It reads the same [MediaWidgetSnapshot],
- * shares the same [MediaWidgetActions], and draws two bitmaps through
- * [MediaWidgetArt] — the round cover, and the capsule's body, which is the cover
- * blurred to colour at the capsule's exact size.
  */
 class MediaWidgetPill : AppWidgetProvider() {
 
@@ -89,12 +82,6 @@ class MediaWidgetPill : AppWidgetProvider() {
             }
         }
 
-        /**
-         * Pushes the controls at once when either picture still has to be drawn,
-         * for the same reason [MediaWidget] does: a tap should be answered in a
-         * frame, not after a cover fetch. The disc is one size and shared; the
-         * body is per instance, because each can be a different width.
-         */
         private suspend fun render(context: Context, ids: IntArray) {
             val manager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull() ?: return
             // Reserve per-widget generation tickets BEFORE reading the snapshot so a slower
@@ -110,35 +97,46 @@ class MediaWidgetPill : AppWidgetProvider() {
             val resources = context.resources
             val isRtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
             val density = resources.displayMetrics.density
-            val discPx = resources.getDimensionPixelSize(R.dimen.widget_pill_art)
+            val rawDiscPx = resources.getDimensionPixelSize(R.dimen.widget_pill_art).coerceAtLeast(1)
+            val discScale = MediaWidgetArt.scaleForBinderBudget(
+                rawDiscPx,
+                rawDiscPx,
+                maxBytes = MediaWidgetArt.MAX_PILL_DISC_BYTES,
+            )
+            val discPx = (rawDiscPx * discScale).roundToInt().coerceAtLeast(1)
+            val discDensity = (density * discScale).coerceAtLeast(1f)
             val rawHeightPx = resources.getDimensionPixelSize(R.dimen.widget_pill_height)
-            val discSpec = WidgetSkinSpec(
-                skin = visual.playerLayout,
+            val activeSkin = visual.playerLayout
+            val discSpec = visual.toSpec(
+                skin = activeSkin,
                 form = WidgetSkinForm.PILL_BADGE,
                 widthPx = discPx,
                 heightPx = discPx,
                 bandPx = 0,
-                density = density,
+                density = discDensity,
                 isPlaying = snapshot.isPlaying,
                 isRtl = isRtl,
-                accentArgb = visual.accentArgb,
-                isMonochrome = visual.isMonochrome,
-                vinylAppearance = visual.vinylAppearance,
-                tapeDeckAppearance = visual.tapeDeckAppearance,
-                speakerAppearance = visual.speakerAppearance,
             )
             for ((id, genCounter, generation) in tickets) {
                 if (genCounter.get() != generation) continue
                 val rawWidthPx = widthPx(context, manager, id)
-                val bodyScale = MediaWidgetArt.scaleForBinderBudget(rawWidthPx, rawHeightPx)
+                val bodyScale = MediaWidgetArt.scaleForBinderBudget(
+                    rawWidthPx,
+                    rawHeightPx,
+                    maxBytes = MediaWidgetArt.MAX_PILL_BODY_BYTES,
+                )
                 val widthPx = (rawWidthPx * bodyScale).roundToInt().coerceAtLeast(1)
                 val heightPx = (rawHeightPx * bodyScale).roundToInt().coerceAtLeast(1)
                 val effectiveDensity = (density * bodyScale).coerceAtLeast(1f)
-                val bodySpec = discSpec.copy(
+                val bodySpec = visual.toSpec(
+                    skin = activeSkin,
                     form = WidgetSkinForm.PILL_BODY,
                     widthPx = widthPx,
                     heightPx = heightPx,
+                    bandPx = 0,
                     density = effectiveDensity,
+                    isPlaying = snapshot.isPlaying,
+                    isRtl = isRtl,
                 )
                 val cachedDisc = MediaWidgetArt.peekCircle(artKey, discSpec)
                 val cachedBody = key?.let { MediaWidgetArt.peekPill(it, bodySpec) }
@@ -148,7 +146,7 @@ class MediaWidgetPill : AppWidgetProvider() {
                         if (genCounter.get() != generation) {
                             stale = true
                         } else {
-                            manager.push(id, views(context, snapshot, cachedDisc ?: lastDisc, cachedBody ?: lastBody[id]))
+                            manager.push(id, buildViews(context, snapshot, cachedDisc ?: lastDisc, cachedBody ?: lastBody[id]))
                         }
                     }
                     if (stale) continue
@@ -159,10 +157,11 @@ class MediaWidgetPill : AppWidgetProvider() {
                         artworkUrl = snapshot.artworkUrl,
                         sizePx = discPx,
                         key = key,
+                        skin = activeSkin,
                         isPlaying = snapshot.isPlaying,
                         isRtl = isRtl,
                         visual = visual,
-                        density = density,
+                        density = discDensity,
                     )
                     val body = cachedBody ?: MediaWidgetArt.pill(
                         context = context,
@@ -170,6 +169,7 @@ class MediaWidgetPill : AppWidgetProvider() {
                         widthPx = widthPx,
                         heightPx = heightPx,
                         key = key,
+                        skin = activeSkin,
                         isPlaying = snapshot.isPlaying,
                         isRtl = isRtl,
                         visual = visual,
@@ -182,18 +182,12 @@ class MediaWidgetPill : AppWidgetProvider() {
                         val (disc, body) = drawn
                         lastDisc = disc
                         lastBody[id] = body
-                        manager.push(id, views(context, snapshot, disc, body))
+                        manager.push(id, buildViews(context, snapshot, disc, body))
                     }
                 }
             }
         }
 
-        /**
-         * The capsule's width in pixels: the widget's width for the orientation
-         * in force, as [MediaWidget.measure] reads it. The capsule is
-         * match_parent, so it is exactly this wide and the body bitmap lands
-         * 1:1 — its round ends stay round rather than being stretched.
-         */
         private fun widthPx(context: Context, manager: AppWidgetManager, id: Int): Int {
             val options = runCatching { manager.getAppWidgetOptions(id) }.getOrNull()
             val landscape =
@@ -204,7 +198,11 @@ class MediaWidgetPill : AppWidgetProvider() {
             return (widthDp * context.resources.displayMetrics.density).roundToInt().coerceIn(1, MAX_WIDTH_PX)
         }
 
-        private fun views(
+        /**
+         * Builds the 4×1 pill [RemoteViews], shared by [MediaWidgetPill] and any [MediaWidget]
+         * skin provider resized vertically down to 1 row (`WidgetSizeClass.PILL`).
+         */
+        internal fun buildViews(
             context: Context,
             snapshot: MediaWidgetSnapshot,
             disc: Bitmap?,
@@ -214,8 +212,6 @@ class MediaWidgetPill : AppWidgetProvider() {
             disc?.let { views.setImageViewBitmap(R.id.widget_art, it) }
             body?.let {
                 views.setImageViewBitmap(R.id.widget_pill_bg, it)
-                // The translucent stand-in capsule would show through the
-                // body's own transparency and darken it unevenly.
                 views.setInt(R.id.widget_pill_bg, "setBackgroundResource", 0)
             }
 
@@ -236,8 +232,6 @@ class MediaWidgetPill : AppWidgetProvider() {
                 R.id.widget_toggle,
                 context.getString(if (snapshot.isPlaying) R.string.widget_pause else R.string.widget_play),
             )
-            // Hidden rather than greyed, like the player's: the spacers either
-            // side of the transport share the room out evenly without it.
             views.setViewVisibility(R.id.widget_like, if (snapshot.canLike) View.VISIBLE else View.GONE)
             views.setImageViewResource(
                 R.id.widget_like,
@@ -276,8 +270,6 @@ class MediaWidgetPill : AppWidgetProvider() {
                     views.setOnClickPendingIntent(button, MediaWidgetActions.pendingIntent(context, action))
                 }
             } else {
-                // Nothing to control yet; every button opens the app instead.
-                // See MediaWidget.views.
                 for ((button, _) in ACTIONS) {
                     views.setImageAlpha(button, ALPHA_DISABLED)
                     views.setOnClickPendingIntent(button, open)
@@ -289,7 +281,6 @@ class MediaWidgetPill : AppWidgetProvider() {
         private fun RemoteViews.setImageAlpha(viewId: Int, alpha: Int) =
             setInt(viewId, "setImageAlpha", alpha)
 
-        /** Same intent as [MediaWidget]'s, and why it has no action is explained there. */
         private fun openPlayer(context: Context): PendingIntent {
             val intent = Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -320,11 +311,9 @@ class MediaWidgetPill : AppWidgetProvider() {
         private var refreshJob: Job? = null
         private val widgetGeneration = ConcurrentHashMap<Int, AtomicLong>()
 
-        /** The disc all instances currently show. @see render */
         @Volatile
         private var lastDisc: Bitmap? = null
 
-        /** The body each instance currently shows. @see render */
         private val lastBody = ConcurrentHashMap<Int, Bitmap>()
 
         internal fun trimMemory() {
@@ -332,19 +321,12 @@ class MediaWidgetPill : AppWidgetProvider() {
             lastBody.clear()
         }
 
-        /** Four cells by the launcher's 70n − 30 arithmetic, for a host that hasn't said. */
         private const val FALLBACK_WIDTH_DP = 250
-
-        /** Bounds the bitmap parcelled to the host on a tablet-wide instance. */
         private const val MAX_WIDTH_PX = 1_600
-
         private const val RENDER_TIMEOUT_MS = 8_000L
-
         private const val ALPHA_ENABLED = 255
         private const val ALPHA_DISABLED = 90
-
         private const val REQUEST_OPEN_PLAYER = 0
-
         private const val KEY_NO_ARTWORK = "no-artwork"
     }
 }

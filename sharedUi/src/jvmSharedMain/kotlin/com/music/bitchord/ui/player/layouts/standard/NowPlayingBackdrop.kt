@@ -23,7 +23,9 @@ import androidx.compose.animation.core.snap
 import com.music.bitchord.ui.player.layouts.NowPlayingLayoutHost
 import com.music.bitchord.ui.player.layouts.common.LayoutAutoMixHost
 import com.music.bitchord.ui.player.layouts.common.LayoutPlayerArgs
+import com.music.bitchord.ui.player.layouts.common.ThemeBackdropKind
 import com.music.bitchord.ui.player.layouts.common.openLayoutOnHold
+import com.music.bitchord.ui.player.layouts.common.resolveThemeBackdropKind
 import com.music.bitchord.ui.player.layouts.common.swipeIdentity
 import com.music.bitchord.ui.player.layouts.layoutAccent
 import com.music.bitchord.ui.player.layouts.layoutAccentMs
@@ -319,7 +321,7 @@ internal fun LegacyMeshBackdrop(
     )
 }
 
-/** The zero-blur aurora backdrop for [PlayerTheme.DEFAULT], scoped so palette/frame updates stay local. */
+/** The zero-blur aurora backdrop for [PlayerTheme.LEGACY], scoped so palette/frame updates stay local. */
 @Composable
 internal fun PlayerAuroraBackdrop(
     imageUrl: String?,
@@ -352,8 +354,8 @@ internal fun PlayerAuroraBackdrop(
 }
 
 /**
- * Landscape player backdrop honoring [PlayerTheme] (`DEFAULT` aurora/artwork mesh,
- * `LEGACY` mesh gradient, or `SIMPLE` blurred full cover) in a dedicated scope
+ * Landscape player backdrop honoring [PlayerTheme] (`DEFAULT` artwork mesh,
+ * `LEGACY` aurora / mesh gradient, or `SIMPLE` blurred full cover) in a dedicated scope
  * so [NowPlayingScreenBody] stays within its DEX register budget.
  */
 @Composable
@@ -372,12 +374,24 @@ internal fun LandscapeThemedBackdrop(
     paused: Boolean = false,
     reduceAnimation: Boolean = false,
 ) {
-    val auroraEnabled = playerTheme == PlayerTheme.DEFAULT &&
-        LocalGraphicsEffects.current.auroraBackdrop &&
-        !reduceAnimation
+    val kind = resolveThemeBackdropKind(
+        playerTheme,
+        LocalGraphicsEffects.current.auroraBackdrop,
+        reduceAnimation,
+    )
     Box(modifier = modifier) {
-        when (playerTheme) {
-            PlayerTheme.LEGACY -> LegacyMeshBackdrop(
+        when (kind) {
+            ThemeBackdropKind.AURORA -> PlayerAuroraBackdrop(
+                imageUrl = imageUrl,
+                canvasFrame = canvasFrame,
+                canvasKey = canvasKey,
+                isPlaying = isPlaying,
+                paused = paused,
+                reduceAnimation = reduceAnimation,
+                ambient = ambient,
+                modifier = Modifier.fillMaxSize(),
+            )
+            ThemeBackdropKind.LEGACY_MESH -> LegacyMeshBackdrop(
                 ambient = ambient,
                 entry = entry,
                 imageUrl = imageUrl,
@@ -386,32 +400,19 @@ internal fun LandscapeThemedBackdrop(
                 trackKey = trackKey,
                 modifier = Modifier.fillMaxSize(),
             )
-            PlayerTheme.DEFAULT, PlayerTheme.SOLID -> if (auroraEnabled) {
-                PlayerAuroraBackdrop(
-                    imageUrl = imageUrl,
-                    canvasFrame = canvasFrame,
-                    canvasKey = canvasKey,
-                    isPlaying = isPlaying,
-                    paused = paused,
-                    reduceAnimation = reduceAnimation,
-                    ambient = ambient,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                PlayerMeshBackdrop(
-                    artPx = artPx,
-                    ambient = ambient,
-                    entry = entry,
-                    trackKey = trackKey,
-                    imageUrl = imageUrl,
-                    canvasFrame = canvasFrame,
-                    canvasKey = canvasKey,
-                    seamTarget = { 0.dp },
-                    alpha = { 1f },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-            PlayerTheme.SIMPLE -> fullArtworkBlurContent(Modifier.fillMaxSize())
+            ThemeBackdropKind.BLEND_MESH, ThemeBackdropKind.SOLID -> PlayerMeshBackdrop(
+                artPx = artPx,
+                ambient = ambient,
+                entry = entry,
+                trackKey = trackKey,
+                imageUrl = imageUrl,
+                canvasFrame = canvasFrame,
+                canvasKey = canvasKey,
+                seamTarget = { 0.dp },
+                alpha = { 1f },
+                modifier = Modifier.fillMaxSize(),
+            )
+            ThemeBackdropKind.BLUR -> fullArtworkBlurContent(Modifier.fillMaxSize())
         }
     }
 }

@@ -30,6 +30,7 @@ import com.music.bitchord.data.model.PLAYER_ART_PX
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.settings.NowPlayingLayout
+import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.ui.player.WidgetSkinCanvas
 import com.music.bitchord.ui.player.WidgetSkinForm
 import com.music.bitchord.ui.player.WidgetSkinSpec
@@ -82,6 +83,10 @@ import kotlin.math.sqrt
  */
 internal object MediaWidgetArt {
 
+    /** Whether [theme] needs a pre-blurred cover backdrop bitmap from [createBlurredBackdrop]. */
+    internal fun shouldBlurBackdrop(theme: PlayerTheme, isMonochrome: Boolean): Boolean =
+        theme == PlayerTheme.SIMPLE || (theme == PlayerTheme.DEFAULT && !isMonochrome)
+
     /**
      * Scales [widthPx] × [heightPx] proportionally so an ARGB_8888 bitmap stays safely under
      * Android's 1 MB RemoteViews Binder IPC limit ([MAX_WIDGET_BITMAP_BYTES] = 750 KB).
@@ -114,26 +119,21 @@ internal object MediaWidgetArt {
         key: String?,
         cornerRadiusPx: Float,
         skin: NowPlayingLayout = NowPlayingLayout.DEFAULT,
-        wide: Boolean = false,
+        form: WidgetSkinForm = WidgetSkinForm.COMPACT,
         isPlaying: Boolean = false,
         isRtl: Boolean = false,
         visual: WidgetVisualSnapshot = WidgetVisualSnapshot(),
         density: Float = context.resources.displayMetrics.density,
     ): Bitmap {
-        val spec = WidgetSkinSpec(
+        val spec = visual.toSpec(
             skin = skin,
-            form = if (wide) WidgetSkinForm.WIDE else WidgetSkinForm.COMPACT,
+            form = form,
             widthPx = widthPx,
             heightPx = heightPx,
             bandPx = bandPx,
             density = density,
             isPlaying = isPlaying,
             isRtl = isRtl,
-            accentArgb = visual.accentArgb,
-            isMonochrome = visual.isMonochrome,
-            vinylAppearance = visual.vinylAppearance,
-            tapeDeckAppearance = visual.tapeDeckAppearance,
-            speakerAppearance = visual.speakerAppearance,
         )
         peek(key, spec)?.let { return it }
         val cacheKey = key?.let { spec.cacheKey(it) }
@@ -144,6 +144,7 @@ internal object MediaWidgetArt {
         if (failed && !coolingOff && key != null) failures[key] = SystemClock.elapsedRealtime()
 
         val composed = if (skin == NowPlayingLayout.DEFAULT) {
+            // Standard widgets are full-bleed cover cards (no exposed skin backdrop behind a disc/driver/reels).
             val canvasBmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(canvasBmp)
             if (cover != null) canvas.fillCentreCropped(cover) else canvas.fillPlaceholder()
@@ -155,11 +156,27 @@ internal object MediaWidgetArt {
             }
             canvasBmp
         } else {
-            WidgetSkinCanvas.render(
-                spec = spec,
-                cover = cover?.asImageBitmap(),
-                artKey = key ?: "empty",
-            ).asAndroidBitmap()
+            val theme = visual.themeFor(skin)
+            val blurredBmp = if (cover != null && shouldBlurBackdrop(theme, visual.isMonochrome)) {
+                createBlurredBackdrop(
+                    cover = cover,
+                    widthPx = widthPx,
+                    heightPx = heightPx,
+                    heavy = theme == PlayerTheme.DEFAULT,
+                )
+            } else {
+                null
+            }
+            try {
+                WidgetSkinCanvas.render(
+                    spec = spec,
+                    cover = cover?.asImageBitmap(),
+                    artKey = key ?: KEY_EMPTY_ART,
+                    blurredBackdrop = blurredBmp?.asImageBitmap(),
+                ).asAndroidBitmap()
+            } finally {
+                blurredBmp?.recycle()
+            }
         }
 
         val rounded = composed.withRoundedCorners(cornerRadiusPx)
@@ -184,13 +201,13 @@ internal object MediaWidgetArt {
         artworkUrl: String?,
         sizePx: Int,
         key: String?,
+        skin: NowPlayingLayout = visual.playerLayout,
         isPlaying: Boolean = false,
         isRtl: Boolean = false,
         visual: WidgetVisualSnapshot = WidgetVisualSnapshot(),
         density: Float = context.resources.displayMetrics.density,
     ): Bitmap? {
-        val skin = visual.playerLayout
-        val spec = WidgetSkinSpec(
+        val spec = visual.toSpec(
             skin = skin,
             form = WidgetSkinForm.PILL_BADGE,
             widthPx = sizePx,
@@ -199,11 +216,6 @@ internal object MediaWidgetArt {
             density = density,
             isPlaying = isPlaying,
             isRtl = isRtl,
-            accentArgb = visual.accentArgb,
-            isMonochrome = visual.isMonochrome,
-            vinylAppearance = visual.vinylAppearance,
-            tapeDeckAppearance = visual.tapeDeckAppearance,
-            speakerAppearance = visual.speakerAppearance,
         )
         val artKey = key ?: KEY_EMPTY_ART
         peekCircle(artKey, spec)?.let { return it }
@@ -232,8 +244,8 @@ internal object MediaWidgetArt {
 
     /**
      * The 4×1 widget's body: blurred cover capsule for Standard, or matching skin capsule
-     * (Vinyl plinth, Poster curved slice, Tape Deck brushed bar, Speaker baffle) when a custom
-     * player skin is active.
+     * (Vinyl plinth, Poster curved slice, Tape Deck brushed bar, Speaker baffle) honoring
+     * each skin's [PlayerTheme].
      */
     suspend fun pill(
         context: Context,
@@ -241,13 +253,13 @@ internal object MediaWidgetArt {
         widthPx: Int,
         heightPx: Int,
         key: String?,
+        skin: NowPlayingLayout = visual.playerLayout,
         isPlaying: Boolean = false,
         isRtl: Boolean = false,
         visual: WidgetVisualSnapshot = WidgetVisualSnapshot(),
         density: Float = context.resources.displayMetrics.density,
     ): Bitmap {
-        val skin = visual.playerLayout
-        val spec = WidgetSkinSpec(
+        val spec = visual.toSpec(
             skin = skin,
             form = WidgetSkinForm.PILL_BODY,
             widthPx = widthPx,
@@ -256,11 +268,6 @@ internal object MediaWidgetArt {
             density = density,
             isPlaying = isPlaying,
             isRtl = isRtl,
-            accentArgb = visual.accentArgb,
-            isMonochrome = visual.isMonochrome,
-            vinylAppearance = visual.vinylAppearance,
-            tapeDeckAppearance = visual.tapeDeckAppearance,
-            speakerAppearance = visual.speakerAppearance,
         )
         val artKey = key ?: KEY_EMPTY_ART
         key?.let { peekPill(it, spec) }?.let { return it }
@@ -269,27 +276,22 @@ internal object MediaWidgetArt {
         val failed = cover == null && !artworkUrl.isNullOrBlank()
         if (failed && !coolingOff && key != null) failures[key] = SystemClock.elapsedRealtime()
 
-        val composed = if (skin == NowPlayingLayout.DEFAULT) {
+        val theme = visual.themeFor(skin)
+        val composed = if (skin == NowPlayingLayout.DEFAULT && theme != PlayerTheme.LEGACY) {
             val canvasBmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(canvasBmp)
-            if (cover == null) {
+            if (cover == null || theme == PlayerTheme.SOLID || (theme == PlayerTheme.DEFAULT && visual.isMonochrome)) {
                 canvas.fillPlaceholder()
             } else {
-                val workW = PILL_WORKING_WIDTH_PX
-                val workH = (workW * heightPx / widthPx.coerceAtLeast(1)).coerceAtLeast(4)
-                val crop = Bitmap.createBitmap(workW * 4, workH * 4, Bitmap.Config.ARGB_8888)
-                Canvas(crop).fillCentreCropped(cover)
-                val small = crop.halvedTo(workH.toFloat())
-                if (small !== crop) crop.recycle()
-                val w = small.width
-                val h = small.height
-                val pixels = IntArray(w * h)
-                small.getPixels(pixels, 0, w, 0, 0, w, h)
-                blurInPlace(pixels, IntArray(pixels.size), w, h, (w * PILL_BLUR_FRACTION).roundToInt().coerceAtLeast(1))
-                small.setPixels(pixels, 0, w, 0, 0, w, h)
+                val small = createBlurredBackdrop(
+                    cover = cover,
+                    widthPx = widthPx,
+                    heightPx = heightPx,
+                    heavy = theme == PlayerTheme.DEFAULT,
+                )
                 canvas.drawBitmap(
                     small,
-                    Rect(0, 0, w, h),
+                    Rect(0, 0, small.width, small.height),
                     Rect(0, 0, widthPx, heightPx),
                     Paint().apply { isFilterBitmap = true },
                 )
@@ -310,7 +312,26 @@ internal object MediaWidgetArt {
             canvas.drawPillGlassRim(heightPx / 2f, visual.accentArgb, visual.isMonochrome, density)
             canvasBmp
         } else {
-            WidgetSkinCanvas.render(spec, cover?.asImageBitmap(), artKey).asAndroidBitmap()
+            val blurredBmp = if (cover != null && shouldBlurBackdrop(theme, visual.isMonochrome)) {
+                createBlurredBackdrop(
+                    cover = cover,
+                    widthPx = widthPx,
+                    heightPx = heightPx,
+                    heavy = theme == PlayerTheme.DEFAULT,
+                )
+            } else {
+                null
+            }
+            try {
+                WidgetSkinCanvas.render(
+                    spec = spec,
+                    cover = cover?.asImageBitmap(),
+                    artKey = artKey,
+                    blurredBackdrop = blurredBmp?.asImageBitmap(),
+                ).asAndroidBitmap()
+            } finally {
+                blurredBmp?.recycle()
+            }
         }
 
         val alpha = if (skin == NowPlayingLayout.DEFAULT) PILL_ALPHA else SKIN_PILL_ALPHA
@@ -466,6 +487,38 @@ internal object MediaWidgetArt {
                 )
             },
         )
+    }
+
+    /**
+     * Generates a smooth downscaled + box-blurred cover image off-thread for widget
+     * [PlayerTheme.DEFAULT] (`heavy = true`, dreamy colour wash) or [PlayerTheme.SIMPLE]
+     * (`heavy = false`, soft recognisable album art blur). Caller must recycle the returned bitmap.
+     */
+    private fun createBlurredBackdrop(
+        cover: Bitmap,
+        widthPx: Int,
+        heightPx: Int,
+        heavy: Boolean,
+    ): Bitmap {
+        val workW = if (heavy) PILL_WORKING_WIDTH_PX else BLUR_THEME_WORKING_WIDTH_PX
+        val workH = (workW.toLong() * heightPx.coerceAtLeast(1) / widthPx.coerceAtLeast(1))
+            .toInt()
+            .coerceIn(8, 128)
+        val crop = Bitmap.createBitmap(workW * 4, workH * 4, Bitmap.Config.ARGB_8888)
+        Canvas(crop).fillCentreCropped(cover)
+        val small = crop.halvedTo(workH.toFloat())
+        if (small !== crop) crop.recycle()
+        val w = small.width
+        val h = small.height
+        if (w >= 2 && h >= 2) {
+            val pixels = IntArray(w * h)
+            small.getPixels(pixels, 0, w, 0, 0, w, h)
+            val fraction = if (heavy) PILL_BLUR_FRACTION else BLUR_THEME_FRACTION
+            val radius = (maxOf(w, h) * fraction).roundToInt().coerceAtLeast(1)
+            blurInPlace(pixels, IntArray(pixels.size), w, h, radius)
+            small.setPixels(pixels, 0, w, 0, 0, w, h)
+        }
+        return small
     }
 
     // ---- the blur ----
@@ -843,10 +896,19 @@ internal object MediaWidgetArt {
     /** Safe Binder IPC ceiling per ARGB_8888 widget bitmap (strictly under Android's 1 MB limit). */
     internal const val MAX_WIDGET_BITMAP_BYTES = 750_000
 
+    /** Safe Binder IPC ceiling for the 4×1 capsule body so body + disc stay strictly under 750 KB total. */
+    internal const val MAX_PILL_BODY_BYTES = 600_000
+
+    /** Safe Binder IPC ceiling for the 4×1 circular badge (`MAX_PILL_BODY_BYTES + MAX_PILL_DISC_BYTES <= 740 KB`). */
+    internal const val MAX_PILL_DISC_BYTES = 140_000
+
     private const val KEY_EMPTY_ART = "no-artwork"
 
-    /** Width of the working image [pill] blurs on. Height follows the capsule. */
+    /** Width of the working image [pill] and Blend themes blur on. Height follows aspect ratio. */
     private const val PILL_WORKING_WIDTH_PX = 64
+
+    /** Slightly finer working width for [PlayerTheme.SIMPLE] Blur so cover silhouettes stay soft & recognizable. */
+    private const val BLUR_THEME_WORKING_WIDTH_PX = 96
 
     /**
      * [pill]'s box radius as a fraction of the working width. At a tenth, three
@@ -854,6 +916,9 @@ internal object MediaWidgetArt {
      * reads as its colours, not as a picture, like the player's backdrop.
      */
     private const val PILL_BLUR_FRACTION = 0.1f
+
+    /** Softer blur fraction for [PlayerTheme.SIMPLE] widget backdrops. */
+    private const val BLUR_THEME_FRACTION = 0.052f
 
     /** How far above the band the scrim starts, in bands. */
     private const val SCRIM_SCALE = 1.2f
