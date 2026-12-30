@@ -827,6 +827,8 @@ fun AudioPipelineDialog(
             val eqMode by AppSettings.equalizerMode.collectAsStateWithLifecycle()
             val eqPeqProfiles by AppSettings.equalizerPeqProfiles.collectAsStateWithLifecycle()
             val eqActivePeqId by AppSettings.equalizerActivePeqId.collectAsStateWithLifecycle()
+            val eqAutoSwitchByDevice by AppSettings.equalizerAutoSwitchByDevice.collectAsStateWithLifecycle()
+            val eqDeviceBindings by AppSettings.equalizerDeviceProfiles.collectAsStateWithLifecycle()
             val eqBands by AppSettings.equalizerBands.collectAsStateWithLifecycle()
             val eqPreampDb by AppSettings.equalizerPreampDb.collectAsStateWithLifecycle()
             val eqCustomPresets by AppSettings.equalizerCustomPresets.collectAsStateWithLifecycle()
@@ -843,15 +845,33 @@ fun AudioPipelineDialog(
                 dspPitch,
                 dspConcertTuning,
             )
+            val activeEqDevice = remember(outputStatus.routeKind, outputStatus.deviceName, bitPerfect.active, bitPerfect.deviceName) {
+                com.music.bitchord.data.settings.DeviceEqProfiles.resolveDeviceIdentity(
+                    output = outputStatus,
+                    bitPerfectActive = bitPerfect.active,
+                    bitPerfectDeviceName = bitPerfect.deviceName,
+                )
+            }
+            val effectivePeq = remember(eqMode, eqPeqProfiles, eqActivePeqId, eqAutoSwitchByDevice, eqDeviceBindings, activeEqDevice) {
+                com.music.bitchord.data.settings.DeviceEqProfiles.resolveEffectivePeq(
+                    mode = eqMode,
+                    profiles = eqPeqProfiles,
+                    activePeqId = eqActivePeqId,
+                    autoSwitchEnabled = eqAutoSwitchByDevice,
+                    bindings = eqDeviceBindings,
+                    activeDevice = activeEqDevice,
+                )
+            }
             val eqPresetText = if (!eqEnabled) {
                 stringResource(R.string.off)
+            } else if (effectivePeq.matchedBinding != null && effectivePeq.profile != null) {
+                "AutoEQ · ${effectivePeq.profile.name}"
             } else {
                 when (eqMode) {
                     com.music.bitchord.data.settings.EqualizerMode.DYNAMIC ->
                         stringResource(R.string.equalizer_dynamic)
                     com.music.bitchord.data.settings.EqualizerMode.PARAMETRIC -> {
-                        val active = eqPeqProfiles.firstOrNull { it.id == eqActivePeqId }
-                            ?: eqPeqProfiles.firstOrNull()
+                        val active = effectivePeq.profile
                         if (active != null) "PEQ · ${active.name}" else "PEQ"
                     }
                     com.music.bitchord.data.settings.EqualizerMode.MANUAL -> {

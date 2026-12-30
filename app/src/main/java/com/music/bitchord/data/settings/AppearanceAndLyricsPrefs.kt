@@ -44,6 +44,13 @@ internal fun AppSettings.setThemeModeImpl(value: ThemeMode) {
     prefs.edit().putString(KEY_THEME, value.name).apply()
 }
 
+internal fun AppSettings.setAccentStyleImpl(value: AccentStyle) {
+    if (accentStyle.value == value) return
+    accentStyle.value = value
+    prefs.edit().putString(KEY_ACCENT_STYLE, value.name).apply()
+    onVisualAppearanceChanged?.invoke()
+}
+
 internal fun AppSettings.setAppFontImpl(value: AppFont) {
     appFont.value = value
     prefs.edit().putString(KEY_APP_FONT, value.name).apply()
@@ -242,6 +249,26 @@ internal fun AppSettings.setMotionFrameRateImpl(value: MotionFrameRate) {
     prefs.edit().putString(KEY_MOTION_FRAME_RATE, value.name).apply()
 }
 
+internal fun AppSettings.setAuroraBackdropImpl(value: Boolean) {
+    auroraBackdrop.value = value
+    prefs.edit().putBoolean(KEY_AURORA_BACKDROP, value).apply()
+}
+
+internal fun AppSettings.setAmbientChromeImpl(value: Boolean) {
+    ambientChrome.value = value
+    prefs.edit().putBoolean(KEY_AMBIENT_CHROME, value).apply()
+}
+
+internal fun AppSettings.setColoredShadowsImpl(value: Boolean) {
+    coloredShadows.value = value
+    prefs.edit().putBoolean(KEY_COLORED_SHADOWS, value).apply()
+}
+
+internal fun AppSettings.setAudioVisualizerImpl(value: Boolean) {
+    audioVisualizer.value = value
+    prefs.edit().putBoolean(KEY_AUDIO_VISUALIZER, value).apply()
+}
+
 /** Sets every effect a graphics preset decides, saved together so a preset is never left half applied. */
 internal fun AppSettings.applyGraphicsEffectsImpl(effects: GraphicsEffects) {
     graphicsShadows.value = effects.shadows
@@ -253,6 +280,10 @@ internal fun AppSettings.applyGraphicsEffectsImpl(effects: GraphicsEffects) {
     motionFrameRate.value = effects.motionFrameRate
     liquidGlass.value = effects.liquidGlass
     progressiveBlur.value = effects.progressiveBlur
+    auroraBackdrop.value = effects.auroraBackdrop
+    ambientChrome.value = effects.ambientChrome
+    coloredShadows.value = effects.coloredShadows
+    audioVisualizer.value = effects.audioVisualizer
     val editor = prefs.edit()
         .putBoolean(KEY_GRAPHICS_SHADOWS, effects.shadows)
         .putBoolean(KEY_REDUCE_BLUR, !effects.blur)
@@ -263,6 +294,10 @@ internal fun AppSettings.applyGraphicsEffectsImpl(effects: GraphicsEffects) {
         .putString(KEY_MOTION_FRAME_RATE, effects.motionFrameRate.name)
         .putBoolean(KEY_LIQUID_GLASS, effects.liquidGlass)
         .putBoolean(KEY_PROGRESSIVE_BLUR, effects.progressiveBlur)
+        .putBoolean(KEY_AURORA_BACKDROP, effects.auroraBackdrop)
+        .putBoolean(KEY_AMBIENT_CHROME, effects.ambientChrome)
+        .putBoolean(KEY_COLORED_SHADOWS, effects.coloredShadows)
+        .putBoolean(KEY_AUDIO_VISUALIZER, effects.audioVisualizer)
     if (!effects.blur) {
         // The two exclude each other, as in setReduceDynamicBlur.
         highPerformanceMode.value = false
@@ -473,6 +508,7 @@ internal fun AppSettings.applyNowPlayingLayoutSettingsImpl(layout: NowPlayingLay
     spotifyCanvasAutoHide.value = canvasAutoHide
     updateEffectiveSpotifyCanvasSettings()
     nowPlayingLayout.value = layout
+    onVisualAppearanceChanged?.invoke()
 }
 
 internal fun AppSettings.setSeekbarStyleImpl(value: SeekbarStyle) {
@@ -485,6 +521,7 @@ internal fun AppSettings.setNowPlayingLayoutImpl(value: NowPlayingLayout) {
     if (nowPlayingLayout.value == value) return
     nowPlayingLayout.value = value
     prefs.edit().putString(KEY_NOW_PLAYING_LAYOUT, value.name).apply()
+    onVisualAppearanceChanged?.invoke()
 }
 
 internal fun AppSettings.setPosterVisualizerImpl(enabled: Boolean) {
@@ -509,12 +546,14 @@ internal fun AppSettings.setTapeDeckWholeReelsImpl(enabled: Boolean) {
     if (tapeDeckWholeReels.value == enabled) return
     tapeDeckWholeReels.value = enabled
     prefs.edit().putBoolean(KEY_TAPE_DECK_WHOLE_REELS, enabled).apply()
+    onVisualAppearanceChanged?.invoke()
 }
 
 internal fun AppSettings.setTapeDeckReelsLevelImpl(enabled: Boolean) {
     if (tapeDeckReelsLevel.value == enabled) return
     tapeDeckReelsLevel.value = enabled
     prefs.edit().putBoolean(KEY_TAPE_DECK_REELS_LEVEL, enabled).apply()
+    onVisualAppearanceChanged?.invoke()
 }
 
 internal fun AppSettings.setTapeDeckAppearanceImpl(value: TapeDeckAppearance) {
@@ -527,6 +566,7 @@ internal fun AppSettings.setTapeDeckAppearanceImpl(value: TapeDeckAppearance) {
         .putString(TAPE_DECK_TAPE_COLOR, value.tape.name)
         .putString(TAPE_DECK_ALBUM_COVER, value.cover.name)
         .apply()
+    onVisualAppearanceChanged?.invoke()
 }
 
 internal fun AppSettings.setSpeakerAppearanceImpl(value: SpeakerAppearance) {
@@ -539,12 +579,14 @@ internal fun AppSettings.setSpeakerAppearanceImpl(value: SpeakerAppearance) {
         .putBoolean(SPEAKER_FULL, value.fullSpeaker)
         .putBoolean(SPEAKER_MOVE_WITH_MUSIC, value.moveWithMusic)
         .apply()
+    onVisualAppearanceChanged?.invoke()
 }
 
 internal fun AppSettings.setVinylLandscapeFullDiscImpl(enabled: Boolean) {
     if (vinylLandscapeFullDisc.value == enabled) return
     vinylLandscapeFullDisc.value = enabled
     prefs.edit().putBoolean(KEY_VINYL_LANDSCAPE_FULL_DISC, enabled).apply()
+    onVisualAppearanceChanged?.invoke()
 }
 
 internal fun AppSettings.setLyricsOffsetForImpl(songId: String, offsetMs: Int) {
@@ -590,6 +632,7 @@ internal fun AppSettings.setVinylAppearanceImpl(value: VinylAppearance) {
     val secondary = value.secondaryColor
     if (secondary == null) editor.remove(VINYL_SECONDARY_COLOR) else editor.putInt(VINYL_SECONDARY_COLOR, secondary)
     editor.apply()
+    onVisualAppearanceChanged?.invoke()
 }
 
 internal fun AppSettings.setLyricsStyleImpl(value: LyricsStyle) {
@@ -604,8 +647,24 @@ internal fun AppSettings.setShowTotalDurationImpl(value: Boolean) {
 }
 
 internal fun AppSettings.setPlayerThemeImpl(value: PlayerTheme) {
+    if (playerTheme.value == value) return
     playerTheme.value = value
     prefs.edit().putString(KEY_PLAYER_THEME, value.name).apply()
+    onVisualAppearanceChanged?.invoke()
+}
+
+internal fun AppSettings.setPlayerThemeForImpl(layout: NowPlayingLayout, value: PlayerTheme) {
+    val (flow, key) = when (layout) {
+        NowPlayingLayout.DEFAULT -> playerTheme to KEY_PLAYER_THEME
+        NowPlayingLayout.VINYL -> vinylPlayerTheme to KEY_VINYL_PLAYER_THEME
+        NowPlayingLayout.POSTER -> posterPlayerTheme to KEY_POSTER_PLAYER_THEME
+        NowPlayingLayout.TAPE_DECK -> tapeDeckPlayerTheme to KEY_TAPE_DECK_PLAYER_THEME
+        NowPlayingLayout.SPEAKER -> speakerPlayerTheme to KEY_SPEAKER_PLAYER_THEME
+    }
+    if (flow.value == value) return
+    flow.value = value
+    prefs.edit().putString(key, value.name).apply()
+    onVisualAppearanceChanged?.invoke()
 }
 
 internal fun AppSettings.setLastPlayerScreenImpl(value: LastPlayerScreen) {

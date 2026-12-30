@@ -22,6 +22,14 @@ data class GraphicsEffects(
     val liquidGlass: Boolean = false,
     /** Only has an effect along with [liquidGlass]. */
     val progressiveBlur: Boolean = false,
+    /** Zero-blur animated aurora gradient backdrop in Now Playing. */
+    val auroraBackdrop: Boolean = true,
+    /** Ambient cover-art glow on Home/Library and tint inside the MiniPlayer. */
+    val ambientChrome: Boolean = true,
+    /** Artwork-tinted cover shadows and subtle tactile press depth. */
+    val coloredShadows: Boolean = true,
+    /** Live audio-reactive visualizer in Now Playing. */
+    val audioVisualizer: Boolean = true,
 ) {
     /**
      * The preset these effects amount to, or [GraphicsQuality.CUSTOM]. It is always worked out and never saved,
@@ -40,6 +48,7 @@ data class GraphicsEffects(
             liquidGlass = glass,
             progressiveBlur = progressiveBlur && glass,
             animatedCovers = animatedCovers && online,
+            coloredShadows = coloredShadows && shadows,
         )
     }
 }
@@ -58,6 +67,10 @@ enum class GraphicsQuality(
             animatedCovers = false,
             detailedTextures = false,
             motionFrameRate = MotionFrameRate.FPS_30,
+            auroraBackdrop = false,
+            ambientChrome = false,
+            coloredShadows = false,
+            audioVisualizer = false,
         ),
     ),
     MEDIUM(GraphicsEffects(lyricsBlur = false, motionFrameRate = MotionFrameRate.FPS_60)),
@@ -70,5 +83,32 @@ enum class GraphicsQuality(
         /** The presets to offer. Ultra is Liquid Glass, so it needs a phone that can draw it. */
         fun presets(glassSupported: Boolean): List<GraphicsQuality> =
             entries.filter { it.effects != null && (it != ULTRA || glassSupported) }
+
+        /**
+         * Default value for the extended visual effects (`auroraBackdrop`, `ambientChrome`,
+         * `coloredShadows`, `audioVisualizer`) when upgrading from an older install or
+         * restoring a backup that predates those keys.
+         *
+         * Existing Low-preset users stay on Low (`false`) instead of silently flipping to
+         * Custom with heavy effects turned on; everyone else gets the new effects ON (`true`).
+         */
+        fun defaultExtendedVisualEffects(
+            shadows: Boolean,
+            blur: Boolean,
+            lyricsBlur: Boolean,
+            colorBlending: Boolean,
+            detailedTextures: Boolean,
+            motionFrameRate: MotionFrameRate,
+        ): Boolean {
+            val low = LOW.effects!!
+            val matchesLegacyLow =
+                shadows == low.shadows &&
+                blur == low.blur &&
+                lyricsBlur == low.lyricsBlur &&
+                colorBlending == low.colorBlending &&
+                detailedTextures == low.detailedTextures &&
+                motionFrameRate == low.motionFrameRate
+            return !matchesLegacyLow
+        }
     }
 }

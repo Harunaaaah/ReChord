@@ -14,12 +14,17 @@ import com.music.bitchord.sharedui.resources.*
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
+import com.music.bitchord.ui.effects.LocalGraphicsEffects
+import com.music.bitchord.ui.player.controls.NowPlayingVisualizer
+import com.music.bitchord.ui.player.controls.isNowPlayingVisualizerAllowed
 import com.music.bitchord.ui.player.layouts.NowPlayingLayoutHost
 import com.music.bitchord.ui.player.layouts.common.LayoutAutoMixHost
 import com.music.bitchord.ui.player.layouts.common.LayoutPlayerArgs
@@ -821,6 +826,31 @@ internal fun PortraitSlidingDeck(
                                 .padding(vertical = 4.dp),
                         )
                     }
+                    }
+                    val showLiveVisualizer = !layoutPreview &&
+                        !spotifyCanvasPresentation &&
+                        !videoMode &&
+                        isNowPlayingVisualizerAllowed(
+                            audioVisualizerEnabled = LocalGraphicsEffects.current.audioVisualizer,
+                            reduceAnimation = reduceAnimation,
+                            lyricsOpen = lyricsOpen,
+                            queueOpen = queueOpen,
+                            containerHeightDp = windowHeight.value,
+                        )
+                    AnimatedVisibility(
+                        visible = showLiveVisualizer,
+                        enter = expandVertically(tween(180)) + fadeIn(tween(180)),
+                        exit = shrinkVertically(tween(150)) + fadeOut(tween(150)),
+                    ) {
+                        NowPlayingVisualizer(
+                            isPlaying = isPlaying && position.advancing && !overlayOpen.value && !dockMoving,
+                            reduceAnimation = reduceAnimation,
+                            visible = true,
+                            tint = resolvedAccent ?: accentTarget,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 4.dp),
+                        )
                     }
                     val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
                     PlayerScrubber(

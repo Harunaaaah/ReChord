@@ -246,6 +246,8 @@ private fun HomeSectionSettings() {
         HomeSections.ARTIST to stringResource(R.string.home_artist_recommendations),
     )
     val shelves = linkedMapOf(
+        HomeSections.FLOW to stringResource(R.string.home_flow),
+        HomeSections.SPEED_DIAL to stringResource(R.string.home_speed_dial),
         HomeSections.RECENTS to stringResource(R.string.home_recently_played),
         HomeSections.EXPLORE to stringResource(R.string.explore),
         HomeSections.RADIO to stringResource(R.string.radio),
@@ -273,6 +275,8 @@ private fun HomeSectionSwitches(title: String, sections: Map<String, String>, ov
                 HomeSections.RELEASE -> SfIcons.AutoAwesome
                 HomeSections.SONG -> SfIcons.MusicNote
                 HomeSections.ARTIST -> SfIcons.Artist
+                HomeSections.FLOW -> SfIcons.AutoAwesome
+                HomeSections.SPEED_DIAL -> SfIcons.Apps
                 HomeSections.RECENTS -> SfIcons.History
                 HomeSections.EXPLORE -> SfIcons.Apps
                 HomeSections.RADIO -> SfIcons.Radio
@@ -1014,6 +1018,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.NowPlayingLayoutChoic
                         NowPlayingLayout.TAPE_DECK -> tapeDeckTheme = selectedTheme
                         NowPlayingLayout.SPEAKER -> speakerTheme = selectedTheme
                     }
+                    AppSettings.setPlayerThemeFor(skin, selectedTheme)
                 }
                 SettingsRow(
                     icon = SfIcons.Gradient,

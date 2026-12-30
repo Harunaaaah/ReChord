@@ -999,8 +999,17 @@ fun DetailScreen(
             // dissolve, so it takes the same [ArtworkPalette.background] the
             // bars at either end of the screen are already fading into.
             val pageColor = if (isArtistLayout && fullBleedArtwork) palette.wash else palette.background
+            val rootSurfaceColor = if (
+                !paletteState.useMesh &&
+                !isArtistLayout &&
+                pageColor == MaterialTheme.colorScheme.background
+            ) {
+                Color.Transparent
+            } else {
+                pageColor
+            }
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides palette.onBackground) {
-            BoxWithConstraints(Modifier.fillMaxSize().background(pageColor)) {
+            BoxWithConstraints(Modifier.fillMaxSize().background(rootSurfaceColor)) {
                 if (paletteState.useMesh) {
                     DetailMeshBackdrop(
                         imageUrl = detailArtworkUrl,

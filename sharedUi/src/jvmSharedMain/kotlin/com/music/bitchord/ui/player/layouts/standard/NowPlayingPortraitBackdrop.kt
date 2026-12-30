@@ -23,7 +23,9 @@ import androidx.compose.animation.core.snap
 import com.music.bitchord.ui.player.layouts.NowPlayingLayoutHost
 import com.music.bitchord.ui.player.layouts.common.LayoutAutoMixHost
 import com.music.bitchord.ui.player.layouts.common.LayoutPlayerArgs
+import com.music.bitchord.ui.player.layouts.common.ThemeBackdropKind
 import com.music.bitchord.ui.player.layouts.common.openLayoutOnHold
+import com.music.bitchord.ui.player.layouts.common.resolveThemeBackdropKind
 import com.music.bitchord.ui.player.layouts.common.swipeIdentity
 import com.music.bitchord.ui.player.layouts.layoutAccent
 import com.music.bitchord.ui.player.layouts.layoutAccentMs
@@ -202,6 +204,7 @@ import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.BoxScope
+import com.music.bitchord.ui.effects.LocalGraphicsEffects
 import com.music.bitchord.ui.haptics.Haptics
 import com.music.bitchord.ui.player.CANVAS_FRAME_CAPTURE_PX
 import com.music.bitchord.ui.player.CanvasArtworkPlayer
@@ -271,17 +274,37 @@ internal fun BoxScope.NowPlayingPortraitBackdropAndHero(
                         .then(if (frostOff) Modifier else Modifier.hazeSource(playerHaze, zIndex = -1f)),
                 ) {
                     if (legacyMeshBackdrop) {
-                        LegacyMeshBackdrop(
-                            ambient = ambient,
-                            entry = coverEntry,
-                            imageUrl = remoteArt,
-                            canvasFrame = { canvasFrame.takeIf { canvasOwnsAmbient } },
-                            canvasKey = ambientCanvasKey,
-                            trackKey = song.videoId,
-                            modifier = Modifier
-                                .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
-                                .graphicsLayer { alpha = 1f - fullArtworkBackdropAlpha },
+                        val kind = resolveThemeBackdropKind(
+                            playerTheme,
+                            LocalGraphicsEffects.current.auroraBackdrop,
+                            reduceAnimation,
                         )
+                        if (kind == ThemeBackdropKind.AURORA) {
+                            PlayerAuroraBackdrop(
+                                imageUrl = remoteArt,
+                                canvasFrame = { canvasFrame.takeIf { canvasOwnsAmbient } },
+                                canvasKey = ambientCanvasKey,
+                                isPlaying = isPlaying,
+                                paused = lyricsOpen || queueOpen || spotifyCanvasPresentation ||
+                                    dockMoving || overlayOpen.value || layoutPreview,
+                                reduceAnimation = reduceAnimation,
+                                ambient = ambient,
+                                modifier = if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier,
+                                alpha = { 1f - fullArtworkBackdropAlpha },
+                            )
+                        } else {
+                            LegacyMeshBackdrop(
+                                ambient = ambient,
+                                entry = coverEntry,
+                                imageUrl = remoteArt,
+                                canvasFrame = { canvasFrame.takeIf { canvasOwnsAmbient } },
+                                canvasKey = ambientCanvasKey,
+                                trackKey = song.videoId,
+                                modifier = Modifier
+                                    .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
+                                    .graphicsLayer { alpha = 1f - fullArtworkBackdropAlpha },
+                            )
+                        }
                     }
                     if (artworkMeshBackdrop) {
                         PlayerMeshBackdrop(

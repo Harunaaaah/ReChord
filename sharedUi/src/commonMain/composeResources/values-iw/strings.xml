@@ -302,4 +302,15 @@
     <string name="stopping_after_this_song">נעצר אחרי השיר הזה</string>
     <string name="stopping_after_track">נעצר אחרי %1$s</string>
     <string name="cancel_stop_after">בטל עצירה אחרי הרצועה</string>
+    <string name="home_flow">FLOW</string>
+    <string name="home_flow_subtitle">מיקס אינסופי המותאם למצב הרוח שלך</string>
+    <string name="home_flow_for_you">בשבילך</string>
+    <string name="home_flow_chill">רגוע</string>
+    <string name="home_flow_focus">ריכוז</string>
+    <string name="home_flow_energy">אנרגיה</string>
+    <string name="home_flow_late_night">לילה מאוחר</string>
+    <string name="home_flow_discovery">גילוי</string>
+    <string name="home_speed_dial">גישה מהירה</string>
+    <string name="speed_dial_pin">הצמד לגישה מהירה</string>
+    <string name="speed_dial_unpin">בטל הצמדה מגישה מהירה</string>
 </resources>

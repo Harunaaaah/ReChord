@@ -198,15 +198,8 @@ internal fun SongGridCard(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            if (isCurrent && isPlaying) {
-                SearchPlayingBars(Modifier.align(Alignment.Center))
-            } else if (isCurrent) {
-                Icon(
-                    Icons.Rounded.GraphicEq,
-                    contentDescription = stringResource(R.string.now_playing),
-                    tint = palette.accent,
-                    modifier = Modifier.size(28.dp),
-                )
+            if (isCurrent) {
+                SearchPlayingBars(Modifier.align(Alignment.Center), isPlaying = isPlaying)
             }
             GridCardCornerAction(
                 selected = selected,

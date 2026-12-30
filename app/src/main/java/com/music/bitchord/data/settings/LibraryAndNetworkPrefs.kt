@@ -34,6 +34,9 @@ import com.music.bitchord.ui.player.automix.AutoMixArtworkPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
+import com.music.bitchord.data.model.PinnedSpeedDialTrack
+import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.toPinnedSpeedDialTrack
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -929,6 +932,50 @@ internal fun AppSettings.parseDetailSongSortsImpl(raw: String?): Map<String, Son
 internal fun AppSettings.readPinnedPlaylists(): List<String> {
     val stored = prefs.getString(KEY_PINNED_PLAYLISTS, null) ?: return emptyList()
     return stored.split(",").filter { it.isNotBlank() }
+}
+
+/**
+ * Pins or unpins [song] in [pinnedSpeedDial], returning whether it is pinned
+ * afterwards. Persisted as a JSON array of [PinnedSpeedDialTrack] so IDs with
+ * commas (SMB/WebDAV/local paths) never corrupt and pinned tiles remain visible
+ * and unpinnable even after a backup restore or Recents eviction.
+ *
+ * Counts only pins visible in the current mode (`localOnly` vs online+local)
+ * against [MAX_PINNED_SPEED_DIAL] so hidden online pins never block pinning
+ * local tracks in Local Only mode while keeping online pins preserved.
+ */
+internal fun AppSettings.togglePinnedSpeedDialImpl(song: Song, localOnly: Boolean = false): Boolean {
+    val cleanId = song.videoId.trim()
+    if (cleanId.isEmpty()) return false
+    val current = pinnedSpeedDial.value
+    val alreadyPinned = current.any { it.videoId == cleanId }
+    val visiblePinCount = if (localOnly) {
+        current.count { it.toSong().isDirectFilePlayback }
+    } else {
+        current.size
+    }
+    val updated = when {
+        alreadyPinned -> current.filterNot { it.videoId == cleanId }
+        visiblePinCount >= MAX_PINNED_SPEED_DIAL -> return false
+        else -> current + song.toPinnedSpeedDialTrack()
+    }
+    pinnedSpeedDial.value = updated
+    if (isPrefsInitialized()) {
+        val encoded = Json.encodeToString(ListSerializer(PinnedSpeedDialTrack.serializer()), updated)
+        prefs.edit().putString(KEY_PINNED_SPEED_DIAL, encoded).apply()
+    }
+    return updated.any { it.videoId == cleanId }
+}
+
+internal fun AppSettings.readPinnedSpeedDial(): List<PinnedSpeedDialTrack> {
+    val stored = prefs.getString(KEY_PINNED_SPEED_DIAL, null)?.trim()
+    if (stored.isNullOrEmpty()) return emptyList()
+    return runCatching {
+        Json.decodeFromString(ListSerializer(PinnedSpeedDialTrack.serializer()), stored)
+            .filter { it.videoId.isNotBlank() }
+            .distinctBy { it.videoId }
+            .take(MAX_PINNED_SPEED_DIAL * 2)
+    }.getOrDefault(emptyList())
 }
 
 /**

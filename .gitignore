@@ -58,3 +58,8 @@ tools/unlock-codes/
 
 # Rust build artifacts
 rust/target/
+
+# Local Spec Kit tooling & generated skills
+.specify/
+.agents/skills/speckit-*/
+.claude/skills/speckit-*/

@@ -4,6 +4,7 @@ import android.content.ContextWrapper
 import android.content.SharedPreferences
 import com.music.bitchord.auth.AuthStore
 import com.music.bitchord.auth.EncryptedPrefs
+import com.music.bitchord.data.settings.AccentStyle
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.GraphicsEffects
 import com.music.bitchord.data.settings.GraphicsQuality
@@ -64,6 +65,10 @@ class GraphicsSettingsWiringTest {
         motionFrameRate = AppSettings.motionFrameRate.value,
         liquidGlass = AppSettings.liquidGlass.value,
         progressiveBlur = AppSettings.progressiveBlur.value,
+        auroraBackdrop = AppSettings.auroraBackdrop.value,
+        ambientChrome = AppSettings.ambientChrome.value,
+        coloredShadows = AppSettings.coloredShadows.value,
+        audioVisualizer = AppSettings.audioVisualizer.value,
     )
 
     @Test
@@ -113,5 +118,40 @@ class GraphicsSettingsWiringTest {
         prefs.edit().putString("motion_frame_rate", "FPS_9000").apply()
         AppSettings.reload()
         assertEquals(MotionFrameRate.DISPLAY, AppSettings.motionFrameRate.value)
+    }
+
+    @Test
+    fun `legacy low prefs without new visual keys stay on low preset`() {
+        val legacyLow = MemoryPrefs()
+        legacyLow.edit()
+            .putBoolean("graphics_shadows", false)
+            .putBoolean("reduce_dynamic_blur", true)
+            .putBoolean("lyrics_blur", false)
+            .putBoolean("disable_blend_effects", true)
+            .putBoolean("animated_canvas", false)
+            .putBoolean("detailed_textures", false)
+            .putString("motion_frame_rate", MotionFrameRate.FPS_30.name)
+            .apply()
+        prefsField.set(AppSettings, legacyLow)
+        AppSettings.reload()
+        assertEquals(GraphicsQuality.LOW, current().quality(glassSupported = true))
+        assertFalse(AppSettings.auroraBackdrop.value)
+        assertFalse(AppSettings.ambientChrome.value)
+        assertFalse(AppSettings.coloredShadows.value)
+        assertFalse(AppSettings.audioVisualizer.value)
+    }
+
+    @Test
+    fun `accent style survives restart and backup restore`() {
+        assertEquals(AccentStyle.RECHORD, AppSettings.accentStyle.value)
+        AppSettings.setAccentStyle(AccentStyle.STUDIO_COBALT)
+        val backup = AppSettings.exportPrefs()
+
+        prefsField.set(AppSettings, MemoryPrefs())
+        AppSettings.reload()
+        assertEquals(AccentStyle.RECHORD, AppSettings.accentStyle.value)
+
+        AppSettings.importPrefs(backup)
+        assertEquals(AccentStyle.STUDIO_COBALT, AppSettings.accentStyle.value)
     }
 }

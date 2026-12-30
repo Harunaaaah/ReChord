@@ -302,4 +302,15 @@
     <string name="stopping_after_this_song">इस गाने के बाद रुकेगा</string>
     <string name="stopping_after_track">%1$s के बाद रुकेगा</string>
     <string name="cancel_stop_after">ट्रैक के बाद रोकना रद्द करें</string>
+    <string name="home_flow">FLOW</string>
+    <string name="home_flow_subtitle">आपके मूड के अनुसार अंतहीन मिक्स</string>
+    <string name="home_flow_for_you">आपके लिए</string>
+    <string name="home_flow_chill">चिल</string>
+    <string name="home_flow_focus">फ़ोकस</string>
+    <string name="home_flow_energy">एनर्जी</string>
+    <string name="home_flow_late_night">लेट नाइट</string>
+    <string name="home_flow_discovery">खोज</string>
+    <string name="home_speed_dial">स्पीड डायल</string>
+    <string name="speed_dial_pin">स्पीड डायल पर पिन करें</string>
+    <string name="speed_dial_unpin">स्पीड डायल से अनपिन करें</string>
 </resources>

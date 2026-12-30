@@ -23,7 +23,9 @@ import androidx.compose.animation.core.snap
 import com.music.bitchord.ui.player.layouts.NowPlayingLayoutHost
 import com.music.bitchord.ui.player.layouts.common.LayoutAutoMixHost
 import com.music.bitchord.ui.player.layouts.common.LayoutPlayerArgs
+import com.music.bitchord.ui.player.layouts.common.ThemeBackdropKind
 import com.music.bitchord.ui.player.layouts.common.openLayoutOnHold
+import com.music.bitchord.ui.player.layouts.common.resolveThemeBackdropKind
 import com.music.bitchord.ui.player.layouts.common.swipeIdentity
 import com.music.bitchord.ui.player.layouts.layoutAccent
 import com.music.bitchord.ui.player.layouts.layoutAccentMs
@@ -201,7 +203,9 @@ import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import com.music.bitchord.ui.effects.LocalGraphicsEffects
 import com.music.bitchord.ui.player.automix.ArtworkMeshBackdrop
+import com.music.bitchord.ui.player.layouts.common.AuroraMeshBackdrop
 import com.music.bitchord.ui.player.automix.AutoMixAmbient
 import com.music.bitchord.ui.player.automix.MeshGradientBackground
 import com.music.bitchord.ui.player.automix.cachedArtworkPalette
@@ -317,9 +321,41 @@ internal fun LegacyMeshBackdrop(
     )
 }
 
+/** The zero-blur aurora backdrop for [PlayerTheme.LEGACY], scoped so palette/frame updates stay local. */
+@Composable
+internal fun PlayerAuroraBackdrop(
+    imageUrl: String?,
+    canvasFrame: () -> ImageBitmap?,
+    canvasKey: Any?,
+    isPlaying: Boolean,
+    paused: Boolean,
+    reduceAnimation: Boolean,
+    modifier: Modifier = Modifier,
+    ambient: AutoMixAmbient,
+    alpha: () -> Float = { 1f },
+) {
+    val url = imageUrl ?: ambient.incoming?.resolvedUrl
+    val settled = ambient.incoming?.palette
+    val requestedSnap = ambient.snapKey(settled != null)
+    val snapKey = rememberAmbientSnapKey(requestedSnap)
+    val seed = settled ?: cachedArtworkPalette(url).takeIf { ambient.cancelled || ambient.direct != null }
+    val frame = canvasFrame()
+    val palette = key(snapKey) { rememberArtworkColors(url, frame, seed, canvasKey) }
+    val snapRequested = requestedSnap != null || (ambient.direct != null && frame == null)
+    AuroraMeshBackdrop(
+        palette = palette,
+        isPlaying = isPlaying,
+        modifier = modifier,
+        paused = paused,
+        reduceAnimation = reduceAnimation,
+        snapColors = snapRequested,
+        alpha = alpha,
+    )
+}
+
 /**
  * Landscape player backdrop honoring [PlayerTheme] (`DEFAULT` artwork mesh,
- * `LEGACY` mesh gradient, or `SIMPLE` blurred full cover) in a dedicated scope
+ * `LEGACY` aurora / mesh gradient, or `SIMPLE` blurred full cover) in a dedicated scope
  * so [NowPlayingScreenBody] stays within its DEX register budget.
  */
 @Composable
@@ -334,10 +370,28 @@ internal fun LandscapeThemedBackdrop(
     canvasKey: Any?,
     fullArtworkBlurContent: @Composable (Modifier) -> Unit,
     modifier: Modifier = Modifier,
+    isPlaying: Boolean = true,
+    paused: Boolean = false,
+    reduceAnimation: Boolean = false,
 ) {
+    val kind = resolveThemeBackdropKind(
+        playerTheme,
+        LocalGraphicsEffects.current.auroraBackdrop,
+        reduceAnimation,
+    )
     Box(modifier = modifier) {
-        when (playerTheme) {
-            PlayerTheme.LEGACY -> LegacyMeshBackdrop(
+        when (kind) {
+            ThemeBackdropKind.AURORA -> PlayerAuroraBackdrop(
+                imageUrl = imageUrl,
+                canvasFrame = canvasFrame,
+                canvasKey = canvasKey,
+                isPlaying = isPlaying,
+                paused = paused,
+                reduceAnimation = reduceAnimation,
+                ambient = ambient,
+                modifier = Modifier.fillMaxSize(),
+            )
+            ThemeBackdropKind.LEGACY_MESH -> LegacyMeshBackdrop(
                 ambient = ambient,
                 entry = entry,
                 imageUrl = imageUrl,
@@ -346,7 +400,7 @@ internal fun LandscapeThemedBackdrop(
                 trackKey = trackKey,
                 modifier = Modifier.fillMaxSize(),
             )
-            PlayerTheme.DEFAULT, PlayerTheme.SOLID -> PlayerMeshBackdrop(
+            ThemeBackdropKind.BLEND_MESH, ThemeBackdropKind.SOLID -> PlayerMeshBackdrop(
                 artPx = artPx,
                 ambient = ambient,
                 entry = entry,
@@ -358,7 +412,7 @@ internal fun LandscapeThemedBackdrop(
                 alpha = { 1f },
                 modifier = Modifier.fillMaxSize(),
             )
-            PlayerTheme.SIMPLE -> fullArtworkBlurContent(Modifier.fillMaxSize())
+            ThemeBackdropKind.BLUR -> fullArtworkBlurContent(Modifier.fillMaxSize())
         }
     }
 }

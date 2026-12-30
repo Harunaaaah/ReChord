@@ -143,7 +143,10 @@ import com.music.bitchord.ui.screens.libraryLinks
 import com.music.bitchord.ui.screens.local.rememberLocalFolderConfig
 import com.music.bitchord.ui.screens.detail.detailSortKey
 import com.music.bitchord.ui.screens.detail.songSortForBrowseId
+import com.music.bitchord.ui.components.AppAmbientBackdrop
+import com.music.bitchord.ui.components.AppAmbientBackdropState
 import com.music.bitchord.ui.components.dialogs.DownloadManagerPage
+import com.music.bitchord.ui.components.rememberAppAmbientBackdropState
 import com.music.bitchord.ui.theme.ArtworkPalette
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -237,6 +240,15 @@ internal fun AppPageHost(
         nav.detail != null -> AppDestination.Release(nav.detail.browseId, depth = stackDepth)
         else -> AppDestination.Tab(shell.selectedTab)
     }
+    val ambientArtworkUrl = chrome.player.song?.let { song ->
+        rememberRemoteArtworkUrl(song)
+            ?: song.localAlbumArtwork?.takeIf(String::isNotBlank)
+            ?: song.thumbnailUrl
+    }
+    // Hoisted once above AnimatedContent so route pushes never reset artwork color extraction
+    // or flash; each non-Release page paints opaque background + this live palette so horizontal
+    // slide transitions never ghost outgoing content underneath.
+    val backdropState = rememberAppAmbientBackdropState(ambientArtworkUrl)
     AnimatedContent(
         targetState = target,
         contentKey = { it.key },
@@ -291,6 +303,7 @@ internal fun AppPageHost(
             destination = destination,
             pageRoute = pageRoute,
             key = key,
+            backdropState = backdropState,
             pageKeysSeen = shell.pageKeysSeen,
             pageStates = shell.pageStates,
         ) {
@@ -419,47 +432,34 @@ internal fun PageDestinationSlot(
     destination: AppDestination,
     pageRoute: AppRoute?,
     key: String,
+    backdropState: AppAmbientBackdropState,
     pageKeysSeen: MutableSet<String>,
     pageStates: SaveableStateHolder,
     pageContent: @Composable () -> Unit,
 ) {
     val managesOwnHorizontalInsets = destination is AppDestination.Release ||
         (destination as? AppDestination.Tab)?.index == TAB_LOCAL
+    val insetMod = if (managesOwnHorizontalInsets && pageRoute !is AppRoute.LibraryShowAll) {
+        Modifier.fillMaxSize()
+    } else {
+        Modifier.fillMaxSize().windowInsetsPadding(horizontalSafeInsets)
+    }
     CompositionLocalProvider(LocalPlayingBarsMotion provides barsMotion) {
-        if (destination is AppDestination.Tab) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .then(
-                        if (managesOwnHorizontalInsets) Modifier
-                        else Modifier.windowInsetsPadding(horizontalSafeInsets),
-                    ),
-            ) {
-                pageContent()
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+        ) {
+            if (destination !is AppDestination.Release) {
+                AppAmbientBackdrop(state = backdropState)
             }
-        } else if (pageRoute is AppRoute.LibraryShowAll) {
-            pageKeysSeen += key
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .windowInsetsPadding(horizontalSafeInsets),
-            ) {
-                pageStates.SaveableStateProvider(key, pageContent)
-            }
-        } else {
-            pageKeysSeen += key
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .then(
-                        if (managesOwnHorizontalInsets) Modifier
-                        else Modifier.windowInsetsPadding(horizontalSafeInsets),
-                    ),
-            ) {
-                pageStates.SaveableStateProvider(key, pageContent)
+            Box(insetMod) {
+                if (destination is AppDestination.Tab) {
+                    pageContent()
+                } else {
+                    pageKeysSeen += key
+                    pageStates.SaveableStateProvider(key, pageContent)
+                }
             }
         }
     }

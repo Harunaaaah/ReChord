@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +64,9 @@ import com.music.bitchord.ui.components.floatingtabbar.FloatingTabBarScrollConne
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import com.music.bitchord.playback.MusicOnlyPlayback
+import com.music.bitchord.playback.PlaybackPosition
+import com.music.bitchord.ui.theme.LocalReChordGradient
+import com.music.bitchord.ui.theme.reChordAccentOr
 import com.music.bitchord.ui.player.controls.PlayerDock
 import com.music.bitchord.ui.player.controls.rememberPlayerSkipMotion
 import com.music.bitchord.ui.player.controls.PlayerPlayPauseGlyph
@@ -70,9 +74,12 @@ import com.music.bitchord.ui.player.controls.rememberPlayerPlayPauseMotion
 import com.music.bitchord.ui.player.AndroidMusicVideo
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.fillMaxSize
+import com.music.bitchord.data.settings.AccentStyle
 import com.music.bitchord.ui.components.ExplicitSongTitle
 import com.music.bitchord.ui.components.FadingLine
 import com.music.bitchord.ui.components.VideoThumbnails
+import com.music.bitchord.ui.theme.LocalAccentStyle
+import com.music.bitchord.ui.theme.LocalReChordAccent
 
 /**
  * The liquid glass navigation bar: the iOS 26 shape where the now playing
@@ -119,14 +126,24 @@ fun GlassNavBar(
     /** Called when the user taps the currently active tab (scroll-to-top). */
     onActiveTabTap: () -> Unit = {},
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
+    position: PlaybackPosition? = null,
+    durationMs: Long = 0L,
 ) {
     // Held for the same reason [tabs] is. The glass factory below closes over
     // this shape, and a fresh RoundedCornerShape each pass means a fresh factory
     // lambda, which the tab bar sees as a changed argument and recomposes on.
     val pillShape = remember { RoundedCornerShape(percent = 50) }
     val contentColor = glassContentColor()
+    val isDark = MaterialTheme.colorScheme.surface.luminance() <= 0.5f
+    val accent = LocalReChordAccent.current
+    val accentStyle = LocalAccentStyle.current
+    // Keep pure white/black glassContentColor() on translucent glass glyphs so bright or dark
+    // artwork scrolling behind the bar never drops icon contrast; carry the chosen accent on
+    // the glass surface wash, rim highlight, and selected indicator pill instead.
     val selectedColor = contentColor
-    val unselectedColor = contentColor.copy(alpha = 0.65f)
+    val unselectedColor = contentColor.copy(alpha = 0.68f)
+    val baseIndicator = glassIndicatorColor()
+    val indicatorColor = resolveGlassIndicatorColor(baseIndicator, accent, accentStyle, isDark)
     val haptics = rememberHaptics()
 
     // The tab content lambdas below are captured once per contentKey and held
@@ -175,6 +192,8 @@ fun GlassNavBar(
                     pull = pull,
                     modifier = accessoryModifier.then(glassSurface()),
                     autoMixArtwork = autoMixArtwork,
+                    position = position,
+                    durationMs = durationMs,
                 )
             }
         },
@@ -197,6 +216,8 @@ fun GlassNavBar(
                     pull = pull,
                     modifier = accessoryModifier.fillMaxWidth().then(glassSurface()),
                     autoMixArtwork = autoMixArtwork,
+                    position = position,
+                    durationMs = durationMs,
                 )
             }
         },
@@ -205,7 +226,7 @@ fun GlassNavBar(
         colors = FloatingTabBarDefaults.colors(
             backgroundColor = Color.Transparent,
             accessoryBackgroundColor = Color.Transparent,
-            indicatorColor = glassIndicatorColor(),
+            indicatorColor = indicatorColor,
         ),
         // Flat, because the glass is not. Every surface here already draws its
         // own [Shadow.Default] as part of the backdrop pass, and the library's
@@ -330,6 +351,8 @@ private fun GlassNowPlaying(
     pull: MiniPlayerPull?,
     modifier: Modifier = Modifier,
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)?,
+    position: PlaybackPosition? = null,
+    durationMs: Long = 0L,
 ) {
     val haptics = rememberHaptics()
     val pressSource = remember { MutableInteractionSource() }
@@ -340,6 +363,15 @@ private fun GlassNowPlaying(
         active = animationsActive && !isLoading,
         reduceMotion = reduceAnimation,
     )
+    val coverTint = rememberMiniPlayerCoverTint(
+        song = song,
+        isGlass = true,
+        reduceAnimation = reduceAnimation,
+    )
+    val accentStyle = LocalAccentStyle.current
+    val hairlineAccent = reChordAccentOr(contentColor)
+    val hairlineColors = if (accentStyle == AccentStyle.MONOCHROME) emptyList() else LocalReChordGradient.current
+    val pillShape = remember { RoundedCornerShape(percent = 50) }
     val isPressed by pressSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
         targetValue = if (isPressed) 1.04f else 1f,
@@ -392,6 +424,14 @@ private fun GlassNowPlaying(
                 scaleY = pressScale
             }
             .then(modifier)
+            .then(if (coverTint != Color.Transparent) Modifier.background(coverTint, pillShape) else Modifier)
+            .miniPlayerProgressHairline(
+                position = position,
+                durationMs = durationMs,
+                accentColors = hairlineColors,
+                fallbackColor = hairlineAccent,
+                trackColor = contentColor.copy(alpha = 0.14f),
+            )
             .clickable(
                 interactionSource = pressSource,
                 indication = null,

@@ -134,6 +134,8 @@ fun LibraryScreen(
     showTitle: Boolean = true,
     /** Purely Local mode hides online YouTube Music shelves and sign-in prompts. */
     localOnly: Boolean = false,
+    /** Currently playing artwork URL for the scroll-fading [AmbientScreenAura] wash. */
+    currentSongArtworkUrl: String? = null,
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val onDevice = stringResource(Res.string.on_device)
@@ -145,6 +147,7 @@ fun LibraryScreen(
         state = pullState,
         modifier = modifier,
     ) {
+        Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -257,6 +260,7 @@ fun LibraryScreen(
                     }
                 }
             }
+        }
         }
     }
     }
@@ -549,7 +553,7 @@ fun LibraryGridPage(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.background)
+                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.92f))
                     .padding(top = topInset, start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 8.dp),
             ) {
                 SearchField(

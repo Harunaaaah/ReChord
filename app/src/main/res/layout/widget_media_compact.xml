@@ -43,11 +43,12 @@
     <LinearLayout
         android:id="@+id/widget_band"
         android:layout_width="match_parent"
-        android:layout_height="@dimen/widget_band_compact"
+        android:layout_height="wrap_content"
         android:layout_gravity="bottom"
         android:gravity="center_horizontal|bottom"
         android:orientation="vertical"
         android:paddingLeft="@dimen/widget_band_padding"
+        android:paddingTop="4dp"
         android:paddingRight="@dimen/widget_band_padding"
         android:paddingBottom="4dp">
 

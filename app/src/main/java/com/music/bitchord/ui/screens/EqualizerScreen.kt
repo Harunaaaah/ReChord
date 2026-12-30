@@ -80,8 +80,11 @@ import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.DeviceEqProfiles
 import com.music.bitchord.data.settings.EqualizerMode
+import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
 import com.music.bitchord.playback.output.AudioOutputStatus
+import com.music.bitchord.playback.output.AudioRouting
 import com.music.bitchord.playback.CustomEqualizerPreset
 import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerPreset
@@ -150,13 +153,35 @@ fun EqualizerScreen(
     val customPresets by AppSettings.equalizerCustomPresets.collectAsStateWithLifecycle()
     val peqProfiles by AppSettings.equalizerPeqProfiles.collectAsStateWithLifecycle()
     val activePeqId by AppSettings.equalizerActivePeqId.collectAsStateWithLifecycle()
+    val autoSwitchByDevice by AppSettings.equalizerAutoSwitchByDevice.collectAsStateWithLifecycle()
+    val deviceBindings by AppSettings.equalizerDeviceProfiles.collectAsStateWithLifecycle()
     val preset by AppSettings.equalizerPreset.collectAsStateWithLifecycle()
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
+    val bitPerfectStatus by BitPerfectOutput.status.collectAsStateWithLifecycle()
     var showSavePresetDialog by remember { mutableStateOf(false) }
+    var showAutoEqPicker by remember { mutableStateOf(false) }
     var renamePeqTarget by remember { mutableStateOf<PeqProfile?>(null) }
 
-    val activePeq = remember(peqProfiles, activePeqId) {
-        peqProfiles.firstOrNull { it.id == activePeqId } ?: peqProfiles.firstOrNull()
+    val activeDevice = remember(outputStatus.routeKind, outputStatus.deviceName, bitPerfectStatus.active, bitPerfectStatus.deviceName) {
+        DeviceEqProfiles.resolveDeviceIdentity(
+            output = outputStatus,
+            bitPerfectActive = bitPerfectStatus.active,
+            bitPerfectDeviceName = bitPerfectStatus.deviceName,
+        )
+    }
+    val effectivePeqResolution = remember(mode, peqProfiles, activePeqId, autoSwitchByDevice, deviceBindings, activeDevice) {
+        DeviceEqProfiles.resolveEffectivePeq(
+            mode = mode,
+            profiles = peqProfiles,
+            activePeqId = activePeqId,
+            autoSwitchEnabled = autoSwitchByDevice,
+            bindings = deviceBindings,
+            activeDevice = activeDevice,
+        )
+    }
+    val activePeq = effectivePeqResolution.profile
+    val activeDeviceBinding = remember(deviceBindings, activeDevice) {
+        activeDevice?.let { dev -> deviceBindings.firstOrNull { it.deviceKey == dev.key } }
     }
 
     val scope = rememberCoroutineScope()
@@ -182,8 +207,22 @@ fun EqualizerScreen(
                 is PeqParseResult.Success -> {
                     val imported = AppSettings.importPeqProfiles(parsed.profiles)
                     if (imported != null) {
+                        val liveBitPerfect = BitPerfectOutput.status.value
+                        val liveDevice = DeviceEqProfiles.resolveDeviceIdentity(
+                            output = AudioOutputStatus.current.value,
+                            bitPerfectActive = liveBitPerfect.active,
+                            bitPerfectDeviceName = liveBitPerfect.deviceName,
+                        )
+                        if (AppSettings.equalizerAutoSwitchByDevice.value &&
+                            liveDevice != null &&
+                            AppSettings.equalizerDeviceProfiles.value.any {
+                                it.deviceKey == liveDevice.key || it.peqProfileId == imported.id
+                            }
+                        ) {
+                            AppSettings.bindPeqProfileToDevice(liveDevice, imported.id)
+                        }
                         AppSettings.setEqualizerMode(EqualizerMode.PARAMETRIC)
-                        if (!enabled) AppSettings.setEqualizerEnabled(true)
+                        if (!AppSettings.equalizerEnabled.value) AppSettings.setEqualizerEnabled(true)
                         val count = parsed.profiles.size
                         val msg = if (count == 1) {
                             context.getString(R.string.equalizer_peq_imported_single, imported.name)
@@ -260,6 +299,22 @@ fun EqualizerScreen(
                 enabled = enabled,
                 modifier = Modifier.padding(horizontal = GROUP_INSET),
             )
+
+            if (effectivePeqResolution.overridesNonParametricMode && effectivePeqResolution.profile != null && activeDevice != null) {
+                val deviceName = deviceDisplayLabel(activeDevice)
+                SettingsGroup {
+                    SettingsRow(
+                        icon = deviceRouteIcon(activeDevice.routeKind),
+                        title = stringResource(R.string.autoeq_device_override_title, deviceName),
+                        subtitle = stringResource(
+                            R.string.autoeq_device_override_subtitle,
+                            effectivePeqResolution.profile.name,
+                        ),
+                        enabled = enabled,
+                        onClick = { AppSettings.setEqualizerMode(EqualizerMode.PARAMETRIC) },
+                    )
+                }
+            }
 
             when (mode) {
                 EqualizerMode.DYNAMIC -> {
@@ -365,9 +420,100 @@ fun EqualizerScreen(
 
                 EqualizerMode.PARAMETRIC -> {
                     SettingsGroup(
+                        header = stringResource(R.string.autoeq_per_device_header),
+                        footer = stringResource(R.string.autoeq_per_device_footer),
+                    ) {
+                        if (activeDevice != null) {
+                            val activeLabel = deviceDisplayLabel(activeDevice)
+                            val boundProfile = activeDeviceBinding?.let { b ->
+                                peqProfiles.firstOrNull { it.id == b.peqProfileId }
+                            }
+                            SettingsRow(
+                                icon = deviceRouteIcon(activeDevice.routeKind),
+                                title = activeLabel,
+                                subtitle = when {
+                                    boundProfile != null && autoSwitchByDevice ->
+                                        stringResource(R.string.autoeq_device_bound_active, boundProfile.name)
+                                    boundProfile != null ->
+                                        stringResource(R.string.autoeq_device_bound_paused, boundProfile.name)
+                                    activePeq != null ->
+                                        stringResource(R.string.autoeq_device_using_default, activePeq.name)
+                                    else ->
+                                        stringResource(R.string.autoeq_device_no_profile)
+                                },
+                                enabled = enabled,
+                                onClick = {
+                                    haptics.play(Haptic.Select)
+                                    showAutoEqPicker = true
+                                },
+                            )
+                            RowDivider()
+                        }
+                        SettingsRow(
+                            icon = SfIcons.AutoAwesome,
+                            title = stringResource(R.string.autoeq_auto_switch_title),
+                            subtitle = stringResource(R.string.autoeq_auto_switch_subtitle),
+                            enabled = enabled,
+                            trailing = {
+                                IosSwitch(
+                                    checked = autoSwitchByDevice,
+                                    onCheckedChange = {
+                                        haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
+                                        AppSettings.setEqualizerAutoSwitchByDevice(it)
+                                    },
+                                    enabled = enabled,
+                                )
+                            },
+                            onClick = {
+                                haptics.play(if (!autoSwitchByDevice) Haptic.ToggleOn else Haptic.ToggleOff)
+                                AppSettings.setEqualizerAutoSwitchByDevice(!autoSwitchByDevice)
+                            },
+                        )
+                        deviceBindings.forEach { binding ->
+                            val boundName = peqProfiles.firstOrNull { it.id == binding.peqProfileId }?.name
+                                ?: return@forEach
+                            val bindingKind = runCatching { AudioRouting.Kind.valueOf(binding.routeKind) }
+                                .getOrDefault(AudioRouting.Kind.OTHER)
+                            RowDivider()
+                            SettingsRow(
+                                icon = deviceRouteIcon(bindingKind),
+                                title = bindingDisplayLabel(binding),
+                                subtitle = boundName,
+                                enabled = enabled,
+                                trailing = {
+                                    IconButton(
+                                        onClick = {
+                                            haptics.play(Haptic.Select)
+                                            AppSettings.unbindDevicePeqProfile(binding.deviceKey)
+                                        },
+                                        enabled = enabled,
+                                    ) {
+                                        Icon(
+                                            imageVector = SfIcons.Close,
+                                            contentDescription = stringResource(R.string.autoeq_unbind_device),
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    }
+
+                    SettingsGroup(
                         header = stringResource(R.string.equalizer_peq_profiles),
                         footer = stringResource(R.string.equalizer_peq_import_footer),
                     ) {
+                        SettingsRow(
+                            icon = SfIcons.Bluetooth,
+                            title = stringResource(R.string.autoeq_browse_catalog),
+                            subtitle = stringResource(R.string.autoeq_browse_catalog_subtitle),
+                            enabled = enabled,
+                            onClick = {
+                                haptics.play(Haptic.Select)
+                                showAutoEqPicker = true
+                            },
+                        )
+                        RowDivider()
                         SettingsRow(
                             icon = Icons.Rounded.FileUpload,
                             title = stringResource(R.string.equalizer_peq_import),
@@ -391,13 +537,36 @@ fun EqualizerScreen(
                             peqProfiles.forEach { profile ->
                                 RowDivider()
                                 val isSelected = profile.id == activePeq?.id
+                                val boundHere = activeDevice != null && activeDeviceBinding?.peqProfileId == profile.id
+                                val boundDevicesLabel = deviceBindings
+                                    .filter { it.peqProfileId == profile.id }
+                                    .map { bindingDisplayLabel(it) }
+                                    .takeIf { it.isNotEmpty() }
+                                    ?.joinToString(", ")
                                 PeqProfileRow(
                                     profile = profile,
                                     selected = isSelected,
                                     enabled = enabled,
+                                    boundDevicesLabel = boundDevicesLabel,
+                                    canBindToActiveDevice = activeDevice != null && !boundHere,
                                     onSelect = {
                                         haptics.play(Haptic.Select)
-                                        AppSettings.setActivePeqProfile(profile.id)
+                                        val boundElsewhere = deviceBindings.any {
+                                            it.peqProfileId == profile.id && it.deviceKey != activeDevice?.key
+                                        }
+                                        if (autoSwitchByDevice && activeDevice != null && (activeDeviceBinding != null || boundElsewhere)) {
+                                            AppSettings.bindPeqProfileToDevice(activeDevice, profile.id)
+                                        } else {
+                                            AppSettings.setActivePeqProfile(profile.id)
+                                        }
+                                    },
+                                    onBindToActiveDevice = if (activeDevice != null && !boundHere) {
+                                        {
+                                            haptics.play(Haptic.Select)
+                                            AppSettings.bindPeqProfileToDevice(activeDevice, profile.id)
+                                        }
+                                    } else {
+                                        null
                                     },
                                     onRename = { renamePeqTarget = profile },
                                     onDelete = {
@@ -474,6 +643,18 @@ fun EqualizerScreen(
             // Float output does not affect the equaliser at all; it only drops
             // Media3's *own* processors, which is a claim about silence
             // skipping and belongs on that setting, not this screen.
+            if (bitPerfectStatus.active) {
+                SettingsGroup(footer = stringResource(R.string.equalizer_bitperfect_bypass_footer)) {
+                    SettingsRow(
+                        icon = SfIcons.Usb,
+                        title = stringResource(R.string.equalizer_bitperfect_bypass_title),
+                        subtitle = bitPerfectStatus.deviceName?.takeIf { it.isNotBlank() }
+                            ?.let { stringResource(R.string.equalizer_bitperfect_bypass_subtitle_device, it) }
+                            ?: stringResource(R.string.equalizer_bitperfect_bypass_subtitle),
+                    )
+                }
+            }
+
             if (!outputStatus.dspAvailable) {
                 SettingsGroup(footer = stringResource(R.string.equalizer_bitstream_footer)) {
                     SettingsRow(
@@ -524,6 +705,43 @@ fun EqualizerScreen(
             },
         )
     }
+
+    if (showAutoEqPicker) {
+        AutoEqPickerSheet(
+            activeDevice = activeDevice,
+            onDismiss = { showAutoEqPicker = false },
+            onSelectProfile = { profile, bindDevice ->
+                val targetDevice = bindDevice ?: activeDevice?.takeIf { device ->
+                    autoSwitchByDevice && (
+                        deviceBindings.any { it.deviceKey == device.key } ||
+                            deviceBindings.any { it.peqProfileId == profile.id }
+                    )
+                }
+                val saved = AppSettings.importAndBindPeqProfile(profile, targetDevice)
+                if (saved != null) {
+                    if (!enabled) AppSettings.setEqualizerEnabled(true)
+                    AppSettings.setEqualizerMode(EqualizerMode.PARAMETRIC)
+                    val notice = if (targetDevice != null) {
+                        val devName = targetDevice.displayName.ifBlank {
+                            when (targetDevice.routeKind) {
+                                AudioRouting.Kind.PHONE -> context.getString(R.string.equalizer_device_phone_speaker)
+                                AudioRouting.Kind.WIRED -> context.getString(R.string.equalizer_device_wired_headphones)
+                                AudioRouting.Kind.USB -> context.getString(R.string.equalizer_device_usb_dac)
+                                AudioRouting.Kind.BLUETOOTH -> context.getString(R.string.equalizer_device_bluetooth)
+                                AudioRouting.Kind.HDMI -> context.getString(R.string.equalizer_device_hdmi)
+                                AudioRouting.Kind.OTHER -> context.getString(R.string.equalizer_device_default)
+                            }
+                        }
+                        context.getString(R.string.autoeq_applied_and_bound, saved.name, devName)
+                    } else {
+                        context.getString(R.string.equalizer_peq_imported_single, saved.name)
+                    }
+                    Toast.makeText(context, notice, Toast.LENGTH_SHORT).show()
+                }
+                showAutoEqPicker = false
+            },
+        )
+    }
 }
 
 @Composable
@@ -531,7 +749,10 @@ private fun PeqProfileRow(
     profile: PeqProfile,
     selected: Boolean,
     enabled: Boolean,
+    boundDevicesLabel: String? = null,
+    canBindToActiveDevice: Boolean = false,
     onSelect: () -> Unit,
+    onBindToActiveDevice: (() -> Unit)? = null,
     onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -568,6 +789,24 @@ private fun PeqProfileRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (!boundDevicesLabel.isNullOrBlank()) {
+                Text(
+                    text = stringResource(R.string.autoeq_bound_devices_badge, boundDevicesLabel),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (canBindToActiveDevice && onBindToActiveDevice != null) {
+            IconButton(onClick = onBindToActiveDevice, enabled = enabled) {
+                Icon(
+                    imageVector = SfIcons.Pin,
+                    contentDescription = stringResource(R.string.autoeq_assign_current_device_cd),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
         IconButton(onClick = onRename, enabled = enabled) {
             Icon(

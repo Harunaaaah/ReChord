@@ -5,9 +5,12 @@ import com.music.bitchord.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -38,9 +41,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -56,7 +66,17 @@ import coil3.compose.AsyncImagePainter
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.settings.AccentStyle
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.playback.PlaybackPosition
+import com.music.bitchord.ui.effects.LocalGraphicsEffects
+import com.music.bitchord.ui.graphics.ColorUtils
+import com.music.bitchord.ui.player.automix.rememberArtworkSeedArgb
+import com.music.bitchord.ui.theme.LocalAccentStyle
+import com.music.bitchord.ui.theme.LocalReChordAccent
+import com.music.bitchord.ui.theme.LocalReChordGradient
+import com.music.bitchord.ui.theme.isAmoledScheme
+import com.music.bitchord.ui.theme.reChordAccentOr
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
@@ -351,6 +371,164 @@ internal fun Modifier.playerDockArt(dock: PlayerDock?, corner: Dp): Modifier {
         .graphicsLayer { alpha = if (dock.coversMiniArt) 0f else 1f }
 }
 
+/** Pure progress fraction for the mini player hairline; returns `0f` when duration is unknown. */
+internal fun miniPlayerProgressFraction(positionMs: Long, durationMs: Long): Float {
+    if (durationMs <= 0L || positionMs <= 0L) return 0f
+    return (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+}
+
+/**
+ * Resolves the subtle tint applied inside the MiniPlayer pill.
+ *
+ * - Suppressed when [enabled] is false or in AMOLED (`isAmoled`).
+ * - For named [AccentStyle] presets (`RECHORD`, `WARM_AMBER`, `STUDIO_COBALT`, `CRIMSON`,
+ *   `EMERALD`), anchors the wash to the chosen accent (gently blending chromatic cover art)
+ *   so switching Accent Style visibly updates the MiniPlayer across both glass and solid bars.
+ * - For [AccentStyle.DYNAMIC] or [AccentStyle.MONOCHROME], follows chromatic cover art (and
+ *   stays transparent for neutral/grayscale covers).
+ */
+internal fun resolveMiniPlayerCoverTint(
+    seedArgb: Int?,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    enabled: Boolean,
+    isGlass: Boolean,
+    accentStyle: AccentStyle = AccentStyle.DYNAMIC,
+    accentColor: Color = Color.Unspecified,
+): Color {
+    if (!enabled || isAmoled) return Color.Transparent
+    val tunedCover = seedArgb?.let { argb ->
+        val raw = Color(argb)
+        val chroma = maxOf(raw.red, raw.green, raw.blue) - minOf(raw.red, raw.green, raw.blue)
+        if (chroma < 0.12f) {
+            null
+        } else {
+            val hsl = FloatArray(3)
+            ColorUtils.colorToHSL(argb, hsl)
+            hsl[1] = hsl[1].coerceIn(0.40f, 0.82f)
+            hsl[2] = if (isDark) hsl[2].coerceIn(0.38f, 0.58f) else hsl[2].coerceIn(0.46f, 0.66f)
+            Color(ColorUtils.HSLToColor(hsl))
+        }
+    }
+    val alpha = when {
+        isGlass && isDark -> 0.13f
+        isGlass -> 0.09f
+        isDark -> 0.16f
+        else -> 0.10f
+    }
+    val isNamedPreset = accentStyle != AccentStyle.MONOCHROME &&
+        accentStyle != AccentStyle.DYNAMIC &&
+        accentColor != Color.Unspecified
+    val baseColor = when {
+        isNamedPreset && tunedCover != null -> lerp(accentColor, tunedCover, 0.28f)
+        isNamedPreset -> accentColor
+        tunedCover != null -> tunedCover
+        else -> return Color.Transparent
+    }
+    return baseColor.copy(alpha = alpha)
+}
+
+/**
+ * Draw-phase `2.dp` RTL-aware playback progress hairline along the bottom edge of a capsule
+ * mini player, inset strictly inside [GLASS_EDGE_WIDTH] and the pill's rounded corner chord.
+ *
+ * Reads [position].positionMs only inside `drawWithContent` so ticking playback never triggers
+ * recomposition of the surrounding chrome.
+ */
+internal fun Modifier.miniPlayerProgressHairline(
+    position: PlaybackPosition?,
+    durationMs: Long,
+    accentColors: List<Color>,
+    fallbackColor: Color,
+    trackColor: Color,
+): Modifier = drawWithContent {
+    drawContent()
+    if (position == null || durationMs <= 0L) return@drawWithContent
+    val fraction = miniPlayerProgressFraction(position.positionMs, durationMs)
+    val strokePx = 2.dp.toPx()
+    val edgeInset = GLASS_EDGE_WIDTH.toPx()
+    val insetX = minOf(size.height * 0.42f, 24.dp.toPx()).coerceAtLeast(edgeInset + 8.dp.toPx())
+    val span = size.width - insetX * 2f
+    if (span <= 2f) return@drawWithContent
+    val y = size.height - edgeInset - strokePx * 0.5f - 0.5.dp.toPx()
+    val startX = insetX
+    val endX = size.width - insetX
+
+    drawLine(
+        color = trackColor,
+        start = Offset(startX, y),
+        end = Offset(endX, y),
+        strokeWidth = strokePx,
+        cap = StrokeCap.Round,
+    )
+    if (fraction <= 0.001f) return@drawWithContent
+    val isRtl = layoutDirection == LayoutDirection.Rtl
+    val fillStart = if (isRtl) endX - span * fraction else startX
+    val fillEnd = if (isRtl) endX else startX + span * fraction
+    if (accentColors.size >= 2) {
+        val stops = if (isRtl) accentColors.reversed() else accentColors
+        drawLine(
+            brush = Brush.linearGradient(
+                colors = stops,
+                start = Offset(startX, y),
+                end = Offset(endX, y),
+            ),
+            start = Offset(fillStart, y),
+            end = Offset(fillEnd, y),
+            strokeWidth = strokePx,
+            cap = StrokeCap.Round,
+        )
+    } else {
+        drawLine(
+            color = fallbackColor,
+            start = Offset(fillStart, y),
+            end = Offset(fillEnd, y),
+            strokeWidth = strokePx,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+@Composable
+internal fun rememberMiniPlayerCoverTint(
+    song: Song,
+    isGlass: Boolean,
+    reduceAnimation: Boolean,
+): Color {
+    val effects = LocalGraphicsEffects.current
+    val colorScheme = MaterialTheme.colorScheme
+    val background = colorScheme.background
+    val isAmoled = colorScheme.isAmoledScheme()
+    val isDark = background.luminance() < 0.5f
+    val artUrl = rememberRemoteArtworkUrl(song)
+        ?: song.localAlbumArtwork?.takeIf(String::isNotBlank)
+        ?: song.thumbnailUrl
+    val seedArgb = if (effects.ambientChrome && !isAmoled) {
+        rememberArtworkSeedArgb(artUrl?.artworkAt(ROW_ART_PX))
+    } else {
+        null
+    }
+    val accentStyle = LocalAccentStyle.current
+    // Read discrete target accent from colorScheme.primary so the 550ms tween below does not
+    // restart on every frame of ReChordThemeHost's animatedAccent fade.
+    val discreteAccent = if (accentStyle != AccentStyle.MONOCHROME) colorScheme.primary else Color.Unspecified
+    val target = resolveMiniPlayerCoverTint(
+        seedArgb = seedArgb,
+        isDark = isDark,
+        isAmoled = isAmoled,
+        enabled = effects.ambientChrome,
+        isGlass = isGlass,
+        accentStyle = accentStyle,
+        accentColor = discreteAccent,
+    )
+    val tint by animateColorAsState(
+        targetValue = target,
+        animationSpec = if (reduceAnimation) snap() else tween(durationMillis = 550),
+        label = "miniCoverTint",
+    )
+    return tint
+}
+
 /** The mini player's cover for a music video: 16:9 at the cover's 40dp height. */
 private val VIDEO_ART_WIDTH = 71.dp
 
@@ -377,6 +555,8 @@ fun MiniPlayer(
     animationsActive: Boolean = true,
     modifier: Modifier = Modifier,
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
+    position: PlaybackPosition? = null,
+    durationMs: Long = 0L,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
@@ -387,6 +567,20 @@ fun MiniPlayer(
         active = animationsActive && !isLoading,
         reduceMotion = reduceAnimation,
     )
+    val coverTint = rememberMiniPlayerCoverTint(
+        song = song,
+        isGlass = false,
+        reduceAnimation = reduceAnimation,
+    )
+    val accentStyle = LocalAccentStyle.current
+    val accent = reChordAccentOr(MaterialTheme.colorScheme.primary)
+    val gradient = LocalReChordGradient.current
+    val hairlineColors = if (accentStyle == AccentStyle.MONOCHROME) emptyList() else gradient
+    val titleColor = if (isPlaying && accentStyle != AccentStyle.MONOCHROME) {
+        accent
+    } else {
+        MaterialTheme.colorScheme.onBackground
+    }
     // percent rather than a dp figure, so the corner stays exactly half the
     // height if the row's contents ever change it — which is what keeps a pill
     // a pill instead of a rounded rectangle. Same idiom as [FloatingBottomBar]
@@ -420,7 +614,23 @@ fun MiniPlayer(
                     )
                 },
             )
-            .border(0.5.dp, Color.White.copy(alpha = 0.10f), shape)
+            .then(if (coverTint != Color.Transparent) Modifier.background(coverTint) else Modifier)
+            .border(
+                GLASS_EDGE_WIDTH,
+                resolveGlassEdgeColor(
+                    accent = LocalReChordAccent.current,
+                    accentStyle = accentStyle,
+                    isDark = MaterialTheme.colorScheme.surface.luminance() <= 0.5f,
+                ),
+                shape,
+            )
+            .miniPlayerProgressHairline(
+                position = position,
+                durationMs = durationMs,
+                accentColors = hairlineColors,
+                fallbackColor = accent,
+                trackColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.14f),
+            )
             // Deliberately silent: the whole bar is the target, so it catches
             // stray taps meant for the page behind it, and the sheet rising is
             // its own confirmation. The glyphs on it still buzz.
@@ -472,7 +682,7 @@ fun MiniPlayer(
                 ExplicitSongTitle(
                     song = song,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = titleColor,
                     badgeColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     fadeOverflow = true,
                 )

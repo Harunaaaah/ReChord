@@ -391,4 +391,15 @@
     <string name="stopping_after_this_song">Stopping after this song</string>
     <string name="stopping_after_track">Stopping after %1$s</string>
     <string name="cancel_stop_after">Cancel stop after track</string>
+    <string name="home_flow">FLOW</string>
+    <string name="home_flow_subtitle">Endless mix tuned to your mood</string>
+    <string name="home_flow_for_you">For You</string>
+    <string name="home_flow_chill">Chill</string>
+    <string name="home_flow_focus">Focus</string>
+    <string name="home_flow_energy">Energy</string>
+    <string name="home_flow_late_night">Late Night</string>
+    <string name="home_flow_discovery">Discovery</string>
+    <string name="home_speed_dial">Speed Dial</string>
+    <string name="speed_dial_pin">Pin to Speed Dial</string>
+    <string name="speed_dial_unpin">Unpin from Speed Dial</string>
 </resources>

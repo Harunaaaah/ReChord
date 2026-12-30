@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.data.settings.PlayerTheme
+import com.music.bitchord.ui.effects.LocalGraphicsEffects
 import com.music.bitchord.ui.player.automix.ArtworkMeshBackdrop
 import com.music.bitchord.ui.player.automix.FullArtworkBlurBackdrop
 import com.music.bitchord.ui.player.automix.MeshGradientBackground
@@ -20,6 +21,38 @@ import com.music.bitchord.ui.player.automix.rememberArtworkColors
 import com.music.bitchord.ui.player.automix.rememberArtworkMesh
 import com.music.bitchord.ui.player.automix.rememberFullArtworkBlurImage
 import kotlin.math.abs
+
+/** Resolved backdrop renderer for a [PlayerTheme] given current graphics/motion preferences. */
+internal enum class ThemeBackdropKind {
+    SOLID,
+    BLEND_MESH,
+    AURORA,
+    LEGACY_MESH,
+    BLUR,
+}
+
+/**
+ * Single source of truth mapping [PlayerTheme] to its concrete backdrop renderer across all
+ * player views:
+ * - [PlayerTheme.SOLID] -> skin's own solid studio backdrop
+ * - [PlayerTheme.DEFAULT] ("Blend") -> vivid cover-color artwork mesh
+ * - [PlayerTheme.LEGACY] ("Aura") -> orbiting aurora blobs when enabled & animated, else mesh gradient
+ * - [PlayerTheme.SIMPLE] ("Blur") -> full blurred album cover
+ */
+internal fun resolveThemeBackdropKind(
+    theme: PlayerTheme,
+    auroraEnabled: Boolean,
+    reduceAnimation: Boolean,
+): ThemeBackdropKind = when (theme) {
+    PlayerTheme.SOLID -> ThemeBackdropKind.SOLID
+    PlayerTheme.DEFAULT -> ThemeBackdropKind.BLEND_MESH
+    PlayerTheme.LEGACY -> if (auroraEnabled && !reduceAnimation) {
+        ThemeBackdropKind.AURORA
+    } else {
+        ThemeBackdropKind.LEGACY_MESH
+    }
+    PlayerTheme.SIMPLE -> ThemeBackdropKind.BLUR
+}
 
 /**
  * The chosen theme, over the layout's own backdrop. The Solid theme is that backdrop itself, with only what the
@@ -34,17 +67,40 @@ internal fun LayoutThemeBackdrop(
     showsNeighbors: Boolean,
     solid: @Composable () -> Unit = {},
 ) {
-    when (args.theme) {
-        PlayerTheme.SOLID -> solid()
-        PlayerTheme.DEFAULT -> LayoutCoverColors(args, swipe, covers, showsNeighbors)
-        PlayerTheme.LEGACY -> MeshGradientBackground(
+    when (resolveThemeBackdropKind(args.theme, LocalGraphicsEffects.current.auroraBackdrop, args.reduceAnimation)) {
+        ThemeBackdropKind.SOLID -> solid()
+        ThemeBackdropKind.BLEND_MESH -> LayoutCoverColors(args, swipe, covers, showsNeighbors)
+        ThemeBackdropKind.AURORA -> {
+            val prevPalette = if (showsNeighbors && covers.previousUrl != null) {
+                rememberArtworkColors(covers.previousUrl)
+            } else {
+                null
+            }
+            val nextPalette = if (showsNeighbors && covers.nextUrl != null) {
+                rememberArtworkColors(covers.nextUrl)
+            } else {
+                null
+            }
+            AuroraMeshBackdrop(
+                palette = rememberArtworkColors(args.artworkUrl),
+                isPlaying = args.isPlaying,
+                paused = args.preview,
+                reduceAnimation = args.reduceAnimation,
+                snapColors = swipe.isSwipeCommittedPending(args.song.swipeIdentity),
+                previousPalette = prevPalette,
+                nextPalette = nextPalette,
+                swipeOffset = if (showsNeighbors) ({ swipe.artworkOffset(args.song) }) else ({ 0f }),
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        ThemeBackdropKind.LEGACY_MESH -> MeshGradientBackground(
             palette = rememberArtworkColors(args.artworkUrl),
             modifier = Modifier.fillMaxSize(),
             trackKey = args.song.swipeIdentity,
             animated = !args.reduceAnimation && !args.preview,
             colorFadeMillis = 420,
         )
-        PlayerTheme.SIMPLE -> {
+        ThemeBackdropKind.BLUR -> {
             val blurred = rememberFullArtworkBlurImage(args.artworkUrl, artPx = args.artPx, prepare = true)
             var hadBlur by remember { mutableStateOf(false) }
             if (blurred != null) hadBlur = true

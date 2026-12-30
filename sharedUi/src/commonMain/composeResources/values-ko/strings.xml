@@ -382,4 +382,15 @@
     <string name="stopping_after_this_song">이 곡 후 재생 중지</string>
     <string name="stopping_after_track">%1$s 후 재생 중지</string>
     <string name="cancel_stop_after">트랙 후 중지 취소</string>
+    <string name="home_flow">FLOW</string>
+    <string name="home_flow_subtitle">기분에 맞춘 끝없는 믹스</string>
+    <string name="home_flow_for_you">맞춤 추천</string>
+    <string name="home_flow_chill">칠</string>
+    <string name="home_flow_focus">집중</string>
+    <string name="home_flow_energy">에너지</string>
+    <string name="home_flow_late_night">심야</string>
+    <string name="home_flow_discovery">탐색</string>
+    <string name="home_speed_dial">스피드 다이얼</string>
+    <string name="speed_dial_pin">스피드 다이얼에 고정</string>
+    <string name="speed_dial_unpin">스피드 다이얼에서 해제</string>
 </resources>

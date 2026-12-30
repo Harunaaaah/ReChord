@@ -8,6 +8,7 @@ import androidx.compose.ui.layout.ContentScale
 import com.music.bitchord.data.model.toSong
 import com.music.bitchord.ui.components.SwipeToQueueBox
 import com.music.bitchord.ui.components.contextClick
+import com.music.bitchord.ui.theme.reChordAccentOr
 import androidx.compose.ui.unit.Dp
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -600,7 +601,6 @@ private fun TopResultCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
             .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 18.dp, bottom = 8.dp)
             .longPressMenuClickable(onClick = onPlay, onLongClick = onLongPress)
             .contextClick(onLongPress),
@@ -836,7 +836,6 @@ private fun TypeaheadSongRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.background)
                 .longPressMenuClickable(
                     onClick = onClick,
                     onLongClick = onLongPress,
@@ -857,14 +856,14 @@ private fun TypeaheadSongRow(
                         .thumbnailBorder(RoundedCornerShape(8.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
-                if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+                if (isCurrent) SearchPlayingBars(Modifier.align(Alignment.Center), isPlaying = isPlaying)
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = song.title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = if (isCurrent) reChordAccentOr(MaterialTheme.colorScheme.primary) else MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1032,7 +1031,6 @@ private fun RecentSearchEntityRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.background)
                 .longPressMenuClickable(
                     onClick = onClick,
                     onLongClick = onLongPress,
@@ -1055,8 +1053,8 @@ private fun RecentSearchEntityRow(
                         .thumbnailBorder(RoundedCornerShape(8.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
-                if (isCurrent && isPlaying) {
-                    SearchPlayingBars(Modifier.align(Alignment.Center))
+                if (isCurrent) {
+                    SearchPlayingBars(Modifier.align(Alignment.Center), isPlaying = isPlaying)
                 }
             }
             Spacer(Modifier.width(14.dp))
@@ -1064,7 +1062,7 @@ private fun RecentSearchEntityRow(
                 Text(
                     text = entity.title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = if (isCurrent) reChordAccentOr(MaterialTheme.colorScheme.primary) else MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

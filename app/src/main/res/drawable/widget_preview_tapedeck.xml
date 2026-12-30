@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bespoke Tape Deck staggered open reel-to-reel preview backdrop (matches default Now Playing STAGGERED framing). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp"
+    android:height="196dp"
+    android:viewportWidth="320"
+    android:viewportHeight="196">
+
+    <!-- Dark brushed studio faceplate -->
+    <path android:pathData="M24,0 L296,0 A24,24 0 0 1 320,24 L320,172 A24,24 0 0 1 296,196 L24,196 A24,24 0 0 1 0,172 L0,24 A24,24 0 0 1 24,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="0"
+                android:endY="196"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear">
+                <item android:color="#FF1F222B" android:offset="0" />
+                <item android:color="#FF12141A" android:offset="0.58" />
+                <item android:color="#FF090A0D" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Magnetic tape path through staggered guide roller, sensor, head, and capstan -->
+    <path
+        android:pathData="M82,76 L88,116 L176,116 L216,96"
+        android:strokeColor="#FF8F6646"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.4" />
+
+    <!-- Guide roller, glowing green optical sensor, and steel head block -->
+    <path android:fillColor="#FF969CA8" android:pathData="M88,110 A4.2,4.2 0 1 1 87.9,110 Z" />
+    <path android:fillColor="#FF59F08A" android:pathData="M112,110 A3.2,3.2 0 1 1 111.9,110 Z" />
+    <path android:fillColor="#FF2E323C" android:pathData="M132,107 L154,107 L154,124 L132,124 Z" />
+
+    <!-- Upper-left supply reel (r=38 at cx=116, cy=54) -->
+    <path android:fillColor="#FF3A2619" android:pathData="M116,18 A36,36 0 1 1 115.9,18 Z" />
+    <path
+        android:pathData="M116,16 A38,38 0 1 1 115.9,16 Z"
+        android:strokeColor="#FFC8CED8"
+        android:strokeWidth="4" />
+    <path android:fillColor="#FF8B5CF6" android:pathData="M116,40 A14,14 0 1 1 115.9,40 Z" />
+    <path android:fillColor="#FF111216" android:pathData="M116,50.8 A3.2,3.2 0 1 1 115.9,50.8 Z" />
+
+    <!-- Lower-right take-up reel (r=38 at cx=208, cy=90) -->
+    <path android:fillColor="#FF3A2619" android:pathData="M208,58 A32,32 0 1 1 207.9,58 Z" />
+    <path
+        android:pathData="M208,52 A38,38 0 1 1 207.9,52 Z"
+        android:strokeColor="#FFC8CED8"
+        android:strokeWidth="4" />
+    <path android:fillColor="#FF4A4E59" android:pathData="M208,76 A14,14 0 1 1 207.9,76 Z" />
+    <path android:fillColor="#FF111216" android:pathData="M208,86.8 A3.2,3.2 0 1 1 207.9,86.8 Z" />
+</vector>

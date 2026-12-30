@@ -25,9 +25,12 @@ import androidx.compose.foundation.Image
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.music.bitchord.ui.components.longPressMenuClickable
+import com.music.bitchord.ui.effects.tactileCardPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -84,6 +87,7 @@ import com.music.bitchord.ui.icons.rounded.Storage
 import com.music.bitchord.ui.icons.BitChordIcons
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.model.CARD_ART_PX
+import com.music.bitchord.data.model.FlowMood
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.HomeSections
 import com.music.bitchord.data.model.ROW_ART_PX
@@ -111,6 +115,7 @@ import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.components.trackColumnWidth
 import com.music.bitchord.ui.player.automix.MeshGradientBackground
 import com.music.bitchord.ui.player.automix.MeshPalette
+import com.music.bitchord.ui.theme.reChordAccentOr
 
 /** How far the Listen now heading and feed sit above the shared top inset. */
 private val HOME_TITLE_LIFT = 28.dp
@@ -185,6 +190,20 @@ fun HomeScreen(
     featuredHeightLimit: Dp = 460.dp,
     /** The Replay year story's button beside the wordmark, or null for none. See [ReplayYearButton]. */
     replayYear: ReplayYearBadge? = null,
+    /** Speed Dial tracks (pinned first, then top-played); hidden when empty. */
+    speedDialSongs: List<Song> = emptyList(),
+    pinnedSpeedDialIds: Set<String> = emptySet(),
+    onSpeedDialClick: ((Song) -> Unit)? = null,
+    onSpeedDialPinToggle: ((Song) -> Unit)? = null,
+    onSpeedDialPlayNext: ((Song) -> Unit)? = null,
+    onSpeedDialMore: ((Song) -> Unit)? = null,
+    /** FLOW one-tap mood mix callback; null hides the FLOW card. */
+    onFlowPlay: ((FlowMood, String) -> Unit)? = null,
+    flowLoadingMood: FlowMood? = null,
+    /** True in landscape viewports so Speed Dial switches from 3x3 grid to a horizontal strip. */
+    isLandscape: Boolean = false,
+    /** Direct play/pause toggle for Continue Listening's Hero Spotlight button. */
+    onContinuePlayPause: (() -> Unit)? = null,
 ) {
     // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
     val imageContext = LocalPlatformContext.current
@@ -335,20 +354,74 @@ fun HomeScreen(
                     }
                 }
             }
-            if (carouselVisible && onTopPickClick != null) {
-                when {
-                    feedReady && featured.isNotEmpty() && (!carouselLoading || topPicks != null) -> item(key = "top-picks") {
-                        TopPicksShelf(
-                            picks = featured,
-                            heightLimit = featuredHeightLimit,
-                            isPlaying = isPlaying,
-                            listenerName = listenerName,
-                            onClick = onTopPickClick,
-                            onLongPress = onTopPickLongPress,
-                            viewportWidth = viewportWidth,
-                        )
-                    }
-                    !feedReady || carouselLoading -> topPicksSkeleton(featuredHeightLimit)
+            val heroPick = featured.firstOrNull()
+            val remainingFeatured = if (featured.size > 1) featured.drop(1) else emptyList()
+            val showHeroReady = carouselVisible && onTopPickClick != null &&
+                feedReady && heroPick != null && (!carouselLoading || topPicks != null)
+            val showHeroSkeleton = carouselVisible && onTopPickClick != null && (!feedReady || carouselLoading)
+
+            // 1. Hero Spotlight (promotes featured.firstOrNull(); hidden when offline/empty).
+            if (showHeroReady && heroPick != null) {
+                item(key = "home-hero-spotlight") {
+                    val matchesCurrentContinue = currentSong != null &&
+                        heroPick.kind == TopPickKind.CONTINUE_LISTENING &&
+                        heroPick.title == currentSong.title &&
+                        heroPick.subtitle == currentSong.artist
+                    HomeHeroSpotlightCard(
+                        pick = heroPick,
+                        isPlaying = isPlaying && matchesCurrentContinue,
+                        listenerName = listenerName,
+                        onClick = onTopPickClick,
+                        onLongPress = onTopPickLongPress,
+                        onContinuePlayPause = if (matchesCurrentContinue) onContinuePlayPause else null,
+                    )
+                }
+            } else if (showHeroSkeleton) {
+                heroSpotlightSkeleton()
+            }
+
+            // 2. FLOW one-tap mood mix card.
+            if (onFlowPlay != null && HomeSections.visible(HomeSections.FLOW, homeSections)) {
+                item(key = "home-flow") {
+                    HomeFlowCard(
+                        onPlayMood = onFlowPlay,
+                        loadingMood = flowLoadingMood,
+                    )
+                }
+            }
+
+            // 3. Speed Dial (3x3 Portrait grid / Landscape horizontal strip; hidden when empty).
+            if (onSpeedDialClick != null &&
+                HomeSections.visible(HomeSections.SPEED_DIAL, homeSections) &&
+                speedDialSongs.isNotEmpty()
+            ) {
+                item(key = "home-speed-dial") {
+                    HomeSpeedDialGrid(
+                        songs = speedDialSongs,
+                        pinnedIds = pinnedSpeedDialIds,
+                        currentSong = currentSong,
+                        isPlaying = isPlaying,
+                        isLandscape = isLandscape || maxWidth > maxHeight,
+                        onSongClick = onSpeedDialClick,
+                        onTogglePin = { song -> onSpeedDialPinToggle?.invoke(song) },
+                        onPlayNext = { song -> onSpeedDialPlayNext?.invoke(song) },
+                        onMoreOptions = onSpeedDialMore,
+                    )
+                }
+            }
+
+            // 4. Remaining Featured carousel & existing shelves.
+            if (showHeroReady && remainingFeatured.isNotEmpty()) {
+                item(key = "top-picks") {
+                    TopPicksShelf(
+                        picks = remainingFeatured,
+                        heightLimit = featuredHeightLimit,
+                        isPlaying = isPlaying,
+                        listenerName = listenerName,
+                        onClick = onTopPickClick,
+                        onLongPress = onTopPickLongPress,
+                        viewportWidth = viewportWidth,
+                    )
                 }
             }
             if (!signedIn && onSignIn != null) {
@@ -718,14 +791,14 @@ fun CompactTrackRow(
                     .thumbnailBorder(RoundedCornerShape(7.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
-            if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+            if (isCurrent) SearchPlayingBars(Modifier.align(Alignment.Center), isPlaying = isPlaying)
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = if (isCurrent) reChordAccentOr(MaterialTheme.colorScheme.primary) else MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1076,9 +1149,16 @@ fun VideoShelfCard(
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     placeholderColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val reduceAnimation by com.music.bitchord.ui.player.PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     Column(
         modifier = modifier
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .longPressMenuClickable(
+                onClick = onClick,
+                onLongClick = onLongPress,
+                interactionSource = interactionSource,
+            )
+            .tactileCardPress(interactionSource, reduceAnimation)
             .contextClick(onLongPress),
     ) {
         Box(
@@ -1101,13 +1181,13 @@ fun VideoShelfCard(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-            if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+            if (isCurrent) SearchPlayingBars(Modifier.align(Alignment.Center), isPlaying = isPlaying)
         }
         Spacer(Modifier.height(10.dp))
         Text(
             text = item.title,
             style = MaterialTheme.typography.titleMedium,
-            color = titleColor,
+            color = if (isCurrent) reChordAccentOr(MaterialTheme.colorScheme.primary) else titleColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -1142,8 +1222,16 @@ internal fun NewShelfCard(
     /** A full-colour mark drawn in place of [icon], for a card that stands for a brand. */
     logo: DrawableResource? = null,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val reduceAnimation by com.music.bitchord.ui.player.PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     Column(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier
+            .tactileCardPress(interactionSource, reduceAnimation)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick,
+            ),
     ) {
         Box(
             modifier = Modifier
@@ -1231,9 +1319,16 @@ internal fun ShelfCard(
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val reduceAnimation by com.music.bitchord.ui.player.PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     Column(
         modifier = modifier
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .longPressMenuClickable(
+                onClick = onClick,
+                onLongClick = onLongPress,
+                interactionSource = interactionSource,
+            )
+            .tactileCardPress(interactionSource, reduceAnimation)
             .contextClick(onLongPress),
     ) {
         when (item.browseId) {
@@ -1318,7 +1413,7 @@ internal fun ShelfCard(
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
-                    if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+                    if (isCurrent) SearchPlayingBars(Modifier.align(Alignment.Center), isPlaying = isPlaying)
                 }
             }
         }
@@ -1339,7 +1434,7 @@ internal fun ShelfCard(
             Text(
                 text = item.title,
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = if (isCurrent) reChordAccentOr(MaterialTheme.colorScheme.primary) else MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),

@@ -154,7 +154,7 @@ private const val LIGHT_WOUND_PX = 512
  * come off, rather than the pack shrinking. Uneven light along each layer, a few pale joins and faint
  * streaks across them make its turning visible.
  */
-private fun woundTape(colors: ReelColors, px: Int): ImageBitmap {
+internal fun woundTape(colors: ReelColors, px: Int): ImageBitmap {
     val image = ImageBitmap(px, px)
     val half = px / 2f
     val c = Offset(half, half)

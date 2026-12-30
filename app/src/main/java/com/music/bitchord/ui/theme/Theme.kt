@@ -1,6 +1,9 @@
 package com.music.bitchord.ui.theme
 
 import android.app.Activity
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -10,7 +13,11 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.text.TextStyle
@@ -18,8 +25,17 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
+import com.music.bitchord.data.settings.AccentStyle
 import com.music.bitchord.data.settings.AppFont
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.ReChordBrandColors
+import com.music.bitchord.data.settings.computeAccentGradientArgbs
+import com.music.bitchord.data.settings.computeAccessibleAccentArgb
+import com.music.bitchord.data.settings.computeHarmonizedSurfacePalette
+import com.music.bitchord.data.settings.computeOnAccentArgb
+import com.music.bitchord.ui.player.automix.rememberArtworkSeedArgb
 
 // Apple Music's signature red. No longer the primary accent, but kept for the
 // spots (Replay's rank badge) that want that specific red regardless of theme.
@@ -90,6 +106,78 @@ private val LightColors = lightColorScheme(
     surfaceContainerHigh = Color(0xFFECECF0),
     surfaceContainerHighest = Color(0xFFE5E5EA),
     outline = Color(0xFFE5E5EA),
+)
+
+// ReChord default icon-matched Obsidian Navy dark scheme — crisp #F4F6FA text (>16:1 contrast).
+private val ReChordDarkColors = darkColorScheme(
+    primary = Color(ReChordBrandColors.OBSIDIAN_ON_SURFACE),
+    onPrimary = Color(ReChordBrandColors.OBSIDIAN_BG),
+    primaryContainer = Color(ReChordBrandColors.OBSIDIAN_CONTAINER_HIGHEST),
+    onPrimaryContainer = Color(ReChordBrandColors.OBSIDIAN_ON_SURFACE),
+    secondary = Color(0xFFD5D9E8),
+    onSecondary = Color(ReChordBrandColors.OBSIDIAN_BG),
+    secondaryContainer = Color(ReChordBrandColors.OBSIDIAN_CONTAINER_HIGH),
+    onSecondaryContainer = Color(ReChordBrandColors.OBSIDIAN_ON_SURFACE),
+    tertiary = Color(ReChordBrandColors.OBSIDIAN_ON_SURFACE_VARIANT),
+    onTertiary = Color(ReChordBrandColors.OBSIDIAN_BG),
+    tertiaryContainer = Color(ReChordBrandColors.OBSIDIAN_CONTAINER),
+    onTertiaryContainer = Color(ReChordBrandColors.OBSIDIAN_ON_SURFACE),
+    background = Color(ReChordBrandColors.OBSIDIAN_BG),
+    onBackground = Color(ReChordBrandColors.OBSIDIAN_ON_SURFACE),
+    surface = Color(ReChordBrandColors.OBSIDIAN_SURFACE),
+    onSurface = Color(ReChordBrandColors.OBSIDIAN_ON_SURFACE),
+    surfaceVariant = Color(ReChordBrandColors.OBSIDIAN_CONTAINER_HIGH),
+    onSurfaceVariant = Color(ReChordBrandColors.OBSIDIAN_ON_SURFACE_VARIANT),
+    surfaceContainerLowest = Color(ReChordBrandColors.OBSIDIAN_BG),
+    surfaceContainerLow = Color(ReChordBrandColors.OBSIDIAN_SURFACE),
+    surfaceContainer = Color(ReChordBrandColors.OBSIDIAN_CONTAINER),
+    surfaceContainerHigh = Color(ReChordBrandColors.OBSIDIAN_CONTAINER_HIGH),
+    surfaceContainerHighest = Color(ReChordBrandColors.OBSIDIAN_CONTAINER_HIGHEST),
+    outline = Color(ReChordBrandColors.OBSIDIAN_OUTLINE),
+    outlineVariant = Color(0xFF23283D),
+)
+
+// Pure #000000 OLED surfaces paired with ReChord's cool-white ink and subtle indigo-tinted outline.
+private val ReChordAmoledColors = ReChordDarkColors.copy(
+    background = Color.Black,
+    surface = Color.Black,
+    surfaceVariant = Color.Black,
+    surfaceContainer = Color.Black,
+    surfaceContainerLow = Color.Black,
+    surfaceContainerLowest = Color.Black,
+    surfaceContainerHigh = Color.Black,
+    surfaceContainerHighest = Color.Black,
+    surfaceDim = Color.Black,
+    surfaceBright = Color.Black,
+)
+
+// Cool alabaster Light scheme matching ReChord's foreground tone with deep obsidian ink (>16:1 contrast).
+private val ReChordLightColors = lightColorScheme(
+    primary = Color(ReChordBrandColors.LIGHT_ON_SURFACE),
+    onPrimary = Color.White,
+    primaryContainer = Color(ReChordBrandColors.LIGHT_CONTAINER_HIGHEST),
+    onPrimaryContainer = Color(ReChordBrandColors.LIGHT_ON_SURFACE),
+    secondary = Color(0xFF33384D),
+    onSecondary = Color.White,
+    secondaryContainer = Color(ReChordBrandColors.LIGHT_CONTAINER_HIGH),
+    onSecondaryContainer = Color(ReChordBrandColors.LIGHT_ON_SURFACE),
+    tertiary = Color(ReChordBrandColors.LIGHT_ON_SURFACE_VARIANT),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(ReChordBrandColors.LIGHT_CONTAINER),
+    onTertiaryContainer = Color(ReChordBrandColors.LIGHT_ON_SURFACE),
+    background = Color(ReChordBrandColors.LIGHT_BG),
+    onBackground = Color(ReChordBrandColors.LIGHT_ON_SURFACE),
+    surface = Color(ReChordBrandColors.LIGHT_SURFACE),
+    onSurface = Color(ReChordBrandColors.LIGHT_ON_SURFACE),
+    surfaceVariant = Color(ReChordBrandColors.LIGHT_CONTAINER),
+    onSurfaceVariant = Color(ReChordBrandColors.LIGHT_ON_SURFACE_VARIANT),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(ReChordBrandColors.LIGHT_CONTAINER_LOW),
+    surfaceContainer = Color(ReChordBrandColors.LIGHT_CONTAINER),
+    surfaceContainerHigh = Color(ReChordBrandColors.LIGHT_CONTAINER_HIGH),
+    surfaceContainerHighest = Color(ReChordBrandColors.LIGHT_CONTAINER_HIGHEST),
+    outline = Color(ReChordBrandColors.LIGHT_OUTLINE),
+    outlineVariant = Color(0xFFE1E5F0),
 )
 
 /**
@@ -188,9 +276,63 @@ fun BitChordTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     font: AppFont = AppFont.DEFAULT,
     amoled: Boolean = false,
+    accentStyle: AccentStyle = AccentStyle.MONOCHROME,
+    accentColor: Color = Color.Unspecified,
+    onAccentColor: Color = Color.Unspecified,
     content: @Composable () -> Unit,
 ) {
-    val scheme = if (amoled) AmoledColors else if (darkTheme) DarkColors else LightColors
+    val useMonochromeSurfaces = accentStyle == AccentStyle.MONOCHROME
+    val baseScheme = when {
+        amoled && useMonochromeSurfaces -> AmoledColors
+        amoled -> ReChordAmoledColors
+        darkTheme && useMonochromeSurfaces -> DarkColors
+        darkTheme -> ReChordDarkColors
+        useMonochromeSurfaces -> LightColors
+        else -> ReChordLightColors
+    }
+    val scheme = remember(baseScheme, useMonochromeSurfaces, accentColor, onAccentColor, amoled, darkTheme) {
+        if (!useMonochromeSurfaces && accentColor != Color.Unspecified && onAccentColor != Color.Unspecified) {
+            if (amoled) {
+                baseScheme.copy(
+                    primary = accentColor,
+                    onPrimary = onAccentColor,
+                    primaryContainer = Color.Black,
+                    onPrimaryContainer = baseScheme.onPrimaryContainer,
+                    outline = lerp(baseScheme.outline, accentColor, 0.22f),
+                    outlineVariant = lerp(baseScheme.outlineVariant, accentColor, 0.16f),
+                )
+            } else {
+                val surfaces = computeHarmonizedSurfacePalette(accentColor.toArgb(), darkTheme)
+                val onSurface = Color(surfaces.onSurface)
+                val containerHighest = Color(surfaces.containerHighest)
+                baseScheme.copy(
+                    primary = accentColor,
+                    onPrimary = onAccentColor,
+                    primaryContainer = lerp(containerHighest, accentColor, if (darkTheme) 0.18f else 0.12f),
+                    onPrimaryContainer = onSurface,
+                    secondaryContainer = Color(surfaces.containerHigh),
+                    onSecondaryContainer = onSurface,
+                    tertiaryContainer = Color(surfaces.container),
+                    onTertiaryContainer = onSurface,
+                    background = Color(surfaces.background),
+                    onBackground = onSurface,
+                    surface = Color(surfaces.surface),
+                    onSurface = onSurface,
+                    surfaceVariant = Color(surfaces.containerHigh),
+                    onSurfaceVariant = Color(surfaces.onSurfaceVariant),
+                    surfaceContainerLowest = Color(surfaces.background),
+                    surfaceContainerLow = Color(surfaces.containerLow),
+                    surfaceContainer = Color(surfaces.container),
+                    surfaceContainerHigh = Color(surfaces.containerHigh),
+                    surfaceContainerHighest = containerHighest,
+                    outline = Color(surfaces.outline),
+                    outlineVariant = Color(surfaces.outlineVariant),
+                )
+            }
+        } else {
+            baseScheme
+        }
+    }
     MaterialTheme(
         colorScheme = scheme,
         typography = when (font) {
@@ -199,6 +341,67 @@ fun BitChordTheme(
         },
     ) {
         CompositionLocalProvider(LocalContentColor provides scheme.onBackground) {
+            content()
+        }
+    }
+}
+
+/**
+ * Phone/tablet theme root wrapping [BitChordTheme] with live [LocalReChordAccent],
+ * [LocalReChordOnAccent], [LocalReChordGradient], and [LocalAccentStyle] providers.
+ *
+ * Kept outside `MainActivity.BitChordApp` so dynamic accent state adds zero locals or
+ * DEX registers to `BitChordApp`, and backed by `compositionLocalOf` so smooth color
+ * transitions only recompose leaves that read the accent.
+ */
+@Composable
+fun ReChordThemeHost(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    font: AppFont = AppFont.DEFAULT,
+    amoled: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val accentStyle by AppSettings.accentStyle.collectAsStateWithLifecycle()
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val artworkUrl by ReChordAccentBus.currentArtworkUrl.collectAsStateWithLifecycle()
+
+    val seedArgb: Int? = if (accentStyle == AccentStyle.DYNAMIC) {
+        rememberArtworkSeedArgb(artworkUrl)
+    } else {
+        null
+    }
+
+    val targetAccent = remember(accentStyle, darkTheme, seedArgb) {
+        Color(computeAccessibleAccentArgb(accentStyle, darkTheme, seedArgb))
+    }
+    val targetOnAccent = remember(targetAccent) {
+        Color(computeOnAccentArgb(targetAccent.toArgb()))
+    }
+    val gradient = remember(accentStyle, darkTheme, seedArgb) {
+        computeAccentGradientArgbs(accentStyle, darkTheme, seedArgb).map(::Color)
+    }
+
+    val colorSpec = if (reduceAnimation) snap<Color>() else tween(360)
+    val animatedAccent by animateColorAsState(targetAccent, colorSpec, label = "rechordAccent")
+    val animatedOnAccent by animateColorAsState(targetOnAccent, colorSpec, label = "rechordOnAccent")
+
+    // Pass the discrete target colors into MaterialTheme's static ColorScheme so smooth
+    // animatedAccent transitions never trigger full-tree recomposition on every frame;
+    // leaves wanting smooth color fades read LocalReChordAccent / LocalReChordOnAccent.
+    BitChordTheme(
+        darkTheme = darkTheme,
+        font = font,
+        amoled = amoled,
+        accentStyle = accentStyle,
+        accentColor = targetAccent,
+        onAccentColor = targetOnAccent,
+    ) {
+        CompositionLocalProvider(
+            LocalAccentStyle provides accentStyle,
+            LocalReChordAccent provides animatedAccent,
+            LocalReChordOnAccent provides animatedOnAccent,
+            LocalReChordGradient provides gradient,
+        ) {
             content()
         }
     }

@@ -31,8 +31,12 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.music.bitchord.data.settings.AccentStyle
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
+import com.music.bitchord.ui.theme.LocalAccentStyle
+import com.music.bitchord.ui.theme.LocalReChordAccent
+import com.music.bitchord.ui.theme.LocalReChordOnAccent
 
 /**
  * The iOS 26 switch: a wide green capsule and a white pill of a thumb, which
@@ -80,13 +84,28 @@ fun IosSwitch(
         animationSpec = spring(dampingRatio = 0.7f, stiffness = 900f),
         label = "iosSwitchStretch",
     )
+    val accentStyle = LocalAccentStyle.current
+    val accent = LocalReChordAccent.current
+    val onAccent = LocalReChordOnAccent.current
+    val useAccentTrack = accentStyle != AccentStyle.MONOCHROME && accent != Color.Unspecified
     val track by animateColorAsState(
         targetValue = when {
+            checked && useAccentTrack -> accent
             checked && dark -> Color(0xFF30D158)
             checked -> Color(0xFF34C759)
             else -> Color(0xFF8E8E93).copy(alpha = if (dark) 0.36f else 0.22f)
         },
         label = "iosSwitchTrack",
+    )
+    // Match the thumb to WCAG-AA onAccent when checked on bright accents (e.g. Warm Amber
+    // in dark mode) so thumb-to-track contrast always exceeds 4.5:1.
+    val thumbColor by animateColorAsState(
+        targetValue = if (checked && useAccentTrack && onAccent != Color.Unspecified) {
+            onAccent
+        } else {
+            Color.White
+        },
+        label = "iosSwitchThumbColor",
     )
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
 
@@ -133,7 +152,7 @@ fun IosSwitch(
                 }
                 .size(ThumbWidth, ThumbHeight)
                 .shadow(2.dp, CircleShape)
-                .background(Color.White, CircleShape),
+                .background(thumbColor, CircleShape),
         )
     }
 }

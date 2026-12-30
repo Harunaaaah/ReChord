@@ -24,9 +24,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.data.settings.AccentStyle
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.backdrop.Backdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.LayerBackdrop
@@ -41,6 +43,9 @@ import com.music.bitchord.ui.components.backdrop.internal.ShapeProvider
 import com.music.bitchord.ui.components.backdrop.shadow.Shadow
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.ui.effects.castsShadows
+import com.music.bitchord.ui.theme.LocalAccentStyle
+import com.music.bitchord.ui.theme.LocalReChordAccent
+import com.music.bitchord.ui.theme.isAmoledScheme
 
 /** Whether the liquid glass nav bar is turned on — see [AppSettings.liquidGlass]. */
 val LocalLiquidGlassEnabled = staticCompositionLocalOf { false }
@@ -105,6 +110,53 @@ internal val GLASS_EDGE_WIDTH = 0.5.dp
 internal val GLASS_EDGE_COLOR = Color.White.copy(alpha = 0.10f)
 
 /**
+ * Computes the accent-aware glass surface tint. Stays pure neutral gray/white in
+ * [AccentStyle.MONOCHROME] and blends a subtle accent wash for colored accents.
+ */
+internal fun resolveGlassSurfaceTint(
+    baseTint: Color,
+    accent: Color,
+    accentStyle: AccentStyle,
+    isDark: Boolean,
+): Color {
+    if (accentStyle == AccentStyle.MONOCHROME || accent == Color.Unspecified) {
+        return baseTint.copy(alpha = SURFACE_OPACITY)
+    }
+    val blend = if (isDark) 0.18f else 0.14f
+    return lerp(baseTint, accent, blend).copy(alpha = SURFACE_OPACITY)
+}
+
+/**
+ * Computes the glass border hairline color, gently kissed with the active accent when non-Monochrome.
+ */
+internal fun resolveGlassEdgeColor(
+    accent: Color,
+    accentStyle: AccentStyle,
+    isDark: Boolean,
+): Color {
+    if (accentStyle == AccentStyle.MONOCHROME || accent == Color.Unspecified) {
+        return GLASS_EDGE_COLOR
+    }
+    return accent.copy(alpha = if (isDark) 0.34f else 0.26f)
+}
+
+/**
+ * Computes the selected-tab indicator pill tint on glass surfaces so colored accents
+ * remain unmistakably legible while preserving high contrast for pure white/black glass glyphs.
+ */
+internal fun resolveGlassIndicatorColor(
+    baseIndicator: Color,
+    accent: Color,
+    accentStyle: AccentStyle,
+    isDark: Boolean,
+): Color {
+    if (accentStyle == AccentStyle.MONOCHROME || accent == Color.Unspecified) {
+        return baseIndicator
+    }
+    return accent.copy(alpha = if (isDark) 0.34f else 0.24f)
+}
+
+/**
  * Icon and label colour for content sitting on a glass surface.
  *
  * Glass shows whatever is behind it rather than the theme's surface colour, so
@@ -149,16 +201,17 @@ fun Modifier.lightweightLiquidGlass(
     fallbackColor: Color,
 ): Modifier {
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
-    val glassTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
-        Color(0xFFFAFAFA)
-    } else {
-        Color(0xFF121212)
-    }
+    val isDark = MaterialTheme.colorScheme.surface.luminance() <= 0.5f
+    val glassTint = if (isDark) Color(0xFF121212) else Color(0xFFFAFAFA)
+    val accent = LocalReChordAccent.current
+    val accentStyle = LocalAccentStyle.current
+    val surfaceTint = resolveGlassSurfaceTint(glassTint, accent, accentStyle, isDark)
+    val edgeColor = resolveGlassEdgeColor(accent, accentStyle, isDark)
     val shapeProvider = ShapeProvider { shape }
 
     return clip(shape)
         .background(
-            color = if (useGlass) glassTint.copy(alpha = SURFACE_OPACITY) else fallbackColor,
+            color = if (useGlass) surfaceTint else fallbackColor,
             shape = shape,
         )
         .then(
@@ -171,7 +224,7 @@ fun Modifier.lightweightLiquidGlass(
                 Modifier
             },
         )
-        .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+        .border(GLASS_EDGE_WIDTH, edgeColor, shape)
 }
 
 /**
@@ -222,10 +275,21 @@ fun Modifier.liquidGlass(
     surfaceTint: Color? = null,
 ): Modifier {
     if (!isGlassSupported()) return this
+    val colorScheme = MaterialTheme.colorScheme
+    val isDark = colorScheme.surface.luminance() <= 0.5f
+    val isAmoled = colorScheme.isAmoledScheme()
+    val accent = LocalReChordAccent.current
+    val accentStyle = LocalAccentStyle.current
+    val edgeColor = resolveGlassEdgeColor(accent, accentStyle, isDark)
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     if (reduceDynamicBlur) {
-        return background(MaterialTheme.colorScheme.surface, shape)
-            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+        val solidBg = if (!isAmoled && accentStyle != AccentStyle.MONOCHROME && accent != Color.Unspecified) {
+            lerp(colorScheme.surface, accent, if (isDark) 0.08f else 0.06f)
+        } else {
+            colorScheme.surface
+        }
+        return background(solidBg, shape)
+            .border(GLASS_EDGE_WIDTH, edgeColor, shape)
     }
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val backdrop = LocalAppBackdrop.current
@@ -236,12 +300,8 @@ fun Modifier.liquidGlass(
     val blurPx = with(density) { blurRadiusDp.dp.toPx() } * resolutionScale
     val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() } * resolutionScale
     val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() } * resolutionScale
-    val themeTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
-        Color(0xFFFAFAFA)
-    } else {
-        Color(0xFF121212)
-    }
-    val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = SURFACE_OPACITY)
+    val themeTint = if (isDark) Color(0xFF121212) else Color(0xFFFAFAFA)
+    val surfaceTintColor = surfaceTint ?: resolveGlassSurfaceTint(themeTint, accent, accentStyle, isDark)
 
     val shapeBlock = remember(shape) { { shape } }
     val effects: BackdropEffectScope.() -> Unit = remember(glassPerformance, blurPx, lensHeightPx, lensAmountPx) {

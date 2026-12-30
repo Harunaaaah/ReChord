@@ -339,6 +339,12 @@ object AppSettings {
     /** Active parametric EQ profile ID when [equalizerMode] is [EqualizerMode.PARAMETRIC]. */
     val equalizerActivePeqId = MutableStateFlow<String?>(null)
 
+    /** Automatically switch parametric EQ when a bound Bluetooth, USB, wired, or speaker route connects. */
+    val equalizerAutoSwitchByDevice = MutableStateFlow(true)
+
+    /** Saved per-device AutoEQ / PEQ profile assignments keyed by stable `(routeKind, deviceName)`. */
+    val equalizerDeviceProfiles = MutableStateFlow<List<DeviceEqBinding>>(emptyList())
+
     /**
      * Which preset the bands currently are, or [EqualizerPreset.CUSTOM].
      *
@@ -352,6 +358,7 @@ object AppSettings {
     val playbackPitchSemitones = MutableStateFlow(0f)
     val concertTuning = MutableStateFlow(com.music.bitchord.playback.ConcertTuning.STANDARD_440)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
+    val accentStyle = MutableStateFlow(AccentStyle.RECHORD)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
 
     /** Keep playing similar music once the queue runs out. */
@@ -523,6 +530,18 @@ object AppSettings {
 
     /** The most frames a second that continuous player animations draw. */
     val motionFrameRate = MutableStateFlow(MotionFrameRate.DISPLAY)
+
+    /** Animated zero-blur aurora mesh backdrop in Now Playing. */
+    val auroraBackdrop = MutableStateFlow(true)
+
+    /** Ambient top cover-art glow on Home/Library and tint inside the MiniPlayer. */
+    val ambientChrome = MutableStateFlow(true)
+
+    /** Artwork-tinted shadows and subtle tactile depth on album covers and cards. */
+    val coloredShadows = MutableStateFlow(true)
+
+    /** Live audio-reactive spectrum visualizer in Now Playing. */
+    val audioVisualizer = MutableStateFlow(true)
 
     /** Positive values delay synced lyrics; negative values bring them forward. */
     val lyricsOffsetMs = MutableStateFlow(0)
@@ -843,6 +862,12 @@ object AppSettings {
 
     /** How many playlists [pinnedPlaylists] can hold at once. */
     const val MAX_PINNED_PLAYLISTS = 5
+
+    /** Ordered video IDs pinned by the user to Home's 3x3 Speed Dial grid. */
+    val pinnedSpeedDial = MutableStateFlow<List<com.music.bitchord.data.model.PinnedSpeedDialTrack>>(emptyList())
+
+    /** Maximum tracks that can be pinned in [pinnedSpeedDial]. */
+    const val MAX_PINNED_SPEED_DIAL = 9
 
     /** Local Music artists & album artists favorited by the user, newest first. */
     val favoriteLocalArtists = MutableStateFlow<List<FavoriteLocalArtist>>(emptyList())
@@ -1205,6 +1230,10 @@ object AppSettings {
     fun setActivePeqProfile(id: String?)= setActivePeqProfileImpl(id)
     fun renamePeqProfile(id: String, newName: String)= renamePeqProfileImpl(id, newName)
     fun deletePeqProfile(id: String)= deletePeqProfileImpl(id)
+    fun setEqualizerAutoSwitchByDevice(value: Boolean)= setEqualizerAutoSwitchByDeviceImpl(value)
+    fun bindPeqProfileToDevice(device: AudioDeviceIdentity, peqProfileId: String)= bindPeqProfileToDeviceImpl(device, peqProfileId)
+    fun unbindDevicePeqProfile(deviceKey: String)= unbindDevicePeqProfileImpl(deviceKey)
+    fun importAndBindPeqProfile(profile: com.music.bitchord.playback.PeqProfile, device: AudioDeviceIdentity?): com.music.bitchord.playback.PeqProfile? = importAndBindPeqProfileImpl(profile, device)
     fun setPlaybackSpeed(value: Float)= setPlaybackSpeedImpl(value)
     fun setPlaybackPitchSemitones(value: Float)= setPlaybackPitchSemitonesImpl(value)
     fun setConcertTuning(value: com.music.bitchord.playback.ConcertTuning)= setConcertTuningImpl(value)
@@ -1251,6 +1280,14 @@ object AppSettings {
     fun setGraphicsShadows(value: Boolean)= setGraphicsShadowsImpl(value)
     fun setDetailedTextures(value: Boolean)= setDetailedTexturesImpl(value)
     fun setMotionFrameRate(value: MotionFrameRate)= setMotionFrameRateImpl(value)
+    fun setAuroraBackdrop(value: Boolean)= setAuroraBackdropImpl(value)
+    fun setAmbientChrome(value: Boolean)= setAmbientChromeImpl(value)
+    fun setColoredShadows(value: Boolean)= setColoredShadowsImpl(value)
+    fun setAudioVisualizer(value: Boolean)= setAudioVisualizerImpl(value)
+    @Volatile
+    var onVisualAppearanceChanged: (() -> Unit)? = null
+
+    fun setAccentStyle(value: AccentStyle)= setAccentStyleImpl(value)
     fun applyGraphicsEffects(effects: GraphicsEffects)= applyGraphicsEffectsImpl(effects)
     fun setLyricsOffsetMs(value: Int)= setLyricsOffsetMsImpl(value)
     fun effectiveLyricsOffsetFor(songId: String): Int = effectiveLyricsOffsetForImpl(songId)
@@ -1289,6 +1326,7 @@ object AppSettings {
     fun setLyricsStyle(value: LyricsStyle)= setLyricsStyleImpl(value)
     fun setShowTotalDuration(value: Boolean)= setShowTotalDurationImpl(value)
     fun setPlayerTheme(value: PlayerTheme)= setPlayerThemeImpl(value)
+    fun setPlayerThemeFor(layout: NowPlayingLayout, value: PlayerTheme)= setPlayerThemeForImpl(layout, value)
     fun setLastPlayerScreen(value: LastPlayerScreen)= setLastPlayerScreenImpl(value)
     fun setAudioCacheLimitBytes(value: Long)= setAudioCacheLimitBytesImpl(value)
     fun setShowCacheFolder(value: Boolean)= setShowCacheFolderImpl(value)
@@ -1393,6 +1431,10 @@ object AppSettings {
     fun clearSubsonic()= clearSubsonicImpl()
     fun togglePinnedPlaylist(browseId: String): Boolean = togglePinnedPlaylistImpl(browseId)
     fun unpinPlaylist(browseId: String)= unpinPlaylistImpl(browseId)
+    fun togglePinnedSpeedDial(
+        song: com.music.bitchord.data.model.Song,
+        localOnly: Boolean = appMode.value == AppMode.LOCAL_ONLY,
+    ): Boolean = togglePinnedSpeedDialImpl(song, localOnly)
     internal fun serializeLibraryShelfSorts(map: Map<String, LibrarySort>): String = serializeLibraryShelfSortsImpl(map)
     internal fun parseLibraryShelfSorts(raw: String?): Map<String, LibrarySort> = parseLibraryShelfSortsImpl(raw)
     internal fun serializeDetailSongSorts(map: Map<String, SongSort>): String = serializeDetailSongSortsImpl(map)

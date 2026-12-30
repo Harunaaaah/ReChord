@@ -35,9 +35,36 @@ class GraphicsQualityTest {
             high.copy(motionFrameRate = MotionFrameRate.FPS_60),
             high.copy(motionFrameRate = MotionFrameRate.FPS_30),
             high.copy(liquidGlass = true),
+            high.copy(auroraBackdrop = false),
+            high.copy(ambientChrome = false),
+            high.copy(coloredShadows = false),
+            high.copy(audioVisualizer = false),
         )
         for (effects in changed) {
             assertEquals("$effects", GraphicsQuality.CUSTOM, effects.quality(glassSupported = true))
+        }
+    }
+
+    @Test
+    fun coloredShadowsDoNotCountWhenShadowsAreOff() {
+        val lowWithStaleColored = GraphicsQuality.LOW.effects!!.copy(coloredShadows = true)
+        assertEquals(GraphicsQuality.LOW, lowWithStaleColored.quality(glassSupported = true))
+    }
+
+    @Test
+    fun lowDisablesNewVisualEffectsWhileMediumHighUltraEnableThem() {
+        val low = GraphicsQuality.LOW.effects!!
+        assertFalse(low.auroraBackdrop)
+        assertFalse(low.ambientChrome)
+        assertFalse(low.coloredShadows)
+        assertFalse(low.audioVisualizer)
+
+        for (preset in listOf(GraphicsQuality.MEDIUM, GraphicsQuality.HIGH, GraphicsQuality.ULTRA)) {
+            val fx = preset.effects!!
+            assertTrue("$preset auroraBackdrop", fx.auroraBackdrop)
+            assertTrue("$preset ambientChrome", fx.ambientChrome)
+            assertTrue("$preset coloredShadows", fx.coloredShadows)
+            assertTrue("$preset audioVisualizer", fx.audioVisualizer)
         }
     }
 
@@ -66,5 +93,42 @@ class GraphicsQualityTest {
         assertTrue(GraphicsQuality.ULTRA in GraphicsQuality.presets(glassSupported = true))
         assertFalse(GraphicsQuality.ULTRA in GraphicsQuality.presets(glassSupported = false))
         assertFalse(GraphicsQuality.CUSTOM in GraphicsQuality.presets(glassSupported = true))
+    }
+
+    @Test
+    fun legacyLowUpgradeKeepsExtendedVisualEffectsOff() {
+        val low = GraphicsQuality.LOW.effects!!
+        assertFalse(
+            GraphicsQuality.defaultExtendedVisualEffects(
+                shadows = low.shadows,
+                blur = low.blur,
+                lyricsBlur = low.lyricsBlur,
+                colorBlending = low.colorBlending,
+                detailedTextures = low.detailedTextures,
+                motionFrameRate = low.motionFrameRate,
+            ),
+        )
+        val medium = GraphicsQuality.MEDIUM.effects!!
+        assertTrue(
+            GraphicsQuality.defaultExtendedVisualEffects(
+                shadows = medium.shadows,
+                blur = medium.blur,
+                lyricsBlur = medium.lyricsBlur,
+                colorBlending = medium.colorBlending,
+                detailedTextures = medium.detailedTextures,
+                motionFrameRate = medium.motionFrameRate,
+            ),
+        )
+        val high = GraphicsQuality.HIGH.effects!!
+        assertTrue(
+            GraphicsQuality.defaultExtendedVisualEffects(
+                shadows = high.shadows,
+                blur = high.blur,
+                lyricsBlur = high.lyricsBlur,
+                colorBlending = high.colorBlending,
+                detailedTextures = high.detailedTextures,
+                motionFrameRate = high.motionFrameRate,
+            ),
+        )
     }
 }

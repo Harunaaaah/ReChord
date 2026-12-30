@@ -22,6 +22,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -142,9 +143,14 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.positionChanged
 import kotlin.math.abs
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -182,7 +188,11 @@ import com.music.bitchord.data.model.Account
 import com.music.bitchord.data.local.LocalMediaRepository
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.listentogether.ListenTogether
+import com.music.bitchord.data.settings.AccentStyle
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.effects.LocalGraphicsEffects
+import com.music.bitchord.ui.theme.LocalAccentStyle
+import com.music.bitchord.ui.theme.isAmoledScheme
 import com.music.bitchord.data.settings.OutputPcmMode
 import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.playback.output.AudioOutputStatus
@@ -363,8 +373,7 @@ internal fun AccountCard(
                 } else {
                     Modifier
                         .padding(horizontal = GROUP_INSET)
-                        .clip(GroupShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .settingsCardSurface(GroupShape)
                 },
             )
             .then(
@@ -634,6 +643,55 @@ internal fun SettingsPageTitle(text: String) {
 }
 
 /**
+ * Shared glass-consistent card surface for Settings groups, standalone account cards, and
+ * pinned audio-fidelity headers:
+ * - When the full-screen ambient backdrop is active (`ambientChrome`, non-AMOLED, non-Monochrome),
+ *   paints a softly translucent harmonized fill with a delicate top specular sheen and
+ *   accent-kissed rim so the scrolling backdrop glows cleanly through without a blur pass.
+ * - In AMOLED, stays pure `#000000` with a hairline border for crisp OLED framing.
+ * - In Low graphics (`!ambientChrome`) or Monochrome, uses solid `surfaceVariant`.
+ */
+@Composable
+internal fun Modifier.settingsCardSurface(shape: Shape = GroupShape): Modifier {
+    val scheme = MaterialTheme.colorScheme
+    val isAmoled = scheme.isAmoledScheme()
+    val isDark = scheme.background.luminance() < 0.5f
+    val effects = LocalGraphicsEffects.current
+    val accentStyle = LocalAccentStyle.current
+    val useGlassCard = effects.ambientChrome && !isAmoled && accentStyle != AccentStyle.MONOCHROME
+    return when {
+        isAmoled -> this
+            .clip(shape)
+            .background(Color.Black)
+            .border(0.75.dp, scheme.outline.copy(alpha = 0.55f), shape)
+        useGlassCard -> {
+            val fillAlpha = if (isDark) 0.56f else 0.68f
+            val sheenAlpha = if (isDark) 0.045f else 0.22f
+            val rimColor = lerp(scheme.outline, scheme.primary, 0.35f)
+                .copy(alpha = if (isDark) 0.34f else 0.26f)
+            this
+                .clip(shape)
+                .background(scheme.surfaceVariant.copy(alpha = fillAlpha))
+                .drawBehind {
+                    if (size.height > 0f) {
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color.White.copy(alpha = sheenAlpha), Color.Transparent),
+                                startY = 0f,
+                                endY = (size.height * 0.28f).coerceAtMost(72.dp.toPx()),
+                            ),
+                        )
+                    }
+                }
+                .border(0.75.dp, rimColor, shape)
+        }
+        else -> this
+            .clip(shape)
+            .background(scheme.surfaceVariant)
+    }
+}
+
+/**
  * One inset card of rows, with an uppercase header above and an optional
  * plain-language [footer] below. Rows are separated by [RowDivider].
  */
@@ -665,8 +723,7 @@ internal fun SettingsGroup(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
-            .clip(GroupShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .settingsCardSurface(GroupShape),
     ) {
         content()
     }
@@ -686,10 +743,14 @@ internal fun SettingsGroup(
 
 @Composable
 internal fun RowDivider(startInset: Dp = TEXT_INSET) {
+    val scheme = MaterialTheme.colorScheme
+    val useGlassDivider = LocalGraphicsEffects.current.ambientChrome &&
+        !scheme.isAmoledScheme() &&
+        LocalAccentStyle.current != AccentStyle.MONOCHROME
     HorizontalDivider(
         modifier = Modifier.padding(start = startInset),
         thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outline,
+        color = if (useGlassDivider) scheme.outline.copy(alpha = 0.50f) else scheme.outline,
     )
 }
 

@@ -349,7 +349,9 @@ internal fun AppSettings.importPeqProfilesImpl(incoming: List<com.music.bitchord
 internal fun AppSettings.setActivePeqProfileImpl(id: String?) {
     equalizerActivePeqId.value = id
     if (isPrefsInitialized()) {
-        prefs.edit().putString(KEY_EQ_ACTIVE_PEQ_ID, id).apply()
+        // Store "" for explicit flat/unbound default so KEY_EQ_ACTIVE_PEQ_ID stays present
+        // and AppSettingsReader distinguishes explicit flat from a pre-AutoEQ legacy upgrade.
+        prefs.edit().putString(KEY_EQ_ACTIVE_PEQ_ID, id ?: "").apply()
     }
 }
 
@@ -368,8 +370,91 @@ internal fun AppSettings.deletePeqProfileImpl(id: String) {
     val updated = equalizerPeqProfiles.value.filterNot { it.id == id }
     equalizerPeqProfiles.value = updated
     persistPeqProfiles(updated)
+    val validIds = updated.mapTo(HashSet()) { it.id }
+    val prunedBindings = DeviceEqProfiles.pruneDanglingBindings(equalizerDeviceProfiles.value, validIds)
+    if (prunedBindings != equalizerDeviceProfiles.value) {
+        equalizerDeviceProfiles.value = prunedBindings
+        persistDeviceEqBindings(prunedBindings)
+    }
     if (equalizerActivePeqId.value == id) {
-        setActivePeqProfile(updated.firstOrNull()?.id)
+        val nextFallback = if (prunedBindings.isEmpty()) updated.firstOrNull()?.id else null
+        setActivePeqProfile(nextFallback)
+    }
+}
+
+internal fun AppSettings.setEqualizerAutoSwitchByDeviceImpl(value: Boolean) {
+    equalizerAutoSwitchByDevice.value = value
+    if (isPrefsInitialized()) {
+        prefs.edit().putBoolean(KEY_EQ_AUTO_SWITCH_BY_DEVICE, value).apply()
+    }
+}
+
+internal fun AppSettings.bindPeqProfileToDeviceImpl(device: AudioDeviceIdentity, peqProfileId: String) {
+    if (equalizerPeqProfiles.value.none { it.id == peqProfileId }) return
+    val updated = DeviceEqProfiles.upsertBinding(equalizerDeviceProfiles.value, device, peqProfileId)
+    equalizerDeviceProfiles.value = updated
+    persistDeviceEqBindings(updated)
+    // Clear active fallback if it pointed to this newly device-bound profile so disconnecting
+    // this headset/DAC reverts cleanly instead of leaking its curve onto the phone speaker.
+    if (equalizerActivePeqId.value == peqProfileId && equalizerAutoSwitchByDevice.value) {
+        setActivePeqProfileImpl(null)
+    }
+}
+
+internal fun AppSettings.unbindDevicePeqProfileImpl(deviceKey: String) {
+    val updated = DeviceEqProfiles.removeBinding(equalizerDeviceProfiles.value, deviceKey)
+    if (updated == equalizerDeviceProfiles.value) return
+    equalizerDeviceProfiles.value = updated
+    persistDeviceEqBindings(updated)
+}
+
+internal fun AppSettings.importAndBindPeqProfileImpl(
+    profile: com.music.bitchord.playback.PeqProfile,
+    device: AudioDeviceIdentity?,
+): com.music.bitchord.playback.PeqProfile? {
+    val current = equalizerPeqProfiles.value.toMutableList()
+    val baseName = profile.name.trim().ifEmpty { "Imported PEQ" }
+    // Match strictly by stable ID so importing from AutoEQ never overwrites a user's hand-tuned profile of the same name.
+    val existingIdx = current.indexOfFirst { it.id == profile.id }
+    val saved = if (existingIdx >= 0) {
+        profile.copy(id = current[existingIdx].id, name = current[existingIdx].name)
+    } else {
+        val uniqueName = disambiguatePeqProfileName(baseName, current)
+        profile.copy(name = uniqueName)
+    }
+    if (existingIdx >= 0) current.removeAt(existingIdx)
+    current.add(0, saved)
+    equalizerPeqProfiles.value = current
+    persistPeqProfiles(current)
+    if (device != null) {
+        bindPeqProfileToDeviceImpl(device, saved.id)
+        // If auto-switch is turned off, also set active fallback so the picked profile is heard immediately.
+        if (!equalizerAutoSwitchByDevice.value) {
+            setActivePeqProfileImpl(saved.id)
+        }
+    } else {
+        setActivePeqProfileImpl(saved.id)
+    }
+    return saved
+}
+
+internal fun disambiguatePeqProfileName(
+    baseName: String,
+    existing: List<com.music.bitchord.playback.PeqProfile>,
+): String {
+    if (existing.none { it.name.equals(baseName, ignoreCase = true) }) return baseName
+    var suffix = 1
+    while (true) {
+        val candidate = if (suffix == 1) "$baseName (AutoEQ)" else "$baseName (AutoEQ $suffix)"
+        if (existing.none { it.name.equals(candidate, ignoreCase = true) }) return candidate
+        suffix++
+    }
+}
+
+private fun AppSettings.persistDeviceEqBindings(bindings: List<DeviceEqBinding>) {
+    if (!isPrefsInitialized()) return
+    runCatching {
+        prefs.edit().putString(KEY_EQ_DEVICE_PROFILES, DeviceEqProfiles.serializeBindingsJson(bindings)).apply()
     }
 }
 

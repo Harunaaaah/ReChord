@@ -198,6 +198,7 @@ import com.music.bitchord.R
 import com.music.bitchord.data.sources.DeviceCodecs
 import com.music.bitchord.data.settings.AudioQuality
 import com.music.bitchord.data.settings.DownloadQuality
+import com.music.bitchord.data.settings.AccentStyle
 import com.music.bitchord.data.settings.ThemeMode
 import com.music.bitchord.data.settings.AppFont
 import com.music.bitchord.data.settings.LyricsStyle
@@ -223,6 +224,7 @@ import com.music.bitchord.ui.screens.localizedLabel
 
 private class AppearanceSectionPrefs(
     val theme: ThemeMode,
+    val accentStyle: AccentStyle,
     val appFont: AppFont,
     val reduceAnimation: Boolean,
     val lyricsBlur: Boolean,
@@ -248,6 +250,7 @@ private class AppearanceSectionPrefs(
 @Composable
 private fun rememberAppearanceSectionPrefs(): AppearanceSectionPrefs {
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
+    val accentStyle by AppSettings.accentStyle.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
@@ -268,6 +271,7 @@ private fun rememberAppearanceSectionPrefs(): AppearanceSectionPrefs {
     val partyState = ListenTogether.state.collectAsStateWithLifecycle()
     return AppearanceSectionPrefs(
         theme = theme,
+        accentStyle = accentStyle,
         appFont = appFont,
         reduceAnimation = reduceAnimation,
         lyricsBlur = lyricsBlur,
@@ -311,6 +315,13 @@ internal fun SettingsAppearanceSection(
                         selectedIndex = ThemeMode.entries.indexOf(theme),
                         onSelect = { AppSettings.setThemeMode(ThemeMode.entries[it]) },
                         modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                    )
+                }
+                val accentTitle = stringResource(R.string.accent_color)
+                row(accentTitle, "accent", "color", "colour", "palette", "rechord", "dynamic", "monochrome") {
+                    AccentStylePickerRow(
+                        selected = accentStyle,
+                        onSelect = AppSettings::setAccentStyle,
                     )
                 }
                 val keepScreenOnTitle = stringResource(R.string.keep_screen_on)

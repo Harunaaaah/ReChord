@@ -181,9 +181,17 @@ internal fun AppSettings.readAll() {
     equalizerLimiter.value = prefs.getBoolean(KEY_EQ_LIMITER, true)
     equalizerCustomPresets.value = readCustomEqualizerPresets()
     equalizerPeqProfiles.value = readPeqProfiles()
-    val savedPeqId = prefs.getString(KEY_EQ_ACTIVE_PEQ_ID, null)
-    equalizerActivePeqId.value = savedPeqId?.takeIf { id -> equalizerPeqProfiles.value.any { it.id == id } }
-        ?: equalizerPeqProfiles.value.firstOrNull()?.id
+    equalizerAutoSwitchByDevice.value = prefs.getBoolean(KEY_EQ_AUTO_SWITCH_BY_DEVICE, true)
+    val validPeqIds = equalizerPeqProfiles.value.mapTo(HashSet()) { it.id }
+    val restoredBindings = DeviceEqProfiles.pruneDanglingBindings(
+        DeviceEqProfiles.parseBindingsJson(prefs.getString(KEY_EQ_DEVICE_PROFILES, null)),
+        validPeqIds,
+    )
+    equalizerDeviceProfiles.value = restoredBindings
+    val hasSavedPeqKey = prefs.contains(KEY_EQ_ACTIVE_PEQ_ID)
+    val savedPeqId = prefs.getString(KEY_EQ_ACTIVE_PEQ_ID, null)?.takeIf { it.isNotBlank() }
+    equalizerActivePeqId.value = savedPeqId?.takeIf { id -> id in validPeqIds }
+        ?: if (!hasSavedPeqKey && restoredBindings.isEmpty()) equalizerPeqProfiles.value.firstOrNull()?.id else null
     equalizerPreset.value = EqualizerPreset.matching(equalizerBands.value)
     playbackSpeed.value = com.music.bitchord.playback.PlaybackTuning.clampSpeed(prefs.getFloat(KEY_SPEED, 1.0f))
     playbackPitchSemitones.value = com.music.bitchord.playback.PlaybackTuning.clampSemitones(
@@ -201,6 +209,7 @@ internal fun AppSettings.readAll() {
     themeMode.value = runCatching {
         ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
     }.getOrDefault(ThemeMode.DARK)
+    accentStyle.value = AccentStyle.fromStored(prefs.getString(KEY_ACCENT_STYLE, null))
     appFont.value = runCatching {
         AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.DEFAULT.name)
     }.getOrDefault(AppFont.DEFAULT)
@@ -297,6 +306,30 @@ internal fun AppSettings.readAll() {
     motionFrameRate.value = runCatching {
         MotionFrameRate.valueOf(prefs.getString(KEY_MOTION_FRAME_RATE, null) ?: MotionFrameRate.DISPLAY.name)
     }.getOrDefault(MotionFrameRate.DISPLAY)
+    val extendedDefault = GraphicsQuality.defaultExtendedVisualEffects(
+        shadows = graphicsShadows.value,
+        blur = !reduceDynamicBlur.value,
+        lyricsBlur = lyricsBlur.value,
+        colorBlending = !disableBlendEffects.value,
+        detailedTextures = detailedTextures.value,
+        motionFrameRate = motionFrameRate.value,
+    )
+    auroraBackdrop.value = prefs.getBoolean(KEY_AURORA_BACKDROP, extendedDefault)
+    ambientChrome.value = prefs.getBoolean(KEY_AMBIENT_CHROME, extendedDefault)
+    coloredShadows.value = prefs.getBoolean(KEY_COLORED_SHADOWS, extendedDefault)
+    audioVisualizer.value = prefs.getBoolean(KEY_AUDIO_VISUALIZER, extendedDefault)
+    if (!prefs.contains(KEY_AURORA_BACKDROP) ||
+        !prefs.contains(KEY_AMBIENT_CHROME) ||
+        !prefs.contains(KEY_COLORED_SHADOWS) ||
+        !prefs.contains(KEY_AUDIO_VISUALIZER)
+    ) {
+        prefs.edit()
+            .putBoolean(KEY_AURORA_BACKDROP, auroraBackdrop.value)
+            .putBoolean(KEY_AMBIENT_CHROME, ambientChrome.value)
+            .putBoolean(KEY_COLORED_SHADOWS, coloredShadows.value)
+            .putBoolean(KEY_AUDIO_VISUALIZER, audioVisualizer.value)
+            .apply()
+    }
     lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
         .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
     translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "").orEmpty()
@@ -494,6 +527,7 @@ internal fun AppSettings.readAll() {
         subsonicPassword.value,
     )
     pinnedPlaylists.value = readPinnedPlaylists()
+    pinnedSpeedDial.value = readPinnedSpeedDial()
     favoriteLocalArtists.value = readFavoriteLocalArtists()
     val initialOAuthAccess = authStore.discordOAuthAccessToken.orEmpty()
     val initialOAuthRefresh = authStore.discordOAuthRefreshToken.orEmpty()

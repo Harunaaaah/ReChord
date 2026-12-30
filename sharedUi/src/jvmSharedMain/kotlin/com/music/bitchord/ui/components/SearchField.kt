@@ -3,6 +3,7 @@ package com.music.bitchord.ui.components
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -29,8 +30,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalFocusManager
+import com.music.bitchord.data.settings.AccentStyle
+import com.music.bitchord.ui.effects.LocalGraphicsEffects
+import com.music.bitchord.ui.theme.LocalAccentStyle
+import com.music.bitchord.ui.theme.isAmoledScheme
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,17 +81,50 @@ fun SearchField(
         onSubmit()
         focusManager.clearFocus()
     }
+    val scheme = MaterialTheme.colorScheme
+    val isAmoled = scheme.isAmoledScheme()
+    val isDark = scheme.background.luminance() < 0.5f
+    val effects = LocalGraphicsEffects.current
+    val accentStyle = LocalAccentStyle.current
+    val useGlassField = effects.ambientChrome && !isAmoled && accentStyle != AccentStyle.MONOCHROME
+    val fieldShape = RoundedCornerShape(11.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .then(
                 if (LocalSearchFieldOnSurface.current) {
                     Modifier.fillMaxHeight()
+                } else if (isAmoled) {
+                    Modifier
+                        .height(46.dp)
+                        .background(Color.Black, fieldShape)
+                        .border(0.75.dp, scheme.outline.copy(alpha = 0.55f), fieldShape)
+                } else if (useGlassField) {
+                    val fillAlpha = if (isDark) 0.56f else 0.68f
+                    val sheenAlpha = if (isDark) 0.045f else 0.22f
+                    val rimColor = lerp(scheme.outline, scheme.primary, 0.35f)
+                        .copy(alpha = if (isDark) 0.34f else 0.26f)
+                    Modifier
+                        .height(46.dp)
+                        .clip(fieldShape)
+                        .background(scheme.surfaceVariant.copy(alpha = fillAlpha))
+                        .drawBehind {
+                            if (size.height > 0f) {
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(Color.White.copy(alpha = sheenAlpha), Color.Transparent),
+                                        startY = 0f,
+                                        endY = size.height * 0.45f,
+                                    ),
+                                )
+                            }
+                        }
+                        .border(0.75.dp, rimColor, fieldShape)
                 } else {
                     // Fixed height prevents the row from growing when text is entered
                     Modifier
                         .height(46.dp)
-                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(11.dp))
+                        .background(scheme.surfaceVariant, fieldShape)
                 },
             )
             // Asymmetric: the magnifier is a button now and wants a real touch

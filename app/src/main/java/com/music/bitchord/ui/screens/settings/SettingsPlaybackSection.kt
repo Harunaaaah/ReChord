@@ -355,7 +355,11 @@ internal fun PinnedAudioFidelityScaffold(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.background)
+                        .background(
+                            MaterialTheme.colorScheme.background.copy(
+                                alpha = if (isScrolled) 0.88f else 0f,
+                            ),
+                        )
                         .padding(
                             top = contentPadding.calculateTopPadding() + 4.dp,
                             start = startPad,
@@ -381,8 +385,7 @@ internal fun PinnedAudioFidelityScaffold(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = GROUP_INSET)
-                            .clip(GroupShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                            .settingsCardSurface(GroupShape),
                     ) {
                         LiveAudioFidelitySettingsCard(
                             reduceAnimation = reduceAnimation,

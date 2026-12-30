@@ -302,4 +302,15 @@
     <string name="stopping_after_this_song">Interruzione dopo questo brano</string>
     <string name="stopping_after_track">Interruzione dopo %1$s</string>
     <string name="cancel_stop_after">Annulla interruzione dopo il brano</string>
+    <string name="home_flow">FLOW</string>
+    <string name="home_flow_subtitle">Mix infinito adatto al tuo umore</string>
+    <string name="home_flow_for_you">Per te</string>
+    <string name="home_flow_chill">Relax</string>
+    <string name="home_flow_focus">Concentrazione</string>
+    <string name="home_flow_energy">Energia</string>
+    <string name="home_flow_late_night">Notte fonda</string>
+    <string name="home_flow_discovery">Scopri</string>
+    <string name="home_speed_dial">Accesso rapido</string>
+    <string name="speed_dial_pin">Fissa in Accesso rapido</string>
+    <string name="speed_dial_unpin">Rimuovi da Accesso rapido</string>
 </resources>

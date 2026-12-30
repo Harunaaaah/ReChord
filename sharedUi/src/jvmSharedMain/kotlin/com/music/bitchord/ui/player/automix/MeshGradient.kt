@@ -345,6 +345,29 @@ fun cyclingMeshPalette(
 fun rememberArtworkColors(imageUrl: String?, canvasFrame: ImageBitmap? = null): MeshPalette =
     rememberArtworkColors(imageUrl, canvasFrame, seed = null)
 
+/**
+ * Resolves the primary dominant ARGB color for [imageUrl] using the shared palette cache.
+ *
+ * Unlike [rememberArtworkColors], this never emits [FallbackColors] while loading or on
+ * decode failure: it returns `null` when [imageUrl] is null/blank or fails to load, and
+ * holds the previous non-null seed while a new track's thumbnail decodes so dynamic UI
+ * accents never flash an unrelated placeholder color.
+ */
+@Composable
+fun rememberArtworkSeedArgb(imageUrl: String?): Int? {
+    val context = LocalPlatformContext.current
+    var seed by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(imageUrl) {
+        if (imageUrl.isNullOrBlank()) {
+            seed = null
+            return@LaunchedEffect
+        }
+        val palette = cachedArtworkPalette(imageUrl) ?: prefetchArtworkPalette(context, imageUrl)
+        seed = palette?.colors?.firstOrNull()?.toArgb()
+    }
+    return seed
+}
+
 @Composable
 internal fun rememberArtworkColors(
     imageUrl: String?, canvasFrame: ImageBitmap?, seed: MeshPalette?, clipKey: Any? = imageUrl,
