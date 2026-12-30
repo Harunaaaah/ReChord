@@ -5,6 +5,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -15,6 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
@@ -35,6 +37,10 @@ import com.music.bitchord.data.settings.computeAccentGradientArgbs
 import com.music.bitchord.data.settings.computeAccessibleAccentArgb
 import com.music.bitchord.data.settings.computeHarmonizedSurfacePalette
 import com.music.bitchord.data.settings.computeOnAccentArgb
+import com.music.bitchord.ui.components.chrome.liquidGlassRim
+import com.music.bitchord.ui.components.glass.GlassRimDecorator
+import com.music.bitchord.ui.components.glass.LocalGlassBlurAllowed
+import com.music.bitchord.ui.components.glass.LocalGlassRimDecorator
 import com.music.bitchord.ui.player.automix.rememberArtworkSeedArgb
 
 // Apple Music's signature red. No longer the primary accent, but kept for the
@@ -346,9 +352,16 @@ fun BitChordTheme(
     }
 }
 
+private object LiquidGlassRimDecorator : GlassRimDecorator {
+    @Composable
+    override fun apply(modifier: Modifier, shape: CornerBasedShape): Modifier =
+        modifier.liquidGlassRim(shape)
+}
+
 /**
  * Phone/tablet theme root wrapping [BitChordTheme] with live [LocalReChordAccent],
- * [LocalReChordOnAccent], [LocalReChordGradient], and [LocalAccentStyle] providers.
+ * [LocalReChordOnAccent], [LocalReChordGradient], [LocalAccentStyle],
+ * [LocalGlassRimDecorator], and [LocalGlassBlurAllowed] providers.
  *
  * Kept outside `MainActivity.BitChordApp` so dynamic accent state adds zero locals or
  * DEX registers to `BitChordApp`, and backed by `compositionLocalOf` so smooth color
@@ -363,6 +376,7 @@ fun ReChordThemeHost(
 ) {
     val accentStyle by AppSettings.accentStyle.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val artworkUrl by ReChordAccentBus.currentArtworkUrl.collectAsStateWithLifecycle()
 
     val seedArgb: Int? = if (accentStyle == AccentStyle.DYNAMIC) {
@@ -401,6 +415,8 @@ fun ReChordThemeHost(
             LocalReChordAccent provides animatedAccent,
             LocalReChordOnAccent provides animatedOnAccent,
             LocalReChordGradient provides gradient,
+            LocalGlassRimDecorator provides LiquidGlassRimDecorator,
+            LocalGlassBlurAllowed provides !reduceDynamicBlur,
         ) {
             content()
         }

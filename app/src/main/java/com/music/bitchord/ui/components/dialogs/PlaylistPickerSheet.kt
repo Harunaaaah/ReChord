@@ -49,7 +49,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -90,6 +89,7 @@ import kotlinx.coroutines.launch
 import com.music.bitchord.ui.components.DacVolumeKeys
 import com.music.bitchord.ui.components.chrome.horizontalSafeInsets
 import com.music.bitchord.ui.components.filterPlaylists
+import com.music.bitchord.ui.components.glass.ReChordGlassModalBottomSheet
 
 /**
  * Where a track goes: one of the account's playlists, or a new one.
@@ -159,13 +159,12 @@ fun PlaylistPickerSheet(
         }
     }
 
-    ModalBottomSheet(
+    ReChordGlassModalBottomSheet(
         onDismissRequest = { if (!submitting) onDismiss() },
         sheetState = sheetState,
         // It reaches the top of the screen, where corners would only cut two
         // notches out of the status bar's background.
         shape = RectangleShape,
-        containerColor = MaterialTheme.colorScheme.background,
         dragHandle = null,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         // Back is this sheet's to carry out, below: left to M3 it closes the whole

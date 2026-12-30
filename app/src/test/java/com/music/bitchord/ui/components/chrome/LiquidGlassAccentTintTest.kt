@@ -121,9 +121,32 @@ class LiquidGlassAccentTintTest {
     }
 
     @Test
-    fun segmentedControlTintedGlassPillPreservesWcagAaTextContrastAndMonochromeDefault() {
-        assertNull(resolveSegmentedGlassPillColor(Color(0xFFFBBF24), AccentStyle.MONOCHROME, light = false))
-        assertNull(resolveSegmentedGlassPillBorder(Color(0xFFFBBF24), AccentStyle.MONOCHROME, light = false))
+    fun segmentedControlTintedGlassPillPreservesWcagAaTextContrastAndMonochromeNeutralGlass() {
+        val monoDarkPill = resolveSegmentedGlassPillColor(Color(0xFFFBBF24), AccentStyle.MONOCHROME, light = false)
+        val monoDarkBorder = resolveSegmentedGlassPillBorder(Color(0xFFFBBF24), AccentStyle.MONOCHROME, light = false)
+        assertNotNull(monoDarkPill)
+        assertNotNull(monoDarkBorder)
+        assertEquals(monoDarkPill!!.red, monoDarkPill.green, 0.001f)
+        assertEquals(monoDarkPill.green, monoDarkPill.blue, 0.001f)
+        assertEquals(monoDarkBorder!!.red, monoDarkBorder.green, 0.001f)
+        assertEquals(monoDarkBorder.green, monoDarkBorder.blue, 0.001f)
+        val monoDarkTrack = resolveSegmentedGlassTrackColor(AccentStyle.MONOCHROME, light = false)
+            .compositeOver(Color(0xFF1C1C1E))
+        assertTrue(
+            "Dark Monochrome segmented glass pill white text contrast failed",
+            contrastRatio(Color.White, monoDarkPill.compositeOver(monoDarkTrack)) >= 4.5,
+        )
+
+        val monoLightPill = resolveSegmentedGlassPillColor(Color(0xFFFBBF24), AccentStyle.MONOCHROME, light = true)
+        val monoLightBorder = resolveSegmentedGlassPillBorder(Color(0xFFFBBF24), AccentStyle.MONOCHROME, light = true)
+        assertNotNull(monoLightPill)
+        assertNotNull(monoLightBorder)
+        val monoLightTrack = resolveSegmentedGlassTrackColor(AccentStyle.MONOCHROME, light = true)
+            .compositeOver(Color(0xFFEFEFF4))
+        assertTrue(
+            "Light Monochrome segmented glass pill black text contrast failed",
+            contrastRatio(Color.Black, monoLightPill!!.compositeOver(monoLightTrack)) >= 4.5,
+        )
 
         val dynamicSeeds = listOf<Int?>(
             null,

@@ -6,7 +6,7 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import com.music.bitchord.ui.components.glass.ReChordGlassModalBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -916,9 +916,8 @@ internal fun AppBrowseActionsHost(
     Isolated {
         val localPlaylists by LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
         shell.browseActions?.takeIf { shell.browseRenameInSheet }?.let { target ->
-            ModalBottomSheet(
+            ReChordGlassModalBottomSheet(
                 onDismissRequest = { shell.browseActions = null },
-                containerColor = MaterialTheme.colorScheme.background,
             ) {
                 DacVolumeKeys()
                 AppBrowseMenuBody(

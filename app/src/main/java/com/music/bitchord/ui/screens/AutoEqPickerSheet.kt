@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
@@ -34,8 +36,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -65,6 +65,10 @@ import com.music.bitchord.data.settings.DeviceEqBinding
 import com.music.bitchord.playback.PeqProfile
 import com.music.bitchord.playback.output.AudioRouting
 import com.music.bitchord.ui.components.chrome.IosSwitch
+import com.music.bitchord.ui.components.glass.ReChordGlassChip
+import com.music.bitchord.ui.components.glass.ReChordGlassModalBottomSheet
+import com.music.bitchord.ui.components.glass.ReChordGlassTextField
+import com.music.bitchord.ui.components.glass.rechordGlassCard
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import com.music.bitchord.ui.icons.SfIcons
@@ -143,10 +147,16 @@ internal fun AutoEqPickerSheet(
         AutoEqCatalog.filterCatalog(entries, query, selectedCategory)
     }
 
-    ModalBottomSheet(
+    ReChordGlassModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        contentWindowInsets = { WindowInsets.navigationBars.union(WindowInsets.displayCutout) },
+        // Apply only horizontal + bottom safe insets inside the rounded sheet so the top
+        // display-cutout inset does not create wasted space above the drag handle.
+        contentWindowInsets = {
+            WindowInsets.navigationBars
+                .union(WindowInsets.displayCutout)
+                .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+        },
     ) {
         Column(
             modifier = Modifier
@@ -224,18 +234,12 @@ internal fun AutoEqPickerSheet(
 
             Spacer(Modifier.height(10.dp))
 
-            OutlinedTextField(
+            ReChordGlassTextField(
                 value = query,
                 onValueChange = { query = it },
+                placeholder = stringResource(R.string.autoeq_search_placeholder),
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                placeholder = {
-                    Text(
-                        text = stringResource(R.string.autoeq_search_placeholder),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Rounded.Search,
@@ -273,42 +277,18 @@ internal fun AutoEqPickerSheet(
                         AutoEqCategory.IN_EAR -> stringResource(R.string.autoeq_category_in_ear)
                         AutoEqCategory.EARBUD -> stringResource(R.string.autoeq_category_earbud)
                     }
-                    val containerColor = if (selected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                    }
-                    val contentColor = if (selected) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    }
-                    Box(
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(containerColor)
-                            .border(
-                                width = 1.dp,
-                                color = if (selected) containerColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                                shape = RoundedCornerShape(999.dp),
-                            )
-                            .clickable(role = Role.RadioButton) {
-                                haptics.play(Haptic.Select)
-                                selectedCategory = category
-                            }
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = label,
-                            color = contentColor,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
+                    ReChordGlassChip(
+                        label = label,
+                        selected = selected,
+                        onClick = {
+                            haptics.play(Haptic.Select)
+                            selectedCategory = category
+                        },
+                        role = Role.RadioButton,
+                        minHeight = 48.dp,
+                        horizontalPadding = 16.dp,
+                        verticalPadding = 10.dp,
+                    )
                 }
             }
 
@@ -319,8 +299,7 @@ internal fun AutoEqPickerSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.40f))
+                        .rechordGlassCard(RoundedCornerShape(12.dp))
                         .clickable {
                             haptics.play(if (!assignToActiveDevice) Haptic.ToggleOn else Haptic.ToggleOff)
                             assignToActiveDevice = !assignToActiveDevice

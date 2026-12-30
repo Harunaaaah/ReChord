@@ -45,7 +45,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -71,6 +70,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.playback.output.AudioOutputStatus
 import com.music.bitchord.playback.output.AudioRouting
+import com.music.bitchord.ui.components.glass.ReChordGlassChip
+import com.music.bitchord.ui.components.glass.ReChordGlassTextField
+import com.music.bitchord.ui.components.glass.rechordGlassCard
 import com.music.bitchord.ui.icons.rounded.Download
 import com.music.bitchord.ui.icons.rounded.IosShare
 import com.music.bitchord.ui.replay.cacheForSharing
@@ -235,8 +237,7 @@ fun ReceiptSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 12.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                    .rechordGlassCard(RoundedCornerShape(14.dp))
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -254,19 +255,13 @@ fun ReceiptSheet(
                     Switch(checked = showDac, onCheckedChange = { showDac = it })
                 }
                 if (showDac) {
-                    OutlinedTextField(
+                    ReChordGlassTextField(
                         value = customDac,
                         onValueChange = { customDac = it.take(48) },
+                        placeholder = resolvedDac ?: stringResource(R.string.receipt_dac_placeholder),
+                        label = stringResource(R.string.receipt_dac_label),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = {
-                            Text(
-                                text = resolvedDac ?: stringResource(R.string.receipt_dac_placeholder),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                        label = { Text(stringResource(R.string.receipt_dac_label)) },
                     )
                 }
             }
@@ -280,8 +275,7 @@ fun ReceiptSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 240.dp, max = 380.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                .rechordGlassCard(RoundedCornerShape(18.dp))
                 .padding(12.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -438,41 +432,14 @@ private fun ReceiptChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val bg = if (selected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-    }
-    val fg = if (selected) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(100.dp))
-            .background(bg)
-            .then(
-                if (!selected) {
-                    Modifier.border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                        shape = RoundedCornerShape(100.dp),
-                    )
-                } else Modifier,
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.W700 else FontWeight.W500,
-            color = fg,
-            maxLines = 1,
-        )
-    }
+    ReChordGlassChip(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+        minHeight = 40.dp,
+        horizontalPadding = 14.dp,
+        verticalPadding = 8.dp,
+    )
 }
 
 @Composable

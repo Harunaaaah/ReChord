@@ -22,7 +22,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -87,6 +86,7 @@ import com.music.bitchord.ui.components.dialogs.ChoiceAlert
 import com.music.bitchord.ui.components.dialogs.ConfirmationAlert
 import com.music.bitchord.ui.components.DacVolumeHud
 import com.music.bitchord.ui.components.DacVolumeKeys
+import com.music.bitchord.ui.components.glass.ReChordGlassModalBottomSheet
 import com.music.bitchord.ui.components.dialogs.FieldConfig
 import com.music.bitchord.ui.components.dialogs.FixedVolumeAlert
 import com.music.bitchord.ui.components.dialogs.InfoAlert
@@ -138,10 +138,9 @@ internal fun AppReplayOverlays(
 
     if (shell.showReplayShare) {
         replay.summary?.takeUnless { it.isEmpty }?.let { summary ->
-            ModalBottomSheet(
+            ReChordGlassModalBottomSheet(
                 onDismissRequest = { shell.showReplayShare = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                containerColor = MaterialTheme.colorScheme.background,
             ) {
                 DacVolumeKeys()
                 ReplayShareSheet(
@@ -162,10 +161,9 @@ internal fun AppReplayOverlays(
             is com.music.bitchord.ui.receipt.ReceiptSource.Playlist ->
                 if (source.holder.isBlank()) source.copy(holder = account?.name.orEmpty()) else source
         }
-        ModalBottomSheet(
+        ReChordGlassModalBottomSheet(
             onDismissRequest = { shell.receiptSource = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.background,
         ) {
             DacVolumeKeys()
             com.music.bitchord.ui.receipt.ReceiptSheet(

@@ -27,8 +27,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.components.chrome.LocalLiquidGlassEnabled
+import com.music.bitchord.ui.components.chrome.glassContentColor
+import com.music.bitchord.ui.components.chrome.isGlassSupported
+import com.music.bitchord.ui.components.chrome.liquidGlass
+import com.music.bitchord.ui.components.glass.rechordGlassBanner
 import com.music.bitchord.ui.player.controls.playerBarSurface
-import com.music.bitchord.ui.effects.castsShadows
+import com.music.bitchord.ui.theme.reChordAccentOr
 import dev.chrisbanes.haze.HazeState
 
 /** A unique queue result, so repeating the same action restarts its lifetime. */
@@ -63,18 +68,30 @@ fun QueueActionNoticeHost(
         modifier = modifier.fillMaxWidth(),
     ) { current ->
         if (current != null) {
+            val noticeShape = RoundedCornerShape(16.dp)
+            val scheme = MaterialTheme.colorScheme
+            val accent = reChordAccentOr(scheme.primary)
+            val useLiquidGlass = hazeState == null && LocalLiquidGlassEnabled.current && isGlassSupported()
+            val textColor = when {
+                hazeState != null -> Color.White.copy(alpha = 0.75f)
+                useLiquidGlass -> glassContentColor()
+                else -> scheme.onSurface
+            }
             Surface(
-                color = if (hazeState != null) Color.Transparent else Color(0xFF282828),
-                contentColor = Color.White,
-                shape = RoundedCornerShape(if (hazeState != null) 16.dp else 5.dp),
-                shadowElevation = if (hazeState != null || !castsShadows) 0.dp else 4.dp,
+                color = Color.Transparent,
+                contentColor = textColor,
+                shape = noticeShape,
+                shadowElevation = 0.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 8.dp)
                     .then(
-                        if (hazeState != null) Modifier.playerBarSurface(RoundedCornerShape(16.dp), hazeState)
-                        else Modifier,
+                        when {
+                            hazeState != null -> Modifier.playerBarSurface(noticeShape, hazeState)
+                            useLiquidGlass -> Modifier.liquidGlass(noticeShape)
+                            else -> Modifier.rechordGlassBanner(noticeShape)
+                        },
                     )
                     .semantics { liveRegion = LiveRegionMode.Polite },
             ) {
@@ -85,12 +102,12 @@ fun QueueActionNoticeHost(
                     Text(
                         text = current.message,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = Color.White.copy(alpha = if (hazeState != null) 0.75f else 1f),
+                        color = textColor,
                         modifier = Modifier.weight(1f).padding(vertical = 16.dp),
                     )
                     if (actionLabel != null && onAction != null) {
                         TextButton(onClick = onAction) {
-                            Text(actionLabel, color = Color.White)
+                            Text(actionLabel, color = if (hazeState != null) Color.White else accent)
                         }
                     }
                 }

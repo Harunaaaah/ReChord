@@ -48,9 +48,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import com.music.bitchord.ui.components.DacVolumeKeys
 import com.music.bitchord.ui.components.chrome.IosSwitch
+import com.music.bitchord.ui.components.glass.ReChordGlassModalBottomSheet
+import com.music.bitchord.ui.components.glass.rechordGlassInput
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -353,7 +354,7 @@ fun ListenTogetherScreen(
     }
 
     sheet?.let { open ->
-        ModalBottomSheet(
+        ReChordGlassModalBottomSheet(
             onDismissRequest = {
                 sheet = null
                 // Closed with the message unread is still read: leaving it set
@@ -362,7 +363,6 @@ fun ListenTogetherScreen(
                 failure = null
             },
             sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.background,
         ) {
             DacVolumeKeys()
             when (open) {
@@ -799,10 +799,7 @@ private fun CodeCell(
     Box(
         modifier = modifier
             .height(52.dp)
-            // surfaceVariant, because these now live in a sheet whose container
-            // is the page background: a cell painted in that colour is a cell
-            // nobody can see.
-            .background(MaterialTheme.colorScheme.surfaceVariant, CODE_CELL_SHAPE)
+            .rechordGlassInput(shape = CODE_CELL_SHAPE, focused = active && enabled)
             .border(1.5.dp, ring, CODE_CELL_SHAPE),
         contentAlignment = Alignment.Center,
     ) {

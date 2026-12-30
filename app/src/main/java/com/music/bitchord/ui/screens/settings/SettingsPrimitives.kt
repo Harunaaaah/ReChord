@@ -1,6 +1,7 @@
 package com.music.bitchord.ui.screens.settings
 
 import com.music.bitchord.ui.icons.SfIcons
+import com.music.bitchord.ui.components.glass.rechordGlassCard
 import com.music.bitchord.wear.WatchInstaller
 import android.content.Context
 import androidx.annotation.StringRes
@@ -644,52 +645,13 @@ internal fun SettingsPageTitle(text: String) {
 
 /**
  * Shared glass-consistent card surface for Settings groups, standalone account cards, and
- * pinned audio-fidelity headers:
- * - When the full-screen ambient backdrop is active (`ambientChrome`, non-AMOLED, non-Monochrome),
- *   paints a softly translucent harmonized fill with a delicate top specular sheen and
- *   accent-kissed rim so the scrolling backdrop glows cleanly through without a blur pass.
- * - In AMOLED, stays pure `#000000` with a hairline border for crisp OLED framing.
- * - In Low graphics (`!ambientChrome`) or Monochrome, uses solid `surfaceVariant`.
+ * pinned audio-fidelity headers. Delegates to [rechordGlassCard] in `GlassSurface.kt` so
+ * Dark, Light, Monochrome (neutral frosted glass), AMOLED, and solid fallbacks share one
+ * source of truth.
  */
 @Composable
-internal fun Modifier.settingsCardSurface(shape: Shape = GroupShape): Modifier {
-    val scheme = MaterialTheme.colorScheme
-    val isAmoled = scheme.isAmoledScheme()
-    val isDark = scheme.background.luminance() < 0.5f
-    val effects = LocalGraphicsEffects.current
-    val accentStyle = LocalAccentStyle.current
-    val useGlassCard = effects.ambientChrome && !isAmoled && accentStyle != AccentStyle.MONOCHROME
-    return when {
-        isAmoled -> this
-            .clip(shape)
-            .background(Color.Black)
-            .border(0.75.dp, scheme.outline.copy(alpha = 0.55f), shape)
-        useGlassCard -> {
-            val fillAlpha = if (isDark) 0.56f else 0.68f
-            val sheenAlpha = if (isDark) 0.045f else 0.22f
-            val rimColor = lerp(scheme.outline, scheme.primary, 0.35f)
-                .copy(alpha = if (isDark) 0.34f else 0.26f)
-            this
-                .clip(shape)
-                .background(scheme.surfaceVariant.copy(alpha = fillAlpha))
-                .drawBehind {
-                    if (size.height > 0f) {
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(Color.White.copy(alpha = sheenAlpha), Color.Transparent),
-                                startY = 0f,
-                                endY = (size.height * 0.28f).coerceAtMost(72.dp.toPx()),
-                            ),
-                        )
-                    }
-                }
-                .border(0.75.dp, rimColor, shape)
-        }
-        else -> this
-            .clip(shape)
-            .background(scheme.surfaceVariant)
-    }
-}
+internal fun Modifier.settingsCardSurface(shape: Shape = GroupShape): Modifier =
+    rechordGlassCard(shape = shape)
 
 /**
  * One inset card of rows, with an uppercase header above and an optional

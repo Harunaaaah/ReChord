@@ -36,8 +36,8 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import com.music.bitchord.ui.components.glass.ReChordGlassDropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -752,10 +752,9 @@ internal fun LocalFolderSelectionBar(
                             modifier = Modifier.size(20.dp),
                         )
                     }
-                    DropdownMenu(
+                    ReChordGlassDropdownMenu(
                         expanded = overflowOpen,
                         onDismissRequest = { overflowOpen = false },
-                        containerColor = scheme.surface,
                     ) {
                         if (canInvert) {
                             DropdownMenuItem(

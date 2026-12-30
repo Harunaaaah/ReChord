@@ -37,46 +37,42 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AccentStyle
+import com.music.bitchord.ui.components.glass.LocalGlassBlurAllowed
+import com.music.bitchord.ui.components.glass.resolveGlassSegmentedBorder
+import com.music.bitchord.ui.components.glass.resolveGlassSegmentedPill
+import com.music.bitchord.ui.components.glass.resolveGlassSegmentedTrack
+import com.music.bitchord.ui.effects.LocalGraphicsEffects
 import com.music.bitchord.ui.graphics.fadingEdges
 import com.music.bitchord.ui.player.PlayerSettings
 import com.music.bitchord.ui.theme.LocalAccentStyle
 import com.music.bitchord.ui.theme.LocalReChordAccent
+import com.music.bitchord.ui.theme.isAmoledScheme
 import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
 /**
- * Resolves the tinted frosted glass fill for the active segment pill so segmented controls
- * match Liquid Glass navigation/player chrome across colored themes while leaving
- * [AccentStyle.MONOCHROME] on its classic neutral pill.
+ * Resolves the frosted glass fill for the active segment pill so segmented controls match
+ * Liquid Glass navigation/player chrome across both colored themes and Monochrome (neutral
+ * frosted glass). Delegates to `GlassSurface.kt`.
  */
 fun resolveSegmentedGlassPillColor(
     accent: Color,
     accentStyle: AccentStyle,
     light: Boolean,
-): Color? {
-    if (accentStyle == AccentStyle.MONOCHROME || accent == Color.Unspecified) return null
-    return accent.copy(alpha = if (light) 0.22f else 0.25f)
-}
+): Color? = resolveGlassSegmentedPill(accent, accentStyle, light, glassActive = true)
 
-/** Resolves the tinted glass rim border for the active segment pill. */
+/** Resolves the glass rim border for the active segment pill. Delegates to `GlassSurface.kt`. */
 fun resolveSegmentedGlassPillBorder(
     accent: Color,
     accentStyle: AccentStyle,
     light: Boolean,
-): Color? {
-    if (accentStyle == AccentStyle.MONOCHROME || accent == Color.Unspecified) return null
-    return accent.copy(alpha = if (light) 0.42f else 0.50f)
-}
+): Color? = resolveGlassSegmentedBorder(accent, accentStyle, light, glassActive = true)
 
-/** Resolves the neutral translucent glass well color behind segments for colored themes. */
+/** Resolves the translucent glass well color behind segments. Delegates to `GlassSurface.kt`. */
 fun resolveSegmentedGlassTrackColor(
     accentStyle: AccentStyle,
     light: Boolean,
-): Color = when {
-    accentStyle == AccentStyle.MONOCHROME -> TRACK_FILL.copy(alpha = if (light) LIGHT_TRACK_ALPHA else DARK_TRACK_ALPHA)
-    light -> Color.Black.copy(alpha = 0.05f)
-    else -> Color.White.copy(alpha = 0.07f)
-}
+): Color = resolveGlassSegmentedTrack(accentStyle, light, glassActive = true)
 
 /**
  * Apple's segmented control: a squircle track in the tertiary fill, and the
@@ -114,20 +110,35 @@ fun PillSegmentedControl(
     val density = LocalDensity.current
     val style = MaterialTheme.typography.labelMedium
     val measurer = rememberTextMeasurer()
-    val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    val scheme = MaterialTheme.colorScheme
+    val isAmoled = scheme.isAmoledScheme()
+    val light = scheme.surface.luminance() > 0.5f
     val accentStyle = LocalAccentStyle.current
     val accent = LocalReChordAccent.current
-    val useTintedGlassPill = pillColor == null && accentStyle != AccentStyle.MONOCHROME && accent != Color.Unspecified
-    val resolvedTrackColor = trackColor ?: resolveSegmentedGlassTrackColor(accentStyle, light)
-    val trackBorderColor = if (trackColor == null && trackModifier === Modifier && accentStyle != AccentStyle.MONOCHROME) {
-        if (light) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.10f)
+    val glassActive = !isAmoled && LocalGraphicsEffects.current.ambientChrome && LocalGlassBlurAllowed.current
+    val useStyledPill = pillColor == null && (glassActive || isAmoled || (accentStyle != AccentStyle.MONOCHROME && accent != Color.Unspecified))
+    val resolvedTrackColor = trackColor ?: if (isAmoled && trackModifier === Modifier) {
+        Color.Black
+    } else {
+        resolveGlassSegmentedTrack(accentStyle, light, glassActive = glassActive)
+    }
+    val trackBorderColor = if (trackColor == null && trackModifier === Modifier) {
+        when {
+            isAmoled -> scheme.outline.copy(alpha = 0.55f)
+            glassActive -> if (light) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.10f)
+            else -> null
+        }
     } else {
         null
     }
     val resolvedPillColor = pillColor
-        ?: resolveSegmentedGlassPillColor(accent, accentStyle, light)
+        ?: resolveGlassSegmentedPill(accent, accentStyle, light, glassActive = glassActive, isAmoled = isAmoled)
         ?: if (light) Color.White else DARK_PILL
-    val pillBorderColor = if (useTintedGlassPill) resolveSegmentedGlassPillBorder(accent, accentStyle, light) else null
+    val pillBorderColor = if (useStyledPill) {
+        resolveGlassSegmentedBorder(accent, accentStyle, light, glassActive = glassActive, isAmoled = isAmoled)
+    } else {
+        null
+    }
     val labelColor = if (light) Color.Black else Color.White
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val selected = selectedIndex.takeIf { it in options.indices }
@@ -265,7 +276,7 @@ fun PillSegmentedControl(
                     ) {
                         val segmentLabelColor = when {
                             index in disabled -> labelColor.copy(alpha = DISABLED_LABEL_ALPHA)
-                            useTintedGlassPill && index != selected -> labelColor.copy(alpha = 0.72f)
+                            useStyledPill && index != selected -> labelColor.copy(alpha = 0.72f)
                             else -> labelColor
                         }
                         Text(

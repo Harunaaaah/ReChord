@@ -61,6 +61,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.ui.components.glass.rechordGlassInput
 import com.music.bitchord.ui.player.PlayerSettings
 import com.music.bitchord.ui.theme.reChordAccentOr
 import com.music.bitchord.ui.haptics.Haptic
@@ -1067,7 +1068,7 @@ fun PillTextField(
      * (see `SettingsGroup`), and a field the colour of the card it is in is a
      * field nobody can see.
      */
-    container: Color = MaterialTheme.colorScheme.surfaceVariant,
+    container: Color = Color.Unspecified,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
@@ -1075,7 +1076,10 @@ fun PillTextField(
         modifier = modifier
             .fillMaxWidth()
             .height(40.dp)
-            .background(container, RoundedCornerShape(11.dp))
+            .rechordGlassInput(
+                shape = RoundedCornerShape(11.dp),
+                containerOverride = container,
+            )
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
