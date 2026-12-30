@@ -23,10 +23,10 @@ import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
@@ -200,10 +200,14 @@ fun NowPlayingLayoutPicker(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
-            Button(
+            ReChordTextButton(
+                text = stringResource(Res.string.cancel),
+                onClick = onDismiss,
+            )
+            ReChordPrimaryButton(
+                text = stringResource(Res.string.apply_layout),
                 onClick = { onApply(layouts[pages.targetPage]) },
-            ) { Text(stringResource(Res.string.apply_layout)) }
+            )
         }
     }
 

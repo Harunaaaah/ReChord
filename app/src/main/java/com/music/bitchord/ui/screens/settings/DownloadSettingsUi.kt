@@ -34,13 +34,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import com.music.bitchord.ui.components.glass.ReChordGlassButton
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -421,15 +421,16 @@ internal fun DownloadTemplateEditorPage(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            OutlinedButton(
+            ReChordGlassButton(
+                text = stringResource(R.string.download_template_reset),
                 onClick = {
                     draft = TextFieldValue(text = defaultTemplate, selection = TextRange(defaultTemplate.length))
                 },
+                maxLines = 2,
                 modifier = Modifier.weight(1f),
-            ) {
-                Text(stringResource(R.string.download_template_reset))
-            }
-            Button(
+            )
+            ReChordPrimaryButton(
+                text = stringResource(R.string.download_template_save),
                 onClick = {
                     if (isPlaylist) {
                         AppSettings.setDownloadPlaylistTemplate(draft.text.trim())
@@ -439,10 +440,9 @@ internal fun DownloadTemplateEditorPage(
                     onSaved()
                 },
                 enabled = validation.isValid,
+                maxLines = 2,
                 modifier = Modifier.weight(1f),
-            ) {
-                Text(stringResource(R.string.download_template_save))
-            }
+            )
         }
     }
 }

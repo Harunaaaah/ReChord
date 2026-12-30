@@ -39,10 +39,10 @@ import com.music.bitchord.ui.icons.rounded.GraphicEq
 import com.music.bitchord.ui.icons.rounded.Memory
 import com.music.bitchord.ui.icons.rounded.Tune
 import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -694,21 +694,21 @@ fun AudioPipelineDialog(
                     title = { Text(stringResource(R.string.usb_dop_confirm_title)) },
                     text = { Text(stringResource(R.string.usb_dop_confirm_message)) },
                     confirmButton = {
-                        TextButton(
+                        ReChordTextButton(
+                            text = stringResource(R.string.bit_perfect_action_try_dop),
                             onClick = {
                                 showDopConfirm = false
                                 if (BitPerfectOutput.isUsbAttached(context)) {
                                     BitPerfectOutput.chooseUsbDsdMode(context, UsbDsdMode.DOP)
                                 }
                             },
-                        ) {
-                            Text(stringResource(R.string.bit_perfect_action_try_dop))
-                        }
+                        )
                     },
                     dismissButton = {
-                        TextButton(onClick = { showDopConfirm = false }) {
-                            Text(stringResource(R.string.cancel))
-                        }
+                        ReChordTextButton(
+                            text = stringResource(R.string.cancel),
+                            onClick = { showDopConfirm = false },
+                        )
                     },
                 )
             }

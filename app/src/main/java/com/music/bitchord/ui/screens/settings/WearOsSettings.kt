@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.ui.components.PillTextField
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
 import com.music.bitchord.wear.WatchAppStatus
 import com.music.bitchord.wear.WatchEntry
 import com.music.bitchord.wear.WatchInstaller
@@ -177,9 +178,17 @@ private fun WatchRow(
                 mine && update is WatchUpdateState.Sending || watch.status == WatchAppStatus.CHECKING ->
                     CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                 watch.status == WatchAppStatus.NOT_INSTALLED ->
-                    ActionPill(stringResource(R.string.wear_os_install), onInstall)
+                    ReChordPrimaryButton(
+                        text = stringResource(R.string.wear_os_install).uppercase(),
+                        onClick = onInstall,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    )
                 watch.status == WatchAppStatus.UPDATE_AVAILABLE || watch.status == WatchAppStatus.UNKNOWN ->
-                    ActionPill(stringResource(R.string.wear_os_update), onUpdate)
+                    ReChordPrimaryButton(
+                        text = stringResource(R.string.wear_os_update).uppercase(),
+                        onClick = onUpdate,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    )
                 else -> Icon(
                     SfIcons.Check,
                     contentDescription = null,
@@ -189,24 +198,6 @@ private fun WatchRow(
             }
         },
     )
-}
-
-/** The trailing action, as the App Store draws GET and UPDATE: a small filled capsule. */
-@Composable
-private fun ActionPill(text: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primary)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-    ) {
-        Text(
-            text = text.uppercase(),
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onPrimary,
-        )
-    }
 }
 
 /**

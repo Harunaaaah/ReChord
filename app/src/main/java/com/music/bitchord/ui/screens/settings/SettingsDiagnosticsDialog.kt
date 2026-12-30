@@ -39,20 +39,19 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
+import com.music.bitchord.ui.components.glass.ReChordGlassButton
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -561,35 +560,19 @@ internal fun SendDiagnosticReportDialog(
                                 }
                             }
                             if (attachments.size < DiagnosticLogSharer.MAX_ATTACHMENTS) {
-                                OutlinedButton(
+                                ReChordGlassButton(
+                                    text = stringResource(
+                                        if (stagingAttachment) {
+                                            R.string.diagnostic_attachment_preparing
+                                        } else {
+                                            R.string.diagnostic_attachments_add
+                                        },
+                                    ),
                                     onClick = { launchAttachmentPicker() },
                                     enabled = !sending && !stagingAttachment,
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = scheme.onSurface),
-                                    border = BorderStroke(1.dp, scheme.outline.copy(alpha = 0.45f)),
+                                    loading = stagingAttachment,
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                ) {
-                                    if (stagingAttachment) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(14.dp),
-                                            strokeWidth = 2.dp,
-                                            color = scheme.primary,
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(
-                                            text = stringResource(R.string.diagnostic_attachment_preparing),
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    } else {
-                                        Text(
-                                            text = stringResource(R.string.diagnostic_attachments_add),
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
+                                )
                             }
                             val attNotice = attachmentNoticeRes
                             if (attNotice != null) {
@@ -608,20 +591,12 @@ internal fun SendDiagnosticReportDialog(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = scheme.onSurfaceVariant,
                             )
-                            OutlinedButton(
+                            ReChordGlassButton(
+                                text = stringResource(R.string.diagnostic_preview_log),
                                 onClick = { showPreview = true },
                                 enabled = !sending,
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = scheme.onSurface),
-                                border = BorderStroke(1.dp, scheme.outline.copy(alpha = 0.4f)),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.diagnostic_preview_log),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                            )
                         }
                     }
 
@@ -644,9 +619,10 @@ internal fun SendDiagnosticReportDialog(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = scheme.onSurface,
                                 )
-                                OutlinedButton(
+                                ReChordGlassButton(
+                                    text = stringResource(R.string.diagnostic_share_instead),
                                     onClick = {
-                                        if (sharingFallback) return@OutlinedButton
+                                        if (sharingFallback) return@ReChordGlassButton
                                         sharingFallback = true
                                         scope.launch {
                                             val result = DiagnosticLogSharer.shareDiagnosticLog(
@@ -665,23 +641,15 @@ internal fun SendDiagnosticReportDialog(
                                         }
                                     },
                                     enabled = !sending && !sharingFallback,
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = scheme.onSurface),
-                                    border = BorderStroke(1.dp, scheme.outline.copy(alpha = 0.5f)),
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = SfIcons.Share,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = stringResource(R.string.diagnostic_share_instead),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = SfIcons.Share,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    },
+                                )
                             }
                         }
                         HorizontalDivider(color = scheme.outline.copy(alpha = 0.16f))
@@ -692,21 +660,18 @@ internal fun SendDiagnosticReportDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                         ) {
-                            TextButton(
+                            ReChordTextButton(
+                                text = stringResource(R.string.cancel),
                                 onClick = closeDialog,
                                 enabled = !sending && !sharingFallback && !stagingAttachment,
-                                colors = ButtonDefaults.textButtonColors(contentColor = scheme.onSurface),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.cancel),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            Button(
+                                contentColor = scheme.onSurface,
+                            )
+                            ReChordPrimaryButton(
+                                text = stringResource(
+                                    if (sending) R.string.diagnostic_sending else R.string.diagnostic_send_action,
+                                ),
                                 onClick = {
-                                    if (sending || stagingAttachment || !readyToSend) return@Button
+                                    if (sending || stagingAttachment || !readyToSend) return@ReChordPrimaryButton
                                     DiagnosticLogSharer.startSubmission(
                                         context = context,
                                         userReport = currentReport,
@@ -714,36 +679,9 @@ internal fun SendDiagnosticReportDialog(
                                     )
                                 },
                                 enabled = readyToSend && !sending && !sharingFallback && !stagingAttachment,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = scheme.primary,
-                                    contentColor = scheme.onPrimary,
-                                    disabledContainerColor = scheme.surfaceVariant.copy(alpha = 0.72f),
-                                    disabledContentColor = scheme.onSurfaceVariant.copy(alpha = 0.8f),
-                                ),
+                                loading = sending,
                                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-                            ) {
-                                if (sending) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(16.dp),
-                                        strokeWidth = 2.dp,
-                                        color = scheme.onPrimary,
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = stringResource(R.string.diagnostic_sending),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                } else {
-                                    Text(
-                                        text = stringResource(R.string.diagnostic_send_action),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
+                            )
                         }
                     }
 
@@ -850,39 +788,28 @@ private fun DiagnosticSentContent(
                 ),
                 color = scheme.onSurface,
             )
-            OutlinedButton(
+            ReChordGlassButton(
+                text = stringResource(R.string.diagnostic_copy_id),
                 onClick = onCopy,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = scheme.onSurface),
-                border = BorderStroke(1.dp, scheme.outline.copy(alpha = 0.5f)),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            ) {
-                Icon(
-                    imageVector = SfIcons.ContentCopy,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.diagnostic_copy_id),
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
+                leadingIcon = {
+                    Icon(
+                        imageVector = SfIcons.ContentCopy,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                },
+            )
         }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End,
         ) {
-            Button(
+            ReChordPrimaryButton(
+                text = stringResource(R.string.done),
                 onClick = onDone,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = scheme.primary,
-                    contentColor = scheme.onPrimary,
-                ),
-            ) {
-                Text(stringResource(R.string.done))
-            }
+            )
         }
     }
 }
@@ -999,12 +926,11 @@ private fun DiagnosticLogPreviewDialog(
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.End,
                     ) {
-                        TextButton(
+                        ReChordTextButton(
+                            text = stringResource(R.string.close),
                             onClick = onDismiss,
-                            colors = ButtonDefaults.textButtonColors(contentColor = scheme.onSurface),
-                        ) {
-                            Text(stringResource(R.string.close))
-                        }
+                            contentColor = scheme.onSurface,
+                        )
                     }
         }
     }

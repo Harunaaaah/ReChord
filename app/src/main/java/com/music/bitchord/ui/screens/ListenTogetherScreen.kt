@@ -51,9 +51,9 @@ import com.music.bitchord.ui.components.DacVolumeKeys
 import com.music.bitchord.ui.components.chrome.IosSwitch
 import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
 import com.music.bitchord.ui.components.glass.ReChordGlassModalBottomSheet
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import com.music.bitchord.ui.components.glass.rechordGlassInput
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -320,7 +320,8 @@ fun ListenTogetherScreen(
                 )
             },
             confirmButton = {
-                TextButton(
+                ReChordTextButton(
+                    text = stringResource(R.string.listen_together_custom_server_switch_and_join),
                     onClick = {
                         val toJoin = codeToJoin
                         val toSet = serverToSet
@@ -331,23 +332,17 @@ fun ListenTogetherScreen(
                         openPartyPreview(toJoin, toSet.ifBlank { null })
                         onInviteHandled()
                     },
-                ) {
-                    Text(
-                        stringResource(R.string.listen_together_custom_server_switch_and_join),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+                    textStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                )
             },
             dismissButton = {
-                TextButton(
+                ReChordTextButton(
+                    text = stringResource(R.string.cancel),
                     onClick = {
                         pendingServerSwitchInvite = null
                         onInviteHandled()
                     },
-                ) {
-                    Text(stringResource(R.string.cancel))
-                }
+                )
             },
         )
     }
@@ -901,9 +896,19 @@ private fun InAParty(
                     )
                     Text(stringResource(R.string.listen_together_host_controls), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = { onSetCapacity(state.maxMembers - 1) }, enabled = state.maxMembers > maxOf(2, state.members.size)) { Text("−", color = MaterialTheme.colorScheme.onSurface) }
+                ReChordTextButton(
+                    text = "−",
+                    onClick = { onSetCapacity(state.maxMembers - 1) },
+                    enabled = state.maxMembers > maxOf(2, state.members.size),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                )
                 Text("${state.maxMembers}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(28.dp), textAlign = TextAlign.Center)
-                TextButton(onClick = { onSetCapacity(state.maxMembers + 1) }, enabled = state.maxMembers < 10) { Text("+", color = MaterialTheme.colorScheme.onSurface) }
+                ReChordTextButton(
+                    text = "+",
+                    onClick = { onSetCapacity(state.maxMembers + 1) },
+                    enabled = state.maxMembers < 10,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                )
             }
             RowDivider()
             SettingsRow(
@@ -1084,7 +1089,11 @@ private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = fa
             Spacer(Modifier.width(8.dp))
             Badge(stringResource(R.string.listen_together_host))
         } else if (canKick) {
-            TextButton(onClick = onKick) { Text(stringResource(R.string.listen_together_remove)) }
+            ReChordTextButton(
+                text = stringResource(R.string.listen_together_remove),
+                onClick = onKick,
+                destructive = true,
+            )
         }
     }
 }

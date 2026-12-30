@@ -45,8 +45,6 @@ import androidx.compose.material.icons.rounded.Close
 import com.music.bitchord.ui.icons.rounded.Image
 import com.music.bitchord.ui.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,7 +54,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -452,14 +451,14 @@ internal fun ArtworkPickerDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                         ) {
-                            TextButton(
+                            ReChordTextButton(
+                                text = stringResource(R.string.back),
                                 onClick = { preview = null },
                                 enabled = !saving,
-                                colors = ButtonDefaults.textButtonColors(contentColor = scheme.onSurface),
-                            ) {
-                                Text(stringResource(R.string.back), maxLines = 1, softWrap = false)
-                            }
-                            Button(
+                                contentColor = scheme.onSurface,
+                            )
+                            ReChordPrimaryButton(
+                                text = stringResource(R.string.artwork_apply),
                                 onClick = {
                                     saving = true
                                     val crop = if (request.centerCropSquare) cropSpec else null
@@ -497,14 +496,7 @@ internal fun ArtworkPickerDialog(
                                     }
                                 },
                                 enabled = !saving,
-                                shape = CircleShape,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = scheme.primary,
-                                    contentColor = scheme.onPrimary,
-                                ),
-                            ) {
-                                Text(stringResource(R.string.artwork_apply), maxLines = 1, softWrap = false)
-                            }
+                            )
                         }
                     } else {
                         // Search bar
@@ -619,15 +611,15 @@ internal fun ArtworkPickerDialog(
                                 )
                             }
                             if (hasCustomOverride) {
-                                TextButton(
+                                ReChordTextButton(
+                                    text = stringResource(R.string.reset_cover),
                                     onClick = ::executeResetAppOnly,
                                     enabled = !saving,
-                                    colors = ButtonDefaults.textButtonColors(contentColor = scheme.onSurface),
-                                ) {
-                                    Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(stringResource(R.string.reset_cover), maxLines = 1, softWrap = false)
-                                }
+                                    contentColor = scheme.onSurface,
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    },
+                                )
                             }
                         }
 

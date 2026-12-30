@@ -42,7 +42,8 @@ import com.music.bitchord.ui.icons.rounded.PlaylistAddCheck
 import com.music.bitchord.ui.icons.rounded.Public
 import com.music.bitchord.ui.icons.rounded.RadioButtonUnchecked
 import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
-import androidx.compose.material3.Button
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -51,7 +52,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -334,7 +334,8 @@ fun PlaylistPickerSheet(
                 )
             },
             confirmButton = {
-                TextButton(
+                ReChordTextButton(
+                    text = stringResource(R.string.add_anyway),
                     onClick = {
                         pendingDuplicateConfirm = null
                         if (!submitting) {
@@ -344,20 +345,14 @@ fun PlaylistPickerSheet(
                             }
                         }
                     },
-                ) {
-                    Text(
-                        text = stringResource(R.string.add_anyway),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { pendingDuplicateConfirm = null }) {
-                    Text(
-                        text = stringResource(R.string.cancel),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                ReChordTextButton(
+                    text = stringResource(R.string.cancel),
+                    onClick = { pendingDuplicateConfirm = null },
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             },
         )
     }
@@ -737,15 +732,14 @@ internal fun RenamePlaylistForm(
                     .focusRequester(focusRequester),
             )
         }
-        Button(
+        ReChordPrimaryButton(
+            text = stringResource(R.string.save_name),
             onClick = submit,
             enabled = name.isNotBlank() && name.trim() != playlist.title.trim(),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 22.dp),
-        ) {
-            Text(stringResource(R.string.save_name))
-        }
+        )
         Spacer(Modifier.height(28.dp))
     }
 }

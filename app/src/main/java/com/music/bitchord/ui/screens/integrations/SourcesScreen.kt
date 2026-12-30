@@ -29,12 +29,12 @@ import com.music.bitchord.ui.icons.rounded.GraphicEq
 import com.music.bitchord.ui.icons.rounded.PlayCircle
 import com.music.bitchord.ui.icons.rounded.Tune
 import androidx.compose.material3.Icon
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import com.music.bitchord.ui.components.chrome.IosSwitch
 import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
 import com.music.bitchord.ui.components.glass.ReChordGlassTextField
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -1178,7 +1178,8 @@ internal fun BulkSourceImportDialog(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(
+            ReChordTextButton(
+                text = "Import",
                 enabled = !busy && entries.isNotEmpty(),
                 onClick = {
                     if (entries.size > 50) {
@@ -1221,12 +1222,14 @@ internal fun BulkSourceImportDialog(onDismiss: () -> Unit) {
                         }
                     }
                 },
-            ) { Text("Import") }
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) {
-                Text(if (summary.isBlank()) "Cancel" else "Done")
-            }
+            ReChordTextButton(
+                text = if (summary.isBlank()) "Cancel" else "Done",
+                onClick = onDismiss,
+                enabled = !busy,
+            )
         },
     )
 }

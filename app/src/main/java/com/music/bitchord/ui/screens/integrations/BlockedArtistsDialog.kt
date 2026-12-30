@@ -11,7 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -106,15 +106,10 @@ internal fun BlockedArtistsDialog(onDismiss: () -> Unit) {
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            TextButton(
+                            ReChordTextButton(
+                                text = stringResource(R.string.unblock),
                                 onClick = { SessionTasteFeedback.unblockArtist(key) },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.unblock),
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
+                            )
                         }
                     }
                 }

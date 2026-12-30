@@ -45,11 +45,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import com.music.bitchord.ui.components.chrome.IosSwitch
 import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
 import com.music.bitchord.ui.components.glass.ReChordGlassTextField
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -1637,19 +1637,20 @@ fun EqualizerPresetPage(
             title = { Text(stringResource(R.string.delete), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             text = { Text(target.name) },
             confirmButton = {
-                TextButton(
+                ReChordTextButton(
+                    text = stringResource(R.string.delete),
                     onClick = {
                         AppSettings.deleteCustomEqualizerPreset(target.id)
                         deleting = null
                     },
-                ) {
-                    Text(stringResource(R.string.delete), maxLines = 1, softWrap = false)
-                }
+                    destructive = true,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { deleting = null }) {
-                    Text(stringResource(R.string.cancel), maxLines = 1, softWrap = false)
-                }
+                ReChordTextButton(
+                    text = stringResource(R.string.cancel),
+                    onClick = { deleting = null },
+                )
             },
         )
     }
@@ -1679,17 +1680,17 @@ private fun SaveEqualizerPresetDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            ReChordTextButton(
+                text = stringResource(R.string.save),
                 enabled = text.isNotBlank(),
                 onClick = { onConfirm(text.trim()) },
-            ) {
-                Text(stringResource(R.string.save), maxLines = 1, softWrap = false)
-            }
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel), maxLines = 1, softWrap = false)
-            }
+            ReChordTextButton(
+                text = stringResource(R.string.cancel),
+                onClick = onDismiss,
+            )
         },
     )
 }

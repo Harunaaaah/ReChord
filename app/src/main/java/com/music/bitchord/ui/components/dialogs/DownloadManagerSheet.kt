@@ -38,7 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -239,7 +239,8 @@ fun DownloadManagerPage(
                         modifier = Modifier.weight(1f),
                     )
                     if (session.busy) {
-                        TextButton(
+                        ReChordTextButton(
+                            text = stringResource(R.string.cancel_all),
                             onClick = {
                                 // Only what is still going. Cancelling a finished
                                 // row would drop it from the list, which is the
@@ -247,18 +248,15 @@ fun DownloadManagerPage(
                                 items.filterNot { it.progress.settled }
                                     .forEach { Downloads.cancel(it.videoId) }
                             },
-                        ) {
-                            Text(stringResource(R.string.cancel_all))
-                        }
+                        )
                     } else {
-                        TextButton(
+                        ReChordTextButton(
+                            text = stringResource(R.string.clear),
                             onClick = {
                                 DownloadSession.clear()
                                 onCleared()
                             },
-                        ) {
-                            Text(stringResource(R.string.clear))
-                        }
+                        )
                     }
                 }
 

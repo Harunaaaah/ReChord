@@ -43,14 +43,13 @@ import com.music.bitchord.ui.icons.rounded.RecentActors
 import com.music.bitchord.ui.icons.rounded.TrendingUp
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import com.music.bitchord.ui.components.chrome.IosSwitch
 import com.music.bitchord.ui.components.glass.ReChordGlassDialogContainer
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import com.music.bitchord.ui.components.glass.rechordGlassCard
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -740,36 +739,17 @@ fun LocalHubCustomizeDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (hiddenCategories.isNotEmpty()) {
-                            TextButton(
+                            ReChordTextButton(
+                                text = stringResource(R.string.reset_order),
                                 onClick = onReset,
-                                colors = ButtonDefaults.textButtonColors(
-                                    contentColor = scheme.onSurfaceVariant,
-                                ),
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.reset_order),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                        TextButton(
-                            onClick = onDismiss,
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = scheme.onSurface,
-                            ),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.done),
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
+                                contentColor = scheme.onSurfaceVariant,
                             )
                         }
+                        ReChordTextButton(
+                            text = stringResource(R.string.done),
+                            onClick = onDismiss,
+                            contentColor = scheme.onSurface,
+                        )
                     }
         }
     }

@@ -55,7 +55,7 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.TooltipBox
@@ -626,12 +626,12 @@ internal fun InlineQueue(
                 Spacer(Modifier.weight(1f))
             }
             if (selectionState.active) {
-                TextButton(
+                ReChordTextButton(
+                    text = stringResource(Res.string.queue_select_all),
                     onClick = { selectionState.selectAll(allTracks) },
                     enabled = !selectionState.busy && allTracks.isNotEmpty(),
-                ) {
-                    Text(stringResource(Res.string.queue_select_all), color = Color.White)
-                }
+                    contentColor = Color.White,
+                )
                 IconButton(onClick = selectionState::clear) {
                     Icon(Icons.Rounded.Close, contentDescription = stringResource(Res.string.queue_close_selection), tint = Color.White)
                 }

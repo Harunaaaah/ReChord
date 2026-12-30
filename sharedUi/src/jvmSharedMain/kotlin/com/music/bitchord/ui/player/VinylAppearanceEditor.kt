@@ -31,7 +31,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -194,12 +194,13 @@ fun VinylAppearanceEditor(
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                TextButton(onClick = {
-                                    accentInput = ""
-                                    onChange(value.copy(secondaryColor = null))
-                                }) {
-                                    Text(stringResource(Res.string.vinyl_automatic))
-                                }
+                                ReChordTextButton(
+                                    text = stringResource(Res.string.vinyl_automatic),
+                                    onClick = {
+                                        accentInput = ""
+                                        onChange(value.copy(secondaryColor = null))
+                                    },
+                                )
                             }
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -219,12 +220,11 @@ fun VinylAppearanceEditor(
                             }
                         }
 
-                        TextButton(
+                        ReChordTextButton(
+                            text = stringResource(Res.string.vinyl_hex_codes),
                             onClick = { showHex = !showHex },
                             modifier = Modifier.align(Alignment.Start),
-                        ) {
-                            Text(stringResource(Res.string.vinyl_hex_codes))
-                        }
+                        )
                         if (showHex) {
                             VinylHexField(colorInput, stringResource(Res.string.vinyl_custom_hex)) { input, color ->
                                 colorInput = input

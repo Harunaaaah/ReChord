@@ -32,18 +32,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -561,40 +559,32 @@ internal fun LocalDuplicateSongsDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        TextButton(
+                        ReChordTextButton(
+                            text = stringResource(R.string.local_duplicates_ignore),
                             onClick = {
                                 onIgnoreGroups(uiGroups.map { it.signature })
                                 onDismiss()
                             },
                             enabled = !deleting,
-                            colors = ButtonDefaults.textButtonColors(contentColor = scheme.onSurfaceVariant),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.local_duplicates_ignore),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                            contentColor = scheme.onSurfaceVariant,
+                        )
 
-                        TextButton(
+                        ReChordTextButton(
+                            text = stringResource(R.string.local_duplicates_later),
                             onClick = onDismiss,
                             enabled = !deleting,
-                            colors = ButtonDefaults.textButtonColors(contentColor = scheme.onSurface),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.local_duplicates_later),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                            contentColor = scheme.onSurface,
+                        )
 
-                        Button(
+                        val buttonLabel = if (confirmDirectDeleteArmed) {
+                            stringResource(R.string.local_duplicates_confirm_delete_count, selectedSongs.size)
+                        } else {
+                            stringResource(R.string.local_duplicates_delete_count, selectedSongs.size)
+                        }
+                        ReChordPrimaryButton(
+                            text = buttonLabel,
                             onClick = {
-                                if (selectedSongs.isEmpty()) return@Button
+                                if (selectedSongs.isEmpty()) return@ReChordPrimaryButton
                                 val hasAllFiles = LocalFileOps.hasAllFilesAccess()
                                 val hasDirectSafDelete = selectedSongs.any { LocalSafSupport.isSafDocumentUri(it.localUri) }
                                 val needsInAppConfirmTap = hasAllFiles || hasDirectSafDelete
@@ -622,34 +612,11 @@ internal fun LocalDuplicateSongsDialog(
                                 }
                             },
                             enabled = !deleting && selectedSongs.isNotEmpty(),
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = AccentRed,
-                                contentColor = Color.White,
-                            ),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            if (deleting) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                    color = Color.White,
-                                )
-                            } else {
-                                val buttonLabel = if (confirmDirectDeleteArmed) {
-                                    stringResource(R.string.local_duplicates_confirm_delete_count, selectedSongs.size)
-                                } else {
-                                    stringResource(R.string.local_duplicates_delete_count, selectedSongs.size)
-                                }
-                                Text(
-                                    text = buttonLabel,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
+                            loading = deleting,
+                            destructive = true,
+                            containerColor = AccentRed,
+                            contentColor = Color.White,
+                        )
                     }
         }
     }

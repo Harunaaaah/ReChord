@@ -9,9 +9,10 @@ import com.music.bitchord.data.model.toSong
 import com.music.bitchord.ui.components.SwipeToQueueBox
 import com.music.bitchord.ui.components.contextClick
 import com.music.bitchord.ui.components.glass.GlassSurfaceRole
+import com.music.bitchord.ui.components.glass.ReChordGlassButton
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
 import com.music.bitchord.ui.components.glass.rechordGlassCard
 import com.music.bitchord.ui.components.glass.rememberGlassSurfaceSpec
-import com.music.bitchord.ui.theme.LocalReChordOnAccent
 import com.music.bitchord.ui.theme.reChordAccentOr
 import androidx.compose.ui.unit.Dp
 import com.music.bitchord.sharedui.resources.*
@@ -603,9 +604,6 @@ private fun TopResultCard(
     modifier: Modifier = Modifier,
 ) {
     val cardShape = RoundedCornerShape(18.dp)
-    val accent = reChordAccentOr(MaterialTheme.colorScheme.primary)
-    val liveOnAccent = LocalReChordOnAccent.current
-    val onAccent = if (liveOnAccent != Color.Unspecified) liveOnAccent else MaterialTheme.colorScheme.onPrimary
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -658,55 +656,30 @@ private fun TopResultCard(
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .clip(CircleShape)
-                        .background(accent)
-                        .clickable(role = Role.Button, onClick = onPlay)
-                        .padding(horizontal = 18.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        Icons.Rounded.PlayArrow,
-                        contentDescription = null,
-                        tint = onAccent,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(Res.string.play),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = onAccent,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .rechordGlassCard(CircleShape)
-                        .clickable(role = Role.Button, onClick = onPlaylist)
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.PlaylistAdd,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(Res.string.playlist_action),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                ReChordPrimaryButton(
+                    text = stringResource(Res.string.play),
+                    onClick = onPlay,
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                    leadingIcon = {
+                        Icon(
+                            Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                )
+                ReChordGlassButton(
+                    text = stringResource(Res.string.playlist_action),
+                    onClick = onPlaylist,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    leadingIcon = {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.PlaylistAdd,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                )
             }
         }
     }

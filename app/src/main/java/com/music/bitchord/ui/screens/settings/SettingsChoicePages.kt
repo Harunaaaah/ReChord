@@ -105,14 +105,10 @@ import androidx.core.os.LocaleListCompat
 import com.music.bitchord.data.LocaleTags
 import com.music.bitchord.data.lyrics.translationLanguageName
 import com.music.bitchord.ui.components.SUPPORTED_LANGUAGES
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Button
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
@@ -863,9 +859,10 @@ private fun SecureDnsChoiceSection(onChosen: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    Button(onClick = saveCustom) {
-                        Text(stringResource(R.string.save))
-                    }
+                    ReChordPrimaryButton(
+                        text = stringResource(R.string.save),
+                        onClick = saveCustom,
+                    )
                 }
             }
         }

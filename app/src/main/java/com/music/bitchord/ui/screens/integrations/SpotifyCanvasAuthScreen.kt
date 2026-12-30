@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.music.bitchord.ui.icons.SfIcons
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -20,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import com.music.bitchord.ui.components.chrome.IosSwitch
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
 import com.music.bitchord.ui.theme.stableStatusBarInsets
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -110,15 +110,14 @@ fun SpotifyCanvasAuthScreen(
                 singleLine = true
             )
 
-            Button(
-                onClick = { 
+            ReChordPrimaryButton(
+                text = stringResource(R.string.save),
+                onClick = {
                     AppSettings.setSpotifySpdcToken(tokenInput.trim())
                     onNavigateUp()
                 },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.save))
-            }
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

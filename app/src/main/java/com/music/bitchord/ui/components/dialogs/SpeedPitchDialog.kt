@@ -8,7 +8,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -206,21 +206,21 @@ fun SpeedPitchDialog(
         },
         dismissButton = {
             if (!isDefault) {
-                TextButton(
+                ReChordTextButton(
+                    text = stringResource(R.string.speed_pitch_reset),
                     onClick = {
                         draftSpeed = PlaybackTuning.SPEED_DEFAULT
                         draftPitch = 0f
                         AppSettings.resetPlaybackTuning()
                     },
-                ) {
-                    Text(stringResource(R.string.speed_pitch_reset), maxLines = 1, softWrap = false)
-                }
+                )
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.done), maxLines = 1, softWrap = false)
-            }
+            ReChordTextButton(
+                text = stringResource(R.string.done),
+                onClick = onDismiss,
+            )
         },
     )
 }

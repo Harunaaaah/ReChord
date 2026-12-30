@@ -20,12 +20,12 @@ import com.music.bitchord.ui.icons.automirrored.rounded.Notes
 import com.music.bitchord.ui.icons.rounded.AudioFile
 import com.music.bitchord.ui.icons.rounded.Subtitles
 import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -283,9 +283,11 @@ internal fun SaveLocalLyricsDialog(
             }
         },
         confirmButton = {
-            TextButton(enabled = !busy, onClick = onDismiss) {
-                Text(stringResource(R.string.cancel), maxLines = 1, softWrap = false)
-            }
+            ReChordTextButton(
+                text = stringResource(R.string.cancel),
+                onClick = onDismiss,
+                enabled = !busy,
+            )
         },
     )
 }

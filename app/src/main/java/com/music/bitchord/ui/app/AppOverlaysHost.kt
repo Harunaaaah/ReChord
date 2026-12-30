@@ -24,7 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -263,19 +263,19 @@ private fun YtMusicWebSessionOverlay(
                     }
                 }
                 if (pageReady) {
-                    TextButton(
+                    ReChordTextButton(
+                        text = if (confirmingProfile) {
+                            stringResource(R.string.checking)
+                        } else {
+                            stringResource(R.string.use_this_profile)
+                        },
                         onClick = {
                             captureFailed = false
                             confirmingProfile = true
                             captureRequest++
                         },
                         enabled = !confirmingProfile,
-                    ) {
-                        Text(
-                            if (confirmingProfile) stringResource(R.string.checking)
-                            else stringResource(R.string.use_this_profile),
-                        )
-                    }
+                    )
                 }
             }
             YtMusicLoginScreen(
