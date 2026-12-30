@@ -68,7 +68,7 @@ Includes upstream BitChord contributors and ReChord contributors, automatically 
 - [@CHEYCKIT](https://github.com/CHEYCKIT)
 - [@tmyt105](https://github.com/tmyt105)
 - [@Mra1k3r0](https://github.com/Mra1k3r0)
-- [@hawk200545](https://github.com/hawk200545)
+- [@girisangar](https://github.com/girisangar)
 - [@hasanbkaylan](https://github.com/hasanbkaylan)
 - [@chaudharyjatin115](https://github.com/chaudharyjatin115)
 - [@Eful97](https://github.com/Eful97)
