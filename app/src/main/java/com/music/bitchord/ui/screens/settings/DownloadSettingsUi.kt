@@ -37,9 +37,9 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import com.music.bitchord.ui.components.glass.ReChordGlassButton
+import com.music.bitchord.ui.components.glass.ReChordGlassTextField
 import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -275,24 +275,18 @@ internal fun DownloadTemplateEditorPage(
             .padding(horizontal = ROW_INSET),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        OutlinedTextField(
+        ReChordGlassTextField(
             value = draft,
             onValueChange = { draft = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.download_template_input_label)) },
+            placeholder = "",
+            label = stringResource(R.string.download_template_input_label),
             isError = !validation.isValid,
+            errorText = validation.error?.let { localizedValidationError(it) },
             singleLine = false,
             maxLines = 3,
             textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+            modifier = Modifier.fillMaxWidth(),
         )
-
-        validation.error?.let { err ->
-            Text(
-                text = localizedValidationError(err),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
 
         if (validation.warning == DownloadPathTemplate.ValidationWarning.PlaylistTagInSongTemplate) {
             Text(

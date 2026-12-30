@@ -44,12 +44,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import com.music.bitchord.ui.components.glass.ReChordGlassButton
+import com.music.bitchord.ui.components.glass.ReChordGlassTextField
 import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
 import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
@@ -212,18 +211,6 @@ internal fun SendDiagnosticReportDialog(
         }
     }
 
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = scheme.primary,
-        unfocusedBorderColor = scheme.outline,
-        focusedLabelColor = scheme.onSurface,
-        unfocusedLabelColor = scheme.onSurfaceVariant,
-        focusedTextColor = scheme.onSurface,
-        unfocusedTextColor = scheme.onSurface,
-        focusedPlaceholderColor = scheme.onSurfaceVariant.copy(alpha = 0.7f),
-        unfocusedPlaceholderColor = scheme.onSurfaceVariant.copy(alpha = 0.7f),
-        cursorColor = scheme.primary,
-    )
-
     ReChordGlassDialogContainer(
         onDismissRequest = closeDialog,
         properties = DialogProperties(
@@ -346,45 +333,43 @@ internal fun SendDiagnosticReportDialog(
                                 }
                             }
                             if (selectedOutput == DiagnosticOutputOption.OTHER) {
-                                OutlinedTextField(
+                                ReChordGlassTextField(
                                     value = otherOutput,
                                     onValueChange = {
                                         otherOutput = it.take(DiagnosticLogSharer.MAX_OTHER_OUTPUT_CHARS)
                                     },
+                                    placeholder = stringResource(R.string.diagnostic_output_other_placeholder),
                                     enabled = !sending,
                                     singleLine = true,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    placeholder = {
-                                        Text(
-                                            text = stringResource(R.string.diagnostic_output_other_placeholder),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    },
                                     supportingText = if (otherOutput.trim().isEmpty()) {
-                                        { Text(stringResource(R.string.diagnostic_description_required)) }
+                                        {
+                                            Text(
+                                                text = stringResource(R.string.diagnostic_description_required),
+                                                style = MaterialTheme.typography.bodySmall,
+                                            )
+                                        }
                                     } else {
                                         null
                                     },
-                                    colors = fieldColors,
                                     shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
                             }
                         }
 
                         // 3. Description of issue (required)
-                        OutlinedTextField(
+                        ReChordGlassTextField(
                             value = description,
                             onValueChange = {
                                 description = it.take(DiagnosticLogSharer.MAX_DESCRIPTION_CHARS)
                                 DiagnosticLogSharer.clearSubmitError()
                             },
+                            placeholder = stringResource(R.string.diagnostic_description_placeholder),
+                            label = stringResource(R.string.diagnostic_description_label),
                             enabled = !sending,
+                            singleLine = false,
                             minLines = 3,
                             maxLines = 5,
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.diagnostic_description_label)) },
-                            placeholder = { Text(stringResource(R.string.diagnostic_description_placeholder)) },
                             supportingText = {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -396,16 +381,18 @@ internal fun SendDiagnosticReportDialog(
                                         } else {
                                             ""
                                         },
+                                        style = MaterialTheme.typography.bodySmall,
                                         color = scheme.onSurfaceVariant,
                                     )
                                     Text(
                                         text = "${description.length}/${DiagnosticLogSharer.MAX_DESCRIPTION_CHARS}",
+                                        style = MaterialTheme.typography.bodySmall,
                                         color = scheme.onSurfaceVariant,
                                     )
                                 }
                             },
-                            colors = fieldColors,
                             shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
                         )
 
                         // 4. Phone model + Android version (auto-filled, editable)
@@ -415,78 +402,71 @@ internal fun SendDiagnosticReportDialog(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    OutlinedTextField(
+                                    ReChordGlassTextField(
                                         value = phoneModel,
                                         onValueChange = {
                                             phoneModel = it.take(DiagnosticLogSharer.MAX_PHONE_MODEL_CHARS)
                                         },
+                                        placeholder = "",
+                                        label = stringResource(R.string.diagnostic_phone_model_label),
                                         enabled = !sending,
                                         singleLine = true,
-                                        modifier = Modifier.weight(1f),
-                                        label = { Text(stringResource(R.string.diagnostic_phone_model_label)) },
-                                        colors = fieldColors,
                                         shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(1f),
                                     )
-                                    OutlinedTextField(
+                                    ReChordGlassTextField(
                                         value = androidVersion,
                                         onValueChange = {
                                             androidVersion = it.take(DiagnosticLogSharer.MAX_ANDROID_VERSION_CHARS)
                                         },
+                                        placeholder = "",
+                                        label = stringResource(R.string.diagnostic_android_version_label),
                                         enabled = !sending,
                                         singleLine = true,
-                                        modifier = Modifier.weight(1f),
-                                        label = { Text(stringResource(R.string.diagnostic_android_version_label)) },
-                                        colors = fieldColors,
                                         shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(1f),
                                     )
                                 }
                             } else {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    OutlinedTextField(
+                                    ReChordGlassTextField(
                                         value = phoneModel,
                                         onValueChange = {
                                             phoneModel = it.take(DiagnosticLogSharer.MAX_PHONE_MODEL_CHARS)
                                         },
+                                        placeholder = "",
+                                        label = stringResource(R.string.diagnostic_phone_model_label),
                                         enabled = !sending,
                                         singleLine = true,
-                                        modifier = Modifier.fillMaxWidth(),
-                                        label = { Text(stringResource(R.string.diagnostic_phone_model_label)) },
-                                        colors = fieldColors,
                                         shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.fillMaxWidth(),
                                     )
-                                    OutlinedTextField(
+                                    ReChordGlassTextField(
                                         value = androidVersion,
                                         onValueChange = {
                                             androidVersion = it.take(DiagnosticLogSharer.MAX_ANDROID_VERSION_CHARS)
                                         },
+                                        placeholder = "",
+                                        label = stringResource(R.string.diagnostic_android_version_label),
                                         enabled = !sending,
                                         singleLine = true,
-                                        modifier = Modifier.fillMaxWidth(),
-                                        label = { Text(stringResource(R.string.diagnostic_android_version_label)) },
-                                        colors = fieldColors,
                                         shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
                             }
                         }
 
                         // 5. Optional reporter name/handle
-                        OutlinedTextField(
+                        ReChordGlassTextField(
                             value = reporter,
                             onValueChange = { reporter = it.take(DiagnosticLogSharer.MAX_REPORTER_CHARS) },
+                            placeholder = stringResource(R.string.diagnostic_reporter_placeholder),
+                            label = stringResource(R.string.diagnostic_reporter_label),
                             enabled = !sending,
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.diagnostic_reporter_label)) },
-                            placeholder = {
-                                Text(
-                                    text = stringResource(R.string.diagnostic_reporter_placeholder),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                            colors = fieldColors,
                             shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
                         )
 
                         // 6. Optional attachments (up to 3 screenshots or a short video <= 7.5 MB total)

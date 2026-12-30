@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Lock
 import com.music.bitchord.ui.icons.rounded.PlaylistAddCheck
 import com.music.bitchord.ui.icons.rounded.Public
 import com.music.bitchord.ui.icons.rounded.RadioButtonUnchecked
+import com.music.bitchord.ui.components.SearchField
 import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
 import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
 import com.music.bitchord.ui.components.glass.ReChordTextButton
@@ -361,50 +362,12 @@ fun PlaylistPickerSheet(
 /** Find a playlist: the search box over the picker's list. */
 @Composable
 private fun PlaylistSearchField(query: String, onQueryChange: (String) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 22.dp, vertical = 8.dp)
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(11.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.Search,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.find_a_playlist),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onBackground),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (query.isNotEmpty()) {
-            IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(24.dp)) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = stringResource(R.string.clear),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
-    }
+    SearchField(
+        query = query,
+        onQueryChange = onQueryChange,
+        placeholder = stringResource(R.string.find_a_playlist),
+        modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp),
+    )
 }
 
 /**

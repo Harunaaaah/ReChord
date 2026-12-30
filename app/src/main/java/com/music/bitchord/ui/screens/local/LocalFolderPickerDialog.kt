@@ -44,8 +44,6 @@ import com.music.bitchord.ui.icons.rounded.FolderOpen
 import com.music.bitchord.ui.icons.rounded.SdStorage
 import com.music.bitchord.ui.icons.rounded.Smartphone
 import com.music.bitchord.ui.icons.rounded.WarningAmber
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,6 +52,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import com.music.bitchord.ui.components.chrome.IosSwitch
 import com.music.bitchord.ui.components.glass.ReChordGlassButton
+import com.music.bitchord.ui.components.glass.ReChordGlassCheckbox
 import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
 import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
@@ -815,14 +814,9 @@ private fun FolderBrowserPane(
                             .padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Checkbox(
+                        ReChordGlassCheckbox(
                             checked = checked,
                             onCheckedChange = { onToggleDir(entry.file, entry.canonicalPath) },
-                            colors = CheckboxDefaults.colors(
-                                checkedColor = scheme.primary,
-                                checkmarkColor = scheme.onPrimary,
-                                uncheckedColor = scheme.onSurfaceVariant,
-                            ),
                         )
                         Icon(
                             imageVector = if (checked) Icons.Rounded.FolderOpen else Icons.Rounded.Folder,

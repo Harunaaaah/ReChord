@@ -16,9 +16,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import com.music.bitchord.ui.components.chrome.IosSwitch
+import com.music.bitchord.ui.components.glass.ReChordGlassTextField
 import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
 import com.music.bitchord.ui.theme.stableStatusBarInsets
 import androidx.compose.material3.Text
@@ -102,12 +102,13 @@ fun SpotifyCanvasAuthScreen(
                 modifier = Modifier.padding(top = 16.dp, bottom = 24.dp)
             )
 
-            OutlinedTextField(
+            ReChordGlassTextField(
                 value = tokenInput,
                 onValueChange = { tokenInput = it },
-                label = { Text(stringResource(R.string.spdc_token)) },
+                placeholder = "",
+                label = stringResource(R.string.spdc_token),
+                singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
-                singleLine = true
             )
 
             ReChordPrimaryButton(

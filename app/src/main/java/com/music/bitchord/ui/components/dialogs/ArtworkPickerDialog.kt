@@ -50,10 +50,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.music.bitchord.ui.components.glass.ReChordGlassTextField
 import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
 import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -500,16 +499,10 @@ internal fun ArtworkPickerDialog(
                         }
                     } else {
                         // Search bar
-                        OutlinedTextField(
+                        ReChordGlassTextField(
                             value = query,
                             onValueChange = { query = it },
-                            placeholder = {
-                                Text(
-                                    stringResource(R.string.search_artwork_hint),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
+                            placeholder = stringResource(R.string.search_artwork_hint),
                             singleLine = true,
                             enabled = !saving,
                             trailingIcon = {
@@ -519,14 +512,6 @@ internal fun ArtworkPickerDialog(
                             },
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { runSearch(query) }),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = scheme.primary,
-                                unfocusedBorderColor = if (useGlass) GLASS_EDGE_COLOR else scheme.outline,
-                                focusedTextColor = scheme.onSurface,
-                                unfocusedTextColor = scheme.onSurface,
-                                cursorColor = scheme.primary,
-                            ),
-                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth(),
                         )
 

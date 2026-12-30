@@ -40,11 +40,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
 import com.music.bitchord.ui.components.glass.ReChordGlassDialogContainer
+import com.music.bitchord.ui.components.glass.ReChordGlassTextField
 import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
 import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
@@ -245,16 +244,6 @@ internal fun LocalTagEditorDialog(
         }
     }
 
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = scheme.primary,
-        unfocusedBorderColor = scheme.outline,
-        focusedLabelColor = scheme.onSurface,
-        unfocusedLabelColor = scheme.onSurfaceVariant,
-        focusedTextColor = scheme.onSurface,
-        unfocusedTextColor = scheme.onSurface,
-        cursorColor = scheme.primary,
-    )
-
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.screenWidthDp >= 560 && configuration.screenWidthDp > configuration.screenHeightDp
 
@@ -431,20 +420,20 @@ internal fun LocalTagEditorDialog(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                OutlinedTextField(
+                                ReChordGlassTextField(
                                     value = title,
                                     onValueChange = { title = it },
-                                    label = { Text(stringResource(R.string.local_edit_tags_field_title)) },
+                                    placeholder = "",
+                                    label = stringResource(R.string.local_edit_tags_field_title),
                                     singleLine = true,
-                                    colors = fieldColors,
                                     modifier = Modifier.weight(1f),
                                 )
-                                OutlinedTextField(
+                                ReChordGlassTextField(
                                     value = artist,
                                     onValueChange = { artist = it },
-                                    label = { Text(stringResource(R.string.local_edit_tags_field_artist)) },
+                                    placeholder = "",
+                                    label = stringResource(R.string.local_edit_tags_field_artist),
                                     singleLine = true,
-                                    colors = fieldColors,
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -452,54 +441,54 @@ internal fun LocalTagEditorDialog(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                OutlinedTextField(
+                                ReChordGlassTextField(
                                     value = album,
                                     onValueChange = { album = it },
-                                    label = { Text(stringResource(R.string.local_edit_tags_field_album)) },
+                                    placeholder = "",
+                                    label = stringResource(R.string.local_edit_tags_field_album),
                                     singleLine = true,
-                                    colors = fieldColors,
                                     modifier = Modifier.weight(1f),
                                 )
-                                OutlinedTextField(
+                                ReChordGlassTextField(
                                     value = albumArtist,
                                     onValueChange = { albumArtist = it },
-                                    label = { Text(stringResource(R.string.local_edit_tags_field_album_artist)) },
+                                    placeholder = "",
+                                    label = stringResource(R.string.local_edit_tags_field_album_artist),
                                     singleLine = true,
-                                    colors = fieldColors,
                                     modifier = Modifier.weight(1f),
                                 )
                             }
                         } else {
-                            OutlinedTextField(
+                            ReChordGlassTextField(
                                 value = title,
                                 onValueChange = { title = it },
-                                label = { Text(stringResource(R.string.local_edit_tags_field_title)) },
+                                placeholder = "",
+                                label = stringResource(R.string.local_edit_tags_field_title),
                                 singleLine = true,
-                                colors = fieldColors,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            OutlinedTextField(
+                            ReChordGlassTextField(
                                 value = artist,
                                 onValueChange = { artist = it },
-                                label = { Text(stringResource(R.string.local_edit_tags_field_artist)) },
+                                placeholder = "",
+                                label = stringResource(R.string.local_edit_tags_field_artist),
                                 singleLine = true,
-                                colors = fieldColors,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            OutlinedTextField(
+                            ReChordGlassTextField(
                                 value = album,
                                 onValueChange = { album = it },
-                                label = { Text(stringResource(R.string.local_edit_tags_field_album)) },
+                                placeholder = "",
+                                label = stringResource(R.string.local_edit_tags_field_album),
                                 singleLine = true,
-                                colors = fieldColors,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            OutlinedTextField(
+                            ReChordGlassTextField(
                                 value = albumArtist,
                                 onValueChange = { albumArtist = it },
-                                label = { Text(stringResource(R.string.local_edit_tags_field_album_artist)) },
+                                placeholder = "",
+                                label = stringResource(R.string.local_edit_tags_field_album_artist),
                                 singleLine = true,
-                                colors = fieldColors,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -507,22 +496,22 @@ internal fun LocalTagEditorDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            OutlinedTextField(
+                            ReChordGlassTextField(
                                 value = trackText,
                                 onValueChange = { trackText = it.filter(Char::isDigit).take(4) },
-                                label = { Text(stringResource(R.string.local_edit_tags_field_track)) },
+                                placeholder = "",
+                                label = stringResource(R.string.local_edit_tags_field_track),
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                colors = fieldColors,
                                 modifier = Modifier.weight(1f),
                             )
-                            OutlinedTextField(
+                            ReChordGlassTextField(
                                 value = discText,
                                 onValueChange = { discText = it.filter(Char::isDigit).take(3) },
-                                label = { Text(stringResource(R.string.local_edit_tags_field_disc)) },
+                                placeholder = "",
+                                label = stringResource(R.string.local_edit_tags_field_disc),
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                colors = fieldColors,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -530,27 +519,27 @@ internal fun LocalTagEditorDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            OutlinedTextField(
+                            ReChordGlassTextField(
                                 value = genre,
                                 onValueChange = {
                                     userEditedGenre = true
                                     genre = it
                                 },
-                                label = { Text(stringResource(R.string.local_edit_tags_field_genre)) },
+                                placeholder = "",
+                                label = stringResource(R.string.local_edit_tags_field_genre),
                                 singleLine = true,
-                                colors = fieldColors,
                                 modifier = Modifier.weight(1.4f),
                             )
-                            OutlinedTextField(
+                            ReChordGlassTextField(
                                 value = year,
                                 onValueChange = {
                                     userEditedYear = true
                                     year = it.filter(Char::isDigit).take(4)
                                 },
-                                label = { Text(stringResource(R.string.local_edit_tags_field_year)) },
+                                placeholder = "",
+                                label = stringResource(R.string.local_edit_tags_field_year),
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                colors = fieldColors,
                                 modifier = Modifier.weight(1f),
                             )
                         }

@@ -29,8 +29,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import com.music.bitchord.ui.components.glass.ReChordGlassTextField
 import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -435,17 +435,18 @@ internal fun VinylColorDot(
 @Composable
 private fun VinylHexField(input: String, label: String, onColor: (String, Int?) -> Unit) {
     val error = input.isNotEmpty() && input.length != 6
-    OutlinedTextField(
+    ReChordGlassTextField(
         value = input,
         onValueChange = { typed ->
             val hex = typed.uppercase().filter { it in "0123456789ABCDEF" }.take(6)
             val rgb = if (hex.length == 6) hex.toIntOrNull(16)?.or(0xFF000000.toInt()) else null
             onColor(hex, rgb)
         },
-        label = { Text(label) },
-        prefix = { Text("#") },
-        supportingText = if (error) { { Text(stringResource(Res.string.vinyl_hex_error)) } } else null,
+        placeholder = "FFFFFF",
+        label = label,
+        prefix = "#",
         isError = error,
+        errorText = if (error) stringResource(Res.string.vinyl_hex_error) else null,
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
         modifier = Modifier.fillMaxWidth(),

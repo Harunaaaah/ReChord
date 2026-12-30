@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import com.music.bitchord.ui.components.glass.ReChordGlassSlider
 import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -89,7 +89,7 @@ fun SpeedPitchDialog(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    Slider(
+                    ReChordGlassSlider(
                         value = draftSpeed.coerceIn(PlaybackTuning.SPEED_MIN, PlaybackTuning.SPEED_MAX),
                         onValueChange = { raw ->
                             draftSpeed = (raw * 20f).roundToInt() / 20f
@@ -143,7 +143,7 @@ fun SpeedPitchDialog(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    Slider(
+                    ReChordGlassSlider(
                         value = draftPitch.coerceIn(
                             PlaybackTuning.PITCH_SEMITONES_MIN,
                             PlaybackTuning.PITCH_SEMITONES_MAX,

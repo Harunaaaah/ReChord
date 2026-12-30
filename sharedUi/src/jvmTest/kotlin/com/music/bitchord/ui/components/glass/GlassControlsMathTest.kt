@@ -125,6 +125,42 @@ class GlassControlsMathTest {
         assertEquals(Color.LightGray, customDisabled.disabledContentColor)
     }
 
+    @Test
+    fun sliderFractionClampsAndGuardsNonFiniteRanges() {
+        assertEquals(0f, resolveSliderFraction(0.5f, 0.5f..2.0f), 0.0001f)
+        assertEquals(1f, resolveSliderFraction(2.0f, 0.5f..2.0f), 0.0001f)
+        assertEquals(0.5f, resolveSliderFraction(1.25f, 0.5f..2.0f), 0.0001f)
+        assertEquals(0f, resolveSliderFraction(-10f, 0f..10f), 0.0001f)
+        assertEquals(1f, resolveSliderFraction(99f, 0f..10f), 0.0001f)
+        assertEquals(0f, resolveSliderFraction(Float.NaN, 0f..1f), 0.0001f)
+        assertEquals(0f, resolveSliderFraction(Float.POSITIVE_INFINITY, 0f..1f), 0.0001f)
+        assertEquals(0f, resolveSliderFraction(5f, 5f..5f), 0.0001f)
+    }
+
+    @Test
+    fun sliderSnappingHonorsDiscreteStepsAndBounds() {
+        // 3 steps = 4 equal intervals: 0, 25, 50, 75, 100
+        assertEquals(0f, snapSliderValue(0.08f, 0f..100f, steps = 3), 0.001f)
+        assertEquals(25f, snapSliderValue(0.24f, 0f..100f, steps = 3), 0.001f)
+        assertEquals(50f, snapSliderValue(0.51f, 0f..100f, steps = 3), 0.001f)
+        assertEquals(100f, snapSliderValue(1.5f, 0f..100f, steps = 3), 0.001f)
+        // Continuous mode (steps = 0)
+        assertEquals(1.25f, snapSliderValue(0.5f, 0.5f..2.0f, steps = 0), 0.001f)
+        // Non-finite guard
+        assertEquals(0.5f, snapSliderValue(Float.NaN, 0.5f..2.0f, steps = 4), 0.001f)
+    }
+
+    @Test
+    fun sharedIosSwitchThumbAlwaysWhiteAndTrackRespectsMonochromeAndAccent() {
+        assertEquals(Color.White, IosSwitchThumbColor)
+        val amber = Color(0xFFFF9F0A)
+        assertEquals(amber, resolveIosSwitchTrackColor(checked = true, dark = true, accentStyle = AccentStyle.RECHORD, accent = amber))
+        assertEquals(Color(0xFF30D158), resolveIosSwitchTrackColor(checked = true, dark = true, accentStyle = AccentStyle.MONOCHROME, accent = Color.White))
+        assertEquals(Color(0xFF34C759), resolveIosSwitchTrackColor(checked = true, dark = false, accentStyle = AccentStyle.MONOCHROME, accent = Color.Black))
+        assertEquals(0.36f, resolveIosSwitchTrackColor(checked = false, dark = true, accentStyle = AccentStyle.RECHORD, accent = amber).alpha, 0.005f)
+        assertEquals(0.22f, resolveIosSwitchTrackColor(checked = false, dark = false, accentStyle = AccentStyle.RECHORD, accent = amber).alpha, 0.005f)
+    }
+
     private fun contrastRatio(fg: Color, bg: Color): Float {
         val l1 = fg.luminance()
         val l2 = bg.luminance()

@@ -32,14 +32,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.music.bitchord.ui.components.glass.ReChordGlassCheckbox
 import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
 import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.ui.graphics.Color
@@ -488,15 +487,13 @@ internal fun LocalDuplicateSongsDialog(
                                             .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Checkbox(
+                                        ReChordGlassCheckbox(
                                             checked = isChecked,
                                             onCheckedChange = { toggleCopy() },
                                             enabled = !deleting,
-                                            colors = CheckboxDefaults.colors(
-                                                checkedColor = AccentRed,
-                                                checkmarkColor = scheme.surface,
-                                                uncheckedColor = scheme.onSurfaceVariant,
-                                            ),
+                                            destructive = true,
+                                            checkedColor = AccentRed,
+                                            checkmarkColor = Color.White,
                                         )
                                         Column(modifier = Modifier.weight(1f)) {
                                             Row(

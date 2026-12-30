@@ -34,6 +34,7 @@ import com.music.bitchord.ui.components.chrome.continuous
 import com.music.bitchord.ui.components.AppAmbientBackdrop
 import com.music.bitchord.ui.components.FadingText
 import com.music.bitchord.ui.components.LocalReleaseAmbientBackdrop
+import com.music.bitchord.ui.components.SearchField
 import com.music.bitchord.ui.components.glass.rechordGlassStickyBar
 import com.music.bitchord.ui.components.longPressMenuClickable
 import com.music.bitchord.ui.components.menuAnchor
@@ -292,90 +293,36 @@ internal fun DetailSearchField(
     onPlay: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
 ) {
-    // Opened by a tap on a button, which is as clear a statement of intent as
-    // the keyboard is going to get — so it comes up with the field rather than
-    // making the tap land twice. Once only: see [autoFocus]'s owner.
-    val focus = remember { FocusRequester() }
-    // A fresh field starts its cursor at the front; one taking over mid-word
-    // from the pinned copy has to start it at the end of what was typed.
-    var field by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
-    // Only an outside change (the clear button) is copied in, after the fact, so
-    // typing never has its own composing text rewritten mid-keystroke.
-    LaunchedEffect(query) {
-        if (field.text != query) field = TextFieldValue(query, TextRange(query.length))
-    }
-    LaunchedEffect(autoFocus) {
-        if (autoFocus) {
-            focus.requestFocus()
-            onFocused()
-        }
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = HEADER_GUTTER)
-            .padding(bottom = SEARCH_FIELD_GAP)
-            .height(SEARCH_FIELD_HEIGHT)
-            .clip(PILL_SHAPE)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.10f), PILL_SHAPE)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = BitChordIcons.Search,
-            contentDescription = null,
-            tint = palette.onBackgroundVariant,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(10.dp))
-        Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.search_this_list),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = palette.onBackgroundVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+    SearchField(
+        query = query,
+        onQueryChange = onQueryChange,
+        placeholder = stringResource(R.string.search_this_list),
+        autoFocus = autoFocus,
+        onFocused = onFocused,
+        showClearWhenEmpty = true,
+        onClearOrClose = { if (query.isEmpty()) onClose() else onQueryChange("") },
+        clearContentDescription = stringResource(
+            if (query.isEmpty()) R.string.close_search else R.string.clear_search,
+        ),
+        containerOverride = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+        contentColor = palette.onBackground,
+        placeholderColor = palette.onBackgroundVariant,
+        cursorColor = palette.accent,
+        shape = PILL_SHAPE,
+        fieldHeight = SEARCH_FIELD_HEIGHT,
+        cursorAtEndOnExternalChange = true,
+        trailingContent = if (onPlay != null || onShuffle != null) {
+            {
+                if (onPlay != null) SearchFieldAction(BitChordIcons.Play, R.string.play, palette.accent, onPlay)
+                if (onShuffle != null) SearchFieldAction(BitChordIcons.Shuffle, R.string.shuffle, palette.accent, onShuffle)
             }
-            BasicTextField(
-                value = field,
-                onValueChange = {
-                    field = it
-                    if (it.text != query) onQueryChange(it.text)
-                },
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = palette.onBackground),
-                cursorBrush = SolidColor(palette.accent),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focus),
-            )
-        }
-        if (onPlay != null) SearchFieldAction(BitChordIcons.Play, R.string.play, palette.accent, onPlay)
-        if (onShuffle != null) SearchFieldAction(BitChordIcons.Shuffle, R.string.shuffle, palette.accent, onShuffle)
-        Box(
-            modifier = Modifier
-                .size(30.dp)
-                .clip(CircleShape)
-                // Clearing and closing are the same gesture: an empty filter
-                // showing an unfiltered list is a row of furniture with nothing
-                // left to do.
-                .clickable { if (query.isEmpty()) onClose() else onQueryChange("") },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Close,
-                contentDescription = stringResource(
-                    if (query.isEmpty()) R.string.close_search else R.string.clear_search,
-                ),
-                tint = palette.onBackgroundVariant,
-                modifier = Modifier.size(17.dp),
-            )
-        }
-    }
+        } else {
+            null
+        },
+        modifier = Modifier
+            .padding(horizontal = HEADER_GUTTER)
+            .padding(bottom = SEARCH_FIELD_GAP),
+    )
 }
 
 /**
