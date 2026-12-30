@@ -285,6 +285,14 @@ internal fun AppRoutePage(
                 shell.replaySharePage = null
                 shell.showReplayShare = true
             },
+            onOpenReceipt = {
+                replay.summary?.takeUnless { it.isEmpty }?.let { summary ->
+                    shell.receiptSource = com.music.bitchord.ui.receipt.ReceiptSource.Replay(
+                        summary = summary,
+                        holder = account?.name.orEmpty(),
+                    )
+                }
+            },
             contentPadding = listPadding,
             listState = replayListState,
             landingPage = shell.replayLandingPage,

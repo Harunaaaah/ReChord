@@ -155,6 +155,26 @@ internal fun AppReplayOverlays(
         }
     }
 
+    shell.receiptSource?.let { source ->
+        val resolvedSource = when (source) {
+            is com.music.bitchord.ui.receipt.ReceiptSource.Replay ->
+                if (source.holder.isBlank()) source.copy(holder = account?.name.orEmpty()) else source
+            is com.music.bitchord.ui.receipt.ReceiptSource.Playlist ->
+                if (source.holder.isBlank()) source.copy(holder = account?.name.orEmpty()) else source
+        }
+        ModalBottomSheet(
+            onDismissRequest = { shell.receiptSource = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.background,
+        ) {
+            DacVolumeKeys()
+            com.music.bitchord.ui.receipt.ReceiptSheet(
+                source = resolvedSource,
+                onDismiss = { shell.receiptSource = null },
+            )
+        }
+    }
+
     ReplayYearHost(
         year = replayYear,
         open = shell.yearStoryOpen,

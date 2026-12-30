@@ -1172,6 +1172,17 @@ private fun AppBrowseMenuBody(
                     shell.browseActions = null
                 }
             },
+        onMakeReceipt = if (target.type == BrowseType.PLAYLIST && target.songs.isNotEmpty()) {
+            {
+                shell.browseActions = null
+                shell.receiptSource = com.music.bitchord.ui.receipt.ReceiptSource.Playlist(
+                    title = target.title,
+                    subtitle = target.subtitle,
+                    songs = target.songs,
+                    holder = "",
+                )
+            }
+        } else null,
         isPinned = pinnableId != null && pinnableId in pinnedPlaylists,
         onTogglePin = pinnableId?.let { id ->
             {

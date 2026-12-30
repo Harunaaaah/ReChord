@@ -24,6 +24,7 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.UserPlaylist
 import com.music.bitchord.download.DownloadState
 import com.music.bitchord.download.Downloads
+import com.music.bitchord.ui.receipt.ReceiptIcon
 
 /**
  * The album or playlist a long-press is acting on.
@@ -125,6 +126,8 @@ fun BrowseActionsMenu(
      * from something other than a real browse id (a Local Music grouping).
      */
     onShare: (() -> Unit)? = null,
+    /** Opens the 1-press Receiptify maker sheet for this playlist. */
+    onMakeReceipt: (() -> Unit)? = null,
     /**
      * Set whenever [target] is a playlist, regardless of who owns it — pinning
      * doesn't touch the account, only what sits at the top of this device's
@@ -306,6 +309,9 @@ fun BrowseActionsMenu(
             }
             onShare?.let {
                 ActionRow(SfIcons.Share, stringResource(R.string.share), onClick = it)
+            }
+            onMakeReceipt?.let {
+                ActionRow(ReceiptIcon, stringResource(R.string.receipt_make), onClick = it)
             }
             onTogglePin?.let {
                 ActionRow(
