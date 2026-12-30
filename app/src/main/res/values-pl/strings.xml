@@ -169,6 +169,14 @@
     <string name="widget_pill_label">Now playing 4×1</string>
     <string name="widget_pill_description">Utwór z polubieniem, losowaniem i kontrolkami odtwarzania w jednym wierszu.</string>
     <string name="widget_preview_pill">Tytuł utworu - Artysta</string>
+    <string name="widget_vinyl_label">Winyl</string>
+    <string name="widget_vinyl_description">Gramofon winylowy ze sterowaniem odtwarzaniem, dopasowany do motywu Winyl.</string>
+    <string name="widget_poster_label">Plakat</string>
+    <string name="widget_poster_description">Okładka z zakrzywioną krawędzią i sterowaniem, dopasowana do motywu Plakat.</string>
+    <string name="widget_tapedeck_label">Magnetofon</string>
+    <string name="widget_tapedeck_description">Magnetofon szpulowy ze sterowaniem odtwarzaniem, dopasowany do motywu Magnetofon.</string>
+    <string name="widget_speaker_label">Głośnik</string>
+    <string name="widget_speaker_description">Okrągły przetwornik hi-fi z ekranem okładki, dopasowany do motywu Głośnik.</string>
     <string name="download_quality">Jakość pobierania</string>
     <string name="download_wifi_only">Pobieraj tylko przez Wi-Fi</string>
     <string name="spatial_audio">Dźwięk przestrzenny</string>

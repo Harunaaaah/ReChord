@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bespoke Poster curved-rim skin preview backdrop sized to 3×2/4×2 picker aspect ratio. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:autoMirrored="true"
+    android:width="266dp"
+    android:height="210dp"
+    android:viewportWidth="266"
+    android:viewportHeight="210">
+
+    <!-- Deep editorial card -->
+    <path android:pathData="M24,0 L242,0 A24,24 0 0 1 266,24 L266,186 A24,24 0 0 1 242,210 L24,210 A24,24 0 0 1 0,186 L0,24 A24,24 0 0 1 24,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="0"
+                android:endY="210"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear">
+                <item android:color="#FF211834" android:offset="0" />
+                <item android:color="#FF0E0B18" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Curved sideways cover panel matching PosterRim.addPosterSidewaysMask -->
+    <path android:pathData="M24,0 L118,0 C118,70 107,140 86,210 L24,210 A24,24 0 0 1 0,186 L0,24 A24,24 0 0 1 24,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="118"
+                android:endY="210"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear">
+                <item android:color="#FF7C3AED" android:offset="0" />
+                <item android:color="#FFC026D3" android:offset="0.52" />
+                <item android:color="#FF9F1239" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Glowing curved rim accent stroke -->
+    <path
+        android:pathData="M118,0 C118,70 107,140 86,210"
+        android:strokeColor="#48E879F9"
+        android:strokeWidth="7" />
+    <path
+        android:pathData="M118,0 C118,70 107,140 86,210"
+        android:strokeColor="#FFF0ABFC"
+        android:strokeWidth="2.4" />
+</vector>

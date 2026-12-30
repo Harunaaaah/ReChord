@@ -45,8 +45,10 @@ internal fun AppSettings.setThemeModeImpl(value: ThemeMode) {
 }
 
 internal fun AppSettings.setAccentStyleImpl(value: AccentStyle) {
+    if (accentStyle.value == value) return
     accentStyle.value = value
     prefs.edit().putString(KEY_ACCENT_STYLE, value.name).apply()
+    onVisualAppearanceChanged?.invoke()
 }
 
 internal fun AppSettings.setAppFontImpl(value: AppFont) {
@@ -518,6 +520,7 @@ internal fun AppSettings.setNowPlayingLayoutImpl(value: NowPlayingLayout) {
     if (nowPlayingLayout.value == value) return
     nowPlayingLayout.value = value
     prefs.edit().putString(KEY_NOW_PLAYING_LAYOUT, value.name).apply()
+    onVisualAppearanceChanged?.invoke()
 }
 
 internal fun AppSettings.setPosterVisualizerImpl(enabled: Boolean) {
@@ -560,6 +563,7 @@ internal fun AppSettings.setTapeDeckAppearanceImpl(value: TapeDeckAppearance) {
         .putString(TAPE_DECK_TAPE_COLOR, value.tape.name)
         .putString(TAPE_DECK_ALBUM_COVER, value.cover.name)
         .apply()
+    onVisualAppearanceChanged?.invoke()
 }
 
 internal fun AppSettings.setSpeakerAppearanceImpl(value: SpeakerAppearance) {
@@ -572,6 +576,7 @@ internal fun AppSettings.setSpeakerAppearanceImpl(value: SpeakerAppearance) {
         .putBoolean(SPEAKER_FULL, value.fullSpeaker)
         .putBoolean(SPEAKER_MOVE_WITH_MUSIC, value.moveWithMusic)
         .apply()
+    onVisualAppearanceChanged?.invoke()
 }
 
 internal fun AppSettings.setVinylLandscapeFullDiscImpl(enabled: Boolean) {
@@ -623,6 +628,7 @@ internal fun AppSettings.setVinylAppearanceImpl(value: VinylAppearance) {
     val secondary = value.secondaryColor
     if (secondary == null) editor.remove(VINYL_SECONDARY_COLOR) else editor.putInt(VINYL_SECONDARY_COLOR, secondary)
     editor.apply()
+    onVisualAppearanceChanged?.invoke()
 }
 
 internal fun AppSettings.setLyricsStyleImpl(value: LyricsStyle) {

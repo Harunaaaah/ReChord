@@ -149,6 +149,14 @@
     <string name="widget_pill_label">Sedang diputar 4×1</string>
     <string name="widget_pill_description">Lagu dengan Suka, Acak, dan kontrol pemutaran dalam satu baris.</string>
     <string name="widget_preview_pill">Judul lagu - Artis</string>
+    <string name="widget_vinyl_label">Vinil</string>
+    <string name="widget_vinyl_description">Piringan hitam dengan kontrol pemutaran, sesuai tampilan Vinil Anda.</string>
+    <string name="widget_poster_label">Poster</string>
+    <string name="widget_poster_description">Sampul album bertepi lengkung dengan kontrol, sesuai tampilan Poster Anda.</string>
+    <string name="widget_tapedeck_label">Tape Deck</string>
+    <string name="widget_tapedeck_description">Dek pita reel terbuka dengan kontrol pemutaran, sesuai tampilan Tape Deck Anda.</string>
+    <string name="widget_speaker_label">Speaker</string>
+    <string name="widget_speaker_description">Driver speaker hi-fi bulat dengan layar sampul, sesuai tampilan Speaker Anda.</string>
     <string name="download_quality">Kualitas unduhan</string>
     <string name="download_wifi_only">Unduh hanya lewat Wi-Fi</string>
     <string name="spatial_audio">Audio spasial</string>

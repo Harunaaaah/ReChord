@@ -780,6 +780,55 @@
                 android:resource="@xml/widget_media_pill" />
         </receiver>
 
+        <!-- Dedicated player-skin widgets (4×2 resizable down to 2×2). -->
+        <receiver
+            android:name=".widget.MediaWidgetVinyl"
+            android:exported="false"
+            android:label="@string/widget_vinyl_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_media_vinyl" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.MediaWidgetPoster"
+            android:exported="false"
+            android:label="@string/widget_poster_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_media_poster" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.MediaWidgetTapeDeck"
+            android:exported="false"
+            android:label="@string/widget_tapedeck_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_media_tapedeck" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.MediaWidgetSpeaker"
+            android:exported="false"
+            android:label="@string/widget_speaker_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_media_speaker" />
+        </receiver>
+
         <!-- Quick Settings tile: play or pause the last queue. See PlaybackTile. -->
         <service
             android:name=".widget.PlaybackTile"

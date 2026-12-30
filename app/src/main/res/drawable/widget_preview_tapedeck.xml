@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bespoke Tape Deck open reel-to-reel skin preview backdrop sized to 3×2/4×2 picker aspect ratio. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="266dp"
+    android:height="210dp"
+    android:viewportWidth="266"
+    android:viewportHeight="210">
+
+    <!-- Dark brushed studio faceplate -->
+    <path android:pathData="M24,0 L242,0 A24,24 0 0 1 266,24 L266,186 A24,24 0 0 1 242,210 L24,210 A24,24 0 0 1 0,186 L0,24 A24,24 0 0 1 24,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="0"
+                android:endY="210"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear">
+                <item android:color="#FF1F222B" android:offset="0" />
+                <item android:color="#FF12141A" android:offset="0.58" />
+                <item android:color="#FF090A0D" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Magnetic tape path -->
+    <path
+        android:pathData="M48,96 L94,124 L172,124 L218,96"
+        android:strokeColor="#FF8F6646"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.4" />
+
+    <!-- Steel head block & glowing green optical sensor -->
+    <path android:fillColor="#FF2E323C" android:pathData="M122,114 L144,114 L144,132 L122,132 Z" />
+    <path android:fillColor="#FF59F08A" android:pathData="M107,118 A3.2,3.2 0 1 1 106.9,118 Z" />
+
+    <!-- Left supply reel (perfect circle r=42 at cx=76, cy=66) -->
+    <path android:fillColor="#FF3A2619" android:pathData="M76,26 A40,40 0 1 1 75.9,26 Z" />
+    <path
+        android:pathData="M76,24 A42,42 0 1 1 75.9,24 Z"
+        android:strokeColor="#FFC8CED8"
+        android:strokeWidth="4.2" />
+    <path android:fillColor="#FF8B5CF6" android:pathData="M76,50 A16,16 0 1 1 75.9,50 Z" />
+    <path android:fillColor="#FF111216" android:pathData="M76,62.5 A3.5,3.5 0 1 1 75.9,62.5 Z" />
+
+    <!-- Right take-up reel (perfect circle r=42 at cx=190, cy=66) -->
+    <path android:fillColor="#FF3A2619" android:pathData="M190,32 A34,34 0 1 1 189.9,32 Z" />
+    <path
+        android:pathData="M190,24 A42,42 0 1 1 189.9,24 Z"
+        android:strokeColor="#FFC8CED8"
+        android:strokeWidth="4.2" />
+    <path android:fillColor="#FF4A4E59" android:pathData="M190,50 A16,16 0 1 1 189.9,50 Z" />
+    <path android:fillColor="#FF111216" android:pathData="M190,62.5 A3.5,3.5 0 1 1 189.9,62.5 Z" />
+</vector>

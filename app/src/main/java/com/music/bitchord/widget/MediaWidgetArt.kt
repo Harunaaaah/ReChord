@@ -15,6 +15,8 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.os.SystemClock
 import android.util.LruCache
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -27,6 +29,11 @@ import com.music.bitchord.data.model.PLAYER_ART_MEMORY_CACHE_KEY_EXTRA
 import com.music.bitchord.data.model.PLAYER_ART_PX
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.settings.NowPlayingLayout
+import com.music.bitchord.ui.player.WidgetSkinCanvas
+import com.music.bitchord.ui.player.WidgetSkinForm
+import com.music.bitchord.ui.player.WidgetSkinSpec
+import kotlinx.coroutines.CancellationException
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -76,15 +83,27 @@ import kotlin.math.sqrt
 internal object MediaWidgetArt {
 
     /**
+     * Scales [widthPx] × [heightPx] proportionally so an ARGB_8888 bitmap stays safely under
+     * Android's 1 MB RemoteViews Binder IPC limit ([MAX_WIDGET_BITMAP_BYTES] = 750 KB).
+     */
+    internal fun scaleForBinderBudget(
+        widthPx: Int,
+        heightPx: Int,
+        maxBytes: Int = MAX_WIDGET_BITMAP_BYTES,
+    ): Float {
+        if (widthPx <= 0 || heightPx <= 0 || maxBytes <= 0) return 1f
+        val bytes = widthPx.toLong() * heightPx.toLong() * 4L
+        if (bytes <= maxBytes.toLong()) return 1f
+        return sqrt(maxBytes.toDouble() / bytes.toDouble()).toFloat().coerceIn(0.05f, 1f)
+    }
+
+    /**
      * Draws the widget's artwork at exactly [widthPx] × [heightPx].
      *
-     * [bandPx] is the height of the transport strip the layout will lay over the
-     * result — the blur is sized from it, so the two stay locked together. See
-     * `@dimen/widget_band_compact`.
-     *
-     * [key] identifies the track this is for, and is what the composite is
-     * remembered under. Pass null only when there is nothing to remember (no
-     * track at all), so the placeholder isn't cached under a shared name.
+     * For [NowPlayingLayout.DEFAULT], composites full-bleed artwork with the accelerated bottom
+     * fade-blur and subtle tinted glass sheen. For [NowPlayingLayout.VINYL], [NowPlayingLayout.POSTER],
+     * [NowPlayingLayout.TAPE_DECK], and [NowPlayingLayout.SPEAKER], delegates to [WidgetSkinCanvas]
+     * so every home-screen widget reuses the exact same skin graphics as Now Playing.
      */
     suspend fun render(
         context: Context,
@@ -94,34 +113,57 @@ internal object MediaWidgetArt {
         bandPx: Int,
         key: String?,
         cornerRadiusPx: Float,
+        skin: NowPlayingLayout = NowPlayingLayout.DEFAULT,
+        wide: Boolean = false,
+        isPlaying: Boolean = false,
+        isRtl: Boolean = false,
+        visual: WidgetVisualSnapshot = WidgetVisualSnapshot(),
+        density: Float = context.resources.displayMetrics.density,
     ): Bitmap {
-        peek(key, widthPx, heightPx, bandPx)?.let { return it }
-        val cacheKey = key?.let { cacheKey(it, widthPx, heightPx, bandPx) }
+        val spec = WidgetSkinSpec(
+            skin = skin,
+            form = if (wide) WidgetSkinForm.WIDE else WidgetSkinForm.COMPACT,
+            widthPx = widthPx,
+            heightPx = heightPx,
+            bandPx = bandPx,
+            density = density,
+            isPlaying = isPlaying,
+            isRtl = isRtl,
+            accentArgb = visual.accentArgb,
+            isMonochrome = visual.isMonochrome,
+            vinylAppearance = visual.vinylAppearance,
+            tapeDeckAppearance = visual.tapeDeckAppearance,
+            speakerAppearance = visual.speakerAppearance,
+        )
+        peek(key, spec)?.let { return it }
+        val cacheKey = key?.let { spec.cacheKey(it) }
 
-        val cover = if (isCoolingOff(key)) null else loadArtwork(context, artworkUrl, maxOf(widthPx, heightPx))
-        // A cover that was asked for and didn't arrive is a failure, not an
-        // answer. The composite is still drawn — the caller has a widget to
-        // fill either way — but it must not be remembered, or one dropped
-        // connection would pin the placeholder to this track for as long as the
-        // process lives and no amount of reconnecting would shift it. See the
-        // `put` at the end.
+        val coolingOff = isCoolingOff(key)
+        val cover = if (coolingOff) null else loadArtwork(context, artworkUrl, maxOf(widthPx, heightPx))
         val failed = cover == null && !artworkUrl.isNullOrBlank()
-        if (failed && key != null) failures[key] = SystemClock.elapsedRealtime()
-        val composed = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(composed)
-        if (cover != null) canvas.fillCentreCropped(cover) else canvas.fillPlaceholder()
+        if (failed && !coolingOff && key != null) failures[key] = SystemClock.elapsedRealtime()
 
-        // Taller than the band, so the ramp has room to start invisibly above
-        // it — but never taller than the widget. On two cells the band is more
-        // than half the height and this clamp binds, which is fine: the ramp's
-        // first stop is a quarter of the way down and the artwork above it is
-        // untouched.
-        val blurRegion = (bandPx * BLUR_REGION_SCALE).coerceIn(1, heightPx)
-        canvas.blurBottom(composed, blurRegion, bandPx)
-        canvas.scrimBottom(bandPx)
+        val composed = if (skin == NowPlayingLayout.DEFAULT) {
+            val canvasBmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(canvasBmp)
+            if (cover != null) canvas.fillCentreCropped(cover) else canvas.fillPlaceholder()
+            val blurRegion = (bandPx * BLUR_REGION_SCALE).coerceIn(1, heightPx)
+            canvas.blurBottom(canvasBmp, blurRegion, bandPx)
+            canvas.scrimBottom(bandPx)
+            if (!visual.isMonochrome) {
+                canvas.tintGlassBand(bandPx, visual.accentArgb, density)
+            }
+            canvasBmp
+        } else {
+            WidgetSkinCanvas.render(
+                spec = spec,
+                cover = cover?.asImageBitmap(),
+                artKey = key ?: "empty",
+            ).asAndroidBitmap()
+        }
 
         val rounded = composed.withRoundedCorners(cornerRadiusPx)
-        composed.recycle()
+        if (rounded !== composed) composed.recycle()
         if (!failed) cacheKey?.let { composites.put(it, rounded) }
         return rounded
     }
@@ -129,120 +171,158 @@ internal object MediaWidgetArt {
     /**
      * The composite for these arguments if it has already been drawn, without
      * drawing it if it hasn't.
-     *
-     * Lets a provider find out, on the thread it was called on, whether it can
-     * push a finished widget in one go. Without it every update would have to
-     * push the controls first and the artwork second, and the gap between the
-     * two shows: a play/pause tap — which changes one glyph and nothing else —
-     * would blink the cover away and back again.
      */
-    fun peek(key: String?, widthPx: Int, heightPx: Int, bandPx: Int): Bitmap? =
-        key?.let { composites[cacheKey(it, widthPx, heightPx, bandPx)] }?.takeIf { !it.isRecycled }
+    fun peek(key: String?, spec: WidgetSkinSpec): Bitmap? =
+        key?.let { composites[spec.cacheKey(it)] }?.takeIf { !it.isRecycled }
 
     /**
-     * The cover cut to a [sizePx] circle, for the 4×1 widget.
-     *
-     * Cut here rather than by the host, because clipping a RemoteViews image to
-     * its outline only exists from API 31. Null when there is no picture to
-     * draw, so the layout's own placeholder disc shows instead. Shares the
-     * failure cool-off and the cache with [render], under a key of its own.
+     * The cover cut to a [sizePx] circle (or skin badge — mini vinyl record, poster rim,
+     * flanged tape reel, or mini speaker driver) for the 4×1 capsule widget.
      */
-    suspend fun circle(context: Context, artworkUrl: String?, sizePx: Int, key: String): Bitmap? {
-        peekCircle(key, sizePx)?.let { return it }
-        if (isCoolingOff(key)) return null
-        val cover = loadArtwork(context, artworkUrl, sizePx)
-        if (cover == null) {
-            if (!artworkUrl.isNullOrBlank()) failures[key] = SystemClock.elapsedRealtime()
-            return null
+    suspend fun circle(
+        context: Context,
+        artworkUrl: String?,
+        sizePx: Int,
+        key: String?,
+        isPlaying: Boolean = false,
+        isRtl: Boolean = false,
+        visual: WidgetVisualSnapshot = WidgetVisualSnapshot(),
+        density: Float = context.resources.displayMetrics.density,
+    ): Bitmap? {
+        val skin = visual.playerLayout
+        val spec = WidgetSkinSpec(
+            skin = skin,
+            form = WidgetSkinForm.PILL_BADGE,
+            widthPx = sizePx,
+            heightPx = sizePx,
+            bandPx = 0,
+            density = density,
+            isPlaying = isPlaying,
+            isRtl = isRtl,
+            accentArgb = visual.accentArgb,
+            isMonochrome = visual.isMonochrome,
+            vinylAppearance = visual.vinylAppearance,
+            tapeDeckAppearance = visual.tapeDeckAppearance,
+            speakerAppearance = visual.speakerAppearance,
+        )
+        val artKey = key ?: KEY_EMPTY_ART
+        peekCircle(artKey, spec)?.let { return it }
+        val coolingOff = key != null && isCoolingOff(key)
+        val cover = if (key == null || coolingOff) null else loadArtwork(context, artworkUrl, sizePx)
+        val failed = cover == null && !artworkUrl.isNullOrBlank()
+        if (failed && !coolingOff && key != null) failures[key] = SystemClock.elapsedRealtime()
+        if (skin == NowPlayingLayout.DEFAULT && cover == null) return null
+
+        val raw = if (skin == NowPlayingLayout.DEFAULT) {
+            val square = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+            Canvas(square).fillCentreCropped(cover!!)
+            square
+        } else {
+            WidgetSkinCanvas.render(spec, cover?.asImageBitmap(), artKey).asAndroidBitmap()
         }
-        val square = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-        Canvas(square).fillCentreCropped(cover)
-        val round = square.withRoundedCorners(sizePx / 2f)
-        square.recycle()
-        composites.put(circleKey(key, sizePx), round)
+        val round = raw.withRoundedCorners(sizePx / 2f)
+        if (round !== raw) raw.recycle()
+        if (!failed) composites.put(spec.cacheKey(artKey), round)
         return round
     }
 
     /** [circle]'s result if it has already been drawn. @see peek */
-    fun peekCircle(key: String, sizePx: Int): Bitmap? =
-        composites[circleKey(key, sizePx)]?.takeIf { !it.isRecycled }
-
-    private fun circleKey(key: String, sizePx: Int) = "circle|$key|$sizePx"
+    fun peekCircle(key: String, spec: WidgetSkinSpec): Bitmap? =
+        composites[spec.cacheKey(key)]?.takeIf { !it.isRecycled }
 
     /**
-     * The 4×1 widget's body: the cover filling a [widthPx] × [heightPx] capsule,
-     * blurred until only its colours are left and darkened just enough for white
-     * text — the backdrop the player's lyrics and queue stand on
-     * ([ArtworkMeshBackdrop][com.music.bitchord.ui.player.ArtworkMeshBackdrop]),
-     * cut to the widget's shape.
-     *
-     * The blur runs on a working image a few dozen pixels across and is drawn
-     * back up. That is the soft-rectangle trap [blurBottom] warns about only
-     * when the working image still has detail finer than its pixels; blurred
-     * this hard it has none, so sampling it up is invisible. Null key or a
-     * failed cover gives the placeholder gradient, uncached.
+     * The 4×1 widget's body: blurred cover capsule for Standard, or matching skin capsule
+     * (Vinyl plinth, Poster curved slice, Tape Deck brushed bar, Speaker baffle) when a custom
+     * player skin is active.
      */
-    suspend fun pill(context: Context, artworkUrl: String?, widthPx: Int, heightPx: Int, key: String?): Bitmap {
-        key?.let { peekPill(it, widthPx, heightPx) }?.let { return it }
-        val cover = if (key == null || isCoolingOff(key)) null else loadArtwork(context, artworkUrl, ROW_ART_PX)
-        val failed = cover == null && !artworkUrl.isNullOrBlank()
-        if (failed && key != null) failures[key] = SystemClock.elapsedRealtime()
-
-        val composed = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(composed)
-        if (cover == null) {
-            canvas.fillPlaceholder()
-        } else {
-            val workW = PILL_WORKING_WIDTH_PX
-            val workH = (workW * heightPx / widthPx.coerceAtLeast(1)).coerceAtLeast(4)
-            // Cropped at 4× the working size and halved down, so the reduction
-            // averages the whole cover rather than sampling a sparse grid of it.
-            val crop = Bitmap.createBitmap(workW * 4, workH * 4, Bitmap.Config.ARGB_8888)
-            Canvas(crop).fillCentreCropped(cover)
-            val small = crop.halvedTo(workH.toFloat())
-            if (small !== crop) crop.recycle()
-            val w = small.width
-            val h = small.height
-            val pixels = IntArray(w * h)
-            small.getPixels(pixels, 0, w, 0, 0, w, h)
-            blurInPlace(pixels, IntArray(pixels.size), w, h, (w * PILL_BLUR_FRACTION).roundToInt().coerceAtLeast(1))
-            small.setPixels(pixels, 0, w, 0, 0, w, h)
-            canvas.drawBitmap(
-                small,
-                Rect(0, 0, w, h),
-                Rect(0, 0, widthPx, heightPx),
-                Paint().apply { isFilterBitmap = true },
-            )
-            small.recycle()
-        }
-        // Heavier than the player's 6–30%: that backdrop carries large type,
-        // this one a 16sp title and thin glyphs, over sleeves that can be white.
-        canvas.drawRect(
-            0f,
-            0f,
-            widthPx.toFloat(),
-            heightPx.toFloat(),
-            Paint().apply {
-                shader = LinearGradient(
-                    0f, 0f, 0f, heightPx.toFloat(),
-                    0x40000000, 0x70000000, Shader.TileMode.CLAMP,
-                )
-            },
+    suspend fun pill(
+        context: Context,
+        artworkUrl: String?,
+        widthPx: Int,
+        heightPx: Int,
+        key: String?,
+        isPlaying: Boolean = false,
+        isRtl: Boolean = false,
+        visual: WidgetVisualSnapshot = WidgetVisualSnapshot(),
+        density: Float = context.resources.displayMetrics.density,
+    ): Bitmap {
+        val skin = visual.playerLayout
+        val spec = WidgetSkinSpec(
+            skin = skin,
+            form = WidgetSkinForm.PILL_BODY,
+            widthPx = widthPx,
+            heightPx = heightPx,
+            bandPx = 0,
+            density = density,
+            isPlaying = isPlaying,
+            isRtl = isRtl,
+            accentArgb = visual.accentArgb,
+            isMonochrome = visual.isMonochrome,
+            vinylAppearance = visual.vinylAppearance,
+            tapeDeckAppearance = visual.tapeDeckAppearance,
+            speakerAppearance = visual.speakerAppearance,
         )
+        val artKey = key ?: KEY_EMPTY_ART
+        key?.let { peekPill(it, spec) }?.let { return it }
+        val coolingOff = key != null && isCoolingOff(key)
+        val cover = if (key == null || coolingOff) null else loadArtwork(context, artworkUrl, ROW_ART_PX)
+        val failed = cover == null && !artworkUrl.isNullOrBlank()
+        if (failed && !coolingOff && key != null) failures[key] = SystemClock.elapsedRealtime()
 
-        // A little of the wallpaper through it too, so the capsule sits on
-        // the home screen rather than being pasted over it.
-        val rounded = composed.withRoundedCorners(heightPx / 2f, PILL_ALPHA)
-        composed.recycle()
-        if (!failed && key != null) composites.put(pillKey(key, widthPx, heightPx), rounded)
+        val composed = if (skin == NowPlayingLayout.DEFAULT) {
+            val canvasBmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(canvasBmp)
+            if (cover == null) {
+                canvas.fillPlaceholder()
+            } else {
+                val workW = PILL_WORKING_WIDTH_PX
+                val workH = (workW * heightPx / widthPx.coerceAtLeast(1)).coerceAtLeast(4)
+                val crop = Bitmap.createBitmap(workW * 4, workH * 4, Bitmap.Config.ARGB_8888)
+                Canvas(crop).fillCentreCropped(cover)
+                val small = crop.halvedTo(workH.toFloat())
+                if (small !== crop) crop.recycle()
+                val w = small.width
+                val h = small.height
+                val pixels = IntArray(w * h)
+                small.getPixels(pixels, 0, w, 0, 0, w, h)
+                blurInPlace(pixels, IntArray(pixels.size), w, h, (w * PILL_BLUR_FRACTION).roundToInt().coerceAtLeast(1))
+                small.setPixels(pixels, 0, w, 0, 0, w, h)
+                canvas.drawBitmap(
+                    small,
+                    Rect(0, 0, w, h),
+                    Rect(0, 0, widthPx, heightPx),
+                    Paint().apply { isFilterBitmap = true },
+                )
+                small.recycle()
+            }
+            canvas.drawRect(
+                0f,
+                0f,
+                widthPx.toFloat(),
+                heightPx.toFloat(),
+                Paint().apply {
+                    shader = LinearGradient(
+                        0f, 0f, 0f, heightPx.toFloat(),
+                        0x40000000, 0x70000000, Shader.TileMode.CLAMP,
+                    )
+                },
+            )
+            canvas.drawPillGlassRim(heightPx / 2f, visual.accentArgb, visual.isMonochrome, density)
+            canvasBmp
+        } else {
+            WidgetSkinCanvas.render(spec, cover?.asImageBitmap(), artKey).asAndroidBitmap()
+        }
+
+        val alpha = if (skin == NowPlayingLayout.DEFAULT) PILL_ALPHA else SKIN_PILL_ALPHA
+        val rounded = composed.withRoundedCorners(heightPx / 2f, alpha)
+        if (rounded !== composed) composed.recycle()
+        if (!failed && key != null) composites.put(spec.cacheKey(key), rounded)
         return rounded
     }
 
     /** [pill]'s result if it has already been drawn. @see peek */
-    fun peekPill(key: String, widthPx: Int, heightPx: Int): Bitmap? =
-        composites[pillKey(key, widthPx, heightPx)]?.takeIf { !it.isRecycled }
-
-    private fun pillKey(key: String, widthPx: Int, heightPx: Int) = "pill|$key|$widthPx|$heightPx"
+    fun peekPill(key: String, spec: WidgetSkinSpec): Bitmap? =
+        composites[spec.cacheKey(key)]?.takeIf { !it.isRecycled }
 
     /** Drops every remembered composite — the last widget has just been removed. */
     fun clear() {
@@ -272,9 +352,6 @@ internal object MediaWidgetArt {
         failures.remove(key)
         return false
     }
-
-    private fun cacheKey(key: String, widthPx: Int, heightPx: Int, bandPx: Int) =
-        "$key|$widthPx|$heightPx|$bandPx"
 
     // ---- artwork ----
 
@@ -310,7 +387,13 @@ internal object MediaWidgetArt {
             }
             .allowHardware(false) // the blur below reads pixels
             .build()
-        val result = runCatching { SingletonImageLoader.get(context).execute(request) }.getOrNull()
+        val result = try {
+            SingletonImageLoader.get(context).execute(request)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            null
+        }
         return (result as? SuccessResult)?.image?.toBitmap()
     }
 
@@ -611,6 +694,56 @@ internal object MediaWidgetArt {
         )
     }
 
+    /** Subtle accent-tinted frosted-glass wash and specular edge on the Standard widget's band. */
+    private fun Canvas.tintGlassBand(bandPx: Int, accentArgb: Int, density: Float) {
+        val top = (height - bandPx).coerceAtLeast(0).toFloat()
+        val rgb = accentArgb and 0x00FFFFFF
+        drawRect(
+            0f,
+            top,
+            width.toFloat(),
+            height.toFloat(),
+            Paint().apply {
+                shader = LinearGradient(
+                    0f, top, 0f, height.toFloat(),
+                    intArrayOf(0x00000000 or rgb, 0x1E000000 or rgb),
+                    floatArrayOf(0f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+            },
+        )
+        drawLine(
+            0f,
+            top,
+            width.toFloat(),
+            top,
+            Paint().apply {
+                isAntiAlias = true
+                strokeWidth = density.coerceAtLeast(1f)
+                color = 0x33000000 or rgb
+            },
+        )
+    }
+
+    /** Thin specular glass rim inside the 4×1 capsule. */
+    private fun Canvas.drawPillGlassRim(radiusPx: Float, accentArgb: Int, isMonochrome: Boolean, density: Float) {
+        val stroke = (1.1f * density).coerceAtLeast(1f)
+        val inset = stroke / 2f
+        val rgb = if (isMonochrome) 0xFFFFFF else (accentArgb and 0x00FFFFFF)
+        val rimAlpha = if (isMonochrome) 0x2A else 0x48
+        drawRoundRect(
+            RectF(inset, inset, width - inset, height - inset),
+            (radiusPx - inset).coerceAtLeast(1f),
+            (radiusPx - inset).coerceAtLeast(1f),
+            Paint().apply {
+                isAntiAlias = true
+                style = Paint.Style.STROKE
+                strokeWidth = stroke
+                color = (rimAlpha shl 24) or rgb
+            },
+        )
+    }
+
     /**
      * The same bitmap with its corners rounded off.
      *
@@ -703,6 +836,14 @@ internal object MediaWidgetArt {
 
     /** [pill]'s opacity: mostly the blurred cover, with some wallpaper through it. */
     private const val PILL_ALPHA = 210
+
+    /** Opacity for hardware/editorial skin capsules so metallic/vinyl details stay rich. */
+    private const val SKIN_PILL_ALPHA = 238
+
+    /** Safe Binder IPC ceiling per ARGB_8888 widget bitmap (strictly under Android's 1 MB limit). */
+    internal const val MAX_WIDGET_BITMAP_BYTES = 750_000
+
+    private const val KEY_EMPTY_ART = "no-artwork"
 
     /** Width of the working image [pill] blurs on. Height follows the capsule. */
     private const val PILL_WORKING_WIDTH_PX = 64

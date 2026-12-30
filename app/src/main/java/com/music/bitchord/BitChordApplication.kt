@@ -192,6 +192,9 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         }
         com.music.bitchord.playback.audio.bitperfect.route.DeviceProfiles.init(this)
         AppSettings.init(this, authStore)
+        AppSettings.onVisualAppearanceChanged = {
+            com.music.bitchord.widget.MediaWidget.refresh(this)
+        }
         // Run the heaviest playback/storage I/O (AudioCache SimpleCache, Downloads
         // SQLite+JSON hydration) on dedicated background threads without blocking
         // onCreate(); early playback, offline, or worker callers synchronize on

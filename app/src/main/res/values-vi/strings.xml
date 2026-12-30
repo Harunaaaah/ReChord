@@ -163,6 +163,14 @@
     <string name="widget_pill_label">Đang phát 4×1</string>
     <string name="widget_pill_description">Bản nhạc kèm Thích, trộn bài và điều khiển phát trên một hàng.</string>
     <string name="widget_preview_pill">Tên bài hát - Nghệ sĩ</string>
+    <string name="widget_vinyl_label">Đĩa than</string>
+    <string name="widget_vinyl_description">Mâm đĩa than cùng nút điều khiển phát, đồng bộ giao diện Đĩa than.</string>
+    <string name="widget_poster_label">Áp phích</string>
+    <string name="widget_poster_description">Ảnh bìa viền cong cùng nút điều khiển, đồng bộ giao diện Áp phích.</string>
+    <string name="widget_tapedeck_label">Đầu băng cối</string>
+    <string name="widget_tapedeck_description">Đầu băng cối hai cuộn cùng nút điều khiển, đồng bộ giao diện Đầu băng cối.</string>
+    <string name="widget_speaker_label">Loa</string>
+    <string name="widget_speaker_description">Củ loa hi-fi tròn cùng màn hình ảnh bìa, đồng bộ giao diện Loa.</string>
     <string name="download_quality">Chất lượng tải xuống</string>
     <string name="download_wifi_only">Chỉ tải xuống qua Wi-Fi</string>
     <string name="convert_to_audio">Chuyển đổi thành âm thanh</string>

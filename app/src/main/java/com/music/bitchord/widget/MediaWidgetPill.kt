@@ -14,12 +14,16 @@ import android.widget.RemoteViews
 import com.music.bitchord.MainActivity
 import com.music.bitchord.R
 import com.music.bitchord.playback.PlayerDeepLink
+import com.music.bitchord.ui.player.WidgetSkinForm
+import com.music.bitchord.ui.player.WidgetSkinSpec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
 
 /**
@@ -49,7 +53,10 @@ class MediaWidgetPill : AppWidgetProvider() {
     }
 
     override fun onDeleted(context: Context, ids: IntArray) {
-        for (id in ids) lastBody.remove(id)
+        for (id in ids) {
+            lastBody.remove(id)
+            widgetGeneration.remove(id)
+        }
     }
 
     private fun renderAsync(context: Context, ids: IntArray) {
@@ -69,13 +76,16 @@ class MediaWidgetPill : AppWidgetProvider() {
         /** Redraws every placed 4×1 widget. Called from [MediaWidget.refresh]. */
         internal fun refresh(context: Context) {
             val app = context.applicationContext
-            scope.launch {
-                val manager = runCatching { AppWidgetManager.getInstance(app) }.getOrNull() ?: return@launch
-                val ids = runCatching {
-                    manager.getAppWidgetIds(ComponentName(app, MediaWidgetPill::class.java))
-                }.getOrNull()
-                if (ids == null || ids.isEmpty()) return@launch
-                render(app, ids)
+            synchronized(refreshLock) {
+                refreshJob?.cancel()
+                refreshJob = scope.launch {
+                    val manager = runCatching { AppWidgetManager.getInstance(app) }.getOrNull() ?: return@launch
+                    val ids = runCatching {
+                        manager.getAppWidgetIds(ComponentName(app, MediaWidgetPill::class.java))
+                    }.getOrNull()
+                    if (ids == null || ids.isEmpty()) return@launch
+                    render(app, ids)
+                }
             }
         }
 
@@ -87,32 +97,94 @@ class MediaWidgetPill : AppWidgetProvider() {
          */
         private suspend fun render(context: Context, ids: IntArray) {
             val manager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull() ?: return
+            // Reserve per-widget generation tickets BEFORE reading the snapshot so a slower
+            // earlier job can never claim a newer generation while holding stale state.
+            val tickets = ids.map { id ->
+                val counter = widgetGeneration.computeIfAbsent(id) { AtomicLong(0L) }
+                Triple(id, counter, counter.incrementAndGet())
+            }
             val snapshot = MediaWidgetSnapshot.load(context)
+            val visual = WidgetVisualSnapshot.load(context)
             val key = snapshot.artworkUrl
+            val artKey = key ?: KEY_NO_ARTWORK
             val resources = context.resources
+            val isRtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            val density = resources.displayMetrics.density
             val discPx = resources.getDimensionPixelSize(R.dimen.widget_pill_art)
-            val heightPx = resources.getDimensionPixelSize(R.dimen.widget_pill_height)
-            for (id in ids) {
-                val widthPx = widthPx(context, manager, id)
-                val cachedDisc = key?.let { MediaWidgetArt.peekCircle(it, discPx) }
-                val cachedBody = key?.let { MediaWidgetArt.peekPill(it, widthPx, heightPx) }
+            val rawHeightPx = resources.getDimensionPixelSize(R.dimen.widget_pill_height)
+            val discSpec = WidgetSkinSpec(
+                skin = visual.playerLayout,
+                form = WidgetSkinForm.PILL_BADGE,
+                widthPx = discPx,
+                heightPx = discPx,
+                bandPx = 0,
+                density = density,
+                isPlaying = snapshot.isPlaying,
+                isRtl = isRtl,
+                accentArgb = visual.accentArgb,
+                isMonochrome = visual.isMonochrome,
+                vinylAppearance = visual.vinylAppearance,
+                tapeDeckAppearance = visual.tapeDeckAppearance,
+                speakerAppearance = visual.speakerAppearance,
+            )
+            for ((id, genCounter, generation) in tickets) {
+                if (genCounter.get() != generation) continue
+                val rawWidthPx = widthPx(context, manager, id)
+                val bodyScale = MediaWidgetArt.scaleForBinderBudget(rawWidthPx, rawHeightPx)
+                val widthPx = (rawWidthPx * bodyScale).roundToInt().coerceAtLeast(1)
+                val heightPx = (rawHeightPx * bodyScale).roundToInt().coerceAtLeast(1)
+                val effectiveDensity = (density * bodyScale).coerceAtLeast(1f)
+                val bodySpec = discSpec.copy(
+                    form = WidgetSkinForm.PILL_BODY,
+                    widthPx = widthPx,
+                    heightPx = heightPx,
+                    density = effectiveDensity,
+                )
+                val cachedDisc = MediaWidgetArt.peekCircle(artKey, discSpec)
+                val cachedBody = key?.let { MediaWidgetArt.peekPill(it, bodySpec) }
                 if (cachedDisc == null || cachedBody == null) {
-                    // With what this widget last drew, not with nothing: a
-                    // RemoteViews replaces the whole tree. See MediaWidget.render.
-                    manager.push(id, views(context, snapshot, cachedDisc ?: lastDisc, cachedBody ?: lastBody[id]))
+                    var stale = false
+                    synchronized(genCounter) {
+                        if (genCounter.get() != generation) {
+                            stale = true
+                        } else {
+                            manager.push(id, views(context, snapshot, cachedDisc ?: lastDisc, cachedBody ?: lastBody[id]))
+                        }
+                    }
+                    if (stale) continue
                 }
                 val drawn = withTimeoutOrNull(RENDER_TIMEOUT_MS) {
-                    val disc = cachedDisc ?: key?.let {
-                        MediaWidgetArt.circle(context, snapshot.artworkUrl, discPx, it)
-                    }
-                    disc to (cachedBody ?: MediaWidgetArt.pill(context, snapshot.artworkUrl, widthPx, heightPx, key))
+                    val disc = cachedDisc ?: MediaWidgetArt.circle(
+                        context = context,
+                        artworkUrl = snapshot.artworkUrl,
+                        sizePx = discPx,
+                        key = key,
+                        isPlaying = snapshot.isPlaying,
+                        isRtl = isRtl,
+                        visual = visual,
+                        density = density,
+                    )
+                    val body = cachedBody ?: MediaWidgetArt.pill(
+                        context = context,
+                        artworkUrl = snapshot.artworkUrl,
+                        widthPx = widthPx,
+                        heightPx = heightPx,
+                        key = key,
+                        isPlaying = snapshot.isPlaying,
+                        isRtl = isRtl,
+                        visual = visual,
+                        density = effectiveDensity,
+                    )
+                    disc to body
                 } ?: continue
-                val (disc, body) = drawn
-                // A track with no cover, or one that failed, shows the
-                // placeholder disc rather than the previous track's picture.
-                lastDisc = disc
-                lastBody[id] = body
-                manager.push(id, views(context, snapshot, disc, body))
+                synchronized(genCounter) {
+                    if (genCounter.get() == generation) {
+                        val (disc, body) = drawn
+                        lastDisc = disc
+                        lastBody[id] = body
+                        manager.push(id, views(context, snapshot, disc, body))
+                    }
+                }
             }
         }
 
@@ -244,6 +316,10 @@ class MediaWidgetPill : AppWidgetProvider() {
 
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+        private val refreshLock = Any()
+        private var refreshJob: Job? = null
+        private val widgetGeneration = ConcurrentHashMap<Int, AtomicLong>()
+
         /** The disc all instances currently show. @see render */
         @Volatile
         private var lastDisc: Bitmap? = null
@@ -268,5 +344,7 @@ class MediaWidgetPill : AppWidgetProvider() {
         private const val ALPHA_DISABLED = 90
 
         private const val REQUEST_OPEN_PLAYER = 0
+
+        private const val KEY_NO_ARTWORK = "no-artwork"
     }
 }

@@ -176,6 +176,14 @@
     <string name="widget_pill_label">Сейчас играет 4×1</string>
     <string name="widget_pill_description">Трек с лайком, перемешиванием и управлением воспроизведением в одну строку.</string>
     <string name="widget_preview_pill">Название песни - Исполнитель</string>
+    <string name="widget_vinyl_label">Винил</string>
+    <string name="widget_vinyl_description">Виниловый проигрыватель с управлением воспроизведением в стиле темы «Винил».</string>
+    <string name="widget_poster_label">Постер</string>
+    <string name="widget_poster_description">Обложка с изогнутым краем и управлением в стиле темы «Постер».</string>
+    <string name="widget_tapedeck_label">Катушечник</string>
+    <string name="widget_tapedeck_description">Катушечный магнитофон с управлением воспроизведением в стиле темы «Катушечник».</string>
+    <string name="widget_speaker_label">Динамик</string>
+    <string name="widget_speaker_description">Круглый Hi-Fi динамик с экраном обложки и управлением в стиле темы «Динамик».</string>
     <string name="download_quality">Качество загрузки</string>
     <string name="download_wifi_only">Загружать только по Wi-Fi</string>
     <string name="spatial_audio">Пространственный звук</string>

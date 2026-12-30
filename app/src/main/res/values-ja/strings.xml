@@ -149,6 +149,14 @@
     <string name="widget_pill_label">再生中 4×1</string>
     <string name="widget_pill_description">曲名といいね、シャッフル、再生コントロールを1行に。</string>
     <string name="widget_preview_pill">曲名 - アーティスト</string>
+    <string name="widget_vinyl_label">レコード</string>
+    <string name="widget_vinyl_description">レコードスキンに合わせたターンテーブルと再生コントロール。</string>
+    <string name="widget_poster_label">ポスター</string>
+    <string name="widget_poster_description">ポスタースキンに合わせた曲線フレームのジャケットと再生コントロール。</string>
+    <string name="widget_tapedeck_label">テープデッキ</string>
+    <string name="widget_tapedeck_description">テープデッキスキンに合わせたオープンリールと再生コントロール。</string>
+    <string name="widget_speaker_label">スピーカー</string>
+    <string name="widget_speaker_description">スピーカースキンに合わせた円形ドライバーと再生コントロール。</string>
     <string name="download_quality">ダウンロード品質</string>
     <string name="download_wifi_only">Wi-Fi接続時のみダウンロード</string>
     <string name="spatial_audio">空間オーディオ</string>

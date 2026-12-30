@@ -158,6 +158,14 @@
     <string name="widget_pill_label">Wird wiedergegeben 4×1</string>
     <string name="widget_pill_description">Titel mit „Gefällt mir“, Zufallswiedergabe und Wiedergabesteuerung in einer Zeile.</string>
     <string name="widget_preview_pill">Songtitel - Künstler</string>
+    <string name="widget_vinyl_label">Vinyl</string>
+    <string name="widget_vinyl_description">Plattenspieler-Vinyl mit Wiedergabesteuerung, passend zu deinem Vinyl-Design.</string>
+    <string name="widget_poster_label">Poster</string>
+    <string name="widget_poster_description">Geschwungene Cover-Kante mit Wiedergabesteuerung, passend zu deinem Poster-Design.</string>
+    <string name="widget_tapedeck_label">Tape Deck</string>
+    <string name="widget_tapedeck_description">Tonbandmaschine mit offenen Spulen und Steuerung, passend zu deinem Tape-Deck-Design.</string>
+    <string name="widget_speaker_label">Lautsprecher</string>
+    <string name="widget_speaker_description">Runder Hi-Fi-Treiber mit Cover-Display und Steuerung, passend zu deinem Lautsprecher-Design.</string>
     <string name="download_quality">Download-Qualität</string>
     <string name="download_wifi_only">Nur über WLAN herunterladen</string>
     <string name="spatial_audio">Räumliches Audio</string>

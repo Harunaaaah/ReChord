@@ -14,13 +14,19 @@ import android.view.View
 import android.widget.RemoteViews
 import com.music.bitchord.MainActivity
 import com.music.bitchord.R
+import com.music.bitchord.data.settings.NowPlayingLayout
 import com.music.bitchord.playback.PlayerDeepLink
+import com.music.bitchord.ui.player.WidgetSkinCanvas
+import com.music.bitchord.ui.player.WidgetSkinForm
+import com.music.bitchord.ui.player.WidgetSkinSpec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
 
 /**
@@ -51,6 +57,9 @@ abstract class MediaWidget : AppWidgetProvider() {
      */
     protected abstract val fallbackWidthDp: Int
 
+    /** Which ReChord player skin this widget provider renders. */
+    protected open val skin: NowPlayingLayout = NowPlayingLayout.DEFAULT
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         renderAsync(context, ids)
     }
@@ -67,12 +76,20 @@ abstract class MediaWidget : AppWidgetProvider() {
 
     /** A widget that has been dragged off the home screen has no last cover. */
     override fun onDeleted(context: Context, ids: IntArray) {
-        for (id in ids) lastArt.remove(id)
+        for (id in ids) {
+            lastArt.remove(id)
+            widgetGeneration.remove(id)
+        }
     }
 
     override fun onDisabled(context: Context) {
-        MediaWidgetArt.clear()
-        lastArt.clear()
+        // Clear shared artwork caches only once every provider has zero placed widgets so
+        // removing the last Vinyl widget does not evict bitmaps for an active Tape Deck widget.
+        if (!hasAnyPlacedWidgets(context)) {
+            MediaWidgetArt.clear()
+            lastArt.clear()
+            widgetGeneration.clear()
+        }
     }
 
     /**
@@ -88,9 +105,10 @@ abstract class MediaWidget : AppWidgetProvider() {
         val pending = goAsync()
         val app = context.applicationContext
         val fallback = fallbackWidthDp
+        val widgetSkin = skin
         scope.launch {
             try {
-                render(app, ids, fallback, SystemClock.elapsedRealtime() + BROADCAST_BUDGET_MS)
+                render(app, ids, fallback, widgetSkin, SystemClock.elapsedRealtime() + BROADCAST_BUDGET_MS)
             } finally {
                 runCatching { pending.finish() }
             }
@@ -130,52 +148,59 @@ abstract class MediaWidget : AppWidgetProvider() {
         fun refresh(context: Context) {
             val app = context.applicationContext
             MediaWidgetPill.refresh(app)
-            scope.launch {
-                val manager = runCatching { AppWidgetManager.getInstance(app) }.getOrNull() ?: return@launch
-                for ((provider, fallbackWidthDp) in PROVIDERS) {
-                    val ids = runCatching {
-                        manager.getAppWidgetIds(ComponentName(app, provider))
-                    }.getOrNull()
-                    if (ids == null || ids.isEmpty()) continue
-                    // No deadline: nothing is being held open here. This is the
-                    // hot path — it runs on every track change, play and pause —
-                    // so it is also the one where starving the second widget of
-                    // its render would be noticed most.
-                    render(app, ids, fallbackWidthDp, deadline = null)
+            synchronized(refreshLock) {
+                refreshJob?.cancel()
+                refreshJob = scope.launch {
+                    val manager = runCatching { AppWidgetManager.getInstance(app) }.getOrNull() ?: return@launch
+                    for (entry in PROVIDERS) {
+                        val ids = runCatching {
+                            manager.getAppWidgetIds(ComponentName(app, entry.provider))
+                        }.getOrNull()
+                        if (ids == null || ids.isEmpty()) continue
+                        render(app, ids, entry.fallbackWidthDp, entry.skin, deadline = null)
+                    }
                 }
             }
         }
 
-        /**
-         * Redraws [ids], each within its own [RENDER_TIMEOUT_MS].
-         *
-         * Per widget rather than across all of them, because these renders are
-         * mostly network waits and one slow cover used to spend the whole budget
-         * — leaving every widget after it in the list unrendered. [deadline], for
-         * the [goAsync] path only, caps the total: the broadcast has a window it
-         * must finish inside, and a per-widget timeout can outrun it.
-         */
+        private fun hasAnyPlacedWidgets(context: Context): Boolean {
+            val app = context.applicationContext
+            val manager = runCatching { AppWidgetManager.getInstance(app) }.getOrNull() ?: return false
+            for (entry in PROVIDERS) {
+                val ids = runCatching { manager.getAppWidgetIds(ComponentName(app, entry.provider)) }.getOrNull()
+                if (ids != null && ids.isNotEmpty()) return true
+            }
+            val pillIds = runCatching {
+                manager.getAppWidgetIds(ComponentName(app, MediaWidgetPill::class.java))
+            }.getOrNull()
+            return pillIds != null && pillIds.isNotEmpty()
+        }
+
         private suspend fun render(
             context: Context,
             ids: IntArray,
             fallbackWidthDp: Int,
+            skin: NowPlayingLayout,
             deadline: Long?,
         ) {
             val manager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull() ?: return
+            // Reserve per-widget generation tickets BEFORE reading the snapshot so a slower
+            // earlier job can never claim a newer generation while holding stale state.
+            val tickets = ids.map { id ->
+                val counter = widgetGeneration.computeIfAbsent(id) { AtomicLong(0L) }
+                Triple(id, counter, counter.incrementAndGet())
+            }
             val snapshot = MediaWidgetSnapshot.load(context)
-            // Keyed on the artwork rather than the track: two tracks off one
-            // album are one picture, so moving through an album redraws nothing.
+            val visual = WidgetVisualSnapshot.load(context)
             val key = snapshot.artworkUrl ?: KEY_NO_ARTWORK
-            for (id in ids) {
+            for ((id, genCounter, gen) in tickets) {
+                if (genCounter.get() != gen) continue
                 val budget = when (deadline) {
                     null -> RENDER_TIMEOUT_MS
                     else -> minOf(RENDER_TIMEOUT_MS, deadline - SystemClock.elapsedRealtime())
                 }
-                // Out of time. The widgets left keep what they are already
-                // showing, which is the same thing they would keep if their
-                // render had timed out.
                 if (budget <= 0L) return
-                withTimeoutOrNull(budget) { render(context, manager, id, snapshot, key, fallbackWidthDp) }
+                withTimeoutOrNull(budget) { render(context, manager, id, snapshot, visual, key, fallbackWidthDp, skin, genCounter, gen) }
             }
         }
 
@@ -184,27 +209,36 @@ abstract class MediaWidget : AppWidgetProvider() {
             manager: AppWidgetManager,
             id: Int,
             snapshot: MediaWidgetSnapshot,
+            visual: WidgetVisualSnapshot,
             key: String,
             fallbackWidthDp: Int,
+            skin: NowPlayingLayout,
+            genCounter: AtomicLong,
+            generation: Long,
         ) {
             val size = measure(context, manager, id, fallbackWidthDp)
-            val cached = MediaWidgetArt.peek(key, size.widthPx, size.heightPx, size.bandPx)
+            val isRtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            val spec = WidgetSkinSpec(
+                skin = skin,
+                form = if (size.wide) WidgetSkinForm.WIDE else WidgetSkinForm.COMPACT,
+                widthPx = size.widthPx,
+                heightPx = size.heightPx,
+                bandPx = size.bandPx,
+                density = size.effectiveDensity,
+                isPlaying = snapshot.isPlaying,
+                isRtl = isRtl,
+                accentArgb = visual.accentArgb,
+                isMonochrome = visual.isMonochrome,
+                vinylAppearance = visual.vinylAppearance,
+                tapeDeckAppearance = visual.tapeDeckAppearance,
+                speakerAppearance = visual.speakerAppearance,
+            )
+            val cached = MediaWidgetArt.peek(key, spec)
             if (cached == null) {
-                // The picture still has to be drawn, and that can mean a network
-                // fetch. Push the transport now so a tap is answered in a frame;
-                // the artwork catches up below.
-                //
-                // With the cover this widget last drew, not with nothing. A
-                // RemoteViews replaces the whole tree, so leaving widget_art
-                // unset does not leave it alone — it clears it, and the layout's
-                // placeholder background shows through. That is only correct if
-                // the render below then succeeds; when it fails, or times out, or
-                // never gets a turn, the wipe is all that happens and the widget
-                // sits on a gradient until something else refreshes it. Holding
-                // the old cover for the fraction of a second the new one takes is
-                // the smaller wrong: it is briefly the wrong picture rather than
-                // durably no picture.
-                manager.push(id, views(context, snapshot, size, lastArt[id]))
+                synchronized(genCounter) {
+                    if (genCounter.get() != generation) return
+                    manager.push(id, views(context, snapshot, size, skin, lastArt[id]))
+                }
             }
             val art = cached ?: MediaWidgetArt.render(
                 context = context,
@@ -214,21 +248,36 @@ abstract class MediaWidget : AppWidgetProvider() {
                 bandPx = size.bandPx,
                 key = key,
                 cornerRadiusPx = size.cornerRadiusPx,
+                skin = skin,
+                wide = size.wide,
+                isPlaying = snapshot.isPlaying,
+                isRtl = isRtl,
+                visual = visual,
+                density = size.effectiveDensity,
             )
-            lastArt[id] = art
-            manager.push(id, views(context, snapshot, size, art))
+            synchronized(genCounter) {
+                if (genCounter.get() != generation) return
+                lastArt[id] = art
+                manager.push(id, views(context, snapshot, size, skin, art))
+            }
         }
 
         // ---- views ----
+
+        internal fun layoutResFor(wide: Boolean, skin: NowPlayingLayout): Int = when {
+            !wide -> R.layout.widget_media_compact
+            WidgetSkinCanvas.usesSplitWideLayout(skin) -> R.layout.widget_media_wide_split
+            else -> R.layout.widget_media_wide
+        }
 
         private fun views(
             context: Context,
             snapshot: MediaWidgetSnapshot,
             size: WidgetSize,
+            skin: NowPlayingLayout,
             art: Bitmap?,
         ): RemoteViews {
-            val layout =
-                if (size.wide) R.layout.widget_media_wide else R.layout.widget_media_compact
+            val layout = layoutResFor(size.wide, skin)
             val views = RemoteViews(context.packageName, layout)
             art?.let { views.setImageViewBitmap(R.id.widget_art, it) }
 
@@ -350,6 +399,7 @@ abstract class MediaWidget : AppWidgetProvider() {
             val heightPx: Int,
             val bandPx: Int,
             val cornerRadiusPx: Float,
+            val effectiveDensity: Float,
         )
 
         /**
@@ -390,14 +440,12 @@ abstract class MediaWidget : AppWidgetProvider() {
             val wide = widthDp >= WIDE_LAYOUT_MIN_DP
             val resources = context.resources
             val density = resources.displayMetrics.density
-            val rawWidth = widthDp * density
-            val rawHeight = heightDp * density
-            // Every widget update parcels this bitmap to the host, which keeps it
-            // for as long as the widget is on screen. Bounded so a tablet-sized
-            // instance can't hand over something absurd; at phone sizes it never
-            // binds.
-            val longest = maxOf(rawWidth, rawHeight)
-            val scale = if (longest > MAX_BITMAP_PX) MAX_BITMAP_PX / longest else 1f
+            val rawWidth = (widthDp * density).roundToInt().coerceAtLeast(1)
+            val rawHeight = (heightDp * density).roundToInt().coerceAtLeast(1)
+            val longest = maxOf(rawWidth, rawHeight).toFloat()
+            val edgeScale = if (longest > MAX_BITMAP_PX) MAX_BITMAP_PX / longest else 1f
+            val budgetScale = MediaWidgetArt.scaleForBinderBudget(rawWidth, rawHeight)
+            val scale = minOf(edgeScale, budgetScale)
             val band = resources.getDimensionPixelSize(
                 if (wide) R.dimen.widget_band_wide else R.dimen.widget_band_compact,
             )
@@ -405,18 +453,27 @@ abstract class MediaWidget : AppWidgetProvider() {
                 wide = wide,
                 widthPx = (rawWidth * scale).roundToInt().coerceAtLeast(1),
                 heightPx = (rawHeight * scale).roundToInt().coerceAtLeast(1),
-                // Scaled by the same factor as the bitmap, or the blurred region
-                // would stop lining up with the band laid over it.
                 bandPx = (band * scale).roundToInt().coerceAtLeast(1),
                 cornerRadiusPx = resources.getDimension(R.dimen.widget_corner_radius) * scale,
+                effectiveDensity = (density * scale).coerceAtLeast(1f),
             )
         }
 
         // ---- constants ----
 
+        private class ProviderEntry(
+            val provider: Class<out MediaWidget>,
+            val fallbackWidthDp: Int,
+            val skin: NowPlayingLayout,
+        )
+
         private val PROVIDERS = listOf(
-            MediaWidgetSquare::class.java to SQUARE_WIDTH_DP,
-            MediaWidgetWide::class.java to WIDE_WIDTH_DP,
+            ProviderEntry(MediaWidgetSquare::class.java, SQUARE_WIDTH_DP, NowPlayingLayout.DEFAULT),
+            ProviderEntry(MediaWidgetWide::class.java, WIDE_WIDTH_DP, NowPlayingLayout.DEFAULT),
+            ProviderEntry(MediaWidgetVinyl::class.java, WIDE_WIDTH_DP, NowPlayingLayout.VINYL),
+            ProviderEntry(MediaWidgetPoster::class.java, WIDE_WIDTH_DP, NowPlayingLayout.POSTER),
+            ProviderEntry(MediaWidgetTapeDeck::class.java, WIDE_WIDTH_DP, NowPlayingLayout.TAPE_DECK),
+            ProviderEntry(MediaWidgetSpeaker::class.java, WIDE_WIDTH_DP, NowPlayingLayout.SPEAKER),
         )
 
         private val TRANSPORT =
@@ -428,6 +485,10 @@ abstract class MediaWidget : AppWidgetProvider() {
          * [refresh] is not called from a receiver at all.
          */
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+        private val refreshLock = Any()
+        private var refreshJob: Job? = null
+        private val widgetGeneration = ConcurrentHashMap<Int, AtomicLong>()
 
         /** How long any one widget's artwork may take before it is given up on. */
         private const val RENDER_TIMEOUT_MS = 8_000L
@@ -481,4 +542,28 @@ class MediaWidgetSquare : MediaWidget() {
 /** The 4×2 entry in the picker. See `res/xml/widget_media_wide.xml`. */
 class MediaWidgetWide : MediaWidget() {
     override val fallbackWidthDp = WIDE_WIDTH_DP
+}
+
+/** The Vinyl turntable skin entry (4×2 resizable down to 2×2). See `res/xml/widget_media_vinyl.xml`. */
+class MediaWidgetVinyl : MediaWidget() {
+    override val fallbackWidthDp = WIDE_WIDTH_DP
+    override val skin = NowPlayingLayout.VINYL
+}
+
+/** The Poster curved-rim skin entry (4×2 resizable down to 2×2). See `res/xml/widget_media_poster.xml`. */
+class MediaWidgetPoster : MediaWidget() {
+    override val fallbackWidthDp = WIDE_WIDTH_DP
+    override val skin = NowPlayingLayout.POSTER
+}
+
+/** The open Reel-to-Reel Tape Deck skin entry (4×2 resizable down to 2×2). See `res/xml/widget_media_tapedeck.xml`. */
+class MediaWidgetTapeDeck : MediaWidget() {
+    override val fallbackWidthDp = WIDE_WIDTH_DP
+    override val skin = NowPlayingLayout.TAPE_DECK
+}
+
+/** The circular Hi-Fi Speaker driver skin entry (4×2 resizable down to 2×2). See `res/xml/widget_media_speaker.xml`. */
+class MediaWidgetSpeaker : MediaWidget() {
+    override val fallbackWidthDp = WIDE_WIDTH_DP
+    override val skin = NowPlayingLayout.SPEAKER
 }

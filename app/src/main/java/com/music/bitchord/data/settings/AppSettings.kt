@@ -1274,6 +1274,9 @@ object AppSettings {
     fun setAmbientChrome(value: Boolean)= setAmbientChromeImpl(value)
     fun setColoredShadows(value: Boolean)= setColoredShadowsImpl(value)
     fun setAudioVisualizer(value: Boolean)= setAudioVisualizerImpl(value)
+    @Volatile
+    var onVisualAppearanceChanged: (() -> Unit)? = null
+
     fun setAccentStyle(value: AccentStyle)= setAccentStyleImpl(value)
     fun applyGraphicsEffects(effects: GraphicsEffects)= applyGraphicsEffectsImpl(effects)
     fun setLyricsOffsetMs(value: Int)= setLyricsOffsetMsImpl(value)

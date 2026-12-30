@@ -204,6 +204,14 @@
     <string name="widget_pill_label">지금 재생 4×1</string>
     <string name="widget_pill_description">곡 정보, 좋아요, 셔플, 재생 컨트롤 버튼을 행 하나에 배열합니다.</string>
     <string name="widget_preview_pill">곡 제목 - 아티스트</string>
+    <string name="widget_vinyl_label">바이닐</string>
+    <string name="widget_vinyl_description">바이닐 스킨에 맞춘 턴테이블 레코드와 재생 컨트롤.</string>
+    <string name="widget_poster_label">포스터</string>
+    <string name="widget_poster_description">포스터 스킨에 맞춘 곡선 테두리 앨범 아트와 재생 컨트롤.</string>
+    <string name="widget_tapedeck_label">테이프 데크</string>
+    <string name="widget_tapedeck_description">테이프 데크 스킨에 맞춘 오픈 릴 데크와 재생 컨트롤.</string>
+    <string name="widget_speaker_label">스피커</string>
+    <string name="widget_speaker_description">스피커 스킨에 맞춘 원형 하이파이 드라이버와 재생 컨트롤.</string>
     <string name="download_quality">다운로드 품질</string>
     <string name="download_wifi_only">Wi-Fi에서만 다운로드</string>
     <string name="convert_to_audio">오디오로 변환</string>

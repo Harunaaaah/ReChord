@@ -159,6 +159,14 @@
     <string name="widget_pill_label">Reproduciendo 4×1</string>
     <string name="widget_pill_description">La pista con Me gusta, orden aleatorio y controles de reproducción en una sola fila.</string>
     <string name="widget_preview_pill">Título de la canción - Artista</string>
+    <string name="widget_vinyl_label">Vinilo</string>
+    <string name="widget_vinyl_description">Tocadiscos de vinilo con controles de reproducción, a juego con tu estilo Vinilo.</string>
+    <string name="widget_poster_label">Póster</string>
+    <string name="widget_poster_description">Portada de borde curvo con controles editoriales, a juego con tu estilo Póster.</string>
+    <string name="widget_tapedeck_label">Pletina</string>
+    <string name="widget_tapedeck_description">Grabadora de carrete abierto con controles, a juego con tu estilo Pletina.</string>
+    <string name="widget_speaker_label">Altavoz</string>
+    <string name="widget_speaker_description">Altavoz circular de alta fidelidad con pantalla de portada, a juego con tu estilo Altavoz.</string>
     <string name="download_quality">Calidad de descarga</string>
     <string name="download_wifi_only">Descargar solo mediante Wi-Fi</string>
     <string name="spatial_audio">Audio espacial</string>

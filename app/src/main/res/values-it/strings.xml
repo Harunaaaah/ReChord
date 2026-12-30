@@ -185,6 +185,14 @@
     <string name="widget_pill_label">In riproduzione 4×1</string>
     <string name="widget_pill_description">Il brano con Mi piace, Casuale e controlli di riproduzione, su una sola riga.</string>
     <string name="widget_preview_pill">Titolo brano - Artista</string>
+    <string name="widget_vinyl_label">Vinile</string>
+    <string name="widget_vinyl_description">Giradischi in vinile con controlli di riproduzione, coordinato al tuo tema Vinile.</string>
+    <string name="widget_poster_label">Poster</string>
+    <string name="widget_poster_description">Copertina con bordo curvo e controlli, coordinata al tuo tema Poster.</string>
+    <string name="widget_tapedeck_label">Registratore</string>
+    <string name="widget_tapedeck_description">Registratore a bobine aperte con controlli, coordinato al tuo tema Registratore.</string>
+    <string name="widget_speaker_label">Altoparlante</string>
+    <string name="widget_speaker_description">Altoparlante circolare hi-fi con schermo copertina, coordinato al tuo tema Altoparlante.</string>
     <string name="download_quality">Qualità download</string>
     <string name="download_wifi_only">Scarica solo via Wi-Fi</string>
     <string name="convert_to_audio">Converti in audio</string>

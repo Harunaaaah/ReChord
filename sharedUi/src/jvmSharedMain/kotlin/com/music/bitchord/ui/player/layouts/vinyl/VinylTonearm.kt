@@ -300,7 +300,7 @@ internal fun VinylTonearm(
     }
 }
 
-private fun DrawScope.drawArm(pivot: Offset, length: Float, unit: Float, shadow: Color?) {
+internal fun DrawScope.drawArm(pivot: Offset, length: Float, unit: Float, shadow: Color?) {
     val tip = pivot + Offset(length, 0f)
     val bend = 13f
     val radians = bend * (PI / 180).toFloat()

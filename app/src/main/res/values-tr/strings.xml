@@ -167,6 +167,14 @@
     <string name="widget_pill_label">Şu an çalıyor 4×1</string>
     <string name="widget_pill_description">Beğen, karışık çalma ve çalma kontrolleriyle parça, tek satırda.</string>
     <string name="widget_preview_pill">Şarkı adı - Sanatçı</string>
+    <string name="widget_vinyl_label">Plak</string>
+    <string name="widget_vinyl_description">Plak görünümünüzle uyumlu pikap ve oynatma kontrolleri.</string>
+    <string name="widget_poster_label">Poster</string>
+    <string name="widget_poster_description">Poster görünümünüzle uyumlu kavisli albüm kapağı ve kontroller.</string>
+    <string name="widget_tapedeck_label">Teyp</string>
+    <string name="widget_tapedeck_description">Teyp görünümünüzle uyumlu açık makaralı kasetçalar ve kontroller.</string>
+    <string name="widget_speaker_label">Hoparlör</string>
+    <string name="widget_speaker_description">Hoparlör görünümünüzle uyumlu dairesel hi-fi sürücü ve kapak ekranı.</string>
     <string name="download_quality">İndirme kalitesi</string>
     <string name="download_wifi_only">Yalnızca Wi-Fi üzerinden indir</string>
     <string name="convert_to_audio">Sese dönüştür</string>

@@ -149,6 +149,14 @@
     <string name="widget_pill_label">正在播放 4×1</string>
     <string name="widget_pill_description">单行显示曲目，以及喜欢、随机播放和播放控件。</string>
     <string name="widget_preview_pill">歌曲标题 - 艺人</string>
+    <string name="widget_vinyl_label">黑胶唱片</string>
+    <string name="widget_vinyl_description">黑胶唱盘与播放控制，同步你的黑胶外观。</string>
+    <string name="widget_poster_label">海报</string>
+    <string name="widget_poster_description">弧形边缘专辑封面与播放控制，同步你的海报外观。</string>
+    <string name="widget_tapedeck_label">开盘机</string>
+    <string name="widget_tapedeck_description">开放式卷盘录音机与播放控制，同步你的开盘机外观。</string>
+    <string name="widget_speaker_label">扬声器</string>
+    <string name="widget_speaker_description">圆形高保真单元与封面屏幕控制，同步你的扬声器外观。</string>
     <string name="download_quality">下载质量</string>
     <string name="download_wifi_only">仅通过 Wi-Fi 下载</string>
     <string name="spatial_audio">空间音频</string>

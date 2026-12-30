@@ -160,6 +160,14 @@
     <string name="widget_pill_label">מתנגן כעת 4×1</string>
     <string name="widget_pill_description">הרצועה עם לייק, ערבוב ופקדי הפעלה, בשורה אחת.</string>
     <string name="widget_preview_pill">שם השיר - אמן</string>
+    <string name="widget_vinyl_label">ויניל</string>
+    <string name="widget_vinyl_description">תקליט ויניל עם פקדי השמעה, תואם לעיצוב הוויניל שלך.</string>
+    <string name="widget_poster_label">פוסטר</string>
+    <string name="widget_poster_description">עטיפת אלבום מעוגלת עם פקדי השמעה, תואמת לעיצוב הפוסטר שלך.</string>
+    <string name="widget_tapedeck_label">טייפ סלילים</string>
+    <string name="widget_tapedeck_description">טייפ סלילים פתוח עם פקדי השמעה, תואם לעיצוב הטייפ שלך.</string>
+    <string name="widget_speaker_label">רמקול</string>
+    <string name="widget_speaker_description">דרייבר רמקול מעגלי עם מסך עטיפה ופקדים, תואם לעיצוב הרמקול שלך.</string>
     <string name="download_quality">איכות הורדה</string>
     <string name="download_wifi_only">הורדה ב-Wi-Fi בלבד</string>
     <string name="spatial_audio">אודיו מרחבי</string>
