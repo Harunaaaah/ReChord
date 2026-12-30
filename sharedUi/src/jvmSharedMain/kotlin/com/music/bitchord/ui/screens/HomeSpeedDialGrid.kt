@@ -2,6 +2,7 @@ package com.music.bitchord.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -69,8 +70,10 @@ import com.music.bitchord.sharedui.resources.speed_dial_unpin
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.SearchPlayingBars
 import com.music.bitchord.ui.components.contextClick
+import com.music.bitchord.ui.components.glass.GlassSurfaceRole
+import com.music.bitchord.ui.components.glass.rechordGlassArtworkOverlay
+import com.music.bitchord.ui.components.glass.rememberGlassSurfaceSpec
 import com.music.bitchord.ui.player.rememberRemoteArtworkUrl
-import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.effects.tactileCardPress
 import com.music.bitchord.ui.graphics.rememberCompactArtworkRequest
 import com.music.bitchord.ui.icons.BitChordIcons
@@ -221,12 +224,12 @@ private fun SpeedDialTile(
         )
     }
 
+    val cardSpec = rememberGlassSurfaceSpec(role = GlassSurfaceRole.CARD)
     Box(
         modifier = modifier
             .tactileCardPress(interactionSource)
             .clip(SpeedDialTileShape)
-            .thumbnailBorder(SpeedDialTileShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(cardSpec.fillColor, SpeedDialTileShape)
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -254,6 +257,11 @@ private fun SpeedDialTile(
                     ),
                 ),
         )
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .rechordGlassArtworkOverlay(SpeedDialTileShape),
+        )
         if (isPinned) {
             Box(
                 modifier = Modifier
@@ -261,7 +269,8 @@ private fun SpeedDialTile(
                     .padding(6.dp)
                     .size(20.dp)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.56f)),
+                    .background(Color.Black.copy(alpha = 0.56f))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.22f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

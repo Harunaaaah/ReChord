@@ -31,6 +31,7 @@ import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import com.music.bitchord.ui.components.chrome.horizontalSafeInsets
 import com.music.bitchord.ui.components.chrome.liquidGlassRim
 import com.music.bitchord.ui.components.chrome.continuous
+import com.music.bitchord.ui.components.glass.rechordGlassBanner
 import com.music.bitchord.ui.components.FadingText
 import com.music.bitchord.ui.components.longPressMenuClickable
 import com.music.bitchord.ui.components.menuAnchor
@@ -885,17 +886,19 @@ internal fun BoxScope.DetailFastScrollAndPinnedOverlays(
                 }
 
                 letterPreview?.takeIf { hasFastScroll && reorder == null }?.let { label ->
-                    Surface(
+                    Box(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
                             .windowInsetsPadding(horizontalSafeInsets)
-                            .padding(end = (if (gutter > 0.dp) gutter else 32.dp) + 12.dp),
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.inverseSurface,
-                        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                            .padding(end = (if (gutter > 0.dp) gutter else 32.dp) + 12.dp)
+                            .rechordGlassBanner(RoundedCornerShape(16.dp))
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                     ) {
-                        Text(label, Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                            style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
                     }
                 }
 

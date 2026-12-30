@@ -56,6 +56,11 @@ import com.music.bitchord.sharedui.resources.home_flow_late_night
 import com.music.bitchord.sharedui.resources.home_flow_subtitle
 import com.music.bitchord.sharedui.resources.play
 import com.music.bitchord.ui.components.PAGE_GUTTER
+import com.music.bitchord.ui.components.glass.GlassSurfaceRole
+import com.music.bitchord.ui.components.glass.applyGlassSurfaceSpec
+import com.music.bitchord.ui.components.glass.glassTopSheen
+import com.music.bitchord.ui.components.glass.rememberGlassSurfaceSpec
+import com.music.bitchord.ui.components.glass.resolveGlassChipContentColor
 import com.music.bitchord.ui.icons.rounded.AutoAwesome
 import com.music.bitchord.ui.theme.LocalAccentStyle
 import com.music.bitchord.ui.theme.LocalReChordAccent
@@ -101,14 +106,7 @@ internal fun HomeFlowCard(
 
     val resolvedAccent = if (accent != Color.Unspecified) accent else MaterialTheme.colorScheme.primary
     val resolvedOnAccent = if (onAccent != Color.Unspecified) onAccent else MaterialTheme.colorScheme.onPrimary
-    val cardBase = if (isAmoled) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
-    val borderColor = if (isAmoled) {
-        MaterialTheme.colorScheme.outline.copy(alpha = 0.72f)
-    } else if (accentStyle != AccentStyle.MONOCHROME) {
-        resolvedAccent.copy(alpha = if (isDark) 0.28f else 0.22f)
-    } else {
-        MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
-    }
+    val cardSpec = rememberGlassSurfaceSpec(role = GlassSurfaceRole.CARD)
 
     val washColors = if (!isAmoled && accentStyle != AccentStyle.MONOCHROME && gradient.size >= 2) {
         val alpha = if (isDark) 0.16f else 0.09f
@@ -129,7 +127,7 @@ internal fun HomeFlowCard(
                 .widthIn(max = 640.dp)
                 .fillMaxWidth()
                 .clip(FlowCardShape)
-                .background(cardBase)
+                .background(cardSpec.fillColor, FlowCardShape)
                 .drawBehind {
                     if (washColors.size >= 2) {
                         drawRect(
@@ -141,7 +139,8 @@ internal fun HomeFlowCard(
                         )
                     }
                 }
-                .border(0.75.dp, borderColor, FlowCardShape)
+                .glassTopSheen(cardSpec)
+                .border(cardSpec.borderWidthDp.dp, cardSpec.borderColor, FlowCardShape)
                 .padding(vertical = 14.dp),
         ) {
             Row(
@@ -223,17 +222,17 @@ internal fun HomeFlowCard(
                 FlowMood.entries.forEach { mood ->
                     val label = stringResource(mood.labelRes())
                     val selected = mood == selectedMood
-                    val pillSurface = when {
-                        selected -> resolvedAccent
-                        isAmoled -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.45f)
-                        isDark -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-                        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
-                    }
-                    val pillContent = if (selected) {
-                        resolvedOnAccent
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    }
+                    val chipSpec = rememberGlassSurfaceSpec(
+                        role = GlassSurfaceRole.CHIP,
+                        selected = selected,
+                    )
+                    val pillContent = resolveGlassChipContentColor(
+                        spec = chipSpec,
+                        selected = selected,
+                        isAmoled = isAmoled,
+                        onSurface = colorScheme.onSurface,
+                        onPrimary = resolvedOnAccent,
+                    )
                     // Outer Box preserves a >= 48.dp accessible touch target while
                     // keeping the visual pill compact and sleek.
                     Box(
@@ -251,18 +250,10 @@ internal fun HomeFlowCard(
                     ) {
                         Box(
                             modifier = Modifier
-                                .clip(CircleShape)
-                                .background(pillSurface)
-                                .then(
-                                    if (!selected) {
-                                        Modifier.border(
-                                            width = 0.5.dp,
-                                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-                                            shape = CircleShape,
-                                        )
-                                    } else {
-                                        Modifier
-                                    },
+                                .applyGlassSurfaceSpec(
+                                    shape = CircleShape,
+                                    spec = chipSpec,
+                                    includeLiquidRim = false,
                                 )
                                 .padding(horizontal = 14.dp, vertical = 8.dp),
                             contentAlignment = Alignment.Center,

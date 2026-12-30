@@ -2,7 +2,6 @@ package com.music.bitchord.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +50,9 @@ import com.music.bitchord.sharedui.resources.play
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.ShimmerBox
 import com.music.bitchord.ui.components.contextClick
+import com.music.bitchord.ui.components.glass.GlassSurfaceRole
+import com.music.bitchord.ui.components.glass.rechordGlassArtworkOverlay
+import com.music.bitchord.ui.components.glass.rememberGlassSurfaceSpec
 import com.music.bitchord.ui.components.longPressMenuClickable
 import com.music.bitchord.ui.effects.coloredArtworkShadow
 import com.music.bitchord.ui.effects.tactileCardPress
@@ -118,6 +120,7 @@ internal fun HomeHeroSpotlightCard(
 
     val interactionSource = remember { MutableInteractionSource() }
     val showPause = pick.kind == TopPickKind.CONTINUE_LISTENING && isPlaying
+    val cardSpec = rememberGlassSurfaceSpec(role = GlassSurfaceRole.CARD)
 
     Box(
         modifier = modifier
@@ -138,8 +141,7 @@ internal fun HomeHeroSpotlightCard(
                     shape = HeroSpotlightShape,
                 )
                 .clip(HeroSpotlightShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .border(0.75.dp, Color.White.copy(alpha = 0.14f), HeroSpotlightShape)
+                .background(cardSpec.fillColor, HeroSpotlightShape)
                 .longPressMenuClickable(
                     onClick = { onClick(pick, text.title) },
                     onLongClick = onLongPress?.let { handler -> { handler(pick) } },
@@ -186,6 +188,11 @@ internal fun HomeHeroSpotlightCard(
                             ),
                         )
                     },
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .rechordGlassArtworkOverlay(HeroSpotlightShape),
             )
 
             Column(

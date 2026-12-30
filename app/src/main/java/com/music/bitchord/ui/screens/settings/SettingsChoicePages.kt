@@ -112,15 +112,15 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Button
-import androidx.compose.material3.Surface
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import com.music.bitchord.data.SecureDns
 import com.music.bitchord.data.SecureDnsMode
+import com.music.bitchord.ui.components.glass.ReChordGlassTextField
+import com.music.bitchord.ui.components.glass.rechordGlassCard
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import com.music.bitchord.ui.components.chrome.IosSwitch
@@ -829,12 +829,11 @@ private fun SecureDnsChoiceSection(onChosen: () -> Unit) {
 
     if (customExpanded) {
         Spacer(Modifier.height(12.dp))
-        Surface(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = ROW_INSET),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                .padding(horizontal = ROW_INSET)
+                .rechordGlassCard(RoundedCornerShape(16.dp)),
         ) {
             Column(
                 modifier = Modifier
@@ -842,21 +841,17 @@ private fun SecureDnsChoiceSection(onChosen: () -> Unit) {
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedTextField(
+                ReChordGlassTextField(
                     value = draftUrl,
                     onValueChange = {
                         draftUrl = it
                         if (showError) showError = false
                     },
-                    label = { Text(stringResource(R.string.secure_dns_custom_url_label)) },
-                    placeholder = { Text(stringResource(R.string.secure_dns_custom_url_placeholder)) },
+                    label = stringResource(R.string.secure_dns_custom_url_label),
+                    placeholder = stringResource(R.string.secure_dns_custom_url_placeholder),
                     singleLine = true,
                     isError = showError,
-                    supportingText = if (showError) {
-                        { Text(stringResource(R.string.secure_dns_custom_url_invalid)) }
-                    } else {
-                        null
-                    },
+                    errorText = if (showError) stringResource(R.string.secure_dns_custom_url_invalid) else null,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Uri,
                         imeAction = ImeAction.Done,

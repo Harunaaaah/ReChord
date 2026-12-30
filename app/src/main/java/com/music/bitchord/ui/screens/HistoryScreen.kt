@@ -4,6 +4,7 @@ import com.music.bitchord.ui.components.uniqueKeys
 
 import com.music.bitchord.R
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -17,9 +18,9 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -43,7 +44,7 @@ import com.music.bitchord.ui.components.ROW_DIVIDER_INSET
 import com.music.bitchord.ui.components.SongRow
 import com.music.bitchord.ui.components.songListSkeleton
 import com.music.bitchord.ui.components.chrome.topBarContentPadding
-import com.music.bitchord.ui.effects.castsShadows
+import com.music.bitchord.ui.components.glass.rechordGlassBanner
 import com.music.bitchord.ui.screens.local.LocalFastScrollBar
 import com.music.bitchord.ui.screens.local.label
 
@@ -157,18 +158,17 @@ fun HistoryScreen(
                 )
             }
             scrollPreview?.let { label ->
-                Surface(
-                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = safeEndInset + 44.dp),
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    tonalElevation = 6.dp,
-                    shadowElevation = if (castsShadows) 4.dp else 0.dp,
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = safeEndInset + 44.dp)
+                        .rechordGlassBanner(RoundedCornerShape(16.dp))
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
                 ) {
                     Text(
                         label,
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                     )
                 }
             }

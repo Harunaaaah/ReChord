@@ -258,6 +258,65 @@ class GlassSurfaceMathTest {
         assertEquals(0.45f, resolveGlassDialogDimAmount(isDark = false, isAmoled = true), 0.001f)
     }
 
+    @Test
+    fun artworkOverlayPreservesSubtleGlassSheenAndFallsBackCleanly() {
+        for (isDark in listOf(true, false)) {
+            val activeCard = resolveGlassSurfaceSpec(
+                role = GlassSurfaceRole.CARD,
+                surface = if (isDark) darkSurface else lightSurface,
+                surfaceVariant = if (isDark) darkVariant else lightVariant,
+                outline = if (isDark) darkOutline else lightOutline,
+                primary = Color(ReChordBrandColors.ACCENT_DARK),
+                accentStyle = AccentStyle.RECHORD,
+                isDark = isDark,
+                isAmoled = false,
+                ambientChrome = true,
+                glassBlurAllowed = true,
+            )
+            val overlay = resolveGlassArtworkOverlaySpec(activeCard)
+            assertTrue(overlay.isGlassActive)
+            assertEquals(Color.Transparent, overlay.fillColor)
+            assertEquals(0.08f, overlay.topSheenColor.alpha, 0.005f)
+            assertEquals(0.18f, overlay.borderColor.alpha, 0.005f)
+            assertNeutralColor(overlay.topSheenColor, "Artwork overlay sheen isDark=$isDark")
+            assertNeutralColor(overlay.borderColor, "Artwork overlay rim isDark=$isDark")
+        }
+
+        val amoledCard = resolveGlassSurfaceSpec(
+            role = GlassSurfaceRole.CARD,
+            surface = Color.Black,
+            surfaceVariant = Color.Black,
+            outline = darkOutline,
+            primary = Color(ReChordBrandColors.ACCENT_DARK),
+            accentStyle = AccentStyle.RECHORD,
+            isDark = true,
+            isAmoled = true,
+            ambientChrome = true,
+            glassBlurAllowed = true,
+        )
+        val amoledOverlay = resolveGlassArtworkOverlaySpec(amoledCard)
+        assertFalse(amoledOverlay.isGlassActive)
+        assertEquals(Color.Transparent, amoledOverlay.topSheenColor)
+        assertEquals(amoledCard.borderColor, amoledOverlay.borderColor)
+
+        val solidCard = resolveGlassSurfaceSpec(
+            role = GlassSurfaceRole.CARD,
+            surface = darkSurface,
+            surfaceVariant = darkVariant,
+            outline = darkOutline,
+            primary = Color(ReChordBrandColors.ACCENT_DARK),
+            accentStyle = AccentStyle.RECHORD,
+            isDark = true,
+            isAmoled = false,
+            ambientChrome = false,
+            glassBlurAllowed = false,
+        )
+        val solidOverlay = resolveGlassArtworkOverlaySpec(solidCard)
+        assertFalse(solidOverlay.isGlassActive)
+        assertEquals(Color.Transparent, solidOverlay.topSheenColor)
+        assertEquals(solidCard.borderColor, solidOverlay.borderColor)
+    }
+
     private fun assertNeutralColor(color: Color, label: String) {
         assertTrue(
             abs(color.red - color.green) < 0.002f && abs(color.green - color.blue) < 0.002f,

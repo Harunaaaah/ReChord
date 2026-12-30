@@ -58,7 +58,10 @@ import com.music.bitchord.ui.components.SignInBanner
 import com.music.bitchord.ui.components.contextClick
 import com.music.bitchord.ui.components.feedSkeleton
 import com.music.bitchord.ui.components.longPressMenuClickable
-import com.music.bitchord.ui.components.thumbnailBorder
+import com.music.bitchord.ui.components.glass.GlassSurfaceRole
+import com.music.bitchord.ui.components.glass.rechordGlassArtworkOverlay
+import com.music.bitchord.ui.components.glass.rechordGlassCard
+import com.music.bitchord.ui.components.glass.rememberGlassSurfaceSpec
 import com.music.bitchord.ui.components.uniqueKeys
 import com.music.bitchord.ui.graphics.rememberBrowseArtworkRequest
 import com.music.bitchord.ui.player.PlayerSettings
@@ -244,12 +247,12 @@ private fun StationTile(
     val shape = RoundedCornerShape(TILE_CORNER)
     val useBlur = renderEffectBlurSupported && !reduceDynamicBlur
     val veilAlpha = if (useBlur) TILE_VEIL_ALPHA else TILE_VEIL_FALLBACK_ALPHA
+    val cardSpec = rememberGlassSurfaceSpec(role = GlassSurfaceRole.CARD)
     Box(
         modifier = modifier
             .aspectRatio(1f)
             .clip(shape)
-            .thumbnailBorder(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(cardSpec.fillColor, shape)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
@@ -269,6 +272,11 @@ private fun StationTile(
             Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = veilAlpha)),
+        )
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .rechordGlassArtworkOverlay(shape),
         )
         // The mark is centred in the room the name leaves above it, not in the
         // whole tile, so it sits in the middle of what is actually empty.
@@ -346,12 +354,11 @@ private fun FeatureCard(
     modifier: Modifier = Modifier,
 ) {
     val palette = rememberArtworkPalette(item.thumbnailUrl, artPx = CARD_ART_PX)
+    val cardSpec = rememberGlassSurfaceSpec(role = GlassSurfaceRole.CARD)
     val shape = RoundedCornerShape(FEATURE_CORNER)
     Column(
         modifier = modifier
-            .clip(shape)
-            .thumbnailBorder(shape)
-            .background(palette.wash)
+            .rechordGlassCard(shape = shape, containerOverride = palette.wash)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
@@ -366,7 +373,7 @@ private fun FeatureCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(cardSpec.fillColor),
         )
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(

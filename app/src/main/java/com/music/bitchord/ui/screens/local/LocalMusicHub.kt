@@ -2,7 +2,6 @@ package com.music.bitchord.ui.screens.local
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,6 +52,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.music.bitchord.ui.components.glass.ReChordGlassDialogContainer
+import com.music.bitchord.ui.components.glass.rechordGlassCard
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
@@ -82,13 +82,8 @@ import com.music.bitchord.data.local.RECENT_LIMIT
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.model.playingRowMatcher
-import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.ui.components.chrome.GLASS_EDGE_WIDTH
-import com.music.bitchord.ui.components.chrome.LocalLiquidGlassEnabled
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.SongRow
-import com.music.bitchord.ui.components.chrome.isGlassSupported
-import com.music.bitchord.ui.components.chrome.liquidGlassRim
 import com.music.bitchord.ui.components.menuAnchor
 import com.music.bitchord.ui.components.thumbnailBorder
 import androidx.compose.runtime.getValue
@@ -482,26 +477,11 @@ private fun WalkmanHubTile(
 ) {
     val shape = RoundedCornerShape(16.dp)
     val badgeShape = RoundedCornerShape(10.dp)
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur
     val isLight = MaterialTheme.colorScheme.surface.luminance() > 0.5f
     val iconAccent = MaterialTheme.colorScheme.primary
-    val surfaceColor = if (useGlass) {
-        palette.onBackground.copy(alpha = if (isLight) 0.045f else 0.05f)
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    }
-    val borderColor = if (useGlass) {
-        palette.onBackground.copy(alpha = if (isLight) 0.10f else 0.08f)
-    } else {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-    }
     Column(
         modifier = modifier
-            .clip(shape)
-            .background(surfaceColor, shape)
-            .then(if (useGlass) Modifier.liquidGlassRim(shape) else Modifier)
-            .border(if (useGlass) 0.5.dp else 0.75.dp, borderColor, shape)
+            .rechordGlassCard(shape)
             .clickable(onClick = onClick)
             .padding(horizontal = if (compact) 12.dp else 14.dp, vertical = if (compact) 10.dp else 14.dp),
     ) {

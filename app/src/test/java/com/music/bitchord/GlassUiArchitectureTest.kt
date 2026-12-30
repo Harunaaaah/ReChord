@@ -75,6 +75,19 @@ class GlassUiArchitectureTest {
         )
     }
 
+    @Test
+    fun allFilterAndAssistChipsUseUnifiedGlassChip() {
+        val violations = findDisallowedCalls(
+            pattern = Regex("""(?<![A-Za-z0-9_])(FilterChip|AssistChip|SuggestionChip)\s*\("""),
+            allowedRelativePaths = emptySet(),
+        )
+        assertTrue(
+            "Raw Material chip calls found:\n${violations.joinToString("\n")}\n" +
+                "Use ReChordGlassChip from com.music.bitchord.ui.components.glass instead.",
+            violations.isEmpty(),
+        )
+    }
+
     private fun findDisallowedCalls(
         pattern: Regex,
         allowedRelativePaths: Set<String>,

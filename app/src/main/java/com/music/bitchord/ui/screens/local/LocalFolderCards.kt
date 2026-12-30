@@ -2,6 +2,7 @@ package com.music.bitchord.ui.screens.local
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,6 +72,9 @@ import com.music.bitchord.ui.components.ExplicitSongTitle
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.ROW_DIVIDER_INSET
 import com.music.bitchord.ui.components.SearchPlayingBars
+import com.music.bitchord.ui.components.glass.GlassSurfaceRole
+import com.music.bitchord.ui.components.glass.applyGlassSurfaceSpec
+import com.music.bitchord.ui.components.glass.rememberGlassSurfaceSpec
 import com.music.bitchord.ui.components.longPressMenuClickable
 import com.music.bitchord.ui.components.menuAnchor
 import com.music.bitchord.ui.components.rememberRemoteArtworkUrl
@@ -582,8 +586,11 @@ private fun GridCardCornerAction(
             Box(
                 modifier = modifier
                     .size(24.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)),
+                    .applyGlassSurfaceSpec(
+                        shape = CircleShape,
+                        spec = rememberGlassSurfaceSpec(role = GlassSurfaceRole.BANNER),
+                        includeLiquidRim = false,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -606,7 +613,8 @@ private fun GridCardCornerAction(
                 modifier = Modifier
                     .size(28.dp)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.45f)),
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.22f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

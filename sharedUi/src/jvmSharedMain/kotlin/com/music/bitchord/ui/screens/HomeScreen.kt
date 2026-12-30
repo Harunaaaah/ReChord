@@ -17,6 +17,7 @@ import com.music.bitchord.ui.components.uniqueKeys
 
 import com.music.bitchord.ui.components.trackArtSize
 import com.music.bitchord.ui.components.contextClick
+import com.music.bitchord.ui.components.glass.rechordGlassCard
 import com.music.bitchord.ui.AppUi
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.painterResource
@@ -1237,8 +1238,7 @@ internal fun NewShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .rechordGlassCard(RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center,
         ) {
             if (logo != null) {

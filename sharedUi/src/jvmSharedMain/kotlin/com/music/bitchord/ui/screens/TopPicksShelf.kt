@@ -115,6 +115,9 @@ import com.music.bitchord.data.model.TopPickMood
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.sharedui.resources.*
 import com.music.bitchord.ui.components.PAGE_GUTTER
+import com.music.bitchord.ui.components.glass.GlassSurfaceRole
+import com.music.bitchord.ui.components.glass.rechordGlassArtworkOverlay
+import com.music.bitchord.ui.components.glass.rememberGlassSurfaceSpec
 import com.music.bitchord.ui.components.rememberBlurredBackdrop
 import com.music.bitchord.ui.components.ShelfRow
 import com.music.bitchord.ui.components.ShimmerBox
@@ -320,15 +323,20 @@ private fun TopPickCard(
 ) {
     val text = cardText(pick, listenerName)
     val longPress = onLongPress?.let { { it(pick) } }
+    val cardSpec = rememberGlassSurfaceSpec(role = GlassSurfaceRole.CARD)
     Box(
         modifier = modifier
             .clip(TopPickShape)
-            .thumbnailBorder(TopPickShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(cardSpec.fillColor, TopPickShape)
             .longPressMenuClickable(onClick = { onClick(pick, text.title) }, onLongClick = longPress)
             .contextClick(longPress),
     ) {
         TopPickCardContent(pick, isPlaying, compact, text)
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .rechordGlassArtworkOverlay(TopPickShape),
+        )
     }
 }
 
@@ -340,13 +348,18 @@ private fun TopPickCard(
  */
 @Composable
 fun FeaturedHeldCard(pick: TopPick, modifier: Modifier = Modifier) {
+    val cardSpec = rememberGlassSurfaceSpec(role = GlassSurfaceRole.CARD)
     Box(
         modifier = modifier
             .clip(TopPickShape)
-            .thumbnailBorder(TopPickShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(cardSpec.fillColor, TopPickShape),
     ) {
         TopPickCardContent(pick, isPlaying = false, compact = false, text = cardText(pick, null))
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .rechordGlassArtworkOverlay(TopPickShape),
+        )
     }
 }
 

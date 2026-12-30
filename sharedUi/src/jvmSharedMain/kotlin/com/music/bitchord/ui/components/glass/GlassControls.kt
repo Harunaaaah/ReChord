@@ -28,7 +28,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -58,6 +62,8 @@ fun ReChordGlassTextField(
     minLines: Int = 1,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     isPassword: Boolean = false,
+    isError: Boolean = false,
+    errorText: String? = null,
     shape: CornerBasedShape = RoundedCornerShape(14.dp),
     minHeight: Dp = 48.dp,
     leadingIcon: (@Composable () -> Unit)? = null,
@@ -71,11 +77,29 @@ fun ReChordGlassTextField(
     val accent = reChordAccentOr(scheme.primary)
     val safeMinLines = if (singleLine) 1 else minLines.coerceAtLeast(1)
     val safeMaxLines = if (singleLine) 1 else maxLines.coerceAtLeast(safeMinLines)
+    val baseInputSpec = rememberGlassSurfaceSpec(
+        role = GlassSurfaceRole.INPUT,
+        focused = focused,
+    )
+    val inputSpec = if (isError) {
+        baseInputSpec.copy(
+            borderColor = scheme.error,
+            borderWidthDp = 1.25f,
+        )
+    } else {
+        baseInputSpec
+    }
 
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics {
+                if (isError) {
+                    error(errorText.orEmpty())
+                }
+            },
         enabled = enabled,
         singleLine = singleLine,
         minLines = safeMinLines,
@@ -85,7 +109,7 @@ fun ReChordGlassTextField(
             fontSize = 15.sp,
             color = if (enabled) scheme.onSurface else scheme.onSurface.copy(alpha = 0.5f),
         ),
-        cursorBrush = SolidColor(accent),
+        cursorBrush = SolidColor(if (isError) scheme.error else accent),
         visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
@@ -97,7 +121,11 @@ fun ReChordGlassTextField(
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (focused) accent else scheme.onSurfaceVariant,
+                        color = when {
+                            isError -> scheme.error
+                            focused -> accent
+                            else -> scheme.onSurfaceVariant
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
@@ -107,7 +135,7 @@ fun ReChordGlassTextField(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = minHeight)
-                        .rechordGlassInput(shape = shape, focused = focused)
+                        .applyGlassSurfaceSpec(shape = shape, spec = inputSpec, includeLiquidRim = false)
                         .padding(
                             start = if (leadingIcon != null) 12.dp else 14.dp,
                             end = if (trailingIcon != null) 4.dp else 14.dp,
@@ -143,6 +171,16 @@ fun ReChordGlassTextField(
                             trailingIcon()
                         }
                     }
+                }
+                if (isError && !errorText.isNullOrBlank()) {
+                    Text(
+                        text = errorText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.error,
+                        modifier = Modifier
+                            .padding(start = 4.dp, top = 6.dp)
+                            .semantics { liveRegion = LiveRegionMode.Polite },
+                    )
                 }
             }
         },

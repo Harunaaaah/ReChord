@@ -12,6 +12,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -739,6 +740,85 @@ fun Modifier.rechordGlassDialog(
     ),
     includeLiquidRim = true,
 )
+
+/**
+ * Resolves the top specular sheen and hairline border layered over full-bleed artwork cards
+ * (Hero Spotlight, Speed Dial tiles, Top Picks, Mix Station tiles).
+ *
+ * Uses a dark-scrim-safe neutral highlight when glass is active so Light mode never paints a
+ * milky veil over darkened album art, and drops cleanly to zero sheen + hairline border in
+ * AMOLED and Solid Fallback modes.
+ */
+fun resolveGlassArtworkOverlaySpec(cardSpec: GlassSurfaceSpec): GlassSurfaceSpec =
+    if (cardSpec.isGlassActive) {
+        GlassSurfaceSpec(
+            isGlassActive = true,
+            fillColor = Color.Transparent,
+            topSheenColor = Color.White.copy(alpha = 0.08f),
+            borderColor = Color.White.copy(alpha = 0.18f),
+            borderWidthDp = 0.75f,
+            sheenHeightFraction = 0.28f,
+            maxSheenHeightDp = 64f,
+        )
+    } else {
+        GlassSurfaceSpec(
+            isGlassActive = false,
+            fillColor = Color.Transparent,
+            topSheenColor = Color.Transparent,
+            borderColor = cardSpec.borderColor,
+            borderWidthDp = cardSpec.borderWidthDp,
+            sheenHeightFraction = 0f,
+            maxSheenHeightDp = 0f,
+        )
+    }
+
+/**
+ * Layers a lightweight glass specular top sheen and hairline rim over full-bleed artwork cards
+ * without adding any live blur pass inside scrolling lists.
+ */
+@Composable
+fun Modifier.rechordGlassArtworkOverlay(
+    shape: Shape,
+): Modifier {
+    val spec = resolveGlassArtworkOverlaySpec(rememberGlassSurfaceSpec(role = GlassSurfaceRole.CARD))
+    val borderWidth = spec.borderWidthDp.safeNonNegative()
+    val borderModifier = if (borderWidth > 0f && spec.borderColor.alpha > 0.001f) {
+        Modifier.border(borderWidth.dp, spec.borderColor, shape)
+    } else {
+        Modifier
+    }
+    return this
+        .clip(shape)
+        .glassTopSheen(spec)
+        .then(borderModifier)
+}
+
+/**
+ * Translucent glass sticky bar backdrop (e.g. Library inline search header) with top sheen
+ * and a single bottom hairline divider so scrolling grids glide cleanly beneath it.
+ */
+@Composable
+fun Modifier.rechordGlassStickyBar(): Modifier {
+    val spec = rememberGlassSurfaceSpec(role = GlassSurfaceRole.BANNER)
+    val borderWidth = spec.borderWidthDp.safeNonNegative()
+    return this
+        .background(spec.fillColor)
+        .glassTopSheen(spec)
+        .drawBehind {
+            if (borderWidth > 0f && spec.borderColor.alpha > 0.001f && size.width > 0f && size.height > 0f) {
+                val strokePx = borderWidth.dp.toPx()
+                if (strokePx.isFinite() && strokePx > 0f) {
+                    val y = size.height - strokePx / 2f
+                    drawLine(
+                        color = spec.borderColor,
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = strokePx,
+                    )
+                }
+            }
+        }
+}
 
 /** Default rounded top shape shared by ReChord glass bottom sheets. */
 val GlassSheetShape: CornerBasedShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)

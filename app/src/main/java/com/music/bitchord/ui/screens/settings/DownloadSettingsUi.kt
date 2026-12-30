@@ -18,9 +18,9 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -28,19 +28,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,9 +49,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -66,7 +66,15 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.DownloadSaveMode
 import com.music.bitchord.download.DownloadPathTemplate
 import com.music.bitchord.download.DownloadStore
+import com.music.bitchord.ui.components.glass.GlassSurfaceRole
+import com.music.bitchord.ui.components.glass.ReChordGlassChip
+import com.music.bitchord.ui.components.glass.applyGlassSurfaceSpec
+import com.music.bitchord.ui.components.glass.rechordGlassCard
+import com.music.bitchord.ui.components.glass.rememberGlassSurfaceSpec
+import com.music.bitchord.ui.components.glass.resolveGlassChipContentColor
 import com.music.bitchord.ui.screens.local.label
+import com.music.bitchord.ui.theme.LocalReChordOnAccent
+import com.music.bitchord.ui.theme.isAmoledScheme
 
 internal fun isTelevisionDevice(context: Context): Boolean {
     val uiMode = (context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager)?.currentModeType
@@ -135,13 +143,15 @@ internal fun DownloadSaveToChoicePage(
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ROW_INSET),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .rechordGlassCard(RoundedCornerShape(14.dp)),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 options.forEachIndexed { index, mode ->
@@ -260,7 +270,9 @@ internal fun DownloadTemplateEditorPage(
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ROW_INSET),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         OutlinedTextField(
@@ -300,12 +312,14 @@ internal fun DownloadTemplateEditorPage(
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             DownloadPathTemplate.ALLOWED_TAGS.forEach { tag ->
                 val token = "{$tag}"
-                FilterChip(
+                ReChordGlassChip(
+                    label = token,
                     selected = token in draft.text,
+                    role = Role.Button,
                     onClick = {
                         val (updated, cursor) = DownloadPathTemplate.insertTagAtCursor(
                             text = draft.text,
@@ -315,23 +329,16 @@ internal fun DownloadTemplateEditorPage(
                         )
                         draft = TextFieldValue(text = updated, selection = TextRange(cursor))
                     },
-                    label = {
-                        Text(
-                            text = token,
-                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
-                        )
-                    },
                 )
             }
         }
 
         // Live preview (both with album and without album)
         if (previewPair != null) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .rechordGlassCard(RoundedCornerShape(12.dp)),
             ) {
                 Column(
                     modifier = Modifier.padding(12.dp),
@@ -362,32 +369,46 @@ internal fun DownloadTemplateEditorPage(
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        val scheme = MaterialTheme.colorScheme
+        val isAmoled = scheme.isAmoledScheme()
+        val liveOnAccent = LocalReChordOnAccent.current
+        val resolvedOnPrimary = if (liveOnAccent != Color.Unspecified) liveOnAccent else scheme.onPrimary
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             presets.forEach { preset ->
                 val active = draft.text.trim() == preset
-                Surface(
+                val presetShape = RoundedCornerShape(10.dp)
+                val presetSpec = rememberGlassSurfaceSpec(
+                    role = GlassSurfaceRole.CHIP,
+                    selected = active,
+                )
+                val presetTextColor = resolveGlassChipContentColor(
+                    spec = presetSpec,
+                    selected = active,
+                    isAmoled = isAmoled,
+                    onSurface = scheme.onSurface,
+                    onPrimary = resolvedOnPrimary,
+                )
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { draft = TextFieldValue(text = preset, selection = TextRange(preset.length)) },
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (active) {
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerLow
-                    },
-                    border = BorderStroke(
-                        width = if (active) 1.dp else 0.5.dp,
-                        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                    ),
+                        .heightIn(min = 48.dp)
+                        .applyGlassSurfaceSpec(
+                            shape = presetShape,
+                            spec = presetSpec,
+                            includeLiquidRim = false,
+                        )
+                        .clickable(role = Role.Button) {
+                            draft = TextFieldValue(text = preset, selection = TextRange(preset.length))
+                        },
+                    contentAlignment = Alignment.CenterStart,
                 ) {
                     Text(
                         text = preset,
                         style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = presetTextColor,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     )
                 }
