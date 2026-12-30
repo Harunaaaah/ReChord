@@ -18,6 +18,7 @@ import okhttp3.Request
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -78,6 +79,23 @@ class AddonClient internal constructor(
      * addon never gets the quiet it asked for.
      */
     private val quietUntilMs = AtomicLong(Long.MIN_VALUE)
+    private val authDeniedUntilMs = AtomicLong(Long.MIN_VALUE)
+    private val lastAuthDeniedCode = AtomicInteger(0)
+
+    internal fun isAuthDenied(): Boolean {
+        val until = authDeniedUntilMs.get()
+        return until != Long.MIN_VALUE && monotonicNowMs() < until
+    }
+
+    internal fun clearAuthCooldown() {
+        authDeniedUntilMs.set(Long.MIN_VALUE)
+        lastAuthDeniedCode.set(0)
+    }
+
+    private fun recordAuthDenied(code: Int) {
+        lastAuthDeniedCode.set(code)
+        authDeniedUntilMs.set(monotonicNowMs() + AUTH_DENIED_COOLDOWN_MS)
+    }
 
     // ── Manifest ──────────────────────────────────────────────────────────
 
@@ -130,8 +148,10 @@ class AddonClient internal constructor(
      * read the [Result] rather than the count.
      */
     suspend fun probeSearch(): Result<Int> =
-        fetch<AddonSearchResponse>(endpoint(listOf("search"), mapOf("q" to PROBE_QUERY)))
-            .map { it.tracks.size }
+        fetch<AddonSearchResponse>(
+            endpoint(listOf("search"), mapOf("q" to PROBE_QUERY)),
+            trackAuthCooldown = true,
+        ).map { it.tracks.size }
 
     // ── Search ────────────────────────────────────────────────────────────
 
@@ -151,6 +171,10 @@ class AddonClient internal constructor(
     ): Result<List<AddonTrack>> {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return Result.success(emptyList())
+        if (isAuthDenied()) {
+            val code = lastAuthDeniedCode.get().takeIf { it == 401 || it == 403 } ?: 401
+            return Result.failure(AddonException("Addon server denied access (HTTP $code)"))
+        }
         val manifest = manifest().getOrNull()
         val params = settingsFor(tier, manifest = manifest)
         val titleHint = title?.trim()?.takeIf { it.isNotEmpty() && it.length <= 200 }
@@ -168,7 +192,10 @@ class AddonClient internal constructor(
             key = keyOf(trimmed, params.toString(), titleHint.orEmpty(), artistHint.orEmpty()),
             describe = { "▶ addon search(${redact(baseUrl)}) q=\"$trimmed\" tier=$tier quality=${params[QUALITY_KEY]}" },
         ) {
-            fetch<AddonSearchResponse>(endpoint(listOf("search"), searchParams))
+            fetch<AddonSearchResponse>(
+                endpoint(listOf("search"), searchParams),
+                trackAuthCooldown = true,
+            )
         }.map { it.tracks }
     }
 
@@ -325,8 +352,11 @@ class AddonClient internal constructor(
         return builder.build().toString()
     }
 
-    private suspend inline fun <reified T> fetch(url: String): Result<T> =
-        runCatching { json.decodeFromString<T>(body(url)) }
+    private suspend inline fun <reified T> fetch(
+        url: String,
+        trackAuthCooldown: Boolean = false,
+    ): Result<T> =
+        runCatching { json.decodeFromString<T>(body(url, trackAuthCooldown)) }
             .onFailure { failure ->
                 if (failure is CancellationException) throw failure
                 // A miss is not worth a line. Everything else is: this is the
@@ -340,7 +370,17 @@ class AddonClient internal constructor(
      * Preserve ordinary HTTP responses, timeouts and 429 back-pressure.
      * An addon that genuinely requires authorization can still return 401/403.
      */
-    private suspend fun body(url: String): String = withContext(Dispatchers.IO) {
+    private suspend fun body(url: String, trackAuthCooldown: Boolean = false): String = withContext(Dispatchers.IO) {
+        if (trackAuthCooldown) {
+            val deniedUntil = authDeniedUntilMs.get()
+            if (deniedUntil != Long.MIN_VALUE) {
+                if (monotonicNowMs() < deniedUntil) {
+                    val code = lastAuthDeniedCode.get().takeIf { it == 401 || it == 403 } ?: 401
+                    throw AddonException("Addon server denied access (HTTP $code)")
+                }
+                clearAuthCooldown()
+            }
+        }
         var attempt = 0
         var redirects = 0
         var currentUrl = url
@@ -374,8 +414,10 @@ class AddonClient internal constructor(
                         return@withContext response.body?.string()?.takeIf { it.isNotBlank() }
                             ?: throw AddonException("Empty response")
                     response.code == 404 -> throw AddonNotFound()
-                    response.code == 401 || response.code == 403 ->
+                    response.code == 401 || response.code == 403 -> {
+                        if (trackAuthCooldown) recordAuthDenied(response.code)
                         throw AddonException("Addon server denied access (HTTP ${response.code})")
+                    }
                     response.code >= 500 -> throw AddonUnavailable("HTTP ${response.code}")
                     response.code != 429 -> throw AddonException("HTTP ${response.code}")
                     else -> {
@@ -447,6 +489,7 @@ class AddonClient internal constructor(
         searches.clear()
         streams.clear()
         quietUntilMs.set(Long.MIN_VALUE)
+        clearAuthCooldown()
     }
 
     /**
@@ -561,6 +604,7 @@ class AddonClient internal constructor(
         private const val BACKOFF_BASE_MS = 500L
         private const val BACKOFF_CAP_MS = 60_000L
         private const val MAX_CALL_WAIT_MS = 8_000L
+        internal const val AUTH_DENIED_COOLDOWN_MS = 10 * 60_000L
 
         private val USER_AGENT = "ReChord/v${com.music.bitchord.BuildConfig.VERSION_NAME}"
 

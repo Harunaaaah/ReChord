@@ -136,6 +136,9 @@ internal class BitPerfectAudioSink(
     private var presentedGain = 1f
     private var lastPublishedVerification: TransportVerification? = null
     private var lastPublishedElapsedMs = 0L
+    /** Cumulative lostFrames at the start of the active gapless track, so prior-track underruns don't penalize later tracks. */
+    private var trackLostFramesBaseline = 0L
+    private var pendingTrackLostFramesBaseline: Long? = null
     private var audioPriorityRaised = false
     private var focusPollScheduled = false
     private var focusPollEpoch = 0L
@@ -218,6 +221,18 @@ internal class BitPerfectAudioSink(
         }
         // Opening waits for the first buffer: whatever is being replaced may
         // still be playing out into this same device.
+        if (handingOff && transport == null) {
+            // Re-selected for a fresh track after a completed handoff to normal output:
+            // clear the stale handoff latch and prior failover window so MixerAnswerRetry
+            // and tick() can drive opens cleanly.
+            handingOff = false
+            failure = null
+            failureIsFinal = false
+            recovering = null
+            failingSinceMs = null
+            policyReopens = 0
+            current = null
+        }
         configured = Input(format)
         remainingPrimingAfterSeek = null
     }
@@ -283,15 +298,20 @@ internal class BitPerfectAudioSink(
     private fun continueStream(input: Input) {
         current = input
         policyReopens = 0
+        val currentLost = transport?.verification?.lostFrames ?: 0L
         val pcm = staging
         if (pcm == null) {
             exact = true
+            trackLostFramesBaseline = currentLost
+            pendingTrackLostFramesBaseline = null
         } else {
             // The outgoing track is still playing, and its verdict stands until then.
             joinedExact?.let { exact = it }
+            pendingTrackLostFramesBaseline?.let { trackLostFramesBaseline = it }
             pcm.startStream(input.format)
             joinedFrame = pcm.streamStart
             joinedExact = true
+            pendingTrackLostFramesBaseline = currentLost
         }
         publishStatus()
     }
@@ -673,6 +693,10 @@ internal class BitPerfectAudioSink(
             if (joined != null && pcm.confirmedFrame > joinedFrame) {
                 joinedExact = null
                 exact = joined
+                pendingTrackLostFramesBaseline?.let {
+                    trackLostFramesBaseline = it
+                    pendingTrackLostFramesBaseline = null
+                }
                 publishStatus()
             }
         }
@@ -682,7 +706,7 @@ internal class BitPerfectAudioSink(
             latch(TransportFailure(FailureKind.IO, "Output stopped"))
         }
         presentedGain = gainOn(active)
-        val currentVerification = health.verification ?: active.verification
+        val currentVerification = adjustedVerification(health.verification ?: active.verification)
         val verificationChanged =
             currentVerification?.copy(feedbackRateHz = null) != lastPublishedVerification?.copy(feedbackRateHz = null)
         val silentIntroGraceExpired =
@@ -963,6 +987,8 @@ internal class BitPerfectAudioSink(
                 transportState = TransportState.READY
                 drainRequested = false
                 converterDrained = false
+                trackLostFramesBaseline = active.verification?.lostFrames ?: 0L
+                pendingTrackLostFramesBaseline = null
                 endOfStream = false
                 started = false
                 pausedForStarvation = false
@@ -1005,6 +1031,8 @@ internal class BitPerfectAudioSink(
         pausedForStarvation = false
         focusPollScheduled = false
         focusPollEpoch++
+        trackLostFramesBaseline = 0L
+        pendingTrackLostFramesBaseline = null
     }
 
     override fun reset() {
@@ -1139,6 +1167,8 @@ internal class BitPerfectAudioSink(
         presentedGain = gainOn(active)
         lastPublishedVerification = null
         lastPublishedElapsedMs = 0L
+        trackLostFramesBaseline = 0L
+        pendingTrackLostFramesBaseline = null
         pausedAtMs = null
         starvedSinceMs = null
         pausedForStarvation = false
@@ -1226,13 +1256,27 @@ internal class BitPerfectAudioSink(
         publishStatus()
     }
 
+    private fun adjustedVerification(raw: TransportVerification?): TransportVerification? {
+        if (raw == null) return null
+        val baseline = trackLostFramesBaseline
+        if (baseline <= 0L) return raw
+        val trackLost = (raw.lostFrames - baseline).coerceAtLeast(0L)
+        if (trackLost == raw.lostFrames) return raw
+        val clearLostBlocker = trackLost == 0L &&
+            raw.blockerCode == com.music.bitchord.playback.audio.bitperfect.usb.UsbdacTelemetry.BLOCKER_LOST_FRAMES
+        return raw.copy(
+            lostFrames = trackLost,
+            blockerCode = if (clearLostBlocker) null else raw.blockerCode,
+        )
+    }
+
     private fun publishStatus() {
         val active = transport ?: return
         if (active is MixerTransport && (!androidStatusPublished || !active.routeVerified)) {
             outputs.publish(BitPerfectOutput.Status(openingUsb = true, generation = active.generation), this)
             return
         }
-        val verification = active.verification
+        val verification = adjustedVerification(active.verification)
         lastPublishedVerification = verification
         lastPublishedElapsedMs = active.streamElapsedMs
         outputs.publish(

@@ -1,14 +1,18 @@
 package com.music.bitchord.data
 
 import com.music.bitchord.data.model.HomeShelf
+import com.music.bitchord.data.model.MoodGenre
+import com.music.bitchord.data.model.MoodGenreSection
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import com.music.bitchord.data.model.TopPick
 import com.music.bitchord.data.model.TopPickKind
+import com.music.bitchord.data.model.TopPickMood
 
 class TopPicksTest {
     @Test
@@ -122,5 +126,33 @@ class TopPicksTest {
             listOf(youtubeRelease, localRelease, unrelated),
             TopPicks.rankReleases(listOf(unrelated, localRelease, youtubeRelease), history, device),
         )
+    }
+
+    @Test
+    fun rotatedMoodCategoriesUseUpdatedLiveParams() {
+        assertEquals("ggMPOg1uX3NISTh4UmtWcFgz", TopPickMood.FEELING_BLUE.params)
+        assertEquals("ggMPOg1uX3NISTh4UmtWcFgz", TopPickMood.HEARTBREAK.params)
+        assertEquals("ggMPOg1uX1JCQnB2QXVYVEIz", TopPickMood.LOVE.params)
+        assertEquals("ggMPOg1uX2w1aW1CRDFTSUNo", TopPickMood.PARTY.params)
+        assertEquals("ggMPOg1uXzIxYkNac21YZ2Z0", TopPickMood.FITNESS.params)
+    }
+
+    @Test
+    fun matchLiveMoodParamsFindsRotatedCategoryIdByTitle() {
+        val sections = listOf(
+            MoodGenreSection(
+                title = "Moods & moments",
+                items = listOf(
+                    MoodGenre("Sad", TopPickMood.CATEGORY_BROWSE_ID, "ggMPOg1uX_ROTATED_SAD"),
+                    MoodGenre("Romance", TopPickMood.CATEGORY_BROWSE_ID, TopPickMood.LOVE.params),
+                    MoodGenre("Workout", TopPickMood.CATEGORY_BROWSE_ID, "ggMPOg1uX_ROTATED_WORKOUT"),
+                ),
+            ),
+        )
+        assertEquals("ggMPOg1uX_ROTATED_SAD", TopPicks.matchLiveMoodParams(TopPickMood.FEELING_BLUE, sections))
+        assertEquals("ggMPOg1uX_ROTATED_SAD", TopPicks.matchLiveMoodParams(TopPickMood.HEARTBREAK, sections))
+        assertEquals("ggMPOg1uX_ROTATED_WORKOUT", TopPicks.matchLiveMoodParams(TopPickMood.FITNESS, sections))
+        // Unchanged param is not returned as a fallback retry.
+        assertNull(TopPicks.matchLiveMoodParams(TopPickMood.LOVE, sections))
     }
 }

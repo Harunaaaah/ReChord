@@ -277,11 +277,16 @@ internal class BitPerfectRoutingSink(
         if (active === bitPerfect) bitPerfect.isEnded()
         else (!endRequested || normalDrainStarted) && replay?.hasPlayableFrames != true && normal.isEnded()
 
-    override fun hasPendingData(): Boolean =
-        !pausedOnDisconnect && (
-            nextConfig != null || deferredNormalError != null || replay?.hasPlayableFrames == true ||
-                (endRequested && active === normal && !normalDrainStarted) || active.hasPendingData()
-            )
+    override fun hasPendingData(): Boolean {
+        if (pausedOnDisconnect) {
+            // While paused on a DAC disconnect, keep MediaCodecAudioRenderer READY when staged
+            // frames remain so pressing Play actually invokes play() instead of deadlocking in
+            // STATE_BUFFERING until a manual seek calls flush().
+            return sawPauseAfterDisconnect && replay?.hasPlayableFrames == true
+        }
+        return nextConfig != null || deferredNormalError != null || replay?.hasPlayableFrames == true ||
+            (endRequested && active === normal && !normalDrainStarted) || active.hasPendingData()
+    }
 
     override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
         if (pausedOnDisconnect) {

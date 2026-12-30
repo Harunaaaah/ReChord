@@ -389,8 +389,8 @@ object YtMusicRepository {
         InnertubeParser.parseHome(Innertube.browse(browseId))
 
     /** The server-defined mood and genre categories used by Explore. */
-    suspend fun moodAndGenres(): Result<List<MoodGenreSection>> = call("moods-and-genres") {
-        InnertubeParser.parseMoodAndGenres(Innertube.browse("FEmusic_moods_and_genres"))
+    suspend fun moodAndGenres(language: String? = null): Result<List<MoodGenreSection>> = call("moods-and-genres") {
+        InnertubeParser.parseMoodAndGenres(Innertube.browse("FEmusic_moods_and_genres", language = language))
     }
 
     /**

@@ -1412,6 +1412,7 @@ internal class QualityUpgradeController(host: QualityUpgradeControllerHost) : Qu
                 bufferedPercentage = audition.bufferedPercentage,
                 durationMs = length,
                 positionMs = audition.currentPosition.coerceAtLeast(0L),
+                isLossless = stream.format.isLossless == true || (mime != null && NerdStats.isLosslessMime(mime)),
             )
             // Measured: "buffered through 23466ms" with 2.7kB actually cached, and the swap then looped.
             if (bytesLoaded < minBytes) return Audition.Waiting
@@ -1679,14 +1680,23 @@ internal class QualityUpgradeController(host: QualityUpgradeControllerHost) : Qu
         const val MIN_FULLY_BUFFERED_LOAD_BYTES = 16L * 1024
         /** Conservative floor bitrate (32 kbps = 4,000 B/s) when fully buffered. */
         private const val PROVEN_FLOOR_BYTES_PER_SEC = 4_000L
+        /** Conservative floor bitrate for lossless FLAC/ALAC (320 kbps = 40,000 B/s) when fully buffered. */
+        private const val LOSSLESS_PROVEN_FLOOR_BYTES_PER_SEC = 40_000L
+        /** Upper clamp for lossless full-track floor so long tracks don't require more than 6 MB up front. */
+        private const val MAX_LOSSLESS_FULLY_BUFFERED_FLOOR_BYTES = 6L * 1024 * 1024
 
         internal fun provenLoadFloorBytes(
             bufferedPercentage: Int,
             durationMs: Long,
             positionMs: Long,
+            isLossless: Boolean = false,
         ): Long {
             if (bufferedPercentage < 100 || durationMs <= 0L) return MIN_PROVEN_LOAD_BYTES
             val remainingMs = (durationMs - positionMs.coerceAtLeast(0L)).coerceAtLeast(0L)
+            if (isLossless) {
+                val estimatedBytes = (remainingMs * LOSSLESS_PROVEN_FLOOR_BYTES_PER_SEC) / 1_000L
+                return estimatedBytes.coerceIn(MIN_FULLY_BUFFERED_LOAD_BYTES, MAX_LOSSLESS_FULLY_BUFFERED_FLOOR_BYTES)
+            }
             val estimatedBytes = (remainingMs * PROVEN_FLOOR_BYTES_PER_SEC) / 1_000L
             return estimatedBytes.coerceIn(MIN_FULLY_BUFFERED_LOAD_BYTES, MIN_PROVEN_LOAD_BYTES)
         }

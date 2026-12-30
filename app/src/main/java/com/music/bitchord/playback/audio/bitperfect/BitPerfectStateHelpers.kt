@@ -856,11 +856,12 @@ internal fun BitPerfectOutput.androidUsbSnapshot(
     } else {
         listOf(false, false)
     }
+    val directRates = advertisedDirectRates(device.sampleRates, format.sampleRate)
     return base.copy(
         mixerExact = mixer[0],
         mixerConverted = mixer[1],
         directDepths = directDepths(
-            listOf(format.sampleRate),
+            directRates,
             format.channels,
             cached = null,
             allowFloat = base.profile.allowFloatDirectPcm,
@@ -868,6 +869,9 @@ internal fun BitPerfectOutput.androidUsbSnapshot(
         nativeDepths = nativeDepths(device),
     )
 }
+
+internal fun advertisedDirectRates(advertisedRates: IntArray, requestedRate: Int): List<Int> =
+    if (advertisedRates.isEmpty() || requestedRate in advertisedRates) listOf(requestedRate) else emptyList()
 
 internal fun BitPerfectOutput.wiredSnapshot(
     context: Context,
@@ -944,7 +948,7 @@ internal fun BitPerfectOutput.androidUsbDetail(
         encodings = device?.encodings?.map(OutputDiagnostics::encodingName).orEmpty(),
         profiles = profiles,
         directDepths = directDepths(
-            listOf(format.sampleRate),
+            device?.sampleRates?.let { advertisedDirectRates(it, format.sampleRate) } ?: listOf(format.sampleRate),
             format.channels,
             cached = null,
             allowFloat = DeviceProfiles.forUsbOutput(
