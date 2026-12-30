@@ -107,6 +107,7 @@ import com.music.bitchord.ui.screens.integrations.BulkSourceImportDialog
 import com.music.bitchord.ui.screens.integrations.DiscordDialogHost
 import com.music.bitchord.ui.screens.integrations.DriveBackupAlertsHost
 import com.music.bitchord.ui.screens.local.LocalMusicEffectsAndDialogs
+import com.music.bitchord.ui.screens.ExtensionAlertsHost
 import com.music.bitchord.ui.screens.PartyServerEditor
 import com.music.bitchord.ui.screens.integrations.SignatureApiEditor
 import com.music.bitchord.ui.screens.integrations.SourceEditorAlert
@@ -977,6 +978,16 @@ private fun AppSourceAndSystemDialogs(
         alerts = modals.driveAlerts,
         hazeState = shell.hazeState,
         onRestoreStarted = { if (viewModel.navigator.visibleRoute() == AppRoute.DriveDevices) viewModel.navigator.pop() },
+    )
+
+    ExtensionAlertsHost(
+        alerts = modals.extensionAlerts,
+        hazeState = shell.hazeState,
+        onOpenPage = { extension, page ->
+            // The page would open behind the player.
+            if (shell.showNowPlaying) shell.dismissPlayer(AppSettings.reduceAnimation.value)
+            viewModel.navigator.push(AppRoute.ExtensionPage(extension, page))
+        },
     )
 
     if (modals.showAudioPipeline) {

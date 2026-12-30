@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="name">Hello</string>
+    <string name="greeting">Hello from an extension</string>
+    <string name="finished">Songs played to the end: %1$d</string>
+    <string name="copy">Copy title</string>
+</resources>

@@ -4,6 +4,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import coil3.compose.LocalPlatformContext
 import coil3.SingletonImageLoader
+import com.music.bitchord.ui.extension.ExtensionSlot
+import com.music.bitchord.ui.extension.ExtensionSlots
+import com.rechord.extension.UiSlot
 import com.music.bitchord.ui.graphics.browseArtworkRequest
 import com.music.bitchord.ui.graphics.rememberBrowseArtworkRequest
 import kotlinx.coroutines.async
@@ -360,6 +363,9 @@ fun HomeScreen(
             }
             val homeWindowClass = resolveReChordWindowClass(maxWidth.value, maxHeight.value)
             val showFlow = onFlowPlay != null && HomeSections.visible(HomeSections.FLOW, homeSections)
+            if (ExtensionSlots.isUsed(UiSlot.HOME_TOP)) {
+                item(key = "extension-home-top") { ExtensionSlot(UiSlot.HOME_TOP) }
+            }
             val heroPick = featured.firstOrNull()
             val remainingFeatured = if (featured.size > 1) featured.drop(1) else emptyList()
             val showHeroReady = carouselVisible && onTopPickClick != null &&

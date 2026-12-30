@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens.settings
 
+import com.music.bitchord.ui.screens.ExtensionsSearchGroup
+import com.music.bitchord.ui.screens.ExtensionsSettingsGroup
 import com.music.bitchord.ui.icons.SfIcons
 import com.music.bitchord.wear.WatchInstaller
 import android.content.Context
@@ -242,6 +244,7 @@ fun SettingsScreen(
     onSources: () -> Unit,
     onListenTogether: () -> Unit,
     onWearOs: () -> Unit,
+    onExtensions: () -> Unit,
     onSpotifyCanvasAuth: () -> Unit,
     onAppLanguage: () -> Unit,
     onEditSignatureApi: () -> Unit,
@@ -492,6 +495,7 @@ fun SettingsScreen(
                         WearOsSettingsRow(onClick = onWearOs)
                     }
                 }
+                ExtensionsSettingsGroup(onClick = onExtensions)
             }
             SupportDeveloperGroup(search)
         }
@@ -578,6 +582,8 @@ fun SettingsScreen(
                 }
             }
         }
+
+        if (searching) ExtensionsSearchGroup(search, onClick = onExtensions)
 
         if (shows(SettingsCategory.YOUR_DATA)) {
             SettingsYourDataSection(

@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.components.dialogs
 
+import com.music.bitchord.ui.extension.ExtensionSlot
+import com.rechord.extension.UiSlot
 import com.music.bitchord.ui.icons.BrokenHeart
 import com.music.bitchord.ui.icons.SfIcons
 import com.music.bitchord.ui.components.trackArtSize
@@ -237,6 +239,8 @@ fun SongActionsMenu(
     /** True when opened from Now Playing's ••• button (trims redundant rows to keep the menu compact). */
     fromNowPlaying: Boolean = false,
     localOnly: Boolean = false,
+    /** Closes the menu, for the rows extensions add. */
+    onDismiss: () -> Unit = {},
 ) {
     var showingSongInfo by remember(song.videoId) { mutableStateOf(false) }
     var pickingSleepTimer by remember { mutableStateOf(false) }
@@ -684,10 +688,17 @@ fun SongActionsMenu(
             if (pickingSleepTimer) {
                 SleepTimerPicker(palette = palette, onBack = { pickingSleepTimer = false })
             } else {
-                rows()
+                ExtensionSlot(UiSlot.SONG_MENU, song = song, onDismiss = onDismiss) { rows() }
             }
         }
     }
+}
+
+/** A row an extension has added, set apart from ReChord's own. */
+@Composable
+internal fun ExtensionMenuRow(title: String, icon: ImageVector?, onClick: () -> Unit) {
+    IosMenuSeparator()
+    ActionRow(icon = icon ?: SfIcons.Extension, label = title, onClick = onClick)
 }
 
 /**

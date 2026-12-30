@@ -125,6 +125,8 @@ import com.music.bitchord.ui.components.LINE_FADE
 import com.music.bitchord.ui.components.MenuFrostDark
 import com.music.bitchord.ui.components.liveMenuFrost
 import com.music.bitchord.ui.graphics.fadingEdges
+import com.music.bitchord.ui.extension.ExtensionSlot
+import com.rechord.extension.UiSlot
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import com.music.bitchord.ui.icons.BitChordIcons
@@ -185,89 +187,91 @@ internal fun PlayerActionRow(
     // Just the output glyph in the middle.
     val showModes = queueOpen && showModesInActionRow
     val compact = !showModes
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val segmentWidth = if (compactToFit) {
-            ((maxWidth - BOTTOM_ACTION_SIZE * 2 - 2.dp) / 3)
-                .coerceIn(BOTTOM_ACTION_SIZE, PILL_SEGMENT_WIDTH)
-        } else {
-            PILL_SEGMENT_WIDTH
-        }
-        // Sized for the wider of the two capsules — the three-up one — whether
-        // that or the output one is up, so the lyrics and queue glyphs
-        // hold still as they swap. A lone output glyph is spaced as though the
-        // two-up capsule held it — closer in, without crowding — and they part
-        // again as the queue opens to make room.
-        val edgeInset = ((maxWidth - BOTTOM_ACTION_SIZE * 2 - pillWidth(3, segmentWidth)) / 4).coerceAtLeast(0.dp)
-        val compactInset = ((maxWidth - BOTTOM_ACTION_SIZE * 2 - pillWidth(2, segmentWidth)) / 4).coerceAtLeast(0.dp)
-        val closeIn = compactInset - edgeInset
-        // Held as State and read only in the glyphs' placement, so the slide
-        // re-places two glyphs a frame rather than recomposing and remeasuring
-        // the row — the capsule's own animation included — on every one.
-        val compactness = animateFloatAsState(
-            targetValue = if (compact) 1f else 0f,
-            // In step with the capsule's own width change.
-            animationSpec = tween(220),
-            label = "actionRowCompact",
-        )
-        Box(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = edgeInset),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                Modifier
-                    .align(Alignment.CenterStart)
-                    .offset { IntOffset((closeIn.toPx() * compactness.value).roundToInt(), 0) },
-            ) {
-                BottomGlyph(
-                    icon = BitChordIcons.LyricsQuote,
-                    contentDescription = stringResource(if (lyricsOpen) Res.string.close_lyrics else Res.string.open_lyrics),
-                    // Lyrics and the queue are two things to show in one place, so
-                    // opening either closes the other; lit to say which is up.
-                    onClick = onToggleLyrics,
-                    highlighted = lyricsOpen,
-                )
+    ExtensionSlot(UiSlot.PLAYER_ACTIONS) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val segmentWidth = if (compactToFit) {
+                ((maxWidth - BOTTOM_ACTION_SIZE * 2 - 2.dp) / 3)
+                    .coerceIn(BOTTOM_ACTION_SIZE, PILL_SEGMENT_WIDTH)
+            } else {
+                PILL_SEGMENT_WIDTH
             }
-            AnimatedContent(
-                targetState = showModes,
-                transitionSpec = {
-                    (fadeIn(tween(180, delayMillis = 140)) togetherWith fadeOut(tween(140)))
-                        // Unclipped: the capsule's own rounded ends are what
-                        // the eye follows through the width change, and the
-                        // default clip cuts them square while it happens.
-                        .using(SizeTransform(clip = false) { _, _ -> tween(220) })
-                },
-                label = "playerBottomPill",
-            ) { showQueueModes ->
-                if (showQueueModes) {
-                    // Spaced the same as the output capsule, so the two
-                    // read as one control growing a segment.
-                    PlayerQueueModes(
-                        shuffleEnabled, repeatMode, autoplayEnabled,
-                        onToggleShuffle, onCycleRepeat, onToggleAutoplay,
-                        segmentWidth = segmentWidth,
-                    )
-                } else {
-                    val output = rememberOutputGlyph()
+            // Sized for the wider of the two capsules — the three-up one — whether
+            // that or the output one is up, so the lyrics and queue glyphs
+            // hold still as they swap. A lone output glyph is spaced as though the
+            // two-up capsule held it — closer in, without crowding — and they part
+            // again as the queue opens to make room.
+            val edgeInset = ((maxWidth - BOTTOM_ACTION_SIZE * 2 - pillWidth(3, segmentWidth)) / 4).coerceAtLeast(0.dp)
+            val compactInset = ((maxWidth - BOTTOM_ACTION_SIZE * 2 - pillWidth(2, segmentWidth)) / 4).coerceAtLeast(0.dp)
+            val closeIn = compactInset - edgeInset
+            // Held as State and read only in the glyphs' placement, so the slide
+            // re-places two glyphs a frame rather than recomposing and remeasuring
+            // the row — the capsule's own animation included — on every one.
+            val compactness = animateFloatAsState(
+                targetValue = if (compact) 1f else 0f,
+                // In step with the capsule's own width change.
+                animationSpec = tween(220),
+                label = "actionRowCompact",
+            )
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = edgeInset),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .offset { IntOffset((closeIn.toPx() * compactness.value).roundToInt(), 0) },
+                ) {
                     BottomGlyph(
-                        icon = output.icon,
-                        iconSize = output.size * (BOTTOM_ICON_SIZE / PILL_OUTPUT_SIZE),
-                        contentDescription = stringResource(Res.string.audio_output),
-                        onClick = onOpenOutput,
+                        icon = BitChordIcons.LyricsQuote,
+                        contentDescription = stringResource(if (lyricsOpen) Res.string.close_lyrics else Res.string.open_lyrics),
+                        // Lyrics and the queue are two things to show in one place, so
+                        // opening either closes the other; lit to say which is up.
+                        onClick = onToggleLyrics,
+                        highlighted = lyricsOpen,
                     )
                 }
-            }
-            Box(
-                Modifier
-                    .align(Alignment.CenterEnd)
-                    .offset { IntOffset(-(closeIn.toPx() * compactness.value).roundToInt(), 0) },
-            ) {
-                BottomGlyph(
-                    icon = BitChordIcons.Queue,
-                    contentDescription = stringResource(Res.string.up_next),
-                    onClick = onToggleQueue,
-                    highlighted = queueOpen,
-                    haptic = if (queueOpen) Haptic.Tap else Haptic.Expand,
-                )
+                AnimatedContent(
+                    targetState = showModes,
+                    transitionSpec = {
+                        (fadeIn(tween(180, delayMillis = 140)) togetherWith fadeOut(tween(140)))
+                            // Unclipped: the capsule's own rounded ends are what
+                            // the eye follows through the width change, and the
+                            // default clip cuts them square while it happens.
+                            .using(SizeTransform(clip = false) { _, _ -> tween(220) })
+                    },
+                    label = "playerBottomPill",
+                ) { showQueueModes ->
+                    if (showQueueModes) {
+                        // Spaced the same as the output capsule, so the two
+                        // read as one control growing a segment.
+                        PlayerQueueModes(
+                            shuffleEnabled, repeatMode, autoplayEnabled,
+                            onToggleShuffle, onCycleRepeat, onToggleAutoplay,
+                            segmentWidth = segmentWidth,
+                        )
+                    } else {
+                        val output = rememberOutputGlyph()
+                        BottomGlyph(
+                            icon = output.icon,
+                            iconSize = output.size * (BOTTOM_ICON_SIZE / PILL_OUTPUT_SIZE),
+                            contentDescription = stringResource(Res.string.audio_output),
+                            onClick = onOpenOutput,
+                        )
+                    }
+                }
+                Box(
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .offset { IntOffset(-(closeIn.toPx() * compactness.value).roundToInt(), 0) },
+                ) {
+                    BottomGlyph(
+                        icon = BitChordIcons.Queue,
+                        contentDescription = stringResource(Res.string.up_next),
+                        onClick = onToggleQueue,
+                        highlighted = queueOpen,
+                        haptic = if (queueOpen) Haptic.Tap else Haptic.Expand,
+                    )
+                }
             }
         }
     }

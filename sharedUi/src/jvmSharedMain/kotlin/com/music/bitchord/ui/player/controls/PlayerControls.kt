@@ -124,6 +124,8 @@ import com.music.bitchord.playback.PlaybackPosition
 import com.music.bitchord.ui.components.LINE_FADE
 import com.music.bitchord.ui.components.MenuFrostDark
 import com.music.bitchord.ui.components.liveMenuFrost
+import com.music.bitchord.ui.extension.ExtensionSlot
+import com.rechord.extension.UiSlot
 import com.music.bitchord.ui.graphics.fadingEdges
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
@@ -229,64 +231,66 @@ internal fun PlayerScrubber(
     val totalDuration = durationMs.takeIf { it > 0L }
     // One clock for the bar and the "Mixing" label, so they breathe on the same beat.
     val mixPulse = rememberMixPulse({ mixBlend.value }, enabled = !reduceAnimation)
-    Column(Modifier.fillMaxWidth()) {
-        ThinSlider(
-            value = shown,
-            onValueChange = onScrub,
-            onValueChangeFinished = onScrubFinished,
-            loading = loading,
-            mixing = mixing,
-            mixPulse = mixPulse,
-            transitionWindow = transitionWindow,
-            style = seekbarStyle,
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                // The slider's touch target extends well past the drawn bar,
-                // so pull the labels back up under it.
-                .offset(y = -SCRUBBER_LABEL_LIFT),
-        ) {
-            // Drawn like the artist line: the same accent ink, added the same way.
-            val timeColor = LocalPlayerAccent.current.copy(alpha = 0.65f)
-            Row(
-                modifier = Modifier.fillMaxWidth().additiveChrome(LocalPlayerChrome.current),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = formatTime((shown * durationMs).toLong()),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = timeColor,
-                )
-                Text(
-                    text = if (showTotalDuration && totalDuration != null) {
-                        formatTime(totalDuration)
-                    } else {
-                        "-" + formatTime(durationMs - (shown * durationMs).toLong())
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = timeColor,
-                )
-            }
-            // Pinned to the box's own centre rather than squeezed into the gap
-            // between the two timestamps: that gap's width changes by a digit's
-            // worth every time a minute rolls over. Cross-faded with "Mixing"
-            // for as long as a blend holds the bar.
+    ExtensionSlot(UiSlot.PLAYER_SCRUBBER) {
+        Column(Modifier.fillMaxWidth()) {
+            ThinSlider(
+                value = shown,
+                onValueChange = onScrub,
+                onValueChangeFinished = onScrubFinished,
+                loading = loading,
+                mixing = mixing,
+                mixPulse = mixPulse,
+                transitionWindow = transitionWindow,
+                style = seekbarStyle,
+            )
             Box(
                 modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer { alpha = 1f - mixPulse.cover },
+                    .fillMaxWidth()
+                    // The slider's touch target extends well past the drawn bar,
+                    // so pull the labels back up under it.
+                    .offset(y = -SCRUBBER_LABEL_LIFT),
             ) {
-                centerLabel()
-            }
-            val mixingShown by remember { derivedStateOf { mixPulse.cover > 0f } }
-            if (mixingShown) {
-                MixingLabel(
-                    mixPulse,
-                    Modifier
-                        .align(Alignment.Center)
-                        .padding(horizontal = 52.dp),
-                )
+                // Drawn like the artist line: the same accent ink, added the same way.
+                val timeColor = LocalPlayerAccent.current.copy(alpha = 0.65f)
+                Row(
+                    modifier = Modifier.fillMaxWidth().additiveChrome(LocalPlayerChrome.current),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = formatTime((shown * durationMs).toLong()),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = timeColor,
+                    )
+                    Text(
+                        text = if (showTotalDuration && totalDuration != null) {
+                            formatTime(totalDuration)
+                        } else {
+                            "-" + formatTime(durationMs - (shown * durationMs).toLong())
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = timeColor,
+                    )
+                }
+                // Pinned to the box's own centre rather than squeezed into the gap
+                // between the two timestamps: that gap's width changes by a digit's
+                // worth every time a minute rolls over. Cross-faded with "Mixing"
+                // for as long as a blend holds the bar.
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .graphicsLayer { alpha = 1f - mixPulse.cover },
+                ) {
+                    centerLabel()
+                }
+                val mixingShown by remember { derivedStateOf { mixPulse.cover > 0f } }
+                if (mixingShown) {
+                    MixingLabel(
+                        mixPulse,
+                        Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = 52.dp),
+                    )
+                }
             }
         }
     }

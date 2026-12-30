@@ -298,6 +298,7 @@ internal fun AppSongMenuBody(
         } else null,
         signedIn = signedIn,
         localOnly = localOnly,
+        onDismiss = { modals.songActions = null },
         likeStatus = actions.likeStatusOf(song),
         onPlayNext = { actions.playNext(song); modals.songActions = null },
         onAddToQueue = { actions.addToQueue(song); modals.songActions = null },

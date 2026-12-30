@@ -23,6 +23,12 @@ sealed interface AppRoute {
     data object ListenTogether : AppRoute
     data object WearOs : AppRoute
     data object Equalizer : AppRoute
+
+    /** Settings → Extensions. */
+    data object Extensions : AppRoute
+
+    /** A page one of them has added. */
+    data class ExtensionPage(val extensionId: String, val pageId: String) : AppRoute
     data object Replay : AppRoute
     data object History : AppRoute
     data object Discord : AppRoute

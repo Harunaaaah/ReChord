@@ -74,6 +74,7 @@ import com.music.bitchord.download.MediaTagger
 import com.music.bitchord.playback.cache.AudioCache
 import com.music.bitchord.playback.upgrade.QualityUpgrade
 import com.music.bitchord.playback.SessionTasteFeedback
+import com.music.bitchord.ui.screens.ExtensionAlerts
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.SearchSource
 import com.music.bitchord.ui.components.dialogs.BrowseTarget
@@ -193,6 +194,7 @@ internal class AppChromeModals {
     var confirmJioSaavn by mutableStateOf(false)
     var showAudioPipeline by mutableStateOf(false)
     val driveAlerts = DriveBackupAlerts()
+    val extensionAlerts = ExtensionAlerts()
     val radioListState = LazyListState()
 }
 
