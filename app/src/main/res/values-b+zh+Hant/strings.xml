@@ -2404,4 +2404,6 @@
     <string name="autoeq_applied_and_bound">已將 %1$s 指派給 %2$s</string>
     <string name="autoeq_bound_devices_badge">自動切換：%1$s</string>
     <string name="autoeq_assign_current_device_cd">指派給目前的輸出裝置</string>
+    <string name="select_tracks">選擇曲目</string>
+    <string name="deselect_all">取消全選</string>
 </resources>

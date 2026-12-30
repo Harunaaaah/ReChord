@@ -2443,4 +2443,6 @@
     <string name="autoeq_applied_and_bound">%1$s appliqué à %2$s</string>
     <string name="autoeq_bound_devices_badge">Bascule auto : %1$s</string>
     <string name="autoeq_assign_current_device_cd">Associer à la sortie audio actuelle</string>
+    <string name="select_tracks">Sélectionner des titres</string>
+    <string name="deselect_all">Tout désélectionner</string>
 </resources>

@@ -2381,4 +2381,6 @@
     <string name="autoeq_applied_and_bound">%1$s applicato a %2$s</string>
     <string name="autoeq_bound_devices_badge">Auto: %1$s</string>
     <string name="autoeq_assign_current_device_cd">Assegna al dispositivo di uscita attuale</string>
+    <string name="select_tracks">Seleziona brani</string>
+    <string name="deselect_all">Deseleziona tutto</string>
 </resources>

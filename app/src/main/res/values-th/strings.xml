@@ -2415,4 +2415,6 @@
     <string name="autoeq_applied_and_bound">ใช้ %1$s กับ %2$s แล้ว</string>
     <string name="autoeq_bound_devices_badge">อัตโนมัติ: %1$s</string>
     <string name="autoeq_assign_current_device_cd">กำหนดให้อุปกรณ์เอาต์พุตปัจจุบัน</string>
+    <string name="select_tracks">เลือกแทร็ก</string>
+    <string name="deselect_all">ยกเลิกการเลือกทั้งหมด</string>
 </resources>

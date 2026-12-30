@@ -2409,4 +2409,6 @@
     <string name="autoeq_applied_and_bound">%1$s diterapkan ke %2$s</string>
     <string name="autoeq_bound_devices_badge">Otomatis: %1$s</string>
     <string name="autoeq_assign_current_device_cd">Tetapkan ke perangkat output saat ini</string>
+    <string name="select_tracks">Pilih trek</string>
+    <string name="deselect_all">Batalkan pilih semua</string>
 </resources>

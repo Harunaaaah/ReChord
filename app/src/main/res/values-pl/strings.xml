@@ -2500,4 +2500,6 @@
     <string name="autoeq_applied_and_bound">Zastosowano %1$s dla %2$s</string>
     <string name="autoeq_bound_devices_badge">Auto: %1$s</string>
     <string name="autoeq_assign_current_device_cd">Przypisz do bieżącego wyjścia audio</string>
+    <string name="select_tracks">Wybierz utwory</string>
+    <string name="deselect_all">Odznacz wszystko</string>
 </resources>

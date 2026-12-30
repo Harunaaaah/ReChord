@@ -2442,4 +2442,6 @@
     <string name="autoeq_applied_and_bound">%1$s auf %2$s angewendet</string>
     <string name="autoeq_bound_devices_badge">Auto-Wechsel: %1$s</string>
     <string name="autoeq_assign_current_device_cd">Aktuellem Ausgabegerät zuweisen</string>
+    <string name="select_tracks">Titel auswählen</string>
+    <string name="deselect_all">Auswahl aufheben</string>
 </resources>

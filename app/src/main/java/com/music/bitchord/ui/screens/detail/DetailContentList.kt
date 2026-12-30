@@ -382,6 +382,7 @@ internal fun LazyListScope.detailSongsContent(
     onSongSwipe: (Song) -> Unit,
     onOpenLocalGroup: ((com.music.bitchord.data.local.LocalGroup) -> Unit)?,
     onLocalGroupLongPress: ((com.music.bitchord.data.local.LocalGroup) -> Unit)?,
+    trackSelection: DetailTrackSelectionState? = null,
 ) {
             when (val state = page.songs) {
                 is UiState.Loading -> if (isLocalHub && folder != null && folderState != null) {
@@ -632,21 +633,35 @@ internal fun LazyListScope.detailSongsContent(
                             if (numbered || song.thumbnailUrl != null || page.thumbnailUrl == null) song
                             else song.copy(thumbnailUrl = page.thumbnailUrl)
                         }
+                        val selectingOnline = trackSelection?.active == true
+                        val isTrackSelected = selectingOnline && song.videoId in trackSelection.selectedIds
                         SongRow(
                             song = displaySong,
                             modifier = Modifier.padding(end = gutter),
                             onClick = {
-                                val verifiedIndex = displayedQueue.getOrNull(position)
-                                    ?.takeIf { it.videoId == song.videoId && it.setVideoId == song.setVideoId }
-                                    ?.let { position }
-                                    ?: displayedQueue.indexOfFirst {
-                                        it.videoId == song.videoId && it.setVideoId == song.setVideoId
-                                    }.takeIf { it >= 0 }
-                                    ?: position
-                                playFromLibrary(displayedQueue, verifiedIndex)
+                                if (selectingOnline) {
+                                    trackSelection.toggle(song)
+                                } else {
+                                    val verifiedIndex = displayedQueue.getOrNull(position)
+                                        ?.takeIf { it.videoId == song.videoId && it.setVideoId == song.setVideoId }
+                                        ?.let { position }
+                                        ?: displayedQueue.indexOfFirst {
+                                            it.videoId == song.videoId && it.setVideoId == song.setVideoId
+                                        }.takeIf { it >= 0 }
+                                        ?: position
+                                    playFromLibrary(displayedQueue, verifiedIndex)
+                                }
                             },
-                            onLongPress = { onSongLongPress(song) },
-                            onSwipeToQueue = { onSongSwipe(song) },
+                            onLongPress = if (trackSelection != null) {
+                                {
+                                    if (trackSelection.active) trackSelection.toggle(song)
+                                    else trackSelection.start(song)
+                                }
+                            } else {
+                                { onSongLongPress(song) }
+                            },
+                            onMore = if (trackSelection != null) ({ onSongLongPress(song) }) else null,
+                            onSwipeToQueue = if (selectingOnline) null else ({ onSongSwipe(song) }),
                             rowBackground = Color.Transparent,
                             // The track's place on the release, not its place in
                             // what the filter — or a sort — left standing.
@@ -659,6 +674,7 @@ internal fun LazyListScope.detailSongsContent(
                             activeTint = palette.accent,
                             searchPlayingStyle = true,
                             showInPlaylistBadge = !hideInPlaylistBadge,
+                            selected = isTrackSelected,
                         )
                         if (position < displayedQueue.lastIndex) {
                             HorizontalDivider(
@@ -820,8 +836,11 @@ internal fun BoxScope.DetailFastScrollAndPinnedOverlays(
     folderTabsScroll: ScrollState,
     onSelectFolderTab: (LocalFolderTab) -> Unit,
     onReselectFolderTab: (LocalFolderTab) -> Unit,
+    trackSelection: DetailTrackSelectionState? = null,
+    trackSelectionHost: DetailTrackSelectionHost? = null,
 ) {
     val reorder: Any? = if (reorderActive) Unit else null
+    val onlineSelectionVisible = trackSelection != null && trackSelectionHost != null && trackSelection.active
                 if (hasFastScroll && reorder == null) {
                     val start = listLayoutSpec.contentStartIndex
                     val activeViewType = folderState?.let { it.viewTypes[it.tab] } ?: folder?.viewType
@@ -831,8 +850,9 @@ internal fun BoxScope.DetailFastScrollAndPinnedOverlays(
                     }
                     val pinnedHeaderExtra = when {
                         canPinTabs -> pinnedBarHeight + if (pinSearch) SEARCH_BAR_HEIGHT else 0.dp
+                        showPinnedSearch && onlineSelectionVisible -> SEARCH_BAR_HEIGHT + pinnedBarHeight
                         showPinnedSearch -> SEARCH_BAR_HEIGHT
-                        folderState?.selecting == true -> pinnedBarHeight
+                        folderState?.selecting == true || onlineSelectionVisible -> pinnedBarHeight
                         else -> 0.dp
                     }
                     val railTopInset = topBarContentPadding() + pinnedHeaderExtra
@@ -971,6 +991,14 @@ internal fun BoxScope.DetailFastScrollAndPinnedOverlays(
                                 onShuffle = if (searchPlays && queue.isNotEmpty()) ({ onShuffle(queue) }) else null,
                             )
                         }
+                        if (onlineSelectionVisible && showPinnedSearch && trackSelection != null && trackSelectionHost != null) {
+                            DetailTrackSelectionBar(
+                                state = trackSelection,
+                                host = trackSelectionHost,
+                                songs = songs,
+                                modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 6.dp),
+                            )
+                        }
                         if (pinTabs && folder != null && folderState != null) {
                             val isLightSurface = MaterialTheme.colorScheme.surface.luminance() > 0.5f
                             val pillContent: @Composable () -> Unit = {
@@ -1020,6 +1048,24 @@ internal fun BoxScope.DetailFastScrollAndPinnedOverlays(
                         LocalFolderSelectionBar(
                             folder = folder,
                             state = folderState,
+                            songs = songs,
+                        )
+                    }
+                } else if (onlineSelectionVisible && !showPinnedSearch && trackSelection != null && trackSelectionHost != null) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .then(
+                                if (usesAmbientBackdrop) Modifier.rechordGlassStickyBar()
+                                else Modifier.background(pageColor),
+                            )
+                            .windowInsetsPadding(horizontalSafeInsets)
+                            .padding(top = topBarContentPadding(), start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 6.dp),
+                    ) {
+                        DetailTrackSelectionBar(
+                            state = trackSelection,
+                            host = trackSelectionHost,
                             songs = songs,
                         )
                     }

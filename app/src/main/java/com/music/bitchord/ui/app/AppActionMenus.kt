@@ -1110,7 +1110,8 @@ private fun AppBrowseMenuBody(
         }.takeIf { target.fromCard },
         onAddToPlaylists = if (
             signedIn && (
-                (target.type == BrowseType.ALBUM && target.browseId != null) ||
+                ((target.type == BrowseType.ALBUM || target.type == BrowseType.PLAYLIST) &&
+                    target.browseId != null && !target.browseId.startsWith("local:")) ||
                     (target.featuredPick != null && target.songs.isNotEmpty())
                 )
         ) {
@@ -1120,6 +1121,19 @@ private fun AppBrowseMenuBody(
                 actions.withBrowseSongs(target) { songs ->
                     if (songs.isNotEmpty()) shell.albumPlaylistTarget = target.copy(songs = songs)
                 }
+            }
+        } else null,
+        onSelectTracks = if (
+            !target.fromCard &&
+            hasPlayableSongs &&
+            shell.reorderTarget == null &&
+            (target.type == BrowseType.PLAYLIST || target.type == BrowseType.ALBUM) &&
+            target.browseId != null &&
+            !target.browseId.startsWith("local:")
+        ) {
+            {
+                shell.browseActions = null
+                shell.detailSelectTracksBrowseId = target.browseId
             }
         } else null,
         onOpen = target.browseId?.takeIf { target.fromCard }?.let { id ->

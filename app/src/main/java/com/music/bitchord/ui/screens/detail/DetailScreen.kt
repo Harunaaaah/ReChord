@@ -366,15 +366,12 @@ fun DetailScreen(
      * [ArtworkPalette] so it reads as this page rather than a sheet over it.
      */
     reorder: (@Composable (ArtworkPalette) -> Unit)? = null,
+    trackSelectionHost: DetailTrackSelectionHost? = null,
 ) {
     val isPlaylistSyncing = rememberIsPlaylistSyncing(page.browseId, onRefreshPlaylist != null)
     var manualPlaylistRefreshing by remember(page.browseId) { mutableStateOf(false) }
     LaunchedEffect(manualPlaylistRefreshing, isPlaylistSyncing) {
-        if (!manualPlaylistRefreshing) return@LaunchedEffect
-        if (!isPlaylistSyncing) {
-            delay(350)
-            if (!isPlaylistSyncing) manualPlaylistRefreshing = false
-        }
+        if (manualPlaylistRefreshing && !isPlaylistSyncing) { delay(350); if (!isPlaylistSyncing) manualPlaylistRefreshing = false }
     }
     val rawSongs = (page.songs as? UiState.Success)?.data.orEmpty()
     val localRoot = LocalGroups.folderOf(page.browseId)
@@ -875,10 +872,9 @@ fun DetailScreen(
     val folderState = folder?.state
     val (folderGroups, folderGroupsLoading) = if (folder != null && folderState != null) {
         rememberLocalFolderGroups(page.browseId, folder, folderState.tab, filteredRawSongs, effectiveQuery, scanProgress.isActive)
-    } else {
-        emptyList<com.music.bitchord.data.local.LocalGroup>() to false
-    }
+    } else emptyList<com.music.bitchord.data.local.LocalGroup>() to false
     BackHandler(enabled = folderState?.selecting == true) { folderState?.clear() }
+    val trackSelection = rememberOnlineTrackSelection(page, folder, reorder != null, trackSelectionHost)
 
     // What marks a row as already downloaded, tinted from the sleeve like the
     // rest of the page. Null on any page that is itself a reading of this
@@ -1473,6 +1469,7 @@ fun DetailScreen(
                 onSongSwipe = onSongSwipe,
                 onOpenLocalGroup = onOpenLocalGroup,
                 onLocalGroupLongPress = onLocalGroupLongPress,
+                trackSelection = trackSelection,
             )
 
             detailSuggestedAndSections(
@@ -1658,6 +1655,8 @@ fun DetailScreen(
                     folderTabsScroll = folderTabsScroll,
                     onSelectFolderTab = onSelectFolderTab,
                     onReselectFolderTab = onReselectFolderTab,
+                    trackSelection = trackSelection,
+                    trackSelectionHost = trackSelectionHost,
                 )
     }
             }

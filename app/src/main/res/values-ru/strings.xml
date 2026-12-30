@@ -2494,4 +2494,6 @@
     <string name="autoeq_applied_and_bound">%1$s назначен для %2$s</string>
     <string name="autoeq_bound_devices_badge">Авто: %1$s</string>
     <string name="autoeq_assign_current_device_cd">Назначить текущему устройству вывода</string>
+    <string name="select_tracks">Выбрать треки</string>
+    <string name="deselect_all">Снять выделение</string>
 </resources>

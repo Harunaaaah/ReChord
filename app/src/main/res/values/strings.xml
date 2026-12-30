@@ -2327,4 +2327,6 @@
     <string name="autoeq_applied_and_bound">Applied %1$s to %2$s</string>
     <string name="autoeq_bound_devices_badge">Auto-switch: %1$s</string>
     <string name="autoeq_assign_current_device_cd">Assign to current output device</string>
+    <string name="select_tracks">Select tracks</string>
+    <string name="deselect_all">Deselect all</string>
 </resources>

@@ -304,6 +304,7 @@ internal class AppShellState(
     var browseMenuOrigin by mutableStateOf<HeldItem?>(null)
     var browseMenuAnchor by mutableStateOf<Rect?>(null)
     var browseRenameInSheet by mutableStateOf(false)
+    var detailSelectTracksBrowseId by mutableStateOf<String?>(null)
     var receiptSource by mutableStateOf<com.music.bitchord.ui.receipt.ReceiptSource?>(null)
     var reorderTarget by mutableStateOf<UserPlaylist?>(null)
     var reorderEntries by mutableStateOf<UiState<List<Song>>>(UiState.Loading)

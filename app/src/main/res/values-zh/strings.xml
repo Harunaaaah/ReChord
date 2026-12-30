@@ -2409,4 +2409,6 @@
     <string name="autoeq_applied_and_bound">已将 %1$s 绑定到 %2$s</string>
     <string name="autoeq_bound_devices_badge">自动切换：%1$s</string>
     <string name="autoeq_assign_current_device_cd">绑定到当前输出设备</string>
+    <string name="select_tracks">选择曲目</string>
+    <string name="deselect_all">取消全选</string>
 </resources>

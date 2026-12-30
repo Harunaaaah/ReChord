@@ -2447,4 +2447,6 @@
     <string name="autoeq_applied_and_bound">%1$s הוחל על %2$s</string>
     <string name="autoeq_bound_devices_badge">אוטומטי: %1$s</string>
     <string name="autoeq_assign_current_device_cd">שייך למכשיר היציאה הנוכחי</string>
+    <string name="select_tracks">בחר רצועות</string>
+    <string name="deselect_all">בטל בחירת הכל</string>
 </resources>

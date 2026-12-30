@@ -508,6 +508,29 @@ internal fun AppReleaseDetailPage(
         } else {
             null
         },
+        trackSelectionHost = com.music.bitchord.ui.screens.detail.DetailTrackSelectionHost(
+            onAddToPlaylist = if (signedIn) {
+                { chosen ->
+                    viewModel.loadPlaylists()
+                    shell.albumPlaylistTarget = BrowseTarget(
+                        browseId = page.browseId,
+                        title = page.title,
+                        subtitle = page.subtitle,
+                        thumbnailUrl = page.thumbnailUrl,
+                        type = page.type,
+                        songs = chosen,
+                        fromCard = false,
+                    )
+                }
+            } else null,
+            onAddToQueue = actions::addSongsToQueue,
+            selectRequested = shell.detailSelectTracksBrowseId == page.browseId,
+            onConsumeSelectRequest = {
+                if (shell.detailSelectTracksBrowseId == page.browseId) {
+                    shell.detailSelectTracksBrowseId = null
+                }
+            },
+        ),
     )
 }
 

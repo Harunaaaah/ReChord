@@ -6,6 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import com.music.bitchord.ui.icons.rounded.Image
 import com.music.bitchord.ui.icons.rounded.RestartAlt
 import androidx.compose.material3.MaterialTheme
@@ -116,6 +117,8 @@ fun BrowseActionsMenu(
     onPlay: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
     onAddToPlaylists: (() -> Unit)? = null,
+    /** Enters multi-select mode on the currently open online playlist or album. */
+    onSelectTracks: (() -> Unit)? = null,
     /** Null where the menu was opened from the page it would navigate to. */
     onOpen: (() -> Unit)? = null,
     onDownloadAll: (() -> Unit)? = null,
@@ -202,6 +205,13 @@ fun BrowseActionsMenu(
                 .verticalScroll(rememberScrollState()),
         ) {
             if (!target.fromCard) {
+                onSelectTracks?.let {
+                    ActionRow(
+                        icon = androidx.compose.material.icons.Icons.Rounded.Check,
+                        label = stringResource(R.string.select_tracks),
+                        onClick = it,
+                    )
+                }
                 onAddToPlaylists?.let {
                     ActionRow(
                         icon = SfIcons.AddToPlaylist,

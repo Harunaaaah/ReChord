@@ -2399,4 +2399,6 @@
     <string name="autoeq_applied_and_bound">%1$s, %2$s için uygulandı</string>
     <string name="autoeq_bound_devices_badge">Otomatik: %1$s</string>
     <string name="autoeq_assign_current_device_cd">Geçerli çıkış cihazına ata</string>
+    <string name="select_tracks">Parçaları seç</string>
+    <string name="deselect_all">Tüm seçimi kaldır</string>
 </resources>

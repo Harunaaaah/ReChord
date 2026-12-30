@@ -2349,4 +2349,6 @@
     <string name="autoeq_applied_and_bound">Đã áp dụng %1$s cho %2$s</string>
     <string name="autoeq_bound_devices_badge">Tự chuyển: %1$s</string>
     <string name="autoeq_assign_current_device_cd">Gán cho thiết bị đầu ra hiện tại</string>
+    <string name="select_tracks">Chọn bài hát</string>
+    <string name="deselect_all">Bỏ chọn tất cả</string>
 </resources>
