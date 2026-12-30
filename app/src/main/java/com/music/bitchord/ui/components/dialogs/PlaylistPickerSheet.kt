@@ -43,6 +43,7 @@ import com.music.bitchord.ui.icons.rounded.Public
 import com.music.bitchord.ui.icons.rounded.RadioButtonUnchecked
 import com.music.bitchord.ui.components.SearchField
 import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
+import com.music.bitchord.ui.components.glass.ReChordGlassChip
 import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
 import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.material3.CircularProgressIndicator
@@ -727,36 +728,19 @@ private fun PrivacyPill(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val content = if (selected) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(percent = 50))
-            .background(
-                if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant
-                },
+    ReChordGlassChip(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+        minHeight = 36.dp,
+        horizontalPadding = 12.dp,
+        verticalPadding = 7.dp,
+        leadingIcon = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
             )
-            .clickable(onClick = onClick)
-            .padding(start = 11.dp, end = 14.dp, top = 7.dp, bottom = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = content,
-            modifier = Modifier.size(16.dp),
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleMedium,
-            color = content,
-        )
-    }
+        },
+    )
 }

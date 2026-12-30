@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -7,11 +8,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -20,6 +21,8 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.music.bitchord.ui.components.glass.GlassBadgeTone
+import com.music.bitchord.ui.components.glass.rememberGlassBadgeColors
 
 /**
  * Pure-vector, zero-bitmap "Hi-Res" pill badge for lossless audio exceeding
@@ -32,11 +35,17 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun HiResBadge(
     modifier: Modifier = Modifier,
-    tint: Color = MaterialTheme.colorScheme.onSurface,
+    tint: Color = Color.Unspecified,
 ) {
+    val badgeColors = rememberGlassBadgeColors(GlassBadgeTone.HI_RES)
+    val resolvedTint = if (tint != Color.Unspecified) tint else badgeColors.contentColor
+    val resolvedBorder = if (tint != Color.Unspecified) tint.copy(alpha = 0.72f) else badgeColors.borderColor
+    val resolvedContainer = if (tint != Color.Unspecified) Color.Transparent else badgeColors.containerColor
     Row(
         modifier = modifier
-            .border(1.dp, tint.copy(alpha = 0.72f), CircleShape)
+            .clip(CircleShape)
+            .background(resolvedContainer, CircleShape)
+            .border(1.dp, resolvedBorder, CircleShape)
             .padding(horizontal = 5.dp, vertical = 1.5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -44,12 +53,12 @@ fun HiResBadge(
         Icon(
             imageVector = HiResWaveIcon,
             contentDescription = null,
-            tint = tint,
+            tint = resolvedTint,
             modifier = Modifier.size(11.dp),
         )
         Text(
             text = "Hi-Res",
-            color = tint,
+            color = resolvedTint,
             fontSize = 9.5.sp,
             lineHeight = 11.sp,
             fontWeight = FontWeight.Bold,

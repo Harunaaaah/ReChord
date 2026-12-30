@@ -1,6 +1,8 @@
 package com.music.bitchord.ui.screens.settings
 
 import com.music.bitchord.ui.icons.SfIcons
+import com.music.bitchord.ui.components.glass.GlassBadgeTone
+import com.music.bitchord.ui.components.glass.ReChordBadge
 import com.music.bitchord.ui.components.glass.rechordGlassCard
 import com.music.bitchord.wear.WatchInstaller
 import android.content.Context
@@ -906,14 +908,11 @@ internal fun SettingsSubRow(
 /** Marks the connection whose ceiling is actually in force right now. */
 @Composable
 internal fun Badge(text: String) {
-    Text(
-        text = text.uppercase(Locale.ROOT),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier
-            .clip(RoundedCornerShape(5.dp))
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+    ReChordBadge(
+        text = text,
+        tone = GlassBadgeTone.ACCENT,
+        uppercase = true,
+        shape = RoundedCornerShape(5.dp),
     )
 }
 

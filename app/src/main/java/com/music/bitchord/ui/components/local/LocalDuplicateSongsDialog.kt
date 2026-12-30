@@ -38,6 +38,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.music.bitchord.ui.components.glass.GlassBadgeTone
+import com.music.bitchord.ui.components.glass.ReChordBadge
 import com.music.bitchord.ui.components.glass.ReChordGlassCheckbox
 import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
 import com.music.bitchord.ui.components.glass.ReChordTextButton
@@ -501,21 +503,10 @@ internal fun LocalDuplicateSongsDialog(
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             ) {
                                                 if (copy.isRecommendedKeep) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .clip(RoundedCornerShape(6.dp))
-                                                            .background(scheme.primary.copy(alpha = 0.14f))
-                                                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                                                    ) {
-                                                        Text(
-                                                            text = stringResource(R.string.local_duplicates_best_badge),
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            color = scheme.primary,
-                                                            maxLines = 1,
-                                                            softWrap = false,
-                                                        )
-                                                    }
+                                                    ReChordBadge(
+                                                        text = stringResource(R.string.local_duplicates_best_badge),
+                                                        tone = GlassBadgeTone.ACCENT,
+                                                    )
                                                 }
                                                 Text(
                                                     text = copy.qualityAndSizeLine,

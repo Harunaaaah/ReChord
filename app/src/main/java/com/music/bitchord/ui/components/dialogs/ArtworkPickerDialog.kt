@@ -52,6 +52,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.music.bitchord.ui.components.glass.ReChordGlassChip
 import com.music.bitchord.ui.components.glass.ReChordGlassTextField
 import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
 import com.music.bitchord.ui.components.glass.ReChordTextButton
@@ -668,41 +669,17 @@ internal fun ArtworkPickerDialog(
 private fun ArtworkSourcePill(
     label: String,
     selected: Boolean,
-    useGlass: Boolean,
+    @Suppress("UNUSED_PARAMETER") useGlass: Boolean,
     onClick: () -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val bg = when {
-        selected -> scheme.primary
-        useGlass -> glassIndicatorColor()
-        else -> scheme.onSurface.copy(alpha = 0.08f)
-    }
-    val fg = if (selected) scheme.onPrimary else scheme.onSurfaceVariant
-    val borderColor = when {
-        selected -> scheme.primary
-        useGlass -> GLASS_EDGE_COLOR
-        else -> scheme.outline
-    }
-    Box(
-        modifier = Modifier
-            .heightIn(min = 36.dp)
-            .clip(CircleShape)
-            .background(bg)
-            .then(if (!selected && useGlass) Modifier.liquidGlassRim(CircleShape) else Modifier)
-            .border(if (useGlass && !selected) GLASS_EDGE_WIDTH else 1.dp, borderColor, CircleShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = fg,
-            maxLines = 1,
-            softWrap = false,
-        )
-    }
+    ReChordGlassChip(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+        minHeight = 36.dp,
+        horizontalPadding = 14.dp,
+        verticalPadding = 7.dp,
+    )
 }
 
 @Composable

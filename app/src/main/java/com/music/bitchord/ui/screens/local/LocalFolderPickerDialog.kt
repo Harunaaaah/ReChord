@@ -53,6 +53,7 @@ import androidx.compose.material3.Text
 import com.music.bitchord.ui.components.chrome.IosSwitch
 import com.music.bitchord.ui.components.glass.ReChordGlassButton
 import com.music.bitchord.ui.components.glass.ReChordGlassCheckbox
+import com.music.bitchord.ui.components.glass.ReChordGlassChip
 import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
 import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
@@ -430,35 +431,22 @@ private fun ModeChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val bg = if (selected) scheme.primary else scheme.onSurface.copy(alpha = 0.07f)
-    val fg = if (selected) scheme.onPrimary else scheme.onSurfaceVariant
-    val borderColor = if (selected) scheme.primary else scheme.outline
-    Row(
-        modifier = modifier
-            .heightIn(min = 44.dp)
-            .clip(CircleShape)
-            .background(bg)
-            .then(if (!selected) Modifier.liquidGlassRim(CircleShape) else Modifier)
-            .border(1.dp, borderColor, CircleShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        if (selected) {
-            Icon(Icons.Rounded.Check, contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = fg,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    ReChordGlassChip(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier,
+        minHeight = 44.dp,
+        horizontalPadding = 12.dp,
+        verticalPadding = 8.dp,
+        leadingIcon = if (selected) {
+            {
+                Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+            }
+        } else {
+            null
+        },
+    )
 }
 
 @Composable

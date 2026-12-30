@@ -48,6 +48,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import com.music.bitchord.ui.components.glass.ReChordGlassButton
+import com.music.bitchord.ui.components.glass.ReChordGlassChip
 import com.music.bitchord.ui.components.glass.ReChordGlassTextField
 import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
 import com.music.bitchord.ui.components.glass.ReChordTextButton
@@ -923,48 +924,16 @@ private fun DiagnosticPillChip(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(999.dp)
-    val interactionSource = remember { MutableInteractionSource() }
-    Box(
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .selectable(
-                selected = selected,
-                enabled = enabled,
-                role = Role.RadioButton,
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Surface(
-            modifier = Modifier
-                .heightIn(min = 36.dp)
-                .clip(shape)
-                .indication(interactionSource, LocalIndication.current),
-            shape = shape,
-            color = if (selected) scheme.primary else scheme.surfaceVariant.copy(alpha = 0.45f),
-            contentColor = if (selected) scheme.onPrimary else scheme.onSurface,
-            border = if (selected) null else BorderStroke(1.dp, scheme.outline.copy(alpha = 0.28f)),
-            tonalElevation = 0.dp,
-        ) {
-            Box(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
+    ReChordGlassChip(
+        label = label,
+        selected = selected,
+        enabled = enabled,
+        onClick = onClick,
+        modifier = Modifier.minimumInteractiveComponentSize(),
+        minHeight = 36.dp,
+        horizontalPadding = 14.dp,
+        verticalPadding = 8.dp,
+    )
 }
 
 @StringRes
