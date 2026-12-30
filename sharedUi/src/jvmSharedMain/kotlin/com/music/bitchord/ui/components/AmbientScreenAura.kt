@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -176,6 +177,15 @@ class AppAmbientBackdropState internal constructor(
     internal val secondary: State<Color>,
     internal val tertiary: State<Color>,
 )
+
+/**
+ * Provides the hoisted [AppAmbientBackdropState] specifically to `Release` / detail destinations
+ * (such as Local Music category subpages, Downloads, SMB/WebDAV, and coverless playlists) whose
+ * host slot skipped drawing [AppAmbientBackdrop] so album/artist pages with `DetailMeshBackdrop`
+ * avoid double-drawing. Null on Tab/Route destinations that already draw [AppAmbientBackdrop]
+ * at the host level, and on `:tv` / `:wearos`.
+ */
+val LocalReleaseAmbientBackdrop = compositionLocalOf<AppAmbientBackdropState?> { null }
 
 /**
  * Animates and holds the resolved 3-blob [AppBackdropPalette] once at the navigation host

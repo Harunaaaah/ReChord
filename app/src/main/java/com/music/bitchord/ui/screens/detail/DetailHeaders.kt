@@ -31,7 +31,9 @@ import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import com.music.bitchord.ui.components.chrome.horizontalSafeInsets
 import com.music.bitchord.ui.components.chrome.liquidGlassRim
 import com.music.bitchord.ui.components.chrome.continuous
+import com.music.bitchord.ui.components.AppAmbientBackdrop
 import com.music.bitchord.ui.components.FadingText
+import com.music.bitchord.ui.components.LocalReleaseAmbientBackdrop
 import com.music.bitchord.ui.components.longPressMenuClickable
 import com.music.bitchord.ui.components.menuAnchor
 import androidx.compose.foundation.layout.Arrangement
@@ -476,6 +478,37 @@ internal fun rememberDetailPalette(
         keyColors = if (meshEnabled) keyColors else null,
     )
     return DetailPaletteState(palette = palette, useMesh = useMesh)
+}
+
+/**
+ * Pure decision helper: a detail/release page falls back to the app-wide ambient backdrop
+ * when it has no artwork mesh of its own and its root surface is transparent (e.g. Local
+ * Music categories, Downloads, SMB/WebDAV, or coverless folders/playlists).
+ */
+internal fun shouldShowReleaseAmbientBackdrop(
+    useMesh: Boolean,
+    rootSurfaceColor: Color,
+): Boolean = !useMesh && rootSurfaceColor == Color.Transparent
+
+@Composable
+internal fun DetailRootBackdrop(
+    useMesh: Boolean,
+    rootSurfaceColor: Color,
+    imageUrl: String?,
+    fallback: Color,
+    modifier: Modifier = Modifier,
+) {
+    if (useMesh) {
+        DetailMeshBackdrop(
+            imageUrl = imageUrl,
+            fallback = fallback,
+            modifier = modifier,
+        )
+    } else if (shouldShowReleaseAmbientBackdrop(useMesh = false, rootSurfaceColor = rootSurfaceColor)) {
+        LocalReleaseAmbientBackdrop.current?.let { ambient ->
+            AppAmbientBackdrop(state = ambient, modifier = modifier)
+        }
+    }
 }
 
 @Composable

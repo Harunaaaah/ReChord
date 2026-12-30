@@ -145,6 +145,7 @@ import com.music.bitchord.ui.screens.detail.detailSortKey
 import com.music.bitchord.ui.screens.detail.songSortForBrowseId
 import com.music.bitchord.ui.components.AppAmbientBackdrop
 import com.music.bitchord.ui.components.AppAmbientBackdropState
+import com.music.bitchord.ui.components.LocalReleaseAmbientBackdrop
 import com.music.bitchord.ui.components.dialogs.DownloadManagerPage
 import com.music.bitchord.ui.components.rememberAppAmbientBackdropState
 import com.music.bitchord.ui.theme.ArtworkPalette
@@ -444,7 +445,10 @@ internal fun PageDestinationSlot(
     } else {
         Modifier.fillMaxSize().windowInsetsPadding(horizontalSafeInsets)
     }
-    CompositionLocalProvider(LocalPlayingBarsMotion provides barsMotion) {
+    CompositionLocalProvider(
+        LocalPlayingBarsMotion provides barsMotion,
+        LocalReleaseAmbientBackdrop provides if (destination is AppDestination.Release) backdropState else null,
+    ) {
         Box(
             Modifier
                 .fillMaxSize()

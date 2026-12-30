@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -36,7 +37,25 @@ import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import com.music.bitchord.ui.theme.LocalAccentStyle
 import com.music.bitchord.ui.theme.LocalReChordAccent
-import com.music.bitchord.ui.theme.LocalReChordOnAccent
+
+/** The iOS switch pill thumb always stays crisp white in both ON and OFF states. */
+internal val IosSwitchThumbColor: Color = Color.White
+
+/** Pure track-color resolver for [IosSwitch], shared with unit tests. */
+internal fun resolveIosSwitchTrackColor(
+    checked: Boolean,
+    dark: Boolean,
+    accentStyle: AccentStyle,
+    accent: Color,
+): Color {
+    val useAccentTrack = accentStyle != AccentStyle.MONOCHROME && accent != Color.Unspecified
+    return when {
+        checked && useAccentTrack -> accent
+        checked && dark -> Color(0xFF30D158)
+        checked -> Color(0xFF34C759)
+        else -> Color(0xFF8E8E93).copy(alpha = if (dark) 0.36f else 0.22f)
+    }
+}
 
 /**
  * The iOS 26 switch: a wide green capsule and a white pill of a thumb, which
@@ -86,26 +105,14 @@ fun IosSwitch(
     )
     val accentStyle = LocalAccentStyle.current
     val accent = LocalReChordAccent.current
-    val onAccent = LocalReChordOnAccent.current
-    val useAccentTrack = accentStyle != AccentStyle.MONOCHROME && accent != Color.Unspecified
     val track by animateColorAsState(
-        targetValue = when {
-            checked && useAccentTrack -> accent
-            checked && dark -> Color(0xFF30D158)
-            checked -> Color(0xFF34C759)
-            else -> Color(0xFF8E8E93).copy(alpha = if (dark) 0.36f else 0.22f)
-        },
+        targetValue = resolveIosSwitchTrackColor(
+            checked = checked,
+            dark = dark,
+            accentStyle = accentStyle,
+            accent = accent,
+        ),
         label = "iosSwitchTrack",
-    )
-    // Match the thumb to WCAG-AA onAccent when checked on bright accents (e.g. Warm Amber
-    // in dark mode) so thumb-to-track contrast always exceeds 4.5:1.
-    val thumbColor by animateColorAsState(
-        targetValue = if (checked && useAccentTrack && onAccent != Color.Unspecified) {
-            onAccent
-        } else {
-            Color.White
-        },
-        label = "iosSwitchThumbColor",
     )
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
 
@@ -152,7 +159,8 @@ fun IosSwitch(
                 }
                 .size(ThumbWidth, ThumbHeight)
                 .shadow(2.dp, CircleShape)
-                .background(thumbColor, CircleShape),
+                .background(IosSwitchThumbColor, CircleShape)
+                .border(0.5.dp, Color.Black.copy(alpha = 0.08f), CircleShape),
         )
     }
 }

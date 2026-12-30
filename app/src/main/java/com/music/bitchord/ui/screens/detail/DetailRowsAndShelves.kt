@@ -31,7 +31,10 @@ import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import com.music.bitchord.ui.components.chrome.horizontalSafeInsets
 import com.music.bitchord.ui.components.chrome.liquidGlassRim
 import com.music.bitchord.ui.components.chrome.continuous
+import com.music.bitchord.ui.components.AppAmbientBackdrop
 import com.music.bitchord.ui.components.FadingText
+import com.music.bitchord.ui.components.LocalReleaseAmbientBackdrop
+import com.music.bitchord.ui.components.glass.rechordGlassStickyBar
 import com.music.bitchord.ui.components.longPressMenuClickable
 import com.music.bitchord.ui.components.menuAnchor
 import androidx.compose.foundation.layout.Arrangement
@@ -987,7 +990,17 @@ internal fun ArtistShelfGridPage(
             gridState.scrollToItem(0)
         }
     }
-    BoxWithConstraints(modifier.fillMaxSize().background(palette.background)) {
+    val usesAmbientBackdrop = palette.background == MaterialTheme.colorScheme.background
+    BoxWithConstraints(
+        modifier
+            .fillMaxSize()
+            .background(palette.background),
+    ) {
+        if (usesAmbientBackdrop) {
+            LocalReleaseAmbientBackdrop.current?.let { ambient ->
+                AppAmbientBackdrop(state = ambient, modifier = Modifier.matchParentSize())
+            }
+        }
         val layoutDir = LocalLayoutDirection.current
         val safeH = horizontalSafeInsets.asPaddingValues()
         val safeW = (maxWidth - safeH.calculateStartPadding(layoutDir) - safeH.calculateEndPadding(layoutDir))
@@ -1041,7 +1054,10 @@ internal fun ArtistShelfGridPage(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .background(palette.background)
+                    .then(
+                        if (usesAmbientBackdrop) Modifier.rechordGlassStickyBar()
+                        else Modifier.background(palette.background),
+                    )
                     .windowInsetsPadding(horizontalSafeInsets)
                     .padding(top = topInset),
             ) {
@@ -1229,7 +1245,17 @@ internal fun ArtistAllSongsPage(
             listState.scrollToItem(0)
         }
     }
-    Box(modifier.fillMaxSize().background(palette.background)) {
+    val usesAmbientBackdrop = palette.background == MaterialTheme.colorScheme.background
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(palette.background),
+    ) {
+        if (usesAmbientBackdrop) {
+            LocalReleaseAmbientBackdrop.current?.let { ambient ->
+                AppAmbientBackdrop(state = ambient, modifier = Modifier.matchParentSize())
+            }
+        }
         val topInset = topBarContentPadding()
         LazyColumn(
             state = listState,
@@ -1301,7 +1327,10 @@ internal fun ArtistAllSongsPage(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .background(palette.background)
+                    .then(
+                        if (usesAmbientBackdrop) Modifier.rechordGlassStickyBar()
+                        else Modifier.background(palette.background),
+                    )
                     .windowInsetsPadding(horizontalSafeInsets)
                     .padding(top = topInset),
             ) {

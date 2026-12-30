@@ -1010,13 +1010,13 @@ fun DetailScreen(
             }
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides palette.onBackground) {
             BoxWithConstraints(Modifier.fillMaxSize().background(rootSurfaceColor)) {
-                if (paletteState.useMesh) {
-                    DetailMeshBackdrop(
-                        imageUrl = detailArtworkUrl,
-                        fallback = pageColor,
-                        modifier = Modifier.matchParentSize(),
-                    )
-                }
+                DetailRootBackdrop(
+                    useMesh = paletteState.useMesh,
+                    rootSurfaceColor = rootSurfaceColor,
+                    imageUrl = detailArtworkUrl,
+                    fallback = pageColor,
+                    modifier = Modifier.matchParentSize(),
+                )
                 val layoutDir = LocalLayoutDirection.current
                 val safeHorizontal = horizontalSafeInsets.asPaddingValues()
                 val safeStart = safeHorizontal.calculateStartPadding(layoutDir)

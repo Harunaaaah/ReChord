@@ -31,7 +31,10 @@ import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import com.music.bitchord.ui.components.chrome.horizontalSafeInsets
 import com.music.bitchord.ui.components.chrome.liquidGlassRim
 import com.music.bitchord.ui.components.chrome.continuous
+import com.music.bitchord.ui.components.glass.GlassSurfaceRole
 import com.music.bitchord.ui.components.glass.rechordGlassBanner
+import com.music.bitchord.ui.components.glass.rechordGlassStickyBar
+import com.music.bitchord.ui.components.glass.rememberGlassSurfaceSpec
 import com.music.bitchord.ui.components.FadingText
 import com.music.bitchord.ui.components.longPressMenuClickable
 import com.music.bitchord.ui.components.menuAnchor
@@ -905,11 +908,18 @@ internal fun BoxScope.DetailFastScrollAndPinnedOverlays(
                 // Continuous top-bar backdrop shield fades in gradually as the pill bar approaches
                 // its sticky resting position. Under Liquid Glass + Progressive Blur (when not
                 // searching), TopFadeBlur provides real progressive blur so we skip the opaque shield.
+                val usesAmbientBackdrop = pageColor == MaterialTheme.colorScheme.background
                 val floatingGlassTabs = glassTabsActive && stickyTabsBackdrop != null && !showPinnedSearch
-                if (folderState?.selecting != true &&
+                val pinTabs = showStickyTabs && folder != null && folderState != null
+                val selectionVisible = folder != null && folderState != null && folderState.selecting
+                val useGlassPinnedBar = usesAmbientBackdrop && !floatingGlassTabs && !selectionVisible && (pinTabs || showPinnedSearch)
+                val shieldBannerSpec = if (usesAmbientBackdrop) rememberGlassSurfaceSpec(role = GlassSurfaceRole.BANNER) else null
+                if (!selectionVisible &&
                     (canPinTabs || showPinnedSearch) &&
-                    !(floatingGlassTabs && progressiveBlurTabs)
+                    !(floatingGlassTabs && progressiveBlurTabs) &&
+                    !useGlassPinnedBar
                 ) {
+                    val shieldColor = shieldBannerSpec?.fillColor ?: pageColor
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -917,7 +927,7 @@ internal fun BoxScope.DetailFastScrollAndPinnedOverlays(
                             .height(topBarContentPadding())
                             .drawBehind {
                                 val a = topShieldAlphaState.value
-                                if (a > 0f) drawRect(pageColor.copy(alpha = a))
+                                if (a > 0f) drawRect(shieldColor.copy(alpha = shieldColor.alpha * a))
                             },
                     )
                 }
@@ -926,14 +936,23 @@ internal fun BoxScope.DetailFastScrollAndPinnedOverlays(
                 // the pill strip pins right below the top bar sharing the same horizontal ScrollState.
                 // Under Liquid Glass (when not searching), the pinned pill floats directly over the
                 // scrolling content using a dedicated sibling LayerBackdrop instead of an opaque slab.
-                val pinTabs = showStickyTabs && folder != null && folderState != null
                 if (pinTabs || showPinnedSearch) {
                     Column(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
-                            .padding(top = topBarContentPadding())
-                            .then(if (floatingGlassTabs) Modifier else Modifier.background(pageColor))
+                            .then(
+                                when {
+                                    useGlassPinnedBar -> Modifier
+                                        .rechordGlassStickyBar()
+                                        .padding(top = topBarContentPadding())
+                                    floatingGlassTabs || (usesAmbientBackdrop && selectionVisible) -> Modifier
+                                        .padding(top = topBarContentPadding())
+                                    else -> Modifier
+                                        .padding(top = topBarContentPadding())
+                                        .background(pageColor)
+                                },
+                            )
                             .windowInsetsPadding(horizontalSafeInsets),
                     ) {
                         // The local search's filter field stays on screen with the tabs: a
@@ -986,12 +1005,15 @@ internal fun BoxScope.DetailFastScrollAndPinnedOverlays(
                     }
                 }
 
-                if (folder != null && folderState != null && folderState.selecting) {
+                if (selectionVisible && folder != null && folderState != null) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
-                            .background(pageColor)
+                            .then(
+                                if (usesAmbientBackdrop) Modifier.rechordGlassStickyBar()
+                                else Modifier.background(pageColor),
+                            )
                             .windowInsetsPadding(horizontalSafeInsets)
                             .padding(top = topBarContentPadding(), start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 6.dp),
                     ) {

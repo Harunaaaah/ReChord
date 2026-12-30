@@ -27,7 +27,6 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -44,11 +43,13 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,12 +67,18 @@ import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.settings.LocalMusicViewPrefs
 import com.music.bitchord.data.settings.SongSort
 import com.music.bitchord.ui.components.PAGE_GUTTER
+import com.music.bitchord.ui.components.glass.GlassSurfaceRole
+import com.music.bitchord.ui.components.glass.applyGlassSurfaceSpec
+import com.music.bitchord.ui.components.glass.rememberGlassSurfaceSpec
+import com.music.bitchord.ui.components.glass.resolveGlassChipContentColor
 import com.music.bitchord.ui.components.longPressMenuClickable
 import com.music.bitchord.ui.components.menuAnchor
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.graphics.rememberCompactArtworkRequest
 import com.music.bitchord.ui.graphics.takeIfKnownArtwork
 import com.music.bitchord.ui.theme.ArtworkPalette
+import com.music.bitchord.ui.theme.LocalReChordOnAccent
+import com.music.bitchord.ui.theme.isAmoledScheme
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -696,29 +703,50 @@ internal fun FolderBreadcrumbsRow(
     ) {
         itemsIndexed(breadcrumbs, key = { i, item -> "crumb:$i:${item.first}" }) { index, (path, label) ->
             val isLast = index == breadcrumbs.lastIndex
+            val scheme = MaterialTheme.colorScheme
+            val isAmoled = scheme.isAmoledScheme()
+            val liveOnAccent = LocalReChordOnAccent.current
+            val resolvedOnPrimary = if (liveOnAccent != Color.Unspecified) liveOnAccent else scheme.onPrimary
+            val chipSpec = rememberGlassSurfaceSpec(
+                role = GlassSurfaceRole.CHIP,
+                selected = isLast,
+            )
+            val pillContentColor = resolveGlassChipContentColor(
+                spec = chipSpec,
+                selected = isLast,
+                isAmoled = isAmoled,
+                onSurface = palette.onBackground,
+                onPrimary = resolvedOnPrimary,
+            )
+            val pillShape = RoundedCornerShape(999.dp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
                         .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .clickable(enabled = !isLast) {
+                        .clip(pillShape)
+                        .clickable(enabled = !isLast, role = Role.Button) {
                             onSelectPath(path, label)
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (isLast) palette.accent.copy(alpha = 0.16f) else palette.onBackground.copy(alpha = 0.08f),
+                    Box(
+                        modifier = Modifier
+                            .applyGlassSurfaceSpec(
+                                shape = pillShape,
+                                spec = chipSpec,
+                                includeLiquidRim = false,
+                            )
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = label,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (isLast) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (isLast) palette.accent else palette.onBackground,
+                            color = pillContentColor,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         )
                     }
                 }

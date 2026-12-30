@@ -3,10 +3,8 @@ package com.music.bitchord.ui.screens.local
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -41,12 +39,12 @@ import com.music.bitchord.ui.components.glass.ReChordGlassDropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,13 +70,14 @@ import com.music.bitchord.data.playlists.OfflinePlaylists
 import com.music.bitchord.data.playlists.PlaylistFileParser
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.ui.components.chrome.GLASS_EDGE_WIDTH
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.chrome.lightweightLiquidGlass
-import com.music.bitchord.ui.components.chrome.liquidGlassRim
+import com.music.bitchord.ui.components.glass.rechordGlassBanner
+import com.music.bitchord.ui.components.glass.rechordGlassCard
 import com.music.bitchord.ui.components.menuAnchor
 import com.music.bitchord.ui.effects.effectShadow
 import com.music.bitchord.ui.icons.BitChordIcons
+import com.music.bitchord.ui.theme.isAmoledScheme
 import com.music.bitchord.ui.theme.AccentRed
 import com.music.bitchord.ui.theme.ArtworkPalette
 import kotlinx.coroutines.launch
@@ -107,22 +107,18 @@ internal fun LocalMusicSetupView(
                 .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Surface(
+            Box(
                 modifier = Modifier
                     .size(if (compactLandscape) 64.dp else 80.dp)
-                    .liquidGlassRim(CircleShape),
-                shape = CircleShape,
-                color = palette.onBackground.copy(alpha = 0.09f),
-                border = BorderStroke(1.dp, palette.onBackground.copy(alpha = 0.14f)),
+                    .rechordGlassCard(CircleShape),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Search,
-                        contentDescription = null,
-                        tint = palette.onBackground,
-                        modifier = Modifier.size(if (compactLandscape) 32.dp else 40.dp),
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = palette.onBackground,
+                    modifier = Modifier.size(if (compactLandscape) 32.dp else 40.dp),
+                )
             }
 
             Spacer(Modifier.height(if (compactLandscape) 12.dp else 18.dp))
@@ -177,21 +173,15 @@ internal fun LocalMusicSetupView(
 
             if (onSearchSpecific != null) {
                 Spacer(Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = onSearchSpecific,
-                    shape = CircleShape,
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = palette.onBackground.copy(alpha = 0.10f),
-                        contentColor = palette.onBackground,
-                    ),
-                    border = BorderStroke(
-                        1.dp,
-                        palette.onBackground.copy(alpha = 0.16f),
-                    ),
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 50.dp)
-                        .liquidGlassRim(CircleShape),
+                        .rechordGlassCard(CircleShape)
+                        .clickable(role = Role.Button, onClick = onSearchSpecific)
+                        .padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
                         Icons.Rounded.FolderOpen,
@@ -227,15 +217,12 @@ internal fun LocalScanProgressBanner(
     onManageFolders: (() -> Unit)?,
 ) {
     val cardShape = RoundedCornerShape(16.dp)
-    Surface(
+    CompositionLocalProvider(LocalContentColor provides palette.onBackground) {
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
-            .liquidGlassRim(cardShape),
-        shape = cardShape,
-        color = palette.onBackground.copy(alpha = 0.08f),
-        contentColor = palette.onBackground,
-        border = BorderStroke(1.dp, palette.onBackground.copy(alpha = 0.14f)),
+            .rechordGlassCard(cardShape),
     ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
             Row(
@@ -412,6 +399,7 @@ internal fun LocalScanProgressBanner(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -464,10 +452,7 @@ internal fun NewPlaylistRow(palette: ArtworkPalette, onClick: () -> Unit) {
         Box(
             modifier = Modifier
                 .size(52.dp)
-                .clip(shape)
-                .background(palette.accent.copy(alpha = 0.16f), shape)
-                .liquidGlassRim(shape)
-                .border(GLASS_EDGE_WIDTH, palette.accent.copy(alpha = 0.24f), shape),
+                .rechordGlassCard(shape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -500,10 +485,7 @@ internal fun ImportPlaylistRow(palette: ArtworkPalette, onClick: () -> Unit) {
         Box(
             modifier = Modifier
                 .size(52.dp)
-                .clip(shape)
-                .background(palette.accent.copy(alpha = 0.16f), shape)
-                .liquidGlassRim(shape)
-                .border(GLASS_EDGE_WIDTH, palette.accent.copy(alpha = 0.24f), shape),
+                .rechordGlassCard(shape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -650,10 +632,8 @@ internal fun LocalFolderSelectionBar(
                 .heightIn(min = 52.dp)
                 .effectShadow(10.dp, shape)
                 .then(
-                    if (reduceDynamicBlur) {
-                        Modifier
-                            .background(scheme.surface, shape)
-                            .border(1.dp, scheme.outline, shape)
+                    if (reduceDynamicBlur || scheme.isAmoledScheme()) {
+                        Modifier.rechordGlassBanner(shape)
                     } else {
                         Modifier.lightweightLiquidGlass(shape, fallbackColor = scheme.surface)
                     },

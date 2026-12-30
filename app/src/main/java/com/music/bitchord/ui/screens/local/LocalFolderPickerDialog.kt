@@ -55,10 +55,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.chrome.IosSwitch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -580,17 +579,9 @@ private fun SelectedFoldersPane(
                                 )
                             }
                         }
-                        Switch(
+                        IosSwitch(
                             checked = folder.includeSubfolders,
                             onCheckedChange = { onToggleSubfolders(folder, it) },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = scheme.onPrimary,
-                                checkedTrackColor = scheme.primary,
-                                checkedBorderColor = scheme.primary,
-                                uncheckedThumbColor = scheme.onSurfaceVariant,
-                                uncheckedTrackColor = scheme.onSurface.copy(alpha = 0.14f),
-                                uncheckedBorderColor = scheme.outline,
-                            ),
                         )
                         IconButton(onClick = { onRemove(folder) }, modifier = Modifier.size(40.dp)) {
                             Icon(

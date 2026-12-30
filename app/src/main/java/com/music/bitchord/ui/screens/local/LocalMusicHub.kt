@@ -47,10 +47,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.chrome.IosSwitch
 import com.music.bitchord.ui.components.glass.ReChordGlassDialogContainer
 import com.music.bitchord.ui.components.glass.rechordGlassCard
 import androidx.compose.runtime.Composable
@@ -726,17 +725,10 @@ fun LocalHubCustomizeDialog(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
                                 )
-                                Switch(
+                                IosSwitch(
                                     checked = visible,
                                     enabled = canDisable,
                                     onCheckedChange = { onToggle(entry.tab.name, it) },
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = scheme.onPrimary,
-                                        checkedTrackColor = scheme.primary,
-                                        uncheckedThumbColor = scheme.onSurfaceVariant,
-                                        uncheckedTrackColor = scheme.onSurface.copy(alpha = 0.14f),
-                                        uncheckedBorderColor = scheme.outline,
-                                    ),
                                 )
                             }
                         }
