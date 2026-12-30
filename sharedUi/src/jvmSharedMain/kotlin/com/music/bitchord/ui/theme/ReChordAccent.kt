@@ -57,3 +57,11 @@ fun reChordAccentOr(fallback: Color): Color {
     val accent = LocalReChordAccent.current
     return if (accent == Color.Unspecified) fallback else accent
 }
+
+/**
+ * True only for ReChord's true AMOLED schemes (`AmoledColors` / `ReChordAmoledColors`),
+ * where both [background] and [surface] are pure `#000000`. Non-ReChord dark themes
+ * (`DarkColors`) use a `#000000` background with elevated `#0D0D0F` surfaces and are NOT AMOLED.
+ */
+fun androidx.compose.material3.ColorScheme.isAmoledScheme(): Boolean =
+    background == Color.Black && surface == Color.Black

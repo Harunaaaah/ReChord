@@ -302,4 +302,15 @@
     <string name="stopping_after_this_song">จะหยุดหลังเพลงนี้</string>
     <string name="stopping_after_track">จะหยุดหลัง %1$s</string>
     <string name="cancel_stop_after">ยกเลิกการหยุดหลังเพลง</string>
+    <string name="home_flow">FLOW</string>
+    <string name="home_flow_subtitle">มิกซ์ต่อเนื่องที่ปรับให้เข้ากับอารมณ์คุณ</string>
+    <string name="home_flow_for_you">สำหรับคุณ</string>
+    <string name="home_flow_chill">ชิลล์</string>
+    <string name="home_flow_focus">โฟกัส</string>
+    <string name="home_flow_energy">เพิ่มพลัง</string>
+    <string name="home_flow_late_night">ยามดึก</string>
+    <string name="home_flow_discovery">ค้นพบ</string>
+    <string name="home_speed_dial">เข้าถึงด่วน</string>
+    <string name="speed_dial_pin">ปักหมุดในเข้าถึงด่วน</string>
+    <string name="speed_dial_unpin">เลิกปักหมุดจากเข้าถึงด่วน</string>
 </resources>

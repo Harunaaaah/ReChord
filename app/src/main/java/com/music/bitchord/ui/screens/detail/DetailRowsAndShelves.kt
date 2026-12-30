@@ -549,7 +549,7 @@ internal fun CompactSongRow(
                     .thumbnailBorder(RoundedCornerShape(7.dp))
                     .background(palette.elevated),
             )
-            if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+            if (isCurrent) SearchPlayingBars(Modifier.align(Alignment.Center), isPlaying = isPlaying)
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -624,7 +624,7 @@ internal fun SuggestedSongRow(
                     .thumbnailBorder(RoundedCornerShape(8.dp))
                     .background(palette.elevated),
             )
-            if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+            if (isCurrent) SearchPlayingBars(Modifier.align(Alignment.Center), isPlaying = isPlaying)
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {

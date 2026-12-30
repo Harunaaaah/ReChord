@@ -302,4 +302,15 @@
     <string name="stopping_after_this_song">Остановка после этого трека</string>
     <string name="stopping_after_track">Остановка после %1$s</string>
     <string name="cancel_stop_after">Отменить остановку после трека</string>
+    <string name="home_flow">FLOW</string>
+    <string name="home_flow_subtitle">Бесконечный микс под ваше настроение</string>
+    <string name="home_flow_for_you">Для вас</string>
+    <string name="home_flow_chill">Чилл</string>
+    <string name="home_flow_focus">Фокус</string>
+    <string name="home_flow_energy">Энергия</string>
+    <string name="home_flow_late_night">Поздняя ночь</string>
+    <string name="home_flow_discovery">Открытия</string>
+    <string name="home_speed_dial">Быстрый доступ</string>
+    <string name="speed_dial_pin">Закрепить в быстром доступе</string>
+    <string name="speed_dial_unpin">Открепить из быстрого доступа</string>
 </resources>

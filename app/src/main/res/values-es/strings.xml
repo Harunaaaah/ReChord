@@ -2341,4 +2341,9 @@
     <string name="accent_style_crimson_subtitle">Acentos intensos en rojo carmesí</string>
     <string name="accent_style_emerald">Esmeralda</string>
     <string name="accent_style_emerald_subtitle">Acentos limpios en verde esmeralda</string>
+    <string name="home_flow">FLOW</string>
+    <string name="home_speed_dial">Acceso rápido</string>
+    <string name="speed_dial_pin_limit">Puedes fijar hasta 9 canciones</string>
+    <string name="flow_started">Reproduciendo FLOW de %1$s</string>
+    <string name="flow_offline_empty">No hay canciones locales ni descargadas para FLOW sin conexión</string>
 </resources>

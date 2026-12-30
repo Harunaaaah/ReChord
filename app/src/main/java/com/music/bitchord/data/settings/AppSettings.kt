@@ -857,6 +857,12 @@ object AppSettings {
     /** How many playlists [pinnedPlaylists] can hold at once. */
     const val MAX_PINNED_PLAYLISTS = 5
 
+    /** Ordered video IDs pinned by the user to Home's 3x3 Speed Dial grid. */
+    val pinnedSpeedDial = MutableStateFlow<List<com.music.bitchord.data.model.PinnedSpeedDialTrack>>(emptyList())
+
+    /** Maximum tracks that can be pinned in [pinnedSpeedDial]. */
+    const val MAX_PINNED_SPEED_DIAL = 9
+
     /** Local Music artists & album artists favorited by the user, newest first. */
     val favoriteLocalArtists = MutableStateFlow<List<FavoriteLocalArtist>>(emptyList())
 
@@ -1411,6 +1417,10 @@ object AppSettings {
     fun clearSubsonic()= clearSubsonicImpl()
     fun togglePinnedPlaylist(browseId: String): Boolean = togglePinnedPlaylistImpl(browseId)
     fun unpinPlaylist(browseId: String)= unpinPlaylistImpl(browseId)
+    fun togglePinnedSpeedDial(
+        song: com.music.bitchord.data.model.Song,
+        localOnly: Boolean = appMode.value == AppMode.LOCAL_ONLY,
+    ): Boolean = togglePinnedSpeedDialImpl(song, localOnly)
     internal fun serializeLibraryShelfSorts(map: Map<String, LibrarySort>): String = serializeLibraryShelfSortsImpl(map)
     internal fun parseLibraryShelfSorts(raw: String?): Map<String, LibrarySort> = parseLibraryShelfSortsImpl(raw)
     internal fun serializeDetailSongSorts(map: Map<String, SongSort>): String = serializeDetailSongSortsImpl(map)

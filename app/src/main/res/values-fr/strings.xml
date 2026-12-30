@@ -2370,4 +2370,9 @@
     <string name="accent_style_crimson_subtitle">Touches rouge cramoisi profond</string>
     <string name="accent_style_emerald">Émeraude</string>
     <string name="accent_style_emerald_subtitle">Touches vert émeraude épurées</string>
+    <string name="home_flow">FLOW</string>
+    <string name="home_speed_dial">Accès rapide</string>
+    <string name="speed_dial_pin_limit">Vous pouvez épingler jusqu’à 9 titres</string>
+    <string name="flow_started">Lecture de FLOW %1$s</string>
+    <string name="flow_offline_empty">Aucun titre local ou téléchargé pour FLOW hors ligne</string>
 </resources>

@@ -302,4 +302,15 @@
     <string name="stopping_after_this_song">将在此歌曲后停止</string>
     <string name="stopping_after_track">将在 %1$s 后停止</string>
     <string name="cancel_stop_after">取消曲目后停止</string>
+    <string name="home_flow">FLOW</string>
+    <string name="home_flow_subtitle">契合当下心情的无尽混音</string>
+    <string name="home_flow_for_you">为你推荐</string>
+    <string name="home_flow_chill">轻松</string>
+    <string name="home_flow_focus">专注</string>
+    <string name="home_flow_energy">活力</string>
+    <string name="home_flow_late_night">深夜</string>
+    <string name="home_flow_discovery">探索</string>
+    <string name="home_speed_dial">快速拨号</string>
+    <string name="speed_dial_pin">固定到快速拨号</string>
+    <string name="speed_dial_unpin">取消固定</string>
 </resources>

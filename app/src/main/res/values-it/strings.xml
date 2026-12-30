@@ -2308,4 +2308,9 @@
     <string name="accent_style_crimson_subtitle">Ricchi accenti rosso cremisi</string>
     <string name="accent_style_emerald">Smeraldo</string>
     <string name="accent_style_emerald_subtitle">Puliti accenti verde smeraldo</string>
+    <string name="home_flow">FLOW</string>
+    <string name="home_speed_dial">Accesso rapido</string>
+    <string name="speed_dial_pin_limit">Puoi fissare fino a 9 brani</string>
+    <string name="flow_started">Riproduzione di FLOW %1$s</string>
+    <string name="flow_offline_empty">Nessun brano locale o scaricato per FLOW offline</string>
 </resources>

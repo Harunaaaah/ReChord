@@ -66,6 +66,7 @@ import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.settings.LibrarySort
 import com.music.bitchord.ui.AppUi
 import com.music.bitchord.ui.icons.BitChordIcons
+import com.music.bitchord.ui.components.AmbientScreenAura
 import com.music.bitchord.ui.components.LIBRARY_GRID_SPACING
 import com.music.bitchord.ui.components.MessageState
 import com.music.bitchord.ui.components.PAGE_GUTTER
@@ -134,6 +135,8 @@ fun LibraryScreen(
     showTitle: Boolean = true,
     /** Purely Local mode hides online YouTube Music shelves and sign-in prompts. */
     localOnly: Boolean = false,
+    /** Currently playing artwork URL for the scroll-fading [AmbientScreenAura] wash. */
+    currentSongArtworkUrl: String? = null,
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val onDevice = stringResource(Res.string.on_device)
@@ -145,6 +148,11 @@ fun LibraryScreen(
         state = pullState,
         modifier = modifier,
     ) {
+        Box(Modifier.fillMaxSize()) {
+        AmbientScreenAura(
+            artworkUrl = currentSongArtworkUrl,
+            listState = listState,
+        )
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -257,6 +265,7 @@ fun LibraryScreen(
                     }
                 }
             }
+        }
         }
     }
     }

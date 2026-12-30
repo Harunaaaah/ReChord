@@ -302,4 +302,15 @@
     <string name="stopping_after_this_song">Sẽ dừng sau bài này</string>
     <string name="stopping_after_track">Sẽ dừng sau %1$s</string>
     <string name="cancel_stop_after">Hủy dừng sau bài hát</string>
+    <string name="home_flow">FLOW</string>
+    <string name="home_flow_subtitle">Bản phối bất tận theo tâm trạng của bạn</string>
+    <string name="home_flow_for_you">Cho bạn</string>
+    <string name="home_flow_chill">Thư giãn</string>
+    <string name="home_flow_focus">Tập trung</string>
+    <string name="home_flow_energy">Năng lượng</string>
+    <string name="home_flow_late_night">Đêm muộn</string>
+    <string name="home_flow_discovery">Khám phá</string>
+    <string name="home_speed_dial">Truy cập nhanh</string>
+    <string name="speed_dial_pin">Ghim vào Truy cập nhanh</string>
+    <string name="speed_dial_unpin">Bỏ ghim khỏi Truy cập nhanh</string>
 </resources>

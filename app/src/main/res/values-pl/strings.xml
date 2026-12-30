@@ -2427,4 +2427,9 @@
     <string name="accent_style_crimson_subtitle">Głębokie akcenty karmazynowe</string>
     <string name="accent_style_emerald">Szmaragd</string>
     <string name="accent_style_emerald_subtitle">Czyste akcenty szmaragdowe</string>
+    <string name="home_flow">FLOW</string>
+    <string name="home_speed_dial">Szybkie wybieranie</string>
+    <string name="speed_dial_pin_limit">Możesz przypiąć maksymalnie 9 utworów</string>
+    <string name="flow_started">Odtwarzanie FLOW: %1$s</string>
+    <string name="flow_offline_empty">Brak utworów lokalnych ani pobranych dla FLOW offline</string>
 </resources>

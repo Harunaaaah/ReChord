@@ -30,6 +30,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.SaveableStateHolder
@@ -37,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -47,6 +49,9 @@ import com.music.bitchord.R
 import com.music.bitchord.auth.DiscordOAuthFlow
 import com.music.bitchord.auth.WebSessionMode
 import com.music.bitchord.data.local.LocalGroups
+import com.music.bitchord.data.local.LocalLibraryIndex
+import com.music.bitchord.data.model.selectSpeedDialSongs
+import com.music.bitchord.data.stats.ListeningStats
 import com.music.bitchord.data.playlists.OfflinePlaylists
 import com.music.bitchord.data.playlists.PlaylistSnapshotCache
 import com.music.bitchord.data.YtMusicRepository
@@ -143,6 +148,7 @@ import com.music.bitchord.ui.screens.libraryLinks
 import com.music.bitchord.ui.screens.local.rememberLocalFolderConfig
 import com.music.bitchord.ui.screens.detail.detailSortKey
 import com.music.bitchord.ui.screens.detail.songSortForBrowseId
+import com.music.bitchord.ui.components.rememberRemoteArtworkUrl
 import com.music.bitchord.ui.components.dialogs.DownloadManagerPage
 import com.music.bitchord.ui.theme.ArtworkPalette
 import dev.chrisbanes.haze.HazeState
@@ -183,6 +189,7 @@ internal fun AppTabPage(
             actions = actions,
             player = player,
             windowHeight = windowHeight,
+            localOnly = localOnly,
             signedIn = signedIn,
             account = account,
             refreshing = MainViewModel.Feed.HOME in refreshing,
@@ -205,6 +212,7 @@ internal fun AppTabPage(
             shell = shell,
             viewModel = viewModel,
             actions = actions,
+            player = player,
             localOnly = localOnly,
             signedIn = signedIn,
             account = account,
@@ -225,6 +233,7 @@ private fun HomeTabContent(
     actions: AppPlaybackActions,
     player: PlayerReads,
     windowHeight: Dp,
+    localOnly: Boolean,
     signedIn: Boolean,
     account: Account?,
     refreshing: Boolean,
@@ -250,6 +259,46 @@ private fun HomeTabContent(
     val homeLoadingMore by viewModel.homeLoadingMore.collectAsStateWithLifecycle()
     val homeRecentlyPlayedLoading by viewModel.homeRecentlyPlayedLoading.collectAsStateWithLifecycle()
     val topPicksLoading by viewModel.topPicksLoading.collectAsStateWithLifecycle()
+    val pinnedSpeedDial by AppSettings.pinnedSpeedDial.collectAsStateWithLifecycle()
+    val statsChanges by ListeningStats.changes.collectAsStateWithLifecycle()
+    val localSongs by LocalLibraryIndex.songs.collectAsStateWithLifecycle()
+    val flowLoadingMood by actions.flowLoadingMood.collectAsStateWithLifecycle()
+    val topPlayedSongs by produceState(
+        initialValue = emptyList<Song>(),
+        key1 = statsChanges,
+        key2 = player.song?.videoId,
+    ) {
+        value = try {
+            ListeningStats.summary(ReplayPeriod.ALL_TIME).songs.map { it.song }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+    val recentHomeSongs = remember(visibleHomeState) {
+        (visibleHomeState as? UiState.Success)?.data
+            .orEmpty()
+            .firstOrNull { HomeSections.key(it) == HomeSections.RECENTS }
+            ?.items
+            .orEmpty()
+            .mapNotNull(actions::shelfSong)
+    }
+    val speedDialSongs = remember(pinnedSpeedDial, topPlayedSongs, recentHomeSongs, localSongs, localOnly) {
+        selectSpeedDialSongs(
+            pinned = pinnedSpeedDial,
+            topPlayed = topPlayedSongs,
+            recentSongs = recentHomeSongs,
+            localSongs = localSongs,
+            localOnly = localOnly,
+            limit = AppSettings.MAX_PINNED_SPEED_DIAL,
+        )
+    }
+    val pinnedSpeedDialSet = remember(pinnedSpeedDial) { pinnedSpeedDial.mapTo(HashSet()) { it.videoId } }
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
+    val speedDialLabel = stringResource(R.string.home_speed_dial)
     val navigator = viewModel.navigator
 
     HomeScreen(
@@ -319,6 +368,28 @@ private fun HomeTabContent(
             }
             handleTopPickLongPress(pick, player.song, shell::openSongMenu, shell::openBrowseMenu)
         },
+        speedDialSongs = speedDialSongs,
+        pinnedSpeedDialIds = pinnedSpeedDialSet,
+        onSpeedDialClick = { song ->
+            if (song.isDirectFilePlayback) {
+                actions.playFrom(listOf(song), 0, QueueSource(speedDialLabel, PlaybackSourceType.HOME))
+            } else {
+                actions.playRadio(song, QueueSource(speedDialLabel, PlaybackSourceType.HOME))
+            }
+        },
+        onSpeedDialPinToggle = { song ->
+            val wasPinned = AppSettings.pinnedSpeedDial.value.any { it.videoId == song.videoId }
+            val nowPinned = AppSettings.togglePinnedSpeedDial(song, localOnly = localOnly)
+            if (!wasPinned && !nowPinned) {
+                Toast.makeText(context, R.string.speed_dial_pin_limit, Toast.LENGTH_SHORT).show()
+            }
+        },
+        onSpeedDialPlayNext = actions::playNext,
+        onSpeedDialMore = shell::openSongMenu,
+        onFlowPlay = actions::startFlow,
+        flowLoadingMood = flowLoadingMood,
+        isLandscape = isLandscape,
+        onContinuePlayPause = actions::togglePlayPause,
     )
 }
 
@@ -551,6 +622,7 @@ private fun LibraryTabContent(
     shell: AppShellState,
     viewModel: MainViewModel,
     actions: AppPlaybackActions,
+    player: PlayerReads,
     localOnly: Boolean,
     signedIn: Boolean,
     account: Account?,
@@ -614,6 +686,11 @@ private fun LibraryTabContent(
         deviceItems = libraryDeviceItems(downloadedReleases) + localPlaylistItems,
         favoriteLocalArtists = favoriteLocalArtistItems,
         localOnly = localOnly,
+        currentSongArtworkUrl = player.song?.let { song ->
+            rememberRemoteArtworkUrl(song)
+                ?: song.localAlbumArtwork?.takeIf(String::isNotBlank)
+                ?: song.thumbnailUrl
+        },
     )
 }
 

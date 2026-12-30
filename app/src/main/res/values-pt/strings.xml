@@ -2374,4 +2374,9 @@
     <string name="accent_style_crimson_subtitle">Destaques intensos em vermelho carmesim</string>
     <string name="accent_style_emerald">Esmeralda</string>
     <string name="accent_style_emerald_subtitle">Destaques limpos em verde esmeralda</string>
+    <string name="home_flow">FLOW</string>
+    <string name="home_speed_dial">Acesso rápido</string>
+    <string name="speed_dial_pin_limit">Você pode fixar até 9 faixas</string>
+    <string name="flow_started">Tocando FLOW %1$s</string>
+    <string name="flow_offline_empty">Nenhuma faixa local ou baixada para o FLOW offline</string>
 </resources>

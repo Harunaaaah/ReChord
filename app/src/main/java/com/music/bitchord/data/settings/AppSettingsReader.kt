@@ -519,6 +519,7 @@ internal fun AppSettings.readAll() {
         subsonicPassword.value,
     )
     pinnedPlaylists.value = readPinnedPlaylists()
+    pinnedSpeedDial.value = readPinnedSpeedDial()
     favoriteLocalArtists.value = readFavoriteLocalArtists()
     val initialOAuthAccess = authStore.discordOAuthAccessToken.orEmpty()
     val initialOAuthRefresh = authStore.discordOAuthRefreshToken.orEmpty()

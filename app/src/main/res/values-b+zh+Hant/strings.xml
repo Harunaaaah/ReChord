@@ -2331,4 +2331,9 @@
     <string name="accent_style_crimson_subtitle">濃郁緋紅玫瑰亮點</string>
     <string name="accent_style_emerald">祖母綠</string>
     <string name="accent_style_emerald_subtitle">純淨祖母綠亮點</string>
+    <string name="home_flow">FLOW</string>
+    <string name="home_speed_dial">快速存取</string>
+    <string name="speed_dial_pin_limit">最多可釘選 9 首曲目</string>
+    <string name="flow_started">正在播放 %1$s FLOW</string>
+    <string name="flow_offline_empty">沒有可用於離線 FLOW 的本機或已下載曲目</string>
 </resources>

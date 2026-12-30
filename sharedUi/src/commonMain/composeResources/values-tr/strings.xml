@@ -302,4 +302,15 @@
     <string name="stopping_after_this_song">Bu şarkıdan sonra duracak</string>
     <string name="stopping_after_track">%1$s sonrası duracak</string>
     <string name="cancel_stop_after">Parçadan sonra durdurmayı iptal et</string>
+    <string name="home_flow">FLOW</string>
+    <string name="home_flow_subtitle">Ruh halinize göre sonsuz miks</string>
+    <string name="home_flow_for_you">Sizin İçin</string>
+    <string name="home_flow_chill">Sakin</string>
+    <string name="home_flow_focus">Odak</string>
+    <string name="home_flow_energy">Enerji</string>
+    <string name="home_flow_late_night">Gece Geç</string>
+    <string name="home_flow_discovery">Keşif</string>
+    <string name="home_speed_dial">Hızlı Erişim</string>
+    <string name="speed_dial_pin">Hızlı Erişim’e sabitle</string>
+    <string name="speed_dial_unpin">Hızlı Erişim’den kaldır</string>
 </resources>

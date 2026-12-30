@@ -302,4 +302,15 @@
     <string name="stopping_after_this_song">Berhenti setelah lagu ini</string>
     <string name="stopping_after_track">Berhenti setelah %1$s</string>
     <string name="cancel_stop_after">Batalkan berhenti setelah lagu</string>
+    <string name="home_flow">FLOW</string>
+    <string name="home_flow_subtitle">Mix tanpa henti sesuai suasana hatimu</string>
+    <string name="home_flow_for_you">Untukmu</string>
+    <string name="home_flow_chill">Santai</string>
+    <string name="home_flow_focus">Fokus</string>
+    <string name="home_flow_energy">Energi</string>
+    <string name="home_flow_late_night">Larut Malam</string>
+    <string name="home_flow_discovery">Temukan</string>
+    <string name="home_speed_dial">Panggilan Cepat</string>
+    <string name="speed_dial_pin">Sematkan ke Panggilan Cepat</string>
+    <string name="speed_dial_unpin">Lepas dari Panggilan Cepat</string>
 </resources>

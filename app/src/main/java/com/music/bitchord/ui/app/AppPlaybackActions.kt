@@ -11,7 +11,18 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.session.MediaController
 import com.music.bitchord.R
+import com.music.bitchord.data.local.LocalLibraryIndex
 import com.music.bitchord.data.local.LocalMediaRepository
+import com.music.bitchord.data.model.FlowMood
+import com.music.bitchord.data.model.HomeSections
+import com.music.bitchord.data.model.UiState
+import com.music.bitchord.data.stats.ListeningStats
+import com.music.bitchord.data.stats.ReplayPeriod
+import com.music.bitchord.data.stats.TimeOfDayTasteStore
+import com.music.bitchord.playback.queue.FlowMixEngine
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import com.music.bitchord.data.playlists.OfflinePlaylists
 import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.TrackLog
@@ -477,12 +488,169 @@ internal class AppPlaybackActions(
         }
     }
 
+    private val _flowLoadingMood = MutableStateFlow<FlowMood?>(null)
+    val flowLoadingMood: StateFlow<FlowMood?> = _flowLoadingMood.asStateFlow()
+    private var flowRequestToken = 0L
+
     fun playMood(mood: TopPickMood, title: String) {
         val hints = topPicksState.value?.firstOrNull { it.kind == TopPickKind.MOOD }?.hints
         openTopPick(
             if (hints != null) TopPicks.moodStation(mood, hints) else TopPicks.moodStation(mood),
             title,
         )
+    }
+
+    /**
+     * Launches a ReChord **FLOW** endless mix for [mood].
+     *
+     * Online: combines [TimeOfDayTasteStore], [ListeningStats], and [AutoplayRadio]
+     * (or YouTube mood radio for explicit mood presets), transparently falling
+     * back to a genre/history-aware local + downloaded shuffle when offline or
+     * in [AppMode.LOCAL_ONLY].
+     */
+    fun startFlow(mood: FlowMood, moodLabel: String) {
+        if (refusedByHost()) return
+        val request = ++shell.playRequestGeneration
+        val flowToken = ++flowRequestToken
+        val flowTitle = context.getString(R.string.flow_started, moodLabel)
+        _flowLoadingMood.value = mood
+        scope.launch {
+            try {
+                val localOnly = AppSettings.appMode.value == AppMode.LOCAL_ONLY
+                val stats = try {
+                    ListeningStats.summary(ReplayPeriod.ALL_TIME)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
+                val topSongs = stats?.songs.orEmpty()
+                val playCounts = topSongs.associate { it.song.videoId to it.plays }
+                val tod = try {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        TimeOfDayTasteStore.forHour(context)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
+                val todVideoIds = tod?.videoIds.orEmpty()
+                val todArtistKeys = tod?.artistKeys.orEmpty()
+                val recentSongs = (viewModel.home.value as? UiState.Success)?.data
+                    .orEmpty()
+                    .firstOrNull { HomeSections.key(it) == HomeSections.RECENTS }
+                    ?.items
+                    .orEmpty()
+                    .mapNotNull(::shelfSong)
+                val seedRandom = System.currentTimeMillis()
+
+                var startedOnline = false
+                if (!localOnly && controller != null) {
+                    val hints = topPicksState.value?.firstOrNull { it.kind == TopPickKind.MOOD }?.hints
+                    val preferMoodStation = mood == FlowMood.CHILL ||
+                        mood == FlowMood.FOCUS ||
+                        mood == FlowMood.ENERGY ||
+                        mood == FlowMood.LATE_NIGHT
+                    var onlineQueue: List<Song> = emptyList()
+                    if (preferMoodStation) {
+                        val mapped = FlowMixEngine.mappedTopPickMood(mood)
+                        val pick = if (hints != null) TopPicks.moodStation(mapped, hints) else TopPicks.moodStation(mapped)
+                        onlineQueue = viewModel.topPickQueue(pick).getOrNull().orEmpty()
+                    }
+                    if (onlineQueue.isEmpty()) {
+                        val seeds = FlowMixEngine.selectFlowSeeds(
+                            mood = mood,
+                            timeOfDayVideoIds = todVideoIds,
+                            timeOfDayArtistKeys = todArtistKeys,
+                            topSongs = topSongs,
+                            recentSongs = recentSongs,
+                            seedRandom = seedRandom,
+                        )
+                        val primarySeed = seeds.firstOrNull()
+                        if (primarySeed != null) {
+                            val taggedSeed = primarySeed.copy(
+                                radioName = flowTitle,
+                                playbackSource = flowTitle,
+                                playbackSourceType = PlaybackSourceType.HOME,
+                                playbackSourceId = "flow:${mood.name}",
+                            )
+                            val related = loadAutoplayTracks(
+                                existing = listOf(taggedSeed),
+                                seedSong = taggedSeed,
+                                limit = INITIAL_RADIO_TRACKS,
+                            ).getOrNull().orEmpty()
+                            if (related.isNotEmpty()) {
+                                onlineQueue = listOf(taggedSeed) + related
+                            }
+                        }
+                    }
+                    if (onlineQueue.isEmpty() && !preferMoodStation) {
+                        val mapped = FlowMixEngine.mappedTopPickMood(mood)
+                        val pick = if (hints != null) TopPicks.moodStation(mapped, hints) else TopPicks.moodStation(mapped)
+                        onlineQueue = viewModel.topPickQueue(pick).getOrNull().orEmpty()
+                    }
+                    if (request != shell.playRequestGeneration) return@launch
+                    val activeController = controller
+                    if (onlineQueue.isNotEmpty() && activeController != null && AppSettings.appMode.value != AppMode.LOCAL_ONLY) {
+                        val station = onlineQueue.map {
+                            it.copy(
+                                radioName = flowTitle,
+                                playbackSource = flowTitle,
+                                playbackSourceType = PlaybackSourceType.HOME,
+                                playbackSourceId = "flow:${mood.name}",
+                            )
+                        }
+                        shell.activeRadioSeed = null
+                        QueueShuffle.disableForNextQueue(resetsShuffle = true)
+                        activeController.beginRadioQueue()
+                        activeController.playSongs(station, 0)
+                        activeController.commitRadioQueue()
+                        Toast.makeText(context, flowTitle, Toast.LENGTH_SHORT).show()
+                        startedOnline = true
+                    }
+                }
+
+                if (!startedOnline && request == shell.playRequestGeneration) {
+                    val downloaded = try {
+                        Downloads.getDownloadedSongs(context)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                    val offlineLibrary = LocalLibraryIndex.songs.value + downloaded
+                    val offlineQueue = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        FlowMixEngine.buildOfflineFlowQueue(
+                            mood = mood,
+                            librarySongs = offlineLibrary,
+                            playCounts = playCounts,
+                            timeOfDayVideoIds = todVideoIds,
+                            seedRandom = seedRandom,
+                        )
+                    }
+                    if (request != shell.playRequestGeneration) return@launch
+                    if (offlineQueue.isEmpty()) {
+                        Toast.makeText(
+                            context,
+                            if (localOnly) R.string.flow_offline_empty else R.string.couldnt_load_tracks,
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    } else {
+                        playFrom(
+                            offlineQueue,
+                            0,
+                            QueueSource(flowTitle, PlaybackSourceType.HOME, "flow:${mood.name}"),
+                        )
+                        Toast.makeText(context, flowTitle, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } finally {
+                if (flowToken == flowRequestToken) {
+                    _flowLoadingMood.value = null
+                }
+            }
+        }
     }
 
     fun addToQueue(song: Song) {

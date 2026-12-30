@@ -814,6 +814,8 @@ internal fun BoxScope.AppBottomChromeBars(
                     modifier = Modifier.fillMaxWidth(),
                     onActiveTabTap = onActiveTabTap,
                     autoMixArtwork = miniArtwork,
+                    position = player.position,
+                    durationMs = player.durationMs,
                 )
             }
         }
@@ -863,6 +865,8 @@ internal fun BoxScope.AppBottomChromeBars(
                                     .windowInsetsPadding(floatingBarInsets)
                                     .padding(bottom = NAV_BAR_LIFT),
                                 autoMixArtwork = miniArtwork,
+                                position = player.position,
+                                durationMs = player.durationMs,
                             )
                         }
                     }
@@ -884,6 +888,8 @@ internal fun BoxScope.AppBottomChromeBars(
                             pull = shell.playerSheetMotion.takeIf { !reducePlayerMotion },
                             modifier = Modifier.fillMaxWidth(),
                             autoMixArtwork = miniArtwork,
+                            position = player.position,
+                            durationMs = player.durationMs,
                         )
                         Spacer(Modifier.height(8.dp))
                     }

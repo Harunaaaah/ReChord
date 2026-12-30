@@ -2336,4 +2336,9 @@
     <string name="accent_style_crimson_subtitle">Aksen merah krimson kaya</string>
     <string name="accent_style_emerald">Zamrud</string>
     <string name="accent_style_emerald_subtitle">Aksen hijau zamrud bersih</string>
+    <string name="home_flow">FLOW</string>
+    <string name="home_speed_dial">Panggilan Cepat</string>
+    <string name="speed_dial_pin_limit">Anda dapat menyematkan hingga 9 lagu</string>
+    <string name="flow_started">Memutar FLOW %1$s</string>
+    <string name="flow_offline_empty">Tidak ada lagu lokal atau unduhan untuk FLOW offline</string>
 </resources>

@@ -2216,4 +2216,9 @@
     <string name="accent_style_crimson_subtitle">깊이 있는 크림슨 로즈 포인트</string>
     <string name="accent_style_emerald">에메랄드</string>
     <string name="accent_style_emerald_subtitle">깔끔한 에메랄드 그린 포인트</string>
+    <string name="home_flow">FLOW</string>
+    <string name="home_speed_dial">스피드 다이얼</string>
+    <string name="speed_dial_pin_limit">최대 9곡까지 고정할 수 있습니다</string>
+    <string name="flow_started">%1$s FLOW 재생 중</string>
+    <string name="flow_offline_empty">오프라인 FLOW에 사용할 로컬 또는 다운로드한 곡이 없습니다</string>
 </resources>

@@ -250,6 +250,7 @@ internal const val KEY_JELLYFIN_DEVICE_ID = "jellyfin_device_id"
 internal const val KEY_SUBSONIC_URL = "subsonic_url"
 internal const val KEY_SUBSONIC_USERNAME = "subsonic_username"
 internal const val KEY_PINNED_PLAYLISTS = "pinned_playlists"
+internal const val KEY_PINNED_SPEED_DIAL = "pinned_speed_dial"
 internal const val KEY_FAVORITE_LOCAL_ARTISTS = "favorite_local_artists_json"
 
 internal const val KEY_LISTENBRAINZ_ENABLED = "listenbrainz_enabled"

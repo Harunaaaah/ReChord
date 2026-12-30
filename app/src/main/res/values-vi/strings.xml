@@ -2276,4 +2276,9 @@
     <string name="accent_style_crimson_subtitle">Điểm nhấn đỏ thẫm rực rỡ</string>
     <string name="accent_style_emerald">Ngọc lục bảo</string>
     <string name="accent_style_emerald_subtitle">Điểm nhấn xanh ngọc thanh lịch</string>
+    <string name="home_flow">FLOW</string>
+    <string name="home_speed_dial">Truy cập nhanh</string>
+    <string name="speed_dial_pin_limit">Bạn có thể ghim tối đa 9 bài hát</string>
+    <string name="flow_started">Đang phát FLOW %1$s</string>
+    <string name="flow_offline_empty">Không có bài hát cục bộ hoặc đã tải xuống cho FLOW ngoại tuyến</string>
 </resources>

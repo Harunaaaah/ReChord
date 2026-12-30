@@ -302,4 +302,15 @@
     <string name="stopping_after_this_song">この曲の後に停止します</string>
     <string name="stopping_after_track">%1$s の後に停止します</string>
     <string name="cancel_stop_after">曲後の停止をキャンセル</string>
+    <string name="home_flow">FLOW</string>
+    <string name="home_flow_subtitle">気分に合わせたエンドレスミックス</string>
+    <string name="home_flow_for_you">おすすめ</string>
+    <string name="home_flow_chill">チル</string>
+    <string name="home_flow_focus">集中</string>
+    <string name="home_flow_energy">エナジー</string>
+    <string name="home_flow_late_night">深夜</string>
+    <string name="home_flow_discovery">発見</string>
+    <string name="home_speed_dial">スピードダイヤル</string>
+    <string name="speed_dial_pin">スピードダイヤルに固定</string>
+    <string name="speed_dial_unpin">スピードダイヤルから解除</string>
 </resources>

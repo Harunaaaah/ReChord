@@ -2369,4 +2369,9 @@
     <string name="accent_style_crimson_subtitle">गहरे क्रिमसन गुलाबी हाइलाइट्स</string>
     <string name="accent_style_emerald">एमराल्ड</string>
     <string name="accent_style_emerald_subtitle">स्वच्छ पन्ना हरे हाइलाइट्स</string>
+    <string name="home_flow">FLOW</string>
+    <string name="home_speed_dial">स्पीड डायल</string>
+    <string name="speed_dial_pin_limit">आप अधिकतम 9 ट्रैक पिन कर सकते हैं</string>
+    <string name="flow_started">%1$s FLOW चल रहा है</string>
+    <string name="flow_offline_empty">ऑफ़लाइन FLOW के लिए कोई स्थानीय या डाउनलोड किया गया ट्रैक नहीं है</string>
 </resources>

@@ -64,6 +64,9 @@ import com.music.bitchord.ui.components.floatingtabbar.FloatingTabBarScrollConne
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import com.music.bitchord.playback.MusicOnlyPlayback
+import com.music.bitchord.playback.PlaybackPosition
+import com.music.bitchord.ui.theme.LocalReChordGradient
+import com.music.bitchord.ui.theme.reChordAccentOr
 import com.music.bitchord.ui.player.controls.PlayerDock
 import com.music.bitchord.ui.player.controls.rememberPlayerSkipMotion
 import com.music.bitchord.ui.player.controls.PlayerPlayPauseGlyph
@@ -123,6 +126,8 @@ fun GlassNavBar(
     /** Called when the user taps the currently active tab (scroll-to-top). */
     onActiveTabTap: () -> Unit = {},
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
+    position: PlaybackPosition? = null,
+    durationMs: Long = 0L,
 ) {
     // Held for the same reason [tabs] is. The glass factory below closes over
     // this shape, and a fresh RoundedCornerShape each pass means a fresh factory
@@ -194,6 +199,8 @@ fun GlassNavBar(
                     pull = pull,
                     modifier = accessoryModifier.then(glassSurface()),
                     autoMixArtwork = autoMixArtwork,
+                    position = position,
+                    durationMs = durationMs,
                 )
             }
         },
@@ -216,6 +223,8 @@ fun GlassNavBar(
                     pull = pull,
                     modifier = accessoryModifier.fillMaxWidth().then(glassSurface()),
                     autoMixArtwork = autoMixArtwork,
+                    position = position,
+                    durationMs = durationMs,
                 )
             }
         },
@@ -349,6 +358,8 @@ private fun GlassNowPlaying(
     pull: MiniPlayerPull?,
     modifier: Modifier = Modifier,
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)?,
+    position: PlaybackPosition? = null,
+    durationMs: Long = 0L,
 ) {
     val haptics = rememberHaptics()
     val pressSource = remember { MutableInteractionSource() }
@@ -359,6 +370,15 @@ private fun GlassNowPlaying(
         active = animationsActive && !isLoading,
         reduceMotion = reduceAnimation,
     )
+    val coverTint = rememberMiniPlayerCoverTint(
+        song = song,
+        isGlass = true,
+        reduceAnimation = reduceAnimation,
+    )
+    val accentStyle = LocalAccentStyle.current
+    val hairlineAccent = reChordAccentOr(contentColor)
+    val hairlineColors = if (accentStyle == AccentStyle.MONOCHROME) emptyList() else LocalReChordGradient.current
+    val pillShape = remember { RoundedCornerShape(percent = 50) }
     val isPressed by pressSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
         targetValue = if (isPressed) 1.04f else 1f,
@@ -411,6 +431,14 @@ private fun GlassNowPlaying(
                 scaleY = pressScale
             }
             .then(modifier)
+            .then(if (coverTint != Color.Transparent) Modifier.background(coverTint, pillShape) else Modifier)
+            .miniPlayerProgressHairline(
+                position = position,
+                durationMs = durationMs,
+                accentColors = hairlineColors,
+                fallbackColor = hairlineAccent,
+                trackColor = contentColor.copy(alpha = 0.14f),
+            )
             .clickable(
                 interactionSource = pressSource,
                 indication = null,

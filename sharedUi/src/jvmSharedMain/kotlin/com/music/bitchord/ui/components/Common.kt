@@ -57,7 +57,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.ui.player.PlayerSettings
+import com.music.bitchord.ui.theme.reChordAccentOr
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import kotlin.math.abs
@@ -329,7 +333,7 @@ fun SongRow(
     /** Distinguishes active playback from the same current item while paused. */
     isPlaying: Boolean = false,
     /** Accent supplied by artwork-tinted pages. */
-    activeTint: Color = MaterialTheme.colorScheme.primary,
+    activeTint: Color = reChordAccentOr(MaterialTheme.colorScheme.primary),
     /** Search results use artwork bars instead of the usual current-song icon. */
     searchPlayingStyle: Boolean = false,
     /** True while a Downloads row belongs to the current multi-selection. */
@@ -507,7 +511,7 @@ private fun SongRowContent(
     downloadedTint: Color? = MaterialTheme.colorScheme.primary,
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
-    activeTint: Color = MaterialTheme.colorScheme.primary,
+    activeTint: Color = reChordAccentOr(MaterialTheme.colorScheme.primary),
     searchPlayingStyle: Boolean = false,
     selected: Boolean = false,
     showSourceQuality: Boolean = false,
@@ -517,7 +521,7 @@ private fun SongRowContent(
     showInPlaylistBadge: Boolean = true,
 ) {
     // Plain color reads instead of per-row animateColorAsState keep fast list flings allocation-free on low-spec DAPs.
-    val resolvedTitleColor = if (isCurrent && !searchPlayingStyle) activeTint else titleColor
+    val resolvedTitleColor = if (isCurrent) activeTint else titleColor
     val activeBackground = if ((isCurrent && !searchPlayingStyle) || selected) activeTint.copy(alpha = 0.14f) else Color.Transparent
     // A Spotify track still being matched to a YouTube Music song, or one that
     // has no match: shown, but not something a tap or a menu can act on.
@@ -545,8 +549,8 @@ private fun SongRowContent(
                 Modifier.width(TRACK_NUMBER_WIDTH).height(52.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                if (searchPlayingStyle && isCurrent && isPlaying) {
-                    SearchPlayingBars()
+                if (searchPlayingStyle && isCurrent) {
+                    SearchPlayingBars(isPlaying = isPlaying)
                 } else if (isCurrent) {
                     Icon(
                         imageVector = if (isPlaying) Icons.Rounded.GraphicEq else Icons.Rounded.PlayArrow,
@@ -592,8 +596,8 @@ private fun SongRowContent(
                             else MaterialTheme.colorScheme.surfaceVariant,
                         ),
                 )
-                if (searchPlayingStyle && isCurrent && isPlaying) {
-                    SearchPlayingBars(Modifier.align(Alignment.Center))
+                if (searchPlayingStyle && isCurrent) {
+                    SearchPlayingBars(Modifier.align(Alignment.Center), isPlaying = isPlaying)
                 }
             }
         }
@@ -786,13 +790,17 @@ private fun playingBarHeight(index: Int, minimum: Float, ms: Long): Float {
     }
 }
 
+/** Resting bar fractions shown when paused or when reduce-animation is enabled. */
+private val PLAYING_BAR_REST = floatArrayOf(0.42f, 0.72f, 0.52f)
+
 @Composable
-fun SearchPlayingBars(modifier: Modifier = Modifier) {
+fun SearchPlayingBars(modifier: Modifier = Modifier, isPlaying: Boolean = true) {
     // Time in motion rather than an animation per bar: read only in the draw
     // below, so a frame of it redraws this canvas and never recomposes or
     // re-lays out the row it sits in.
     val elapsedNanos = remember { mutableLongStateOf(0L) }
-    val running = LocalPlayingBarsMotion.current
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val running = isPlaying && LocalPlayingBarsMotion.current && !reduceAnimation
     LaunchedEffect(running) {
         if (!running) return@LaunchedEffect
         var last = Long.MIN_VALUE
@@ -804,9 +812,11 @@ fun SearchPlayingBars(modifier: Modifier = Modifier) {
             delay(MOTION_FRAME_GAP_MS)
         }
     }
+    val nowPlayingLabel = stringResource(Res.string.now_playing)
     // The plate is a fixed square so only the bars move, never the box around them.
     Box(
         modifier = modifier
+            .semantics { contentDescription = nowPlayingLabel }
             .size(24.dp)
             .clip(RoundedCornerShape(6.dp))
             .background(Color.Black.copy(alpha = 0.52f)),
@@ -818,7 +828,12 @@ fun SearchPlayingBars(modifier: Modifier = Modifier) {
             val corner = CornerRadius(minOf(2.dp.toPx(), barWidth / 2f))
             val ms = elapsedNanos.longValue / 1_000_000L
             PLAYING_BAR_MINIMUMS.forEachIndexed { index, minimum ->
-                val height = size.height * playingBarHeight(index, minimum, ms)
+                val fraction = if (isPlaying && !reduceAnimation) {
+                    playingBarHeight(index, minimum, ms)
+                } else {
+                    PLAYING_BAR_REST[index]
+                }
+                val height = size.height * fraction
                 drawRoundRect(
                     color = Color.White,
                     topLeft = Offset(index * step, size.height - height),

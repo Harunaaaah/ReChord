@@ -242,10 +242,10 @@ fun LazyListScope.topPicksSkeleton(heightLimit: Dp) {
 }
 
 /** What a card says: the small coloured line, the title, and an optional line under it. */
-private class CardText(val eyebrow: String, val title: String, val subtitle: String)
+internal class CardText(val eyebrow: String, val title: String, val subtitle: String)
 
 @Composable
-private fun cardText(pick: TopPick, listenerName: String?): CardText {
+internal fun cardText(pick: TopPick, listenerName: String?): CardText {
     val artist = pick.artistName.orEmpty()
     return when (pick.kind) {
         TopPickKind.CONTINUE_LISTENING -> CardText(

@@ -6,6 +6,8 @@ object HomeSections {
     const val RELEASE = "release"
     const val SONG = "song"
     const val ARTIST = "artist"
+    const val FLOW = "flow"
+    const val SPEED_DIAL = "speed-dial"
     const val RECENTS = "recents"
     const val EXPLORE = "explore"
     const val RADIO = "radio"
@@ -15,7 +17,7 @@ object HomeSections {
     const val TRENDING = "trending"
 
     val cards = listOf(CONTINUE, RELEASE, SONG, ARTIST)
-    val shelves = listOf(RECENTS, EXPLORE, RADIO, QUICK_PICKS, MOODS, TOP_SONGS, TRENDING)
+    val shelves = listOf(FLOW, SPEED_DIAL, RECENTS, EXPLORE, RADIO, QUICK_PICKS, MOODS, TOP_SONGS, TRENDING)
 
     fun visible(key: String, overrides: Map<String, Boolean>): Boolean =
         overrides[key] ?: (key != TOP_SONGS && key != TRENDING)
