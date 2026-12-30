@@ -19,7 +19,7 @@ import androidx.compose.material.icons.Icons
 import com.music.bitchord.ui.icons.automirrored.rounded.Notes
 import com.music.bitchord.ui.icons.rounded.AudioFile
 import com.music.bitchord.ui.icons.rounded.Subtitles
-import androidx.compose.material3.AlertDialog
+import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -195,7 +195,7 @@ internal fun SaveLocalLyricsDialog(
         }
     }
 
-    AlertDialog(
+    ReChordGlassAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = {
             Text(

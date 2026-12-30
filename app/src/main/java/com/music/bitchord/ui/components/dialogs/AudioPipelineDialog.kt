@@ -38,7 +38,7 @@ import com.music.bitchord.ui.icons.automirrored.rounded.VolumeUp
 import com.music.bitchord.ui.icons.rounded.GraphicEq
 import com.music.bitchord.ui.icons.rounded.Memory
 import com.music.bitchord.ui.icons.rounded.Tune
-import androidx.compose.material3.AlertDialog
+import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -689,7 +689,7 @@ fun AudioPipelineDialog(
                 onTryDop = { showDopConfirm = true },
             )
             if (showDopConfirm && live.usbDsdDopHint) {
-                AlertDialog(
+                ReChordGlassAlertDialog(
                     onDismissRequest = { showDopConfirm = false },
                     title = { Text(stringResource(R.string.usb_dop_confirm_title)) },
                     text = { Text(stringResource(R.string.usb_dop_confirm_message)) },

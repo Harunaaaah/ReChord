@@ -11,16 +11,15 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import com.music.bitchord.ui.icons.rounded.DragHandle
@@ -57,10 +56,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.player.panels.edgeScrollSpeed
+import com.music.bitchord.ui.components.glass.ReChordGlassOverlayDialog
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
-import com.music.bitchord.ui.components.optimizedHazeEffect
 
 /**
  * Which lyric databases the player is allowed to ask.
@@ -77,53 +74,29 @@ import com.music.bitchord.ui.components.optimizedHazeEffect
  * whether the row is ticked — priority and participation are different
  * questions, and this is the one dialog for both.
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun LyricsSourcesDialog(
     hazeState: HazeState,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val selected by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val savedOrder by AppSettings.lyricsSourceOrder.collectAsStateWithLifecycle()
-    val shape = RoundedCornerShape(ALERT_CORNER)
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(SCRIM_COLOR)
-            .clickable(
-                indication = null,
-                interactionSource = remember { MutableInteractionSource() },
-                onClick = onDismiss,
-            )
-            .padding(horizontal = 20.dp, vertical = 24.dp),
-        contentAlignment = Alignment.Center,
+    ReChordGlassOverlayDialog(
+        onDismiss = onDismiss,
+        modifier = modifier,
+        hazeState = hazeState,
+        outerPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp),
+        scrollable = false,
+        cardModifier = {
+            val cappedMax = minOf(maxWidth, 320.dp)
+            val targetWidth = (maxWidth * 0.88f).coerceIn(minOf(ALERT_WIDTH, cappedMax), cappedMax)
+            Modifier
+                .width(targetWidth)
+                .heightIn(max = maxHeight)
+        },
     ) {
-        Column(
-            modifier = Modifier
-                .widthIn(min = ALERT_WIDTH, max = 320.dp)
-                .fillMaxWidth(0.88f)
-                .clip(shape)
-                .then(
-                    if (reduceDynamicBlur) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
-                    } else {
-                        Modifier.optimizedHazeEffect(
-                            state = hazeState,
-                            style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
-                        )
-                    },
-                )
-                // Swallows the tap before it reaches the scrim behind, so
-                // touching the card itself never dismisses it.
-                .clickable(
-                    indication = null,
-                    interactionSource = remember { MutableInteractionSource() },
-                    onClick = {},
-                ),
-        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -174,6 +147,7 @@ fun LyricsSourcesDialog(
                         if (checked) selected - source else selected + source,
                     )
                 },
+                modifier = Modifier.weight(1f, fill = false),
             )
 
             AlertRule()
@@ -184,7 +158,6 @@ fun LyricsSourcesDialog(
             )
             AlertRule()
             AlertAction(label = stringResource(R.string.done), emphasised = true, onClick = onDismiss)
-        }
     }
 }
 
@@ -216,6 +189,7 @@ private fun ReorderableSourceList(
     selected: Set<LyricsSource>,
     onReorder: (List<LyricsSource>) -> Unit,
     onToggle: (LyricsSource) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var liveOrder by remember(order) { mutableStateOf(order) }
     var draggedSource by remember { mutableStateOf<LyricsSource?>(null) }
@@ -329,7 +303,7 @@ private fun ReorderableSourceList(
     val dynamicMaxHeight = (screenHeight * 0.42f).coerceIn(180.dp, SOURCES_MAX_HEIGHT)
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .heightIn(max = dynamicMaxHeight)
             .clipToBounds()
             // Measured outside [verticalScroll] on purpose: inside it, this

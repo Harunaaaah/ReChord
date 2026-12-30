@@ -1,20 +1,9 @@
 package com.music.bitchord.ui.components.dialogs
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -27,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -39,6 +27,8 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.ConcertTuning
 import com.music.bitchord.playback.PlaybackTuning
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
+import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
+import com.music.bitchord.ui.components.glass.ReChordGlassChip
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -58,7 +48,7 @@ fun SpeedPitchDialog(
     var draftPitch by remember(pitchSemitones) { mutableFloatStateOf(pitchSemitones) }
     val isDefault = PlaybackTuning.isDefault(draftSpeed, draftPitch, concertTuning)
 
-    AlertDialog(
+    ReChordGlassAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -69,9 +59,7 @@ fun SpeedPitchDialog(
         },
         text = {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (bitPerfect.active) {
@@ -114,41 +102,22 @@ fun SpeedPitchDialog(
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         PlaybackTuning.SPEED_PRESETS.forEach { preset ->
                             val selected = abs(draftSpeed - preset) < 0.01f
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(
-                                        if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                                    )
-                                    .border(
-                                        width = 1.dp,
-                                        color = if (selected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                        shape = RoundedCornerShape(8.dp),
-                                    )
-                                    .clickable {
-                                        draftSpeed = preset
-                                        AppSettings.setPlaybackSpeed(preset)
-                                    }
-                                    .padding(vertical = 6.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = PlaybackTuning.formatSpeed(preset),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (selected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
+                            ReChordGlassChip(
+                                label = PlaybackTuning.formatSpeed(preset),
+                                selected = selected,
+                                onClick = {
+                                    draftSpeed = preset
+                                    AppSettings.setPlaybackSpeed(preset)
+                                },
+                                modifier = Modifier.weight(1f),
+                                minHeight = 36.dp,
+                                horizontalPadding = 4.dp,
+                                verticalPadding = 6.dp,
+                            )
                         }
                     }
                 }
@@ -210,34 +179,15 @@ fun SpeedPitchDialog(
                         )
                         options.forEach { (option, label) ->
                             val selected = concertTuning == option
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(
-                                        if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                                    )
-                                    .border(
-                                        width = 1.dp,
-                                        color = if (selected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                        shape = RoundedCornerShape(8.dp),
-                                    )
-                                    .clickable { AppSettings.setConcertTuning(option) }
-                                    .padding(vertical = 8.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (selected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
+                            ReChordGlassChip(
+                                label = label,
+                                selected = selected,
+                                onClick = { AppSettings.setConcertTuning(option) },
+                                modifier = Modifier.weight(1f),
+                                minHeight = 36.dp,
+                                horizontalPadding = 6.dp,
+                                verticalPadding = 6.dp,
+                            )
                         }
                     }
                     Text(

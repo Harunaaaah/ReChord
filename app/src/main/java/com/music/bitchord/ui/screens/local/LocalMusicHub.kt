@@ -52,8 +52,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import com.music.bitchord.ui.components.glass.ReChordGlassDialogContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
@@ -683,32 +682,18 @@ fun LocalHubCustomizeDialog(
 ) {
     val scheme = MaterialTheme.colorScheme
     val visibleCount = LOCAL_HUB_CATEGORIES.count { it.tab.name !in hiddenCategories }
-    Dialog(
+    ReChordGlassDialogContainer(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
+        cardModifier = {
             val isLandscape = maxWidth >= 560.dp && maxHeight < maxWidth
             val dialogWidth = if (isLandscape) (maxWidth * 0.86f).coerceAtMost(560.dp) else maxWidth.coerceAtMost(420.dp)
             val dialogMaxHeight = (maxHeight * 0.90f).coerceAtMost(if (isLandscape) 440.dp else 600.dp)
-
-            Surface(
-                modifier = Modifier
-                    .width(dialogWidth)
-                    .heightIn(max = dialogMaxHeight),
-                shape = RoundedCornerShape(24.dp),
-                color = scheme.surface,
-                contentColor = scheme.onSurface,
-                border = BorderStroke(1.dp, scheme.outline),
-                tonalElevation = 0.dp,
-            ) {
-                Column(Modifier.padding(16.dp)) {
+            Modifier
+                .width(dialogWidth)
+                .heightIn(max = dialogMaxHeight)
+        },
+    ) {
+        Column(Modifier.padding(16.dp)) {
                     Text(
                         text = stringResource(R.string.local_customize_categories),
                         style = MaterialTheme.typography.titleMedium,
@@ -814,8 +799,6 @@ fun LocalHubCustomizeDialog(
                             )
                         }
                     }
-                }
-            }
         }
     }
 }

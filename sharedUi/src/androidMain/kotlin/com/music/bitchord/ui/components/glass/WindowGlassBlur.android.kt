@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.music.bitchord.ui.effects.LocalGraphicsEffects
 import java.util.function.Consumer
@@ -121,6 +122,15 @@ actual fun rememberApplyWindowGlassBlur(
 
     return shouldBlur && window != null && blurRadiusPx > 0 && crossWindowBlurEnabled
 }
+
+actual fun normalizeGlassDialogProperties(properties: DialogProperties): DialogProperties =
+    DialogProperties(
+        dismissOnBackPress = properties.dismissOnBackPress,
+        dismissOnClickOutside = properties.dismissOnClickOutside,
+        securePolicy = properties.securePolicy,
+        usePlatformDefaultWidth = false,
+        decorFitsSystemWindows = false,
+    )
 
 private fun findDialogWindow(view: View): Window? {
     var parent: Any? = view.parent

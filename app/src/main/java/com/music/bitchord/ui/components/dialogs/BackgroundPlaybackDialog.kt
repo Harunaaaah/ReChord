@@ -3,9 +3,7 @@ package com.music.bitchord.ui.components.dialogs
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,12 +48,11 @@ internal fun BackgroundPlaybackDialog(onDismiss: () -> Unit) {
     // Without a page of the maker's own, both buttons would open the same one.
     val offerPhonePage = step == Step.NONE || (frozen && (step == Step.ALLOW || BackgroundAccess.hasPhonePage))
 
-    AlertDialog(
+    ReChordGlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.background_playback)) },
         text = {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(

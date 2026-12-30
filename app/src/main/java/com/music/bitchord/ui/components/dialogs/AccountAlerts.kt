@@ -13,29 +13,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,13 +37,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -58,21 +46,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.components.glass.ReChordGlassOverlayDialog
 import kotlinx.coroutines.launch
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import com.music.bitchord.ui.components.PillTextField
-import com.music.bitchord.ui.components.optimizedHazeEffect
 
 /**
  * Same UIAlertController shape as [UpdateAvailableDialog] — frosted card,
  * hairline rules, full-width stacked actions — but with a text field for the
  * one bit of input this alert needs.
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun ListenBrainzTokenAlert(
     hazeState: HazeState,
@@ -124,7 +107,6 @@ fun ListenBrainzTokenAlert(
  * was mistyped or has expired is indistinguishable from one that works until
  * Discord is asked about it.
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun DiscordTokenAlert(
     hazeState: HazeState,
@@ -188,7 +170,6 @@ fun DiscordTokenAlert(
  * [message] is where the caller explains the field, including which `{...}`
  * variables it accepts, since that is the only place a user would find out.
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun TextValueAlert(
     hazeState: HazeState,
@@ -268,7 +249,6 @@ data class EditorField(
  * Save above Cancel — plus an optional destructive row between Save and
  * Cancel for an entry that can also be removed.
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun ServerEditorAlert(
     hazeState: HazeState,
@@ -389,7 +369,6 @@ data class FieldConfig(
  * sound; the host leaves composition on dismiss, which is when the next
  * opening starts over from the saved values.
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun ServerEditorHost(
     hazeState: HazeState,
@@ -496,7 +475,6 @@ fun ServerEditorHost(
  * answered, but not with something this app can use" is the one worth reading
  * — so a result replaces the description in place, coloured by [statusIsGood].
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun AddonEditorAlert(
     hazeState: HazeState,
@@ -558,7 +536,6 @@ fun AddonEditorAlert(
  * [showApplyToAll] is only true mid-batch, where one answer can carry every
  * clash still queued behind this one.
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun WebDavConflictAlert(
     hazeState: HazeState,
@@ -627,7 +604,6 @@ fun WebDavConflictAlert(
  * the addon editor. Kept here so warnings opened from settings do not fall back
  * to a visually unrelated Material dialog.
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun ConfirmationAlert(
     hazeState: HazeState,
@@ -671,7 +647,6 @@ fun ConfirmationAlert(
  * frosted shell as the rest, rather than in a system dialog that looks like
  * it belongs to another app.
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun InfoAlert(
     hazeState: HazeState,
@@ -688,30 +663,11 @@ fun InfoAlert(
      */
     inOwnWindow: Boolean = false,
 ) {
-    if (inOwnWindow) {
-        Dialog(
-            onDismissRequest = onDismiss,
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-        ) {
-            val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-            // The scaffold draws its own flat scrim; the platform's would double it.
-            SideEffect { window?.setDimAmount(0f) }
-            InfoAlertFrame(hazeState, title, description, onDismiss, frosted = false)
-        }
-    } else {
-        InfoAlertFrame(hazeState, title, description, onDismiss, frosted = true)
-    }
-}
-
-@Composable
-private fun InfoAlertFrame(
-    hazeState: HazeState,
-    title: String,
-    description: String,
-    onDismiss: () -> Unit,
-    frosted: Boolean,
-) {
-    AlertScaffold(hazeState = hazeState, onDismiss = onDismiss, frosted = frosted) {
+    AlertScaffold(
+        hazeState = hazeState,
+        onDismiss = onDismiss,
+        inOwnWindow = inOwnWindow,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -745,7 +701,6 @@ private fun InfoAlertFrame(
  * Picking commits immediately and closes, so there is no Save action to reach
  * for; Cancel is the only one, and it's the dismiss.
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun <T> ChoiceAlert(
     hazeState: HazeState,
@@ -944,75 +899,29 @@ private fun StackedAlertAction(
 }
 
 /** The scrim + frosted card frame shared by every UIAlertController-style dialog. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 internal fun AlertScaffold(
     hazeState: HazeState,
     onDismiss: () -> Unit,
-    /**
-     * False for an alert in a window of its own, where [hazeState] has nothing
-     * to blur — Haze reads only its own window. The card is then the plain
-     * surface the reduced-blur setting uses; see [InfoAlert]'s `inOwnWindow`.
-     */
     frosted: Boolean = true,
+    inOwnWindow: Boolean = false,
     wide: Boolean = false,
     scrollable: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val shape = RoundedCornerShape(24.dp)
-    val glassSheen = Brush.verticalGradient(
-        colors = listOf(
-            Color.White.copy(alpha = 0.07f),
-            Color.White.copy(alpha = 0.01f),
-        ),
+    ReChordGlassOverlayDialog(
+        onDismiss = onDismiss,
+        hazeState = if (frosted) hazeState else null,
+        inOwnWindow = inOwnWindow,
+        scrollable = scrollable,
+        cardModifier = {
+            val cappedMax = minOf(maxWidth, if (wide) 420.dp else 400.dp)
+            val fraction = if (wide) 0.94f else 0.90f
+            val targetWidth = (maxWidth * fraction).coerceIn(minOf(ALERT_WIDTH, cappedMax), cappedMax)
+            Modifier
+                .width(targetWidth)
+                .heightIn(max = minOf(maxHeight, 600.dp))
+        },
+        content = content,
     )
-    val glassBorder = Brush.verticalGradient(
-        colors = listOf(
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
-        ),
-    )
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0x99000000))
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .clickable(
-                indication = null,
-                interactionSource = remember { MutableInteractionSource() },
-                onClick = onDismiss,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth(if (wide) 0.94f else 0.90f)
-                .widthIn(min = ALERT_WIDTH, max = if (wide) 420.dp else 400.dp)
-                .heightIn(max = 600.dp)
-                .clip(shape)
-                .then(
-                    if (reduceDynamicBlur || !frosted) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
-                    } else {
-                        Modifier
-                            .optimizedHazeEffect(
-                                state = hazeState,
-                                style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
-                            )
-                            .background(glassSheen)
-                    },
-                )
-                .border(1.dp, glassBorder, shape)
-                .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                .clickable(
-                    indication = null,
-                    interactionSource = remember { MutableInteractionSource() },
-                    onClick = {},
-                ),
-            content = content,
-        )
-    }
 }

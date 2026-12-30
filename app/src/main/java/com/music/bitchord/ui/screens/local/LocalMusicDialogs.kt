@@ -3,7 +3,7 @@ package com.music.bitchord.ui.screens.local
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.AlertDialog
+import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -355,12 +355,10 @@ internal fun LocalMusicEffectsAndDialogs(
         )
     }
     if (showClearConfirm) {
-        AlertDialog(
+        ReChordGlassAlertDialog(
             onDismissRequest = onDismissClearConfirm,
-            containerColor = scheme.surface,
             titleContentColor = scheme.onSurface,
             textContentColor = scheme.onSurfaceVariant,
-            tonalElevation = 0.dp,
             title = { Text(stringResource(R.string.local_clear_library_confirm_title)) },
             text = { Text(stringResource(R.string.local_clear_library_confirm_message)) },
             confirmButton = {

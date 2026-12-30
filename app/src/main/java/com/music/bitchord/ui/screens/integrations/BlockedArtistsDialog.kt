@@ -1,19 +1,14 @@
 package com.music.bitchord.ui.screens.integrations
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,22 +17,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.playback.SessionTasteFeedback
-import com.music.bitchord.ui.components.dialogs.ALERT_CORNER
 import com.music.bitchord.ui.components.dialogs.ALERT_WIDTH
 import com.music.bitchord.ui.components.dialogs.AlertAction
 import com.music.bitchord.ui.components.dialogs.AlertRule
+import com.music.bitchord.ui.components.glass.ReChordGlassDialogContainer
 import com.music.bitchord.ui.screens.local.label
 
 @Composable
@@ -48,17 +40,16 @@ internal fun BlockedArtistsDialog(onDismiss: () -> Unit) {
     }
     val onSurface = MaterialTheme.colorScheme.onSurface
 
-    Dialog(
+    ReChordGlassDialogContainer(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Column(
+        cardModifier = {
+            val cappedWidth = minOf(maxWidth, ALERT_WIDTH)
             Modifier
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .width(ALERT_WIDTH)
-                .clip(RoundedCornerShape(ALERT_CORNER))
-                .background(MaterialTheme.colorScheme.surface),
-        ) {
+                .width(cappedWidth)
+                .heightIn(max = maxHeight)
+        },
+    ) {
+        Column(Modifier.fillMaxWidth()) {
             Column(
                 Modifier
                     .fillMaxWidth()

@@ -43,13 +43,13 @@ import com.music.bitchord.ui.icons.rounded.Logout
 import com.music.bitchord.ui.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import com.music.bitchord.ui.components.DacVolumeKeys
 import com.music.bitchord.ui.components.chrome.IosSwitch
+import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
 import com.music.bitchord.ui.components.glass.ReChordGlassModalBottomSheet
 import com.music.bitchord.ui.components.glass.rechordGlassInput
 import androidx.compose.material3.Text
@@ -288,7 +288,7 @@ fun ListenTogetherScreen(
 
     pendingServerSwitchInvite?.let { (codeToJoin, serverToSet) ->
         val isSwitchToOfficial = serverToSet.isBlank()
-        AlertDialog(
+        ReChordGlassAlertDialog(
             onDismissRequest = {
                 pendingServerSwitchInvite = null
                 onInviteHandled()
@@ -349,7 +349,6 @@ fun ListenTogetherScreen(
                     Text(stringResource(R.string.cancel))
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surface,
         )
     }
 

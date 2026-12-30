@@ -4,14 +4,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import com.music.bitchord.ui.icons.rounded.Visibility
 import com.music.bitchord.ui.icons.rounded.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -20,9 +16,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
+import com.music.bitchord.ui.components.glass.ReChordGlassTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,8 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -75,10 +70,8 @@ internal fun QobuzAccountDialog(
 
     val geoBlockedHint = stringResource(R.string.qobuz_geo_blocked_error)
 
-    AlertDialog(
+    ReChordGlassAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        modifier = Modifier.imePadding(),
-        containerColor = MaterialTheme.colorScheme.surface,
         titleContentColor = MaterialTheme.colorScheme.onSurface,
         textContentColor = MaterialTheme.colorScheme.onSurface,
         title = {
@@ -89,9 +82,7 @@ internal fun QobuzAccountDialog(
         },
         text = {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (account.isSignedIn) {
@@ -168,13 +159,14 @@ internal fun QobuzAccountDialog(
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    OutlinedTextField(
+                    ReChordGlassTextField(
                         value = authToken,
                         onValueChange = {
                             authToken = it
                             errorMessage = null
                         },
-                        label = { Text(stringResource(R.string.qobuz_token_label)) },
+                        placeholder = "",
+                        label = stringResource(R.string.qobuz_token_label),
                         singleLine = true,
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth(),
@@ -199,31 +191,29 @@ internal fun QobuzAccountDialog(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        OutlinedTextField(
+                        ReChordGlassTextField(
                             value = customAppId,
                             onValueChange = {
                                 customAppId = it
                                 errorMessage = null
                             },
-                            label = { Text(stringResource(R.string.qobuz_app_id_label)) },
+                            placeholder = "",
+                            label = stringResource(R.string.qobuz_app_id_label),
                             singleLine = true,
                             enabled = !busy,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        OutlinedTextField(
+                        ReChordGlassTextField(
                             value = customAppSecret,
                             onValueChange = {
                                 customAppSecret = it
                                 errorMessage = null
                             },
-                            label = { Text(stringResource(R.string.qobuz_app_secret_label)) },
+                            placeholder = "",
+                            label = stringResource(R.string.qobuz_app_secret_label),
                             singleLine = true,
                             enabled = !busy,
-                            visualTransformation = if (appSecretVisible) {
-                                VisualTransformation.None
-                            } else {
-                                PasswordVisualTransformation()
-                            },
+                            isPassword = !appSecretVisible,
                             trailingIcon = {
                                 IconButton(
                                     onClick = { appSecretVisible = !appSecretVisible },

@@ -14,20 +14,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
+import com.music.bitchord.ui.components.glass.ReChordGlassTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -196,25 +192,13 @@ internal fun LocalBatchTagEditorDialog(
         }
     }
 
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = AccentRed,
-        unfocusedBorderColor = scheme.outline.copy(alpha = 0.45f),
-        focusedLabelColor = AccentRed,
-        unfocusedLabelColor = scheme.onSurfaceVariant,
-        cursorColor = AccentRed,
-        focusedTextColor = scheme.onSurface,
-        unfocusedTextColor = scheme.onSurface,
-    )
     val mixedPlaceholder = stringResource(R.string.batch_tags_mixed_placeholder)
     val hasChanges = !buildPatch().isEmpty()
 
-    AlertDialog(
+    ReChordGlassAlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
-        containerColor = scheme.surface,
         titleContentColor = scheme.onSurface,
         textContentColor = scheme.onSurfaceVariant,
-        tonalElevation = 0.dp,
-        shape = RoundedCornerShape(22.dp),
         title = {
             Column {
                 Text(
@@ -233,75 +217,67 @@ internal fun LocalBatchTagEditorDialog(
         },
         text = {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlinedTextField(
+                ReChordGlassTextField(
                     value = album,
                     onValueChange = { album = it; albumTouched = true },
-                    label = { Text(stringResource(R.string.local_edit_tags_field_album)) },
-                    placeholder = if (commonAlbum == null && !albumTouched) ({ Text(mixedPlaceholder) }) else null,
+                    label = stringResource(R.string.local_edit_tags_field_album),
+                    placeholder = if (commonAlbum == null && !albumTouched) mixedPlaceholder else "",
                     singleLine = true,
                     enabled = !saving,
-                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                ReChordGlassTextField(
                     value = artist,
                     onValueChange = { artist = it; artistTouched = true },
-                    label = { Text(stringResource(R.string.local_edit_tags_field_artist)) },
-                    placeholder = if (commonArtist == null && !artistTouched) ({ Text(mixedPlaceholder) }) else null,
+                    label = stringResource(R.string.local_edit_tags_field_artist),
+                    placeholder = if (commonArtist == null && !artistTouched) mixedPlaceholder else "",
                     singleLine = true,
                     enabled = !saving,
-                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                ReChordGlassTextField(
                     value = albumArtist,
                     onValueChange = { albumArtist = it; albumArtistTouched = true },
-                    label = { Text(stringResource(R.string.local_edit_tags_field_album_artist)) },
-                    placeholder = if (commonAlbumArtist == null && !albumArtistTouched) ({ Text(mixedPlaceholder) }) else null,
+                    label = stringResource(R.string.local_edit_tags_field_album_artist),
+                    placeholder = if (commonAlbumArtist == null && !albumArtistTouched) mixedPlaceholder else "",
                     singleLine = true,
                     enabled = !saving,
-                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                ReChordGlassTextField(
                     value = genre,
                     onValueChange = { genre = it; genreTouched = true },
-                    label = { Text(stringResource(R.string.local_edit_tags_field_genre)) },
-                    placeholder = if (commonGenre == null && !genreTouched) ({ Text(mixedPlaceholder) }) else null,
+                    label = stringResource(R.string.local_edit_tags_field_genre),
+                    placeholder = if (commonGenre == null && !genreTouched) mixedPlaceholder else "",
                     singleLine = true,
                     enabled = !saving,
-                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    OutlinedTextField(
+                    ReChordGlassTextField(
                         value = year,
                         onValueChange = { year = it.filter(Char::isDigit).take(4); yearTouched = true },
-                        label = { Text(stringResource(R.string.local_edit_tags_field_year)) },
-                        placeholder = if (commonYear == null && !yearTouched) ({ Text(mixedPlaceholder) }) else null,
+                        label = stringResource(R.string.local_edit_tags_field_year),
+                        placeholder = if (commonYear == null && !yearTouched) mixedPlaceholder else "",
                         singleLine = true,
                         enabled = !saving,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        colors = fieldColors,
                         modifier = Modifier.weight(1f),
                     )
-                    OutlinedTextField(
+                    ReChordGlassTextField(
                         value = disc,
                         onValueChange = { disc = it.filter(Char::isDigit).take(3); discTouched = true },
-                        label = { Text(stringResource(R.string.local_edit_tags_field_disc)) },
-                        placeholder = if (commonDisc == null && !discTouched) ({ Text(mixedPlaceholder) }) else null,
+                        label = stringResource(R.string.local_edit_tags_field_disc),
+                        placeholder = if (commonDisc == null && !discTouched) mixedPlaceholder else "",
                         singleLine = true,
                         enabled = !saving,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        colors = fieldColors,
                         modifier = Modifier.weight(1f),
                     )
                 }

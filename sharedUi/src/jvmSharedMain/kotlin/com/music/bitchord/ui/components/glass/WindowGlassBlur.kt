@@ -1,6 +1,7 @@
 package com.music.bitchord.ui.components.glass
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.window.DialogProperties
 
 /**
  * Applies native cross-window blur behind the enclosing modal dialog/sheet window when
@@ -19,3 +20,10 @@ expect fun rememberApplyWindowGlassBlur(
     blurRadiusDp: Float = 14f,
     dimAmount: Float? = null,
 ): Boolean
+
+/**
+ * Normalizes caller [DialogProperties] for [ReChordGlassDialogContainer] so the dialog window
+ * spans edge-to-edge without platform default width clamping while preserving caller dismissal
+ * and security flags on platforms that support them.
+ */
+expect fun normalizeGlassDialogProperties(properties: DialogProperties): DialogProperties

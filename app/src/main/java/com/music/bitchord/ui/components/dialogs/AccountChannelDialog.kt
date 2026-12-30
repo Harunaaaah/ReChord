@@ -8,14 +8,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Person
@@ -35,15 +33,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.model.AccountChannel
-import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.ui.components.optimizedHazeEffect
+import com.music.bitchord.ui.components.glass.ReChordGlassOverlayDialog
 import com.music.bitchord.ui.components.thumbnailBorder
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 
 /**
  * Which channel to listen as — the Google account's own, or one of its brand
@@ -58,7 +52,6 @@ import dev.chrisbanes.haze.materials.HazeMaterials
  * tick answers "which one is this app acting as", and before a choice is made
  * that is decided by the shell rather than by the listener.
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun AccountChannelDialog(
     channels: List<AccountChannel>,
@@ -70,42 +63,17 @@ fun AccountChannelDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val shape = RoundedCornerShape(ALERT_CORNER)
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(SCRIM_COLOR)
-            .clickable(
-                indication = null,
-                interactionSource = remember { MutableInteractionSource() },
-                onClick = onDismiss,
-            ),
-        contentAlignment = Alignment.Center,
+    ReChordGlassOverlayDialog(
+        onDismiss = onDismiss,
+        modifier = modifier,
+        hazeState = hazeState,
+        scrollable = true,
+        cardModifier = {
+            Modifier
+                .width(minOf(maxWidth, ALERT_WIDTH))
+                .heightIn(max = maxHeight)
+        },
     ) {
-        Column(
-            modifier = Modifier
-                .width(ALERT_WIDTH)
-                .clip(shape)
-                .then(
-                    if (reduceDynamicBlur) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
-                    } else {
-                        Modifier.optimizedHazeEffect(
-                            state = hazeState,
-                            style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
-                        )
-                    },
-                )
-                // Swallows the tap before it reaches the scrim behind, so
-                // touching the card itself never dismisses it.
-                .clickable(
-                    indication = null,
-                    interactionSource = remember { MutableInteractionSource() },
-                    onClick = {},
-                ),
-        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -173,7 +141,6 @@ fun AccountChannelDialog(
             )
             AlertRule()
             AlertAction(label = "Close", emphasised = false, onClick = onDismiss)
-        }
     }
 }
 

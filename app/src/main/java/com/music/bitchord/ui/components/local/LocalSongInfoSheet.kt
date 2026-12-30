@@ -55,8 +55,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import com.music.bitchord.ui.components.glass.ReChordGlassDialogContainer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.local.FastAudioTagReader
@@ -132,32 +131,18 @@ internal fun LocalSongInfoDialog(
         )
     }
 
-    Dialog(
+    ReChordGlassDialogContainer(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
+        cardModifier = {
             val isLandscape = maxWidth >= 560.dp && maxHeight < maxWidth
             val dialogWidth = if (isLandscape) (maxWidth * 0.90f).coerceAtMost(640.dp) else maxWidth.coerceAtMost(480.dp)
             val dialogMaxHeight = (maxHeight * 0.92f).coerceAtMost(if (isLandscape) 480.dp else 700.dp)
-
-            Surface(
-                modifier = Modifier
-                    .width(dialogWidth)
-                    .heightIn(max = dialogMaxHeight),
-                shape = RoundedCornerShape(24.dp),
-                color = scheme.surface,
-                contentColor = scheme.onSurface,
-                border = BorderStroke(1.dp, scheme.outline),
-                tonalElevation = 0.dp,
-            ) {
-                Column(Modifier.padding(16.dp)) {
+            Modifier
+                .width(dialogWidth)
+                .heightIn(max = dialogMaxHeight)
+        },
+    ) {
+        Column(Modifier.padding(16.dp)) {
                     // Header
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -350,8 +335,6 @@ internal fun LocalSongInfoDialog(
                             )
                         }
                     }
-                }
-            }
         }
     }
 }

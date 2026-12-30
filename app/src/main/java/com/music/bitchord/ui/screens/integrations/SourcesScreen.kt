@@ -29,12 +29,12 @@ import com.music.bitchord.ui.icons.rounded.GraphicEq
 import com.music.bitchord.ui.icons.rounded.PlayCircle
 import com.music.bitchord.ui.icons.rounded.Tune
 import androidx.compose.material3.Icon
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import com.music.bitchord.ui.components.chrome.IosSwitch
+import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
+import com.music.bitchord.ui.components.glass.ReChordGlassTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -1120,7 +1120,7 @@ internal fun BulkSourceImportDialog(onDismiss: () -> Unit) {
     val entries = urls.lineSequence().map { it.trim() }
         .filter { it.isNotBlank() && !it.startsWith("#") }.toList()
 
-    AlertDialog(
+    ReChordGlassAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text("Import addons in bulk") },
         text = {
@@ -1131,15 +1131,16 @@ internal fun BulkSourceImportDialog(onDismiss: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
+                ReChordGlassTextField(
                     value = urls,
                     onValueChange = {
                         urls = it
                         summary = ""
                         failures = emptyList()
                     },
-                    label = { Text("Addon URLs") },
-                    placeholder = { Text("https://addon-one.example.com\nhttps://addon-two.example.com") },
+                    label = "Addon URLs",
+                    placeholder = "https://addon-one.example.com\nhttps://addon-two.example.com",
+                    singleLine = false,
                     minLines = 5,
                     maxLines = 8,
                     enabled = !busy,

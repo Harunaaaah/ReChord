@@ -105,14 +105,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
 import com.music.bitchord.data.lyrics.translationLanguageName
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
+import com.music.bitchord.ui.components.glass.ReChordGlassTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import com.music.bitchord.ui.components.chrome.IosSwitch
@@ -277,12 +277,10 @@ internal fun SettingsDialogsHost(
 
         if (confirmClearLocalLibrary) {
             val scheme = MaterialTheme.colorScheme
-            AlertDialog(
+            ReChordGlassAlertDialog(
                 onDismissRequest = { onDismissClearLocalLibrary() },
-                containerColor = scheme.surface,
                 titleContentColor = scheme.onSurface,
                 textContentColor = scheme.onSurfaceVariant,
-                tonalElevation = 0.dp,
                 title = { Text(stringResource(R.string.local_clear_library_confirm_title)) },
                 text = { Text(stringResource(R.string.local_clear_library_confirm_message)) },
                 confirmButton = {
@@ -315,7 +313,7 @@ internal fun SettingsDialogsHost(
 
     // Everything in the Cached songs folder goes with it, so say so first.
     if (confirmClearSongCache) {
-        AlertDialog(
+        ReChordGlassAlertDialog(
             onDismissRequest = { onDismissClearSongCache() },
             title = { Text(stringResource(R.string.clear_song_cache_title)) },
             text = { Text(stringResource(R.string.clear_song_cache_warning)) },
@@ -338,7 +336,7 @@ internal fun SettingsDialogsHost(
     }
 
     if (confirmResetDacSettings && dacAttached) {
-        AlertDialog(
+        ReChordGlassAlertDialog(
             onDismissRequest = { onDismissResetDacSettings() },
             title = { Text(stringResource(R.string.reset_dac_settings)) },
             text = { Text(stringResource(R.string.reset_dac_settings_warning)) },
@@ -364,7 +362,7 @@ internal fun SettingsDialogsHost(
     // thing being confirmed is that this device's own history is about to be
     // thrown away, and that is true whichever file gets picked.
     if (confirmImport) {
-        AlertDialog(
+        ReChordGlassAlertDialog(
             onDismissRequest = { onDismissImport() },
             title = { Text(stringResource(R.string.import_backup_title)) },
             text = {
@@ -388,12 +386,11 @@ internal fun SettingsDialogsHost(
 
     if (confirmResetStats) {
         val resetDoneMessage = stringResource(R.string.reset_listening_stats_done)
-        AlertDialog(
+        ReChordGlassAlertDialog(
             onDismissRequest = { onDismissResetStats() },
             title = { Text(stringResource(R.string.reset_listening_stats_title)) },
             text = {
                 Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(stringResource(R.string.reset_listening_stats_warning))
@@ -449,7 +446,7 @@ internal fun SettingsDialogsHost(
     }
 
     if (showPerformanceWarning) {
-        AlertDialog(
+        ReChordGlassAlertDialog(
             onDismissRequest = { onDismissPerformanceWarning() },
             title = { Text(stringResource(R.string.high_performance_before_enabling)) },
             text = { Text(stringResource(R.string.high_performance_battery_warning)) },
@@ -478,7 +475,7 @@ internal fun SettingsDialogsHost(
     }
 
     if (showPerformanceConfirmation) {
-        AlertDialog(
+        ReChordGlassAlertDialog(
             onDismissRequest = { onDismissPerformanceConfirmation() },
             title = { Text(stringResource(R.string.enable_high_performance_title)) },
             text = { Text(stringResource(R.string.enable_high_performance_confirmation)) },
@@ -502,14 +499,15 @@ internal fun SettingsDialogsHost(
 
     if (showListenBrainzTokenDialog) {
         var tokenInput by remember { mutableStateOf(listenBrainzToken) }
-        AlertDialog(
+        ReChordGlassAlertDialog(
             onDismissRequest = { onDismissListenBrainzTokenDialog() },
             title = { Text(stringResource(R.string.listenbrainz_token)) },
             text = {
-                OutlinedTextField(
+                ReChordGlassTextField(
                     value = tokenInput,
                     onValueChange = { tokenInput = it },
-                    label = { Text(stringResource(R.string.api_token)) },
+                    placeholder = "",
+                    label = stringResource(R.string.api_token),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )

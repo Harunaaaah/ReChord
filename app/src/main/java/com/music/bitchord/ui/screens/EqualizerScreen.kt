@@ -40,16 +40,16 @@ import com.music.bitchord.ui.icons.automirrored.rounded.ShowChart
 import com.music.bitchord.ui.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import com.music.bitchord.ui.icons.rounded.Waves
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import com.music.bitchord.ui.components.chrome.IosSwitch
+import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
+import com.music.bitchord.ui.components.glass.ReChordGlassTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -1632,7 +1632,7 @@ fun EqualizerPresetPage(
     }
 
     deleting?.let { target ->
-        AlertDialog(
+        ReChordGlassAlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text(stringResource(R.string.delete), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             text = { Text(target.name) },
@@ -1663,15 +1663,16 @@ private fun SaveEqualizerPresetDialog(
     onConfirm: (String) -> Unit,
 ) {
     var text by remember(initialName) { mutableStateOf(initialName) }
-    AlertDialog(
+    ReChordGlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                OutlinedTextField(
+            Column(Modifier.fillMaxWidth()) {
+                ReChordGlassTextField(
                     value = text,
                     onValueChange = { text = it },
-                    label = { Text(stringResource(R.string.equalizer_preset_name_hint)) },
+                    placeholder = "",
+                    label = stringResource(R.string.equalizer_preset_name_hint),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )

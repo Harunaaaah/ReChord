@@ -75,8 +75,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import com.music.bitchord.ui.components.glass.ReChordGlassDialogContainer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.local.LocalGroups
@@ -188,34 +187,19 @@ internal fun LocalFolderPickerDialog(
         else detectedVolumes.joinToString(" · ") { if (it.isPrimary) internalLabel else it.label }
     }
 
-    Dialog(
+    ReChordGlassDialogContainer(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
+        cardModifier = {
             val isLandscape = maxWidth >= 560.dp && maxHeight < maxWidth
             val dialogMaxWidth = if (isLandscape) (maxWidth * 0.96f).coerceAtMost(860.dp) else maxWidth.coerceAtMost(520.dp)
             val dialogMaxHeight = (maxHeight * 0.94f).coerceAtMost(if (isLandscape) 520.dp else 720.dp)
-
-            val dialogShape = RoundedCornerShape(24.dp)
-            Surface(
-                modifier = Modifier
-                    .width(dialogMaxWidth)
-                    .heightIn(max = dialogMaxHeight)
-                    .liquidGlassRim(dialogShape),
-                shape = dialogShape,
-                color = scheme.surface,
-                contentColor = scheme.onSurface,
-                border = BorderStroke(1.dp, scheme.outline),
-                tonalElevation = 0.dp,
-            ) {
-                Column(Modifier.padding(16.dp)) {
+            Modifier
+                .width(dialogMaxWidth)
+                .heightIn(max = dialogMaxHeight)
+        },
+    ) {
+        val isLandscape = maxWidth >= 560.dp && maxHeight < maxWidth
+        Column(Modifier.padding(16.dp)) {
                     // Header + Mode toggle
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -455,8 +439,6 @@ internal fun LocalFolderPickerDialog(
                             )
                         }
                     }
-                }
-            }
         }
     }
 }

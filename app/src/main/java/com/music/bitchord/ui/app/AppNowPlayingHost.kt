@@ -59,9 +59,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import com.music.bitchord.ui.components.glass.ReChordGlassDialogContainer
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -328,34 +327,30 @@ private fun PlayerLayoutPickerDialog(
     artwork: String?,
     onDismiss: () -> Unit,
 ) {
-    Dialog(
+    val dialogMaxWidth = if (windowWidth > windowHeight) 740.dp else 460.dp
+    val dialogMaxHeight = (windowHeight - 24.dp).coerceAtLeast(240.dp)
+    ReChordGlassDialogContainer(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        shape = MaterialTheme.shapes.extraLarge,
+        cardModifier = {
+            Modifier
+                .widthIn(max = minOf(maxWidth, dialogMaxWidth))
+                .heightIn(max = minOf(maxHeight, dialogMaxHeight))
+        },
     ) {
-        val dialogMaxWidth = if (windowWidth > windowHeight) 740.dp else 460.dp
-        val dialogMaxHeight = (windowHeight - 24.dp).coerceAtLeast(240.dp)
-        Surface(
-            modifier = Modifier
-                .windowInsetsPadding(horizontalSafeInsets)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .widthIn(max = dialogMaxWidth)
-                .heightIn(max = dialogMaxHeight),
-            shape = MaterialTheme.shapes.extraLarge,
-        ) {
-            val previewCache = rememberLayoutPreviewCache()
-            NowPlayingLayoutPicker(
-                selected = nowPlayingLayout,
-                onApply = {
-                    AppSettings.setNowPlayingLayout(it)
-                    onDismiss()
-                },
-                onDismiss = onDismiss,
-                artwork = artwork,
-                defaultSeekbarStyle = AppSettings.seekbarStyle.value,
-                availableHeight = dialogMaxHeight,
-                previewCache = previewCache,
-            )
-        }
+        val previewCache = rememberLayoutPreviewCache()
+        NowPlayingLayoutPicker(
+            selected = nowPlayingLayout,
+            onApply = {
+                AppSettings.setNowPlayingLayout(it)
+                onDismiss()
+            },
+            onDismiss = onDismiss,
+            artwork = artwork,
+            defaultSeekbarStyle = AppSettings.seekbarStyle.value,
+            availableHeight = minOf(maxHeight, dialogMaxHeight),
+            previewCache = previewCache,
+        )
     }
 }
 

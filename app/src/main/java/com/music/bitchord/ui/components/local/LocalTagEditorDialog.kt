@@ -36,7 +36,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import com.music.bitchord.ui.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -46,9 +45,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
+import com.music.bitchord.ui.components.glass.ReChordGlassDialogContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,7 +66,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
@@ -282,41 +281,25 @@ internal fun LocalTagEditorDialog(
         return
     }
 
-    Dialog(
+    ReChordGlassDialogContainer(
         onDismissRequest = { if (!saving) onDismiss() },
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false,
         ),
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 16.dp, vertical = if (isLandscape) 8.dp else 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
+        outerPadding = androidx.compose.foundation.layout.PaddingValues(
+            horizontal = 16.dp,
+            vertical = if (isLandscape) 8.dp else 12.dp,
+        ),
+        cardModifier = {
             val dialogWidth = if (isLandscape) (maxWidth * 0.92f).coerceAtMost(640.dp) else maxWidth.coerceAtMost(480.dp)
             val dialogMaxHeight = (maxHeight * 0.96f).coerceAtMost(if (isLandscape) 520.dp else 700.dp)
-
-            val dialogShape = RoundedCornerShape(24.dp)
-
-            Surface(
-                modifier = Modifier
-                    .width(dialogWidth)
-                    .heightIn(max = dialogMaxHeight)
-                    .then(if (useGlass) Modifier.liquidGlassRim(dialogShape) else Modifier),
-                shape = dialogShape,
-                color = if (useGlass) scheme.surface.copy(alpha = 0.86f) else scheme.surface,
-                contentColor = scheme.onSurface,
-                border = if (useGlass) {
-                    BorderStroke(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR)
-                } else {
-                    BorderStroke(1.dp, scheme.outline)
-                },
-                tonalElevation = 0.dp,
-            ) {
-                Column(Modifier.padding(if (isLandscape) 12.dp else 16.dp)) {
+            Modifier
+                .width(dialogWidth)
+                .heightIn(max = dialogMaxHeight)
+        },
+    ) {
+        Column(Modifier.padding(if (isLandscape) 12.dp else 16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -684,8 +667,6 @@ internal fun LocalTagEditorDialog(
                             }
                         }
                     }
-                }
-            }
         }
     }
 }
@@ -768,13 +749,10 @@ internal fun LocalDeleteFromDeviceDialog(
         stringResource(R.string.local_delete_confirm_multi, songs.size, sizeText)
     }
 
-    AlertDialog(
+    ReChordGlassAlertDialog(
         onDismissRequest = { if (!deleting) onDismiss() },
-        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
-        containerColor = scheme.surface,
         titleContentColor = scheme.onSurface,
         textContentColor = scheme.onSurfaceVariant,
-        tonalElevation = 0.dp,
         title = {
             Text(
                 text = stringResource(R.string.local_delete_confirm_title),
@@ -784,10 +762,7 @@ internal fun LocalDeleteFromDeviceDialog(
             )
         },
         text = {
-            Text(
-                text = message,
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-            )
+            Text(text = message)
         },
         confirmButton = {
             TextButton(
@@ -837,13 +812,10 @@ internal fun LocalAllFilesAccessPromptDialog(
     onDismiss: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    AlertDialog(
+    ReChordGlassAlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
-        containerColor = scheme.surface,
         titleContentColor = scheme.onSurface,
         textContentColor = scheme.onSurfaceVariant,
-        tonalElevation = 0.dp,
         title = {
             Text(
                 text = stringResource(R.string.local_all_files_prompt_title),
@@ -853,10 +825,7 @@ internal fun LocalAllFilesAccessPromptDialog(
             )
         },
         text = {
-            Text(
-                text = stringResource(R.string.local_all_files_prompt_message),
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-            )
+            Text(text = stringResource(R.string.local_all_files_prompt_message))
         },
         confirmButton = {
             TextButton(

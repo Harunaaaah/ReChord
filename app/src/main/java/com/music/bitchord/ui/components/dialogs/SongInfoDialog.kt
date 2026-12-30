@@ -11,8 +11,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -21,13 +24,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.music.bitchord.R
 import com.music.bitchord.data.SongInfo
 import com.music.bitchord.data.SongInfoRepository
 import com.music.bitchord.data.compactCount
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.ui.components.glass.ReChordGlassDialogContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import com.music.bitchord.ui.components.local.LocalSongInfoDialog
@@ -64,13 +66,18 @@ internal fun SongInfoDialog(
     val creditsScroll = rememberScrollState()
     val onSurface = MaterialTheme.colorScheme.onSurface
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    ReChordGlassDialogContainer(
+        onDismissRequest = onDismiss,
+        cardModifier = {
+            val cappedWidth = minOf(maxWidth, ALERT_WIDTH)
+            Modifier
+                .width(cappedWidth)
+                .heightIn(max = maxHeight)
+        },
+    ) {
         Column(
             Modifier
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .width(ALERT_WIDTH)
-                .clip(RoundedCornerShape(ALERT_CORNER))
-                .background(MaterialTheme.colorScheme.surface)
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
         ) {
             Column(
@@ -107,7 +114,6 @@ internal fun SongInfoDialog(
             }
 
             AlertRule()
-            val surface = MaterialTheme.colorScheme.surface
             SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
                 val rowsHeight = subcompose("rows") { SongInfoStandardRows(info, song) }
                     .first().measure(constraints).height
@@ -116,20 +122,22 @@ internal fun SongInfoDialog(
                         Column(
                             Modifier
                                 .fillMaxSize()
-                                .verticalScroll(creditsScroll)
+                                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
                                 .drawWithContent {
                                     drawContent()
                                     if (creditsScroll.canScrollForward) {
                                         drawRect(
-                                            Brush.verticalGradient(
+                                            brush = Brush.verticalGradient(
                                                 0f to Color.Transparent,
-                                                1f to surface,
+                                                1f to Color.Black,
                                                 startY = size.height - 28.dp.toPx(),
                                                 endY = size.height,
-                                            )
+                                            ),
+                                            blendMode = BlendMode.DstOut,
                                         )
                                     }
-                                },
+                                }
+                                .verticalScroll(creditsScroll),
                         ) {
                             SongInfoStandardRows(info, song)
                             info?.credits?.takeIf { it.isNotEmpty() }?.forEach { credit ->

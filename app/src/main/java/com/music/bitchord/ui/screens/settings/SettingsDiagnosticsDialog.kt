@@ -74,8 +74,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.music.bitchord.ui.components.glass.ReChordGlassDialogContainer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.DiagnosticAttachment
@@ -225,33 +225,22 @@ internal fun SendDiagnosticReportDialog(
         cursorColor = scheme.primary,
     )
 
-    Dialog(
+    ReChordGlassDialogContainer(
         onDismissRequest = closeDialog,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false,
             dismissOnClickOutside = false,
         ),
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
+        cardModifier = {
+            Modifier
+                .widthIn(max = minOf(maxWidth, 560.dp))
                 .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            val compactHeight = maxHeight < 360.dp
-            Surface(
-                modifier = Modifier
-                    .widthIn(max = 560.dp)
-                    .fillMaxWidth()
-                    .heightIn(max = minOf(maxHeight, 680.dp)),
-                shape = RoundedCornerShape(24.dp),
-                color = scheme.surface,
-                tonalElevation = 0.dp,
-                border = BorderStroke(1.dp, scheme.outline.copy(alpha = 0.2f)),
-            ) {
-                val sentState = submitState as? DiagnosticSubmitUiState.Sent
+                .heightIn(max = minOf(maxHeight, 680.dp))
+        },
+    ) {
+        val compactHeight = maxHeight < 360.dp
+        val sentState = submitState as? DiagnosticSubmitUiState.Sent
                 if (sentState != null) {
                     DiagnosticSentContent(
                         referenceId = sentState.referenceId,
@@ -786,8 +775,6 @@ internal fun SendDiagnosticReportDialog(
                         footerContent()
                     }
                 }
-            }
-        }
     }
 
     if (showPreview) {
@@ -914,31 +901,20 @@ private fun DiagnosticLogPreviewDialog(
         previewLines = text.lines()
     }
 
-    Dialog(
+    ReChordGlassDialogContainer(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false,
         ),
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
+        cardModifier = {
+            Modifier
+                .widthIn(max = minOf(maxWidth, 600.dp))
                 .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Surface(
-                modifier = Modifier
-                    .widthIn(max = 600.dp)
-                    .fillMaxWidth()
-                    .heightIn(max = minOf(maxHeight, 680.dp)),
-                shape = RoundedCornerShape(24.dp),
-                color = scheme.surface,
-                tonalElevation = 0.dp,
-                border = BorderStroke(1.dp, scheme.outline.copy(alpha = 0.2f)),
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                .heightIn(max = minOf(maxHeight, 680.dp))
+        },
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1030,8 +1006,6 @@ private fun DiagnosticLogPreviewDialog(
                             Text(stringResource(R.string.close))
                         }
                     }
-                }
-            }
         }
     }
 }

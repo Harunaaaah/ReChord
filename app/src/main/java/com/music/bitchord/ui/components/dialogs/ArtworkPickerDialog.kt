@@ -78,8 +78,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import com.music.bitchord.ui.components.glass.ReChordGlassDialogContainer
 import coil3.compose.AsyncImage
 import com.music.bitchord.R
 import com.music.bitchord.data.ArtworkCandidate
@@ -286,37 +285,19 @@ internal fun ArtworkPickerDialog(
         if (selectedSource == null) results else results.filter { it.source == selectedSource }
     }
 
-    Dialog(
+    ReChordGlassDialogContainer(
         onDismissRequest = { if (!saving) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
+        cardModifier = {
             val isLandscape = maxWidth >= 560.dp && maxHeight < maxWidth
             val dialogWidth = if (isLandscape) (maxWidth * 0.90f).coerceAtMost(680.dp) else maxWidth.coerceAtMost(500.dp)
             val dialogMaxHeight = (maxHeight * 0.92f).coerceAtMost(if (isLandscape) 520.dp else 720.dp)
-
-            val dialogShape = RoundedCornerShape(24.dp)
-            Surface(
-                modifier = Modifier
-                    .width(dialogWidth)
-                    .heightIn(max = dialogMaxHeight)
-                    .then(if (useGlass) Modifier.liquidGlassRim(dialogShape) else Modifier),
-                shape = dialogShape,
-                color = if (useGlass) scheme.surface.copy(alpha = 0.86f) else scheme.surface,
-                contentColor = scheme.onSurface,
-                border = BorderStroke(
-                    if (useGlass) GLASS_EDGE_WIDTH else 1.dp,
-                    if (useGlass) GLASS_EDGE_COLOR else scheme.outline,
-                ),
-                tonalElevation = 0.dp,
-            ) {
-                Column(Modifier.padding(16.dp)) {
+            Modifier
+                .width(dialogWidth)
+                .heightIn(max = dialogMaxHeight)
+        },
+    ) {
+        val isLandscape = maxWidth >= 560.dp && maxHeight < maxWidth
+        Column(Modifier.padding(16.dp)) {
                     // Header: current cover thumbnail + title + close
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -702,8 +683,6 @@ internal fun ArtworkPickerDialog(
                             }
                         }
                     }
-                }
-            }
         }
     }
 }

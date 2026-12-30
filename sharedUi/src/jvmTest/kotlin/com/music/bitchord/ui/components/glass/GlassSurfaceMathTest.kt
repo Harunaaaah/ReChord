@@ -250,6 +250,14 @@ class GlassSurfaceMathTest {
         assertEquals(0f, transparentOverride.fillColor.alpha, 0.001f)
     }
 
+    @Test
+    fun dialogDimAmountMatchesThemeLadder() {
+        assertEquals(0.36f, resolveGlassDialogDimAmount(isDark = true, isAmoled = false), 0.001f)
+        assertEquals(0.24f, resolveGlassDialogDimAmount(isDark = false, isAmoled = false), 0.001f)
+        assertEquals(0.45f, resolveGlassDialogDimAmount(isDark = true, isAmoled = true), 0.001f)
+        assertEquals(0.45f, resolveGlassDialogDimAmount(isDark = false, isAmoled = true), 0.001f)
+    }
+
     private fun assertNeutralColor(color: Color, label: String) {
         assertTrue(
             abs(color.red - color.green) < 0.002f && abs(color.green - color.blue) < 0.002f,

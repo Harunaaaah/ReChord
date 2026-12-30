@@ -41,7 +41,7 @@ import androidx.compose.material.icons.rounded.Lock
 import com.music.bitchord.ui.icons.rounded.PlaylistAddCheck
 import com.music.bitchord.ui.icons.rounded.Public
 import com.music.bitchord.ui.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material3.AlertDialog
+import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -313,9 +313,8 @@ fun PlaylistPickerSheet(
     pendingDuplicateConfirm?.let { (picked, duplicateTargets) ->
         val names = duplicateTargets.joinToString(", ") { it.title }
         val isMultiTrack = songs.size > 1
-        AlertDialog(
+        ReChordGlassAlertDialog(
             onDismissRequest = { pendingDuplicateConfirm = null },
-            containerColor = MaterialTheme.colorScheme.surface,
             titleContentColor = MaterialTheme.colorScheme.onSurface,
             textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             title = {

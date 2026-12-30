@@ -43,6 +43,38 @@ class GlassUiArchitectureTest {
         )
     }
 
+    @Test
+    fun allAlertDialogsUseUnifiedGlassAlertDialog() {
+        val allowed = setOf(
+            "sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/components/glass/GlassDialog.kt",
+        )
+        val violations = findDisallowedCalls(
+            pattern = Regex("""(?<![A-Za-z0-9_])AlertDialog\s*\("""),
+            allowedRelativePaths = allowed,
+        )
+        assertTrue(
+            "Raw AlertDialog( calls found outside GlassDialog.kt:\n${violations.joinToString("\n")}\n" +
+                "Use ReChordGlassAlertDialog from com.music.bitchord.ui.components.glass instead.",
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun allCustomDialogsUseUnifiedGlassDialogContainer() {
+        val allowed = setOf(
+            "sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/components/glass/GlassDialog.kt",
+        )
+        val violations = findDisallowedCalls(
+            pattern = Regex("""(?<![A-Za-z0-9_])Dialog\s*\("""),
+            allowedRelativePaths = allowed,
+        )
+        assertTrue(
+            "Raw Dialog( calls found outside GlassDialog.kt:\n${violations.joinToString("\n")}\n" +
+                "Use ReChordGlassDialogContainer or ReChordGlassOverlayDialog from com.music.bitchord.ui.components.glass instead.",
+            violations.isEmpty(),
+        )
+    }
+
     private fun findDisallowedCalls(
         pattern: Regex,
         allowedRelativePaths: Set<String>,

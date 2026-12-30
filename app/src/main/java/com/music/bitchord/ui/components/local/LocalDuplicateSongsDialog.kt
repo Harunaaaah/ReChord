@@ -60,7 +60,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import com.music.bitchord.ui.components.glass.ReChordGlassDialogContainer
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
@@ -337,41 +337,23 @@ internal fun LocalDuplicateSongsDialog(
         )
     }
 
-    Dialog(
+    ReChordGlassDialogContainer(
         onDismissRequest = { if (!deleting) onDismiss() },
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false,
         ),
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
+        cardModifier = {
             val isLandscape = maxWidth >= 560.dp && maxHeight < maxWidth
             val dialogWidth = if (isLandscape) (maxWidth * 0.92f).coerceAtMost(640.dp) else maxWidth.coerceAtMost(480.dp)
             val dialogMaxHeight = (maxHeight * 0.94f).coerceAtMost(if (isLandscape) 520.dp else 700.dp)
-            val dialogShape = RoundedCornerShape(24.dp)
-
-            Surface(
-                modifier = Modifier
-                    .width(dialogWidth)
-                    .heightIn(max = dialogMaxHeight)
-                    .then(if (useGlass) Modifier.liquidGlassRim(dialogShape) else Modifier),
-                shape = dialogShape,
-                color = if (useGlass) scheme.surface.copy(alpha = 0.86f) else scheme.surface,
-                contentColor = scheme.onSurface,
-                border = if (useGlass) {
-                    BorderStroke(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR)
-                } else {
-                    BorderStroke(1.dp, scheme.outline)
-                },
-                tonalElevation = 0.dp,
-            ) {
-                Column(modifier = Modifier.padding(if (isLandscape) 12.dp else 16.dp)) {
+            Modifier
+                .width(dialogWidth)
+                .heightIn(max = dialogMaxHeight)
+        },
+    ) {
+        val isLandscape = maxWidth >= 560.dp && maxHeight < maxWidth
+        Column(modifier = Modifier.padding(if (isLandscape) 12.dp else 16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -669,8 +651,6 @@ internal fun LocalDuplicateSongsDialog(
                             }
                         }
                     }
-                }
-            }
         }
     }
 }

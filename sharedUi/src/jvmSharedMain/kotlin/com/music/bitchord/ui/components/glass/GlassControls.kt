@@ -55,6 +55,7 @@ fun ReChordGlassTextField(
     label: String? = null,
     enabled: Boolean = true,
     singleLine: Boolean = true,
+    minLines: Int = 1,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     isPassword: Boolean = false,
     shape: CornerBasedShape = RoundedCornerShape(14.dp),
@@ -68,6 +69,8 @@ fun ReChordGlassTextField(
     val focused by interactionSource.collectIsFocusedAsState()
     val scheme = MaterialTheme.colorScheme
     val accent = reChordAccentOr(scheme.primary)
+    val safeMinLines = if (singleLine) 1 else minLines.coerceAtLeast(1)
+    val safeMaxLines = if (singleLine) 1 else maxLines.coerceAtLeast(safeMinLines)
 
     BasicTextField(
         value = value,
@@ -75,7 +78,8 @@ fun ReChordGlassTextField(
         modifier = modifier.fillMaxWidth(),
         enabled = enabled,
         singleLine = singleLine,
-        maxLines = maxLines,
+        minLines = safeMinLines,
+        maxLines = safeMaxLines,
         interactionSource = interactionSource,
         textStyle = MaterialTheme.typography.bodyMedium.copy(
             fontSize = 15.sp,
@@ -108,7 +112,7 @@ fun ReChordGlassTextField(
                             start = if (leadingIcon != null) 12.dp else 14.dp,
                             end = if (trailingIcon != null) 4.dp else 14.dp,
                         ),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
                 ) {
                     if (leadingIcon != null) {
                         CompositionLocalProvider(LocalContentColor provides scheme.onSurfaceVariant) {
@@ -120,14 +124,14 @@ fun ReChordGlassTextField(
                         modifier = Modifier
                             .weight(1f)
                             .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.CenterStart,
+                        contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
                     ) {
                         if (value.isEmpty()) {
                             Text(
                                 text = placeholder,
                                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
                                 color = scheme.onSurfaceVariant,
-                                maxLines = 1,
+                                maxLines = if (singleLine) 1 else safeMaxLines,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }

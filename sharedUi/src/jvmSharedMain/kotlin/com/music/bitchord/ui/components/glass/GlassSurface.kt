@@ -460,6 +460,18 @@ fun resolveGlassChipContentColor(
 ): Color = if (selected && !spec.isGlassActive && !isAmoled) onPrimary else onSurface
 
 /**
+ * Resolves the backdrop dim scrim opacity behind modal dialogs across Dark, Light, and AMOLED.
+ */
+fun resolveGlassDialogDimAmount(
+    isDark: Boolean,
+    isAmoled: Boolean,
+): Float = when {
+    isAmoled -> 0.45f
+    isDark -> 0.36f
+    else -> 0.24f
+}
+
+/**
  * Unified segmented-control glass well fill. Supports both colored themes and neutral
  * frosted glass in [AccentStyle.MONOCHROME].
  */
