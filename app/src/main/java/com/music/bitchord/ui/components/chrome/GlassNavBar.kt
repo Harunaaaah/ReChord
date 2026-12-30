@@ -46,8 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -134,23 +134,16 @@ fun GlassNavBar(
     // lambda, which the tab bar sees as a changed argument and recomposes on.
     val pillShape = remember { RoundedCornerShape(percent = 50) }
     val contentColor = glassContentColor()
+    val isDark = MaterialTheme.colorScheme.surface.luminance() <= 0.5f
     val accent = LocalReChordAccent.current
     val accentStyle = LocalAccentStyle.current
-    val activeAccent = if (accent != Color.Unspecified && accentStyle != AccentStyle.MONOCHROME) {
-        accent
-    } else {
-        null
-    }
-    // Keep pure black/white glassContentColor() on glass glyphs so bright artwork behind
-    // the bar never loses legibility; carry the ReChord accent on the glass indicator pill.
+    // Keep pure white/black glassContentColor() on translucent glass glyphs so bright or dark
+    // artwork scrolling behind the bar never drops icon contrast; carry the chosen accent on
+    // the glass surface wash, rim highlight, and selected indicator pill instead.
     val selectedColor = contentColor
-    val unselectedColor = contentColor.copy(alpha = 0.65f)
+    val unselectedColor = contentColor.copy(alpha = 0.68f)
     val baseIndicator = glassIndicatorColor()
-    val indicatorColor = if (activeAccent != null) {
-        lerp(baseIndicator, activeAccent.copy(alpha = baseIndicator.alpha), 0.45f)
-    } else {
-        baseIndicator
-    }
+    val indicatorColor = resolveGlassIndicatorColor(baseIndicator, accent, accentStyle, isDark)
     val haptics = rememberHaptics()
 
     // The tab content lambdas below are captured once per contentKey and held

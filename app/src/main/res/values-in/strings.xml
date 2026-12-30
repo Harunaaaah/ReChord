@@ -2339,6 +2339,7 @@
     <string name="home_flow">FLOW</string>
     <string name="home_speed_dial">Panggilan Cepat</string>
     <string name="speed_dial_pin_limit">Anda dapat menyematkan hingga 9 lagu</string>
+    <string name="flow_station_name">%1$s FLOW</string>
     <string name="flow_started">Memutar FLOW %1$s</string>
     <string name="flow_offline_empty">Tidak ada lagu lokal atau unduhan untuk FLOW offline</string>
 </resources>

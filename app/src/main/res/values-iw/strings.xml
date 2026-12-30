@@ -2377,6 +2377,7 @@
     <string name="home_flow">FLOW</string>
     <string name="home_speed_dial">גישה מהירה</string>
     <string name="speed_dial_pin_limit">ניתן להצמיד עד 9 שירים</string>
+    <string name="flow_station_name">FLOW %1$s</string>
     <string name="flow_started">מנגן FLOW של %1$s</string>
     <string name="flow_offline_empty">אין שירים מקומיים או שהורדו עבור FLOW ללא אינטרנט</string>
 </resources>

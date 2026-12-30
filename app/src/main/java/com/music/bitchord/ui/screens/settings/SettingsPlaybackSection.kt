@@ -355,7 +355,11 @@ internal fun PinnedAudioFidelityScaffold(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.background)
+                        .background(
+                            MaterialTheme.colorScheme.background.copy(
+                                alpha = if (isScrolled) 0.88f else 0f,
+                            ),
+                        )
                         .padding(
                             top = contentPadding.calculateTopPadding() + 4.dp,
                             start = startPad,

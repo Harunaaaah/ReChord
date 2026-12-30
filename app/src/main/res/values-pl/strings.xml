@@ -2430,6 +2430,7 @@
     <string name="home_flow">FLOW</string>
     <string name="home_speed_dial">Szybkie wybieranie</string>
     <string name="speed_dial_pin_limit">Możesz przypiąć maksymalnie 9 utworów</string>
+    <string name="flow_station_name">%1$s FLOW</string>
     <string name="flow_started">Odtwarzanie FLOW: %1$s</string>
     <string name="flow_offline_empty">Brak utworów lokalnych ani pobranych dla FLOW offline</string>
 </resources>

@@ -66,7 +66,6 @@ import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.settings.LibrarySort
 import com.music.bitchord.ui.AppUi
 import com.music.bitchord.ui.icons.BitChordIcons
-import com.music.bitchord.ui.components.AmbientScreenAura
 import com.music.bitchord.ui.components.LIBRARY_GRID_SPACING
 import com.music.bitchord.ui.components.MessageState
 import com.music.bitchord.ui.components.PAGE_GUTTER
@@ -149,10 +148,6 @@ fun LibraryScreen(
         modifier = modifier,
     ) {
         Box(Modifier.fillMaxSize()) {
-        AmbientScreenAura(
-            artworkUrl = currentSongArtworkUrl,
-            listState = listState,
-        )
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -558,7 +553,7 @@ fun LibraryGridPage(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.background)
+                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.92f))
                     .padding(top = topInset, start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 8.dp),
             ) {
                 SearchField(

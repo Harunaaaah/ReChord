@@ -2,10 +2,12 @@ package com.music.bitchord.ui.components
 
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.Color
+import com.music.bitchord.data.settings.AccentStyle
 import com.music.bitchord.ui.theme.isAmoledScheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class AmbientScreenAuraMathTest {
@@ -54,5 +56,58 @@ class AmbientScreenAuraMathTest {
         val trueAmoled = darkColorScheme(background = Color.Black, surface = Color.Black)
         assertFalse(nonReChordDark.isAmoledScheme())
         assertTrue(trueAmoled.isAmoledScheme())
+    }
+
+    @Test
+    fun appBackdropPaletteHonorsNamedAccentsDynamicAndMonochrome() {
+        val amberGradient = listOf(Color(0xFFF59E0B), Color(0xFFEA580C), Color(0xFFDC2626))
+        val amberAccent = Color(0xFFFBBF24)
+
+        // Monochrome stays completely transparent even with vivid artwork.
+        val mono = resolveAppBackdropPalette(
+            accentStyle = AccentStyle.MONOCHROME,
+            accentColor = Color.White,
+            gradient = listOf(Color.White),
+            seedArgb = 0xFF1DB954.toInt(),
+            isDark = true,
+        )
+        assertEquals(Color.Transparent, mono.primary)
+        assertEquals(Color.Transparent, mono.secondary)
+        assertEquals(Color.Transparent, mono.tertiary)
+
+        // Named accent uses its gradient palette even when idle.
+        val amberIdle = resolveAppBackdropPalette(
+            accentStyle = AccentStyle.WARM_AMBER,
+            accentColor = amberAccent,
+            gradient = amberGradient,
+            seedArgb = null,
+            isDark = true,
+        )
+        assertEquals(amberGradient[0], amberIdle.primary)
+        assertEquals(amberGradient[1], amberIdle.secondary)
+        assertEquals(amberGradient[2], amberIdle.tertiary)
+
+        // Named accent keeps secondary/tertiary true to chosen palette while gently blending cover on primary.
+        val amberPlaying = resolveAppBackdropPalette(
+            accentStyle = AccentStyle.WARM_AMBER,
+            accentColor = amberAccent,
+            gradient = amberGradient,
+            seedArgb = 0xFF1DB954.toInt(),
+            isDark = true,
+        )
+        assertNotEquals(amberGradient[0], amberPlaying.primary)
+        assertEquals(amberGradient[1], amberPlaying.secondary)
+        assertEquals(amberGradient[2], amberPlaying.tertiary)
+
+        // Dynamic follows vivid cover art on primary and falls back to accent when idle.
+        val dynamicPlaying = resolveAppBackdropPalette(
+            accentStyle = AccentStyle.DYNAMIC,
+            accentColor = Color(0xFFA78BFA),
+            gradient = listOf(Color(0xFF1DB954), Color(0xFF10B981), Color(0xFF06B6D4)),
+            seedArgb = 0xFF1DB954.toInt(),
+            isDark = true,
+        )
+        assertTrue(dynamicPlaying.primary != Color.Transparent)
+        assertEquals(Color(0xFF10B981), dynamicPlaying.secondary)
     }
 }

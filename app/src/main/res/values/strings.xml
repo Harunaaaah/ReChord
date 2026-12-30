@@ -2257,6 +2257,7 @@
     <string name="home_flow">FLOW</string>
     <string name="home_speed_dial">Speed Dial</string>
     <string name="speed_dial_pin_limit">You can pin up to 9 tracks</string>
+    <string name="flow_station_name">%1$s FLOW</string>
     <string name="flow_started">Playing %1$s FLOW</string>
     <string name="flow_offline_empty">No local or downloaded tracks for offline FLOW</string>
 </resources>

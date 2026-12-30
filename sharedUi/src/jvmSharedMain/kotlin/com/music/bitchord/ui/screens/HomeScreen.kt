@@ -100,9 +100,7 @@ import com.music.bitchord.data.model.TopPickMood
 import com.music.bitchord.data.model.UiState
 import java.util.Locale
 import com.music.bitchord.data.model.artworkAt
-import com.music.bitchord.ui.components.AmbientScreenAura
 import com.music.bitchord.ui.components.MessageState
-import com.music.bitchord.ui.player.rememberRemoteArtworkUrl
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.RowMoreButton
 import com.music.bitchord.ui.components.PullToRefresh
@@ -324,15 +322,6 @@ fun HomeScreen(
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportWidth = maxWidth
-        val ambientArtworkUrl = currentSong?.let { song ->
-            rememberRemoteArtworkUrl(song)
-                ?: song.localAlbumArtwork?.takeIf(String::isNotBlank)
-                ?: song.thumbnailUrl
-        }
-        AmbientScreenAura(
-            artworkUrl = ambientArtworkUrl,
-            listState = listState,
-        )
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),

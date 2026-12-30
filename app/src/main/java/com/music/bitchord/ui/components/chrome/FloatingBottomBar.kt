@@ -46,7 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -69,6 +69,13 @@ import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.music.bitchord.ui.components.optimizedHazeEffect
+
+/**
+ * Computes the active tab pill tint for the non-glass [FloatingBottomBar], keeping
+ * selected-accent glyphs >= 4.5:1 WCAG-AA across all Light and Dark presets.
+ */
+internal fun resolveSolidNavIndicatorColor(accent: Color, isDark: Boolean): Color =
+    accent.copy(alpha = if (isDark) 0.18f else 0.10f)
 
 data class BottomTab(
     val label: String,
@@ -267,6 +274,7 @@ fun FloatingBottomBar(
         lastHapticTab = selectedIndex
     }
 
+    val isDark = MaterialTheme.colorScheme.surface.luminance() <= 0.5f
     val accent = LocalReChordAccent.current
     val accentStyle = LocalAccentStyle.current
     val activeAccent = if (accent != Color.Unspecified && accentStyle != AccentStyle.MONOCHROME) {
@@ -274,6 +282,7 @@ fun FloatingBottomBar(
     } else {
         null
     }
+    val edgeColor = resolveGlassEdgeColor(accent, accentStyle, isDark)
 
     Box(
         modifier = modifier
@@ -294,15 +303,16 @@ fun FloatingBottomBar(
                     )
                 },
             )
-            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, pillShape)
+            .border(GLASS_EDGE_WIDTH, edgeColor, pillShape)
             .padding(horizontal = PILL_INSET, vertical = PILL_INSET),
     ) {
         if (tabWidthPx > 0f) {
             val baseGlassIndicator = glassIndicatorColor()
             val indicatorColor = when {
                 useGlass && activeAccent != null ->
-                    lerp(baseGlassIndicator, activeAccent.copy(alpha = baseGlassIndicator.alpha), 0.45f)
-                !useGlass && activeAccent != null -> activeAccent.copy(alpha = 0.18f)
+                    resolveGlassIndicatorColor(baseGlassIndicator, activeAccent, accentStyle, isDark)
+                !useGlass && activeAccent != null ->
+                    resolveSolidNavIndicatorColor(activeAccent, isDark)
                 else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
             }
             Box(
@@ -383,7 +393,7 @@ fun FloatingBottomBar(
             // the selected tab directly with the contrast-clamped ReChord accent.
             val glassTint = glassContentColor()
             val selectedTint = if (useGlass) glassTint else activeAccent
-            val unselectedTint = if (useGlass) glassTint.copy(alpha = 0.65f) else null
+            val unselectedTint = if (useGlass) glassTint.copy(alpha = 0.68f) else null
             tabs.forEachIndexed { index, tab ->
                 BottomBarItem(
                     tab = tab,

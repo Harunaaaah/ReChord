@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -377,8 +378,14 @@ internal fun miniPlayerProgressFraction(positionMs: Long, durationMs: Long): Flo
 }
 
 /**
- * Resolves the subtle cover-art tint applied inside the MiniPlayer pill.
- * Suppressed when [enabled] is false, in AMOLED (`isAmoled`), or for neutral/grayscale covers.
+ * Resolves the subtle tint applied inside the MiniPlayer pill.
+ *
+ * - Suppressed when [enabled] is false or in AMOLED (`isAmoled`).
+ * - For named [AccentStyle] presets (`RECHORD`, `WARM_AMBER`, `STUDIO_COBALT`, `CRIMSON`,
+ *   `EMERALD`), anchors the wash to the chosen accent (gently blending chromatic cover art)
+ *   so switching Accent Style visibly updates the MiniPlayer across both glass and solid bars.
+ * - For [AccentStyle.DYNAMIC] or [AccentStyle.MONOCHROME], follows chromatic cover art (and
+ *   stays transparent for neutral/grayscale covers).
  */
 internal fun resolveMiniPlayerCoverTint(
     seedArgb: Int?,
@@ -386,22 +393,39 @@ internal fun resolveMiniPlayerCoverTint(
     isAmoled: Boolean,
     enabled: Boolean,
     isGlass: Boolean,
+    accentStyle: AccentStyle = AccentStyle.DYNAMIC,
+    accentColor: Color = Color.Unspecified,
 ): Color {
-    if (!enabled || isAmoled || seedArgb == null) return Color.Transparent
-    val raw = Color(seedArgb)
-    val chroma = maxOf(raw.red, raw.green, raw.blue) - minOf(raw.red, raw.green, raw.blue)
-    if (chroma < 0.12f) return Color.Transparent
-    val hsl = FloatArray(3)
-    ColorUtils.colorToHSL(seedArgb, hsl)
-    hsl[1] = hsl[1].coerceIn(0.40f, 0.82f)
-    hsl[2] = if (isDark) hsl[2].coerceIn(0.38f, 0.58f) else hsl[2].coerceIn(0.46f, 0.66f)
-    val alpha = when {
-        isGlass && isDark -> 0.11f
-        isGlass -> 0.07f
-        isDark -> 0.14f
-        else -> 0.09f
+    if (!enabled || isAmoled) return Color.Transparent
+    val tunedCover = seedArgb?.let { argb ->
+        val raw = Color(argb)
+        val chroma = maxOf(raw.red, raw.green, raw.blue) - minOf(raw.red, raw.green, raw.blue)
+        if (chroma < 0.12f) {
+            null
+        } else {
+            val hsl = FloatArray(3)
+            ColorUtils.colorToHSL(argb, hsl)
+            hsl[1] = hsl[1].coerceIn(0.40f, 0.82f)
+            hsl[2] = if (isDark) hsl[2].coerceIn(0.38f, 0.58f) else hsl[2].coerceIn(0.46f, 0.66f)
+            Color(ColorUtils.HSLToColor(hsl))
+        }
     }
-    return Color(ColorUtils.HSLToColor(hsl)).copy(alpha = alpha)
+    val alpha = when {
+        isGlass && isDark -> 0.13f
+        isGlass -> 0.09f
+        isDark -> 0.16f
+        else -> 0.10f
+    }
+    val isNamedPreset = accentStyle != AccentStyle.MONOCHROME &&
+        accentStyle != AccentStyle.DYNAMIC &&
+        accentColor != Color.Unspecified
+    val baseColor = when {
+        isNamedPreset && tunedCover != null -> lerp(accentColor, tunedCover, 0.28f)
+        isNamedPreset -> accentColor
+        tunedCover != null -> tunedCover
+        else -> return Color.Transparent
+    }
+    return baseColor.copy(alpha = alpha)
 }
 
 /**
@@ -484,12 +508,18 @@ internal fun rememberMiniPlayerCoverTint(
     } else {
         null
     }
+    val accentStyle = LocalAccentStyle.current
+    // Read discrete target accent from colorScheme.primary so the 550ms tween below does not
+    // restart on every frame of ReChordThemeHost's animatedAccent fade.
+    val discreteAccent = if (accentStyle != AccentStyle.MONOCHROME) colorScheme.primary else Color.Unspecified
     val target = resolveMiniPlayerCoverTint(
         seedArgb = seedArgb,
         isDark = isDark,
         isAmoled = isAmoled,
         enabled = effects.ambientChrome,
         isGlass = isGlass,
+        accentStyle = accentStyle,
+        accentColor = discreteAccent,
     )
     val tint by animateColorAsState(
         targetValue = target,
@@ -585,7 +615,15 @@ fun MiniPlayer(
                 },
             )
             .then(if (coverTint != Color.Transparent) Modifier.background(coverTint) else Modifier)
-            .border(GLASS_EDGE_WIDTH, Color.White.copy(alpha = 0.10f), shape)
+            .border(
+                GLASS_EDGE_WIDTH,
+                resolveGlassEdgeColor(
+                    accent = LocalReChordAccent.current,
+                    accentStyle = accentStyle,
+                    isDark = MaterialTheme.colorScheme.surface.luminance() <= 0.5f,
+                ),
+                shape,
+            )
             .miniPlayerProgressHairline(
                 position = position,
                 durationMs = durationMs,

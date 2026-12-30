@@ -2339,6 +2339,7 @@
     <string name="home_flow">FLOW</string>
     <string name="home_speed_dial">快速拨号</string>
     <string name="speed_dial_pin_limit">最多可固定 9 首曲目</string>
+    <string name="flow_station_name">%1$s FLOW</string>
     <string name="flow_started">正在播放 %1$s FLOW</string>
     <string name="flow_offline_empty">没有可用于离线 FLOW 的本地或已下载曲目</string>
 </resources>

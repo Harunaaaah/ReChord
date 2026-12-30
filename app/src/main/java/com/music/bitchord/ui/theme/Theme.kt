@@ -16,6 +16,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -275,16 +276,34 @@ fun BitChordTheme(
     font: AppFont = AppFont.DEFAULT,
     amoled: Boolean = false,
     accentStyle: AccentStyle = AccentStyle.MONOCHROME,
+    accentColor: Color = Color.Unspecified,
+    onAccentColor: Color = Color.Unspecified,
     content: @Composable () -> Unit,
 ) {
     val useMonochromeSurfaces = accentStyle == AccentStyle.MONOCHROME
-    val scheme = when {
+    val baseScheme = when {
         amoled && useMonochromeSurfaces -> AmoledColors
         amoled -> ReChordAmoledColors
         darkTheme && useMonochromeSurfaces -> DarkColors
         darkTheme -> ReChordDarkColors
         useMonochromeSurfaces -> LightColors
         else -> ReChordLightColors
+    }
+    val scheme = remember(baseScheme, useMonochromeSurfaces, accentColor, onAccentColor, amoled, darkTheme) {
+        if (!useMonochromeSurfaces && accentColor != Color.Unspecified && onAccentColor != Color.Unspecified) {
+            baseScheme.copy(
+                primary = accentColor,
+                onPrimary = onAccentColor,
+                primaryContainer = if (amoled) {
+                    Color.Black
+                } else {
+                    lerp(baseScheme.primaryContainer, accentColor, if (darkTheme) 0.18f else 0.12f)
+                },
+                onPrimaryContainer = if (amoled) baseScheme.onPrimaryContainer else baseScheme.onSurface,
+            )
+        } else {
+            baseScheme
+        }
     }
     MaterialTheme(
         colorScheme = scheme,
@@ -338,11 +357,16 @@ fun ReChordThemeHost(
     val animatedAccent by animateColorAsState(targetAccent, colorSpec, label = "rechordAccent")
     val animatedOnAccent by animateColorAsState(targetOnAccent, colorSpec, label = "rechordOnAccent")
 
+    // Pass the discrete target colors into MaterialTheme's static ColorScheme so smooth
+    // animatedAccent transitions never trigger full-tree recomposition on every frame;
+    // leaves wanting smooth color fades read LocalReChordAccent / LocalReChordOnAccent.
     BitChordTheme(
         darkTheme = darkTheme,
         font = font,
         amoled = amoled,
         accentStyle = accentStyle,
+        accentColor = targetAccent,
+        onAccentColor = targetOnAccent,
     ) {
         CompositionLocalProvider(
             LocalAccentStyle provides accentStyle,

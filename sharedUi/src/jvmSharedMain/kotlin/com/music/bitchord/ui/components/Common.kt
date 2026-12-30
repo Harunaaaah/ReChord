@@ -27,6 +27,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -439,10 +440,15 @@ fun SwipeToQueueBox(
         if (offsetX.floatValue != 0f) {
             QueueSwipeBackground(offsetProvider = { offsetX.floatValue })
         }
+        val swipeBg = MaterialTheme.colorScheme.background
         Box(
-            Modifier.graphicsLayer {
-                translationX = offsetX.floatValue
-            },
+            Modifier
+                .graphicsLayer {
+                    translationX = offsetX.floatValue
+                }
+                .drawBehind {
+                    if (offsetX.floatValue != 0f) drawRect(swipeBg)
+                },
         ) {
             content()
         }

@@ -4,18 +4,23 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -96,6 +101,214 @@ internal fun resolveAmbientAuraPrimary(
     if (tunedSeed != null) return tunedSeed
     if (isMonochrome || accentColor == Color.Unspecified) return Color.Transparent
     return accentColor
+}
+
+/** Resolved 3-blob ambient palette for the full-screen [AppAmbientBackdrop]. */
+internal data class AppBackdropPalette(
+    val primary: Color,
+    val secondary: Color,
+    val tertiary: Color,
+)
+
+/**
+ * Resolves the 3 ambient mesh colors for [AppAmbientBackdrop].
+ *
+ * - [AccentStyle.MONOCHROME]: returns all [Color.Transparent] so pure monochrome stays neutral.
+ * - [AccentStyle.DYNAMIC]: driven by the playing track's artwork colors (with neutral/idle
+ *   fallback to [accentColor] / [gradient]).
+ * - Named accents ([AccentStyle.RECHORD], [AccentStyle.WARM_AMBER], [AccentStyle.STUDIO_COBALT],
+ *   [AccentStyle.CRIMSON], [AccentStyle.EMERALD]): anchored to the chosen accent's own gradient
+ *   so switching accent colors transforms the entire app backdrop immediately, blending gently
+ *   with chromatic playing artwork on the primary blob.
+ */
+internal fun resolveAppBackdropPalette(
+    accentStyle: AccentStyle,
+    accentColor: Color,
+    gradient: List<Color>,
+    seedArgb: Int?,
+    isDark: Boolean,
+): AppBackdropPalette {
+    if (accentStyle == AccentStyle.MONOCHROME) {
+        return AppBackdropPalette(Color.Transparent, Color.Transparent, Color.Transparent)
+    }
+    val tunedSeed = seedArgb?.let { argb ->
+        val raw = Color(argb)
+        val chroma = maxOf(raw.red, raw.green, raw.blue) - minOf(raw.red, raw.green, raw.blue)
+        if (chroma < NEUTRAL_CHROMA_THRESHOLD) {
+            null
+        } else {
+            val hsl = FloatArray(3)
+            ColorUtils.colorToHSL(argb, hsl)
+            hsl[1] = hsl[1].coerceIn(0.45f, 0.85f)
+            hsl[2] = if (isDark) hsl[2].coerceIn(0.42f, 0.62f) else hsl[2].coerceIn(0.48f, 0.68f)
+            Color(ColorUtils.HSLToColor(hsl))
+        }
+    }
+    val safeAccent = accentColor.takeUnless { it == Color.Unspecified } ?: Color.Transparent
+    val g0 = gradient.getOrNull(0)?.takeUnless { it == Color.Unspecified } ?: safeAccent
+    val g1 = gradient.getOrNull(1)?.takeUnless { it == Color.Unspecified } ?: g0
+    val g2 = gradient.getOrNull(2)?.takeUnless { it == Color.Unspecified } ?: g1
+
+    return if (accentStyle == AccentStyle.DYNAMIC) {
+        val primary = tunedSeed ?: g0
+        AppBackdropPalette(primary = primary, secondary = g1, tertiary = g2)
+    } else {
+        val primary = if (tunedSeed != null && g0 != Color.Transparent) {
+            lerp(g0, tunedSeed, 0.25f)
+        } else {
+            g0
+        }
+        AppBackdropPalette(primary = primary, secondary = g1, tertiary = g2)
+    }
+}
+
+/**
+ * Stable draw-phase state holder for [AppAmbientBackdrop].
+ *
+ * Exposes animated [State] handles instead of raw [Color] values so [AppPageHost] and
+ * [PageDestinationSlot] never recompose during 650ms track/accent fades — only `drawBehind`
+ * invalidates.
+ */
+@Stable
+class AppAmbientBackdropState internal constructor(
+    val active: Boolean,
+    internal val primary: State<Color>,
+    internal val secondary: State<Color>,
+    internal val tertiary: State<Color>,
+)
+
+/**
+ * Animates and holds the resolved 3-blob [AppBackdropPalette] once at the navigation host
+ * level so route transitions never reset artwork color extraction or re-trigger a 650ms fade,
+ * and color transitions invalidate only `drawBehind` (zero page-host recomposition).
+ */
+@Composable
+fun rememberAppAmbientBackdropState(artworkUrl: String?): AppAmbientBackdropState {
+    val effects = LocalGraphicsEffects.current
+    val colorScheme = MaterialTheme.colorScheme
+    val background = colorScheme.background
+    val isAmoled = colorScheme.isAmoledScheme()
+    val isDark = background.luminance() < 0.5f
+    val accentStyle = LocalAccentStyle.current
+    val active = effects.ambientChrome && !isAmoled && accentStyle != AccentStyle.MONOCHROME
+
+    // Use MaterialTheme's discrete (non-animated) primary target color rather than the per-frame
+    // animated LocalReChordAccent so AppPageHost never recomposes during 360ms accent fades and
+    // the 650ms backdrop tween below never restarts mid-transition.
+    val discreteAccent = colorScheme.primary
+    val gradient = LocalReChordGradient.current
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+
+    val seedArgb = if (active) rememberArtworkSeedArgb(artworkUrl) else null
+    val palette = if (active) {
+        resolveAppBackdropPalette(
+            accentStyle = accentStyle,
+            accentColor = discreteAccent,
+            gradient = gradient,
+            seedArgb = seedArgb,
+            isDark = isDark,
+        )
+    } else {
+        AppBackdropPalette(Color.Transparent, Color.Transparent, Color.Transparent)
+    }
+
+    val spec = if (reduceAnimation) snap<Color>() else tween<Color>(durationMillis = 650)
+    val primaryState = animateColorAsState(palette.primary, spec, label = "appBackdropPrimary")
+    val secondaryState = animateColorAsState(palette.secondary, spec, label = "appBackdropSecondary")
+    val tertiaryState = animateColorAsState(palette.tertiary, spec, label = "appBackdropTertiary")
+
+    return remember(active, primaryState, secondaryState, tertiaryState) {
+        AppAmbientBackdropState(
+            active = active,
+            primary = primaryState,
+            secondary = secondaryState,
+            tertiary = tertiaryState,
+        )
+    }
+}
+
+/**
+ * Full-screen persistent ambient mesh backdrop shared across Home, Library, Local Music,
+ * Search, Settings, and subpages.
+ *
+ * - Stays across the whole viewport while scrolling (never fades into flat dark).
+ * - Strictly suppressed in true AMOLED ([isAmoledScheme]) and when
+ *   [GraphicsEffects.ambientChrome][com.music.bitchord.data.settings.GraphicsEffects.ambientChrome]
+ *   is off (`LOW` preset or manual toggle).
+ * - Zero blur pass: 3 soft radial gradients drawn in `drawBehind` reading animated [State]
+ *   handles only during draw (zero recomposition on scroll or track/accent crossfades).
+ */
+@Composable
+fun AppAmbientBackdrop(
+    state: AppAmbientBackdropState,
+    modifier: Modifier = Modifier,
+) {
+    if (!state.active) return
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+    val primaryAlpha = if (isDark) 0.25f else 0.14f
+    val secondaryAlpha = if (isDark) 0.18f else 0.10f
+    val tertiaryAlpha = if (isDark) 0.15f else 0.08f
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawBehind {
+                val width = size.width
+                val height = size.height
+                if (width <= 0f || height <= 0f) return@drawBehind
+                val maxDim = maxOf(width, height)
+                val primaryColor = state.primary.value
+                val secondaryColor = state.secondary.value
+                val tertiaryColor = state.tertiary.value
+
+                val pAlpha = primaryAlpha * primaryColor.alpha
+                if (pAlpha > 0.002f) {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colorStops = arrayOf(
+                                0.00f to primaryColor.copy(alpha = pAlpha),
+                                0.38f to primaryColor.copy(alpha = pAlpha * 0.55f),
+                                0.72f to primaryColor.copy(alpha = pAlpha * 0.16f),
+                                1.00f to Color.Transparent,
+                            ),
+                            center = Offset(width * 0.18f, height * 0.08f),
+                            radius = maxDim * 0.68f,
+                        ),
+                    )
+                }
+                val sAlpha = secondaryAlpha * secondaryColor.alpha
+                if (sAlpha > 0.002f) {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colorStops = arrayOf(
+                                0.00f to secondaryColor.copy(alpha = sAlpha),
+                                0.40f to secondaryColor.copy(alpha = sAlpha * 0.52f),
+                                0.76f to secondaryColor.copy(alpha = sAlpha * 0.14f),
+                                1.00f to Color.Transparent,
+                            ),
+                            center = Offset(width * 0.88f, height * 0.48f),
+                            radius = maxDim * 0.64f,
+                        ),
+                    )
+                }
+                val tAlpha = tertiaryAlpha * tertiaryColor.alpha
+                if (tAlpha > 0.002f) {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colorStops = arrayOf(
+                                0.00f to tertiaryColor.copy(alpha = tAlpha),
+                                0.42f to tertiaryColor.copy(alpha = tAlpha * 0.48f),
+                                0.78f to tertiaryColor.copy(alpha = tAlpha * 0.12f),
+                                1.00f to Color.Transparent,
+                            ),
+                            center = Offset(width * 0.22f, height * 0.90f),
+                            radius = maxDim * 0.62f,
+                        ),
+                    )
+                }
+            },
+    )
 }
 
 /**

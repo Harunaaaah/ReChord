@@ -512,6 +512,7 @@ internal class AppPlaybackActions(
         if (refusedByHost()) return
         val request = ++shell.playRequestGeneration
         val flowToken = ++flowRequestToken
+        val flowStationName = context.getString(R.string.flow_station_name, moodLabel)
         val flowTitle = context.getString(R.string.flow_started, moodLabel)
         _flowLoadingMood.value = mood
         scope.launch {
@@ -570,8 +571,8 @@ internal class AppPlaybackActions(
                         val primarySeed = seeds.firstOrNull()
                         if (primarySeed != null) {
                             val taggedSeed = primarySeed.copy(
-                                radioName = flowTitle,
-                                playbackSource = flowTitle,
+                                radioName = flowStationName,
+                                playbackSource = flowStationName,
                                 playbackSourceType = PlaybackSourceType.HOME,
                                 playbackSourceId = "flow:${mood.name}",
                             )
@@ -595,8 +596,8 @@ internal class AppPlaybackActions(
                     if (onlineQueue.isNotEmpty() && activeController != null && AppSettings.appMode.value != AppMode.LOCAL_ONLY) {
                         val station = onlineQueue.map {
                             it.copy(
-                                radioName = flowTitle,
-                                playbackSource = flowTitle,
+                                radioName = flowStationName,
+                                playbackSource = flowStationName,
                                 playbackSourceType = PlaybackSourceType.HOME,
                                 playbackSourceId = "flow:${mood.name}",
                             )
@@ -640,7 +641,7 @@ internal class AppPlaybackActions(
                         playFrom(
                             offlineQueue,
                             0,
-                            QueueSource(flowTitle, PlaybackSourceType.HOME, "flow:${mood.name}"),
+                            QueueSource(flowStationName, PlaybackSourceType.HOME, "flow:${mood.name}"),
                         )
                         Toast.makeText(context, flowTitle, Toast.LENGTH_SHORT).show()
                     }

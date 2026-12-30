@@ -2329,6 +2329,7 @@
     <string name="home_flow">FLOW</string>
     <string name="home_speed_dial">Hızlı Erişim</string>
     <string name="speed_dial_pin_limit">En fazla 9 parça sabitleyebilirsiniz</string>
+    <string name="flow_station_name">%1$s FLOW</string>
     <string name="flow_started">%1$s FLOW çalınıyor</string>
     <string name="flow_offline_empty">Çevrimdışı FLOW için yerel veya indirilen parça yok</string>
 </resources>
