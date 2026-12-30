@@ -119,11 +119,30 @@ private const val ENERGIZE = "ggMPOg1uX2lRZUZiMnNrQnJW"
 private const val FEEL_GOOD_CATEGORY = "ggMPOg1uXzZQbDB5eThLRTQ3"
 private const val FOCUS_CATEGORY = "ggMPOg1uX0NvNGNhWThMYWRh"
 private const val GAMING_CATEGORY = "ggMPOg1uX3NmUVV4Vzl3WGQ0"
-private const val PARTY_CATEGORY = "ggMPOg1uX0pmQ0s2V0JRclZs"
-private const val ROMANCE = "ggMPOg1uX0FzQ2FhZWtUY211"
-private const val SAD = "ggMPOg1uX0JLQ0gySWZKZVY1"
+private const val PARTY_CATEGORY = "ggMPOg1uX2w1aW1CRDFTSUNo"
+private const val ROMANCE = "ggMPOg1uX1JCQnB2QXVYVEIz"
+private const val SAD = "ggMPOg1uX3NISTh4UmtWcFgz"
 private const val SLEEP_CATEGORY = "ggMPOg1uX1MxaFQ3Z0JMZkN4"
-private const val WORKOUT = "ggMPOg1uX09LWkhnTjRGRUJh"
+private const val WORKOUT = "ggMPOg1uXzIxYkNac21YZ2Z0"
+
+/**
+ * Category title keywords used as a self-healing fallback when YouTube Music
+ * rotates a hardcoded mood category `params` ID.
+ */
+internal fun TopPickMood.categoryKeywords(): List<String> = when (params) {
+    CHILL_CATEGORY -> listOf("chill")
+    COMMUTE -> listOf("commute")
+    ENERGIZE -> listOf("energize")
+    FEEL_GOOD_CATEGORY -> listOf("feel good")
+    FOCUS_CATEGORY -> listOf("focus")
+    GAMING_CATEGORY -> listOf("gaming")
+    PARTY_CATEGORY -> listOf("party")
+    ROMANCE -> listOf("romance")
+    SAD -> listOf("sad")
+    SLEEP_CATEGORY -> listOf("sleep")
+    WORKOUT -> listOf("workout")
+    else -> emptyList()
+}
 
 /**
  * One card of the Top Picks row.

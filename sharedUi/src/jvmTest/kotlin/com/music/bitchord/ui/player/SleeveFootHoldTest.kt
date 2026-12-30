@@ -44,4 +44,20 @@ class SleeveFootHoldTest {
         val half = sleeveFootHold(laidOut, cardScale = 1f, share = 0.5f)
         assertEquals(sleeveFootHold(laidOut, 1f, 1f) / 2f, half, 0.001f)
     }
+
+    @Test fun nonFiniteOrNearZeroScalesNeverProduceNaNOrInfinity() {
+        assertEquals(1f, Float.NaN.finiteScale(), 0.0001f)
+        assertEquals(1f, Float.POSITIVE_INFINITY.finiteScale(), 0.0001f)
+        assertEquals(1f, Float.NEGATIVE_INFINITY.finiteScale(), 0.0001f)
+        assertEquals(0.86f, 0.86f.finiteScale(), 0.0001f)
+
+        assertEquals(1f, sleeveFootCounterScale(Float.NaN, share = 1f), 0.0001f)
+        assertEquals(1f, sleeveFootCounterScale(Float.MIN_VALUE, share = 1f), 0.0001f)
+        assertEquals(1f, sleeveFootCounterScale(0.0001f, share = 1f), 0.0001f)
+        assertEquals(1f, sleeveFootCounterScale(0.86f, share = Float.NaN), 0.0001f)
+
+        assertEquals(0f, sleeveFootHold(laidOut, Float.NaN, share = 1f), 0.0001f)
+        assertEquals(0f, sleeveFootHold(laidOut, Float.MIN_VALUE, share = 1f), 0.0001f)
+        assertEquals(0f, sleeveFootHold(Float.NaN, 0.86f, share = 1f), 0.0001f)
+    }
 }

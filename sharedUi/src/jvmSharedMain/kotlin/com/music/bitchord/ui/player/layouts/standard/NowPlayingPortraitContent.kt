@@ -230,6 +230,7 @@ import com.music.bitchord.ui.player.controls.BestPartPill
 import com.music.bitchord.ui.player.controls.LocalPlayerChrome
 import com.music.bitchord.ui.player.controls.additiveChrome
 import com.music.bitchord.ui.player.controls.chromeWhite
+import com.music.bitchord.ui.player.finiteScale
 import com.music.bitchord.ui.player.fitNativeAspectBox
 import com.music.bitchord.ui.player.lyrics.toggleSpotifyCanvasControlsOnTap
 import com.music.bitchord.ui.player.panels.InlineVideoSurfaceContent
@@ -779,10 +780,10 @@ internal fun NowPlayingPortraitBranch(
                                     val idle = cardScale()
                                     val t = dockT()
                                     val open = idle + (1f - idle) * share
-                                    val scale = if (t >= 1f) open else 1f + (open - 1f) * t
+                                    val scale = (if (t >= 1f) open else 1f + (open - 1f) * t).finiteScale()
                                     scaleX = scale
                                     scaleY = scale
-                                    translationX = swipeSettle.value * (1f - p()) * (1f - share) * t
+                                    translationX = (swipeSettle.value * (1f - p()) * (1f - share) * t).finiteScale(0f)
                                 }
                                 // Haze must observe the drawable layer itself, the
                                 // banner included — a source on the surrounding layout
@@ -896,14 +897,14 @@ internal fun NowPlayingPortraitBranch(
                                         val share = bannerShare()
                                         val idle = cardScale()
                                         val t = dockT()
-                                        val scale = if (t >= 1f) {
+                                        val scale = (if (t >= 1f) {
                                             idle / (idle + (1f - idle) * share)
                                         } else {
                                             (1f + (idle - 1f) * t) / (1f + (idle + (1f - idle) * share - 1f) * t)
-                                        }
+                                        }).finiteScale()
                                         scaleX = scale
                                         scaleY = scale
-                                        translationX = swipeSettle.value * (1f - p()) * share * t
+                                        translationX = (swipeSettle.value * (1f - p()) * share * t).finiteScale(0f)
                                         // Its own corners only once it is smaller than
                                         // the sleeve; as the whole card it takes the
                                         // sleeve's clip, as it always did.
@@ -929,7 +930,7 @@ internal fun NowPlayingPortraitBranch(
                                         modifier = Modifier
                                             .size(40.dp)
                                             .graphicsLayer {
-                                                val scale = 1f - 0.5f * p()
+                                                val scale = (1f - 0.5f * p()).finiteScale()
                                                 scaleX = scale
                                                 scaleY = scale
                                             },
@@ -1115,10 +1116,10 @@ internal fun NowPlayingPortraitBranch(
                                 .graphicsLayer {
                                     // The paused shrink and the swipe nudge only make
                                     // sense on the full sleeve.
-                                    val idle = cardScale()
+                                    val idle = cardScale().finiteScale()
                                     scaleX = idle
                                     scaleY = idle
-                                    translationX = swipeSettle.value * (1f - p())
+                                    translationX = (swipeSettle.value * (1f - p())).finiteScale(0f)
                                 }
                                 // Collapsed, the sleeve is the way back: tapping the
                                 // thumbnail puts the queue or the lyrics away again.
@@ -1154,8 +1155,8 @@ internal fun NowPlayingPortraitBranch(
                                                 val share = sleeveFootShare(bannerShown(), spotifyCanvasPresentation, compactPortrait)
                                                 val scale = cardScale()
                                                 val laidOutFromCentre = artSize().toPx() / 2f - 8.dp.toPx() - size.height / 2f + drop
-                                                translationY = drop + sleeveFootHold(laidOutFromCentre, scale, share)
-                                                val counter = sleeveFootCounterScale(scale, share)
+                                                translationY = (drop + sleeveFootHold(laidOutFromCentre, scale, share)).finiteScale(0f)
+                                                val counter = sleeveFootCounterScale(scale, share).finiteScale()
                                                 scaleX = counter
                                                 scaleY = counter
                                             },
@@ -1185,7 +1186,7 @@ internal fun NowPlayingPortraitBranch(
                                         }
                                         .graphicsLayer {
                                             alpha = (1f - p() * 2f).coerceIn(0f, 1f)
-                                            translationX = swipeSettle.value * (1f - p())
+                                            translationX = (swipeSettle.value * (1f - p())).finiteScale(0f)
                                         }
                                         .then(if (!lyricsOpen && !queueOpen) layoutHold else Modifier),
                                 ) {

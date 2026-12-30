@@ -99,9 +99,16 @@ class AddonSource(
         if (config.baseUrl.isBlank()) {
             return@withContext SourceHealth.Rejected("An addon URL is required")
         }
+        client.clearAuthCooldown()
         client.manifest().fold(
             onSuccess = { manifest ->
                 recordPolicy(manifest)
+                val searchFailure = client.probeSearch().exceptionOrNull()
+                if (searchFailure is AddonException && client.isAuthDenied()) {
+                    return@fold SourceHealth.Rejected(
+                        searchFailure.message ?: "Addon server denied access",
+                    )
+                }
                 SourceHealth.Ok(
                     listOfNotNull(
                         manifest.displayName.takeIf { it.isNotBlank() },

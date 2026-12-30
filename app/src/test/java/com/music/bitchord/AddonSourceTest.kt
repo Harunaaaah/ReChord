@@ -1527,4 +1527,63 @@ class AddonSourceTest {
         )
         assertFalse(AddonClient.normalizeBase("https://a.example.com/").endsWith("/"))
     }
+
+    @Test
+    fun `401 response enforces auth cooldown with zero network traffic until expiry or reset`() = runBlocking {
+        var clock = 1_000_000L
+        val searchHits = java.util.concurrent.atomic.AtomicInteger()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.requestUrl?.encodedPath.orEmpty()
+                if (path == "/manifest.json") return manifest()
+                if (path == "/search") {
+                    return if (searchHits.incrementAndGet() == 1) {
+                        MockResponse().setResponseCode(401)
+                    } else {
+                        json("""{"tracks":[{"id":"t1","title":"Song","artist":"Artist"}]}""")
+                    }
+                }
+                return MockResponse().setResponseCode(404)
+            }
+        }
+        val client = AddonClient(server.url("/").toString().trimEnd('/'), now = { clock }, monotonicNowMs = { clock })
+        assertTrue(client.manifest().isSuccess)
+
+        val first = client.search("song", AddonClient.TIER_LOSSLESS)
+        assertTrue(first.exceptionOrNull() is AddonException)
+        assertTrue(client.isAuthDenied())
+        assertEquals(1, searchHits.get())
+
+        // Inside cooldown: fails fast without hitting the server again.
+        clock += 60_000L
+        val second = client.search("other", AddonClient.TIER_LOSSLESS)
+        assertTrue(second.exceptionOrNull() is AddonException)
+        assertEquals(1, searchHits.get())
+
+        // Past cooldown: retries normally and succeeds.
+        clock += AddonClient.AUTH_DENIED_COOLDOWN_MS
+        val recovered = client.search("third", AddonClient.TIER_LOSSLESS)
+        assertEquals(1, recovered.getOrNull()?.size)
+        assertFalse(client.isAuthDenied())
+        assertEquals(2, searchHits.get())
+    }
+
+    @Test
+    fun `health reports Rejected when manifest succeeds but search returns 401`() = runBlocking {
+        route("/manifest.json", manifest())
+        route("/search", MockResponse().setResponseCode(401))
+        val health = source().health()
+        assertTrue("expected Rejected, got $health", health is SourceHealth.Rejected)
+        assertTrue((health as SourceHealth.Rejected).reason.contains("401"))
+    }
+
+    @Test
+    fun `403 on manifest does not block working search or health fallback`() = runBlocking {
+        route("/manifest.json", MockResponse().setResponseCode(403))
+        route("/search", json("""{"tracks":[{"id":"t1","title":"Song","artist":"Artist"}]}"""))
+        val src = source()
+        val health = src.health()
+        assertTrue("expected Ok, got $health", health is SourceHealth.Ok)
+        assertEquals(1, src.search("Song", 10, false, null).size)
+    }
 }

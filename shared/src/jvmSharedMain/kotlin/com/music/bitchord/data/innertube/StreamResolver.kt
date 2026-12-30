@@ -380,9 +380,12 @@ object StreamResolver {
         sessionEpoch.incrementAndGet()
         recent.clear()
         InnerTubeXResolver.onSessionChanged()
+        probeCooldown.reset()
         unplayable.clear()
         UploadedTracks.clear()
     }
+
+    internal val probeCooldown = StreamProbeCooldown()
 
     private const val UNPLAYABLE_TTL_MS = 10 * 60 * 1000L
 
@@ -527,26 +530,41 @@ object StreamResolver {
     private suspend fun premiumOrStandardStream(key: ResolveKey): Stream? {
         val videoId = key.videoId
         val uploaded = UploadedTracks.contains(videoId)
+        val cookieHash = Innertube.cookie.orEmpty().hashCode()
         val shouldProbe = PremiumAudioPolicy.shouldProbe(
             signedIn = !Innertube.cookie.isNullOrBlank(),
             highQualitySelected = key.premiumPreferred,
             maxKbps = key.maxKbps,
             isUserUpload = uploaded,
         )
-        if (!shouldProbe) return innerTubeXStreamAllowingUploads(videoId, key.maxKbps)
+        if (!shouldProbe || probeCooldown.shouldSkipPremiumProbe(cookieHash)) {
+            return innerTubeXStreamAllowingUploads(videoId, key.maxKbps)
+        }
 
         val highQuality = innerTubeXStream(
             videoId = videoId,
             maxKbps = key.maxKbps,
             premiumHighQuality = true,
-            escalateToUpload = false,
+            escalateToUpload = true,
         )
         if (highQuality != null && PremiumAudioPolicy.isPremiumTier(highQuality.kbps)) {
+            probeCooldown.recordPremiumOutcome(isPremium = true, cookieHash = cookieHash)
             return highQuality
         }
 
-        // Preserve a verified high-quality candidate if the standard AUTO request fails.
-        return innerTubeXStreamAllowingUploads(videoId, key.maxKbps) ?: highQuality
+        // Only count a verified standard-bitrate stream as a non-Premium signal
+        // when it is not an unmarked upload and no profile was cooled down during
+        // the probe; a null result or cooled-down fallback says nothing about entitlement.
+        if (highQuality != null) {
+            if (!UploadedTracks.contains(videoId) && probeCooldown.activeCooledProfiles(cookieHash).isEmpty()) {
+                probeCooldown.recordPremiumOutcome(isPremium = false, cookieHash = cookieHash)
+            }
+            // High-quality probe already returned a CDN-verified standard stream:
+            // use it directly instead of running a redundant second resolve.
+            return highQuality
+        }
+
+        return innerTubeXStreamAllowingUploads(videoId, key.maxKbps)
     }
 
     /**
@@ -564,37 +582,64 @@ object StreamResolver {
         playRefusedUpload: Boolean = false,
         premiumHighQuality: Boolean = false,
     ): Stream? {
-        val skip = mutableSetOf<String>()
+        val cookieHash = Innertube.cookie.orEmpty().hashCode()
+        val cooled = if (uploaded) emptySet() else probeCooldown.activeCooledProfiles(cookieHash)
+        val skip = cooled.toMutableSet()
+        val triedProfiles = mutableSetOf<String>()
+        var clearedCooled = false
+
+        suspend fun tryExtract(): InnerTubeXResolver.Extracted? = try {
+            InnerTubeXResolver.extract(
+                videoId, maxKbps, skip, requireM4a, uploaded,
+                premiumHighQuality = premiumHighQuality,
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            TrackLog.w(TAG, "InnerTubeX failed for $videoId: ${e.javaClass.simpleName}: ${e.message}")
+            null
+        }
+
         repeat(INNERTUBEX_ATTEMPTS) { attempt ->
-            val found = try {
-                InnerTubeXResolver.extract(
-                    videoId, maxKbps, skip, requireM4a, uploaded,
-                    premiumHighQuality = premiumHighQuality,
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                TrackLog.w(TAG, "InnerTubeX failed for $videoId: ${e.javaClass.simpleName}: ${e.message}")
-                return null
-            } ?: return null
+            var found = tryExtract()
+            // Never retire every client: if cooldowns excluded all remaining
+            // profiles (whether extract returned null or threw), release the
+            // cooled-down set for this call only and try once more.
+            if (found == null && !clearedCooled && skip.size > triedProfiles.size) {
+                clearedCooled = true
+                skip.clear()
+                skip.addAll(triedProfiles)
+                found = tryExtract()
+            }
+            if (found == null) return null
+            triedProfiles += found.profileId
             val verdict = timed("$videoId InnerTubeX ${found.profileId} probe") { probe(found.url) }
             if (verdict == Probe.OK) {
+                if (!uploaded) probeCooldown.recordProbeOk(found.profileId, cookieHash)
                 TrackLog.d(TAG, "resolved $videoId via InnerTubeX ${found.profileId} @ ${found.kbps}kbps")
                 return Stream(found.url, found.kbps, found.mimeType, found.loudnessDb)
             }
             TrackLog.w(TAG, "InnerTubeX ${found.profileId} minted an unusable URL for $videoId: $verdict")
 
+            // Return before onRefused so minted headers remain available for playback.
             if (playRefusedUpload && uploaded && verdict == Probe.REFUSED) {
                 TrackLog.w(TAG, "playing $videoId's upload stream despite the probe: it is the only copy")
                 return Stream(found.url, found.kbps, found.mimeType, found.loudnessDb)
             }
-            skip += found.profileId
 
+            // Try upload escalation before onRefused/cooldown so unmarked uploads
+            // can still use the same profile and do not penalize global streaks.
             if (escalateToUpload && attempt == 0 && !uploaded &&
                 verdict == Probe.REFUSED && !Innertube.cookie.isNullOrBlank()
             ) {
                 askAsUpload(videoId, maxKbps, requireM4a)?.let { return it }
             }
+
+            if (verdict == Probe.REFUSED) {
+                InnerTubeXResolver.onRefused(found.url)
+                if (!uploaded) probeCooldown.recordProbeRefused(found.profileId, cookieHash)
+            }
+            skip += found.profileId
         }
         return null
     }

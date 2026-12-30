@@ -194,6 +194,7 @@ internal class TrackChangeDispatcher(host: TrackChangeDispatcherHost) : TrackCha
         if (becameCurrent == null || becameCurrent != recovery.retryingMediaId) {
             recovery.recoveries.clear()
         }
+        recovery.stuckEscalator.onTrackChanged(becameCurrent)
         recovery.retryingMediaId = null
 
         // Where the wait starts, for the log in onIsPlayingChanged — unless

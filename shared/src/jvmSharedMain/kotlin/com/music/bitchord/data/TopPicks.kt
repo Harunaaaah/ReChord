@@ -4,12 +4,14 @@ import com.music.bitchord.data.DebugLog as Log
 import com.music.bitchord.data.model.ArtistPage
 import com.music.bitchord.data.model.ArtistRef
 import com.music.bitchord.data.model.HomeShelf
+import com.music.bitchord.data.model.MoodGenreSection
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.TopPick
 import com.music.bitchord.data.model.TopPickKind
 import com.music.bitchord.data.model.TopPickMood
 import com.music.bitchord.data.model.WatchTarget
+import com.music.bitchord.data.model.categoryKeywords
 import com.music.bitchord.playback.QueueBuilder
 import com.music.bitchord.playback.SessionTasteFeedback
 import kotlinx.coroutines.async
@@ -892,6 +894,46 @@ object TopPicks {
         else TopPickMood.entries.filter { it.isCoreMood }.random()
     }
 
+    @Volatile
+    private var cachedMoodSections: List<MoodGenreSection>? = null
+
+    /**
+     * Matches a rotated YouTube Music mood category `params` ID from the live
+     * English `moodAndGenres(language = "en")` catalog when the hardcoded
+     * [TopPickMood.params] fails or returns no shelves.
+     */
+    internal fun matchLiveMoodParams(
+        mood: TopPickMood,
+        sections: List<MoodGenreSection>,
+    ): String? {
+        val keywords = mood.categoryKeywords()
+        if (keywords.isEmpty()) return null
+        val items = sections.asSequence()
+            .flatMap { it.items.asSequence() }
+            .filter {
+                it.browseId == TopPickMood.CATEGORY_BROWSE_ID &&
+                    !it.params.isNullOrBlank() &&
+                    it.params != mood.params
+            }
+            .toList()
+        return items.firstOrNull { item ->
+            val title = item.title.trim().lowercase(Locale.ROOT)
+            keywords.any { title == it }
+        }?.params ?: items.firstOrNull { item ->
+            val title = item.title.trim().lowercase(Locale.ROOT)
+            keywords.any { it in title }
+        }?.params
+    }
+
+    private suspend fun resolveRotatedMoodParams(mood: TopPickMood): String? {
+        val sections = cachedMoodSections
+            ?: YtMusicRepository.moodAndGenres(language = "en").getOrNull()
+                ?.takeIf { it.isNotEmpty() }
+                ?.also { cachedMoodSections = it }
+            ?: return null
+        return matchLiveMoodParams(mood, sections)
+    }
+
     /**
      * A mood's queue: the mood's own playlists, played as they are and
      * shuffled together. Not a playlist *radio* — a radio wanders off to
@@ -904,8 +946,16 @@ object TopPicks {
      */
     private suspend fun moodQueue(pick: TopPick): Result<List<Song>> = coroutineScope {
         val mood = pick.mood ?: return@coroutineScope Result.failure(IllegalStateException("mood card without a mood"))
-        val shelves = YtMusicRepository.moodGenreShelves(TopPickMood.CATEGORY_BROWSE_ID, mood.params)
-            .getOrElse { return@coroutineScope Result.failure(it) }
+        val primary = YtMusicRepository.moodGenreShelves(TopPickMood.CATEGORY_BROWSE_ID, mood.params)
+        val shelves = primary.getOrNull()?.takeIf { it.isNotEmpty() } ?: run {
+            val rotatedParams = resolveRotatedMoodParams(mood)
+            if (rotatedParams != null) {
+                YtMusicRepository.moodGenreShelves(TopPickMood.CATEGORY_BROWSE_ID, rotatedParams)
+                    .getOrElse { return@coroutineScope Result.failure(it) }
+            } else {
+                primary.getOrElse { return@coroutineScope Result.failure(it) }
+            }
+        }
         val playlists = { shelf: HomeShelf -> shelf.items.filter { it.browseId?.startsWith("VL") == true } }
         val candidates = shelves.filter { playlists(it).isNotEmpty() }
         val score = { shelf: HomeShelf ->

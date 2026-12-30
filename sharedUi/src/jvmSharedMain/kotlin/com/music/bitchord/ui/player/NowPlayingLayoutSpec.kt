@@ -344,6 +344,15 @@ internal const val PAUSED_ART_SCALE = 0.86f
 internal fun sleeveFootShare(bannerShown: Float, spotifyCanvas: Boolean, shortPortrait: Boolean): Float =
     if (spotifyCanvas || !shortPortrait) 0f else bannerShown
 
+private const val MIN_VALID_SCALE = 0.01f
+
+/**
+ * Guards a `graphicsLayer` scale or translation against `NaN` / `Infinity`.
+ * Android 9 (SDK 28) delegates layer properties to `View.setScaleX()` /
+ * `View.setTranslationX()`, which throw `IllegalArgumentException` on non-finite floats.
+ */
+internal fun Float.finiteScale(fallback: Float = 1f): Float = if (isFinite()) this else fallback
+
 /**
  * What a line that sits on the sleeve's foot has to add, in pixels, so that it
  * stays where it is drawn while paused instead of riding the sleeve's shrink.
@@ -356,15 +365,16 @@ internal fun sleeveFootShare(bannerShown: Float, spotifyCanvas: Boolean, shortPo
  * [share] is zero, so a card without a banner behind it is unchanged.
  */
 internal fun sleeveFootHold(restingFromCentre: Float, cardScale: Float, share: Float): Float =
-    if (share <= 0f || cardScale <= 0f) 0f
-    else share * restingFromCentre * (PAUSED_ART_SCALE / cardScale - 1f)
+    if (!share.isFinite() || share <= 0f || !cardScale.isFinite() || cardScale < MIN_VALID_SCALE || !restingFromCentre.isFinite()) 0f
+    else (share * restingFromCentre * (PAUSED_ART_SCALE / cardScale - 1f)).finiteScale(0f)
 
 /**
  * The size that undoes the sleeve's own scaling on that line, so it reads the
  * same whether the sleeve is full size or shrunk.
  */
 internal fun sleeveFootCounterScale(cardScale: Float, share: Float): Float =
-    if (share <= 0f || cardScale <= 0f) 1f else 1f + (1f / cardScale - 1f) * share
+    if (!share.isFinite() || share <= 0f || !cardScale.isFinite() || cardScale < MIN_VALID_SCALE) 1f
+    else (1f + (1f / cardScale - 1f) * share).finiteScale()
 
 /**
  * How tall the full-bleed banner is aimed to be on a short portrait window, as a

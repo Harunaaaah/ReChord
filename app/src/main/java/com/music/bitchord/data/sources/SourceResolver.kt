@@ -1102,6 +1102,7 @@ object SourceResolver {
         checkFileLength: Boolean = false,
         refine: suspend (MusicSource, SourceStream) -> SourceStream? = { _, stream -> stream },
         timeoutMs: Long? = null,
+        losslessGraceMs: Long = UPGRADE_LOSSLESS_GRACE_MS,
         accept: (MusicSource, SourceStream) -> Boolean = { _, _ -> true },
     ): Pair<MusicSource, SourceStream>? = coroutineScope {
         val until = timeoutMs?.let { System.nanoTime() + it * 1_000_000 }
@@ -1125,6 +1126,7 @@ object SourceResolver {
             .toMutableList()
         var best: Pair<MusicSource, SourceStream>? = null
         var qobuzGraceUntil: Long? = null
+        var losslessGraceUntil: Long? = null
         try {
             while (running.isNotEmpty()) {
                 val awaiting = suspend {
@@ -1133,7 +1135,11 @@ object SourceResolver {
                     }
                 }
                 val qobuzPending = !waitForAll && best != null && running.any { it.first.kind == SourceKind.QOBUZ }
-                val stepDeadline = listOfNotNull(until, if (qobuzPending) qobuzGraceUntil else null).minOrNull()
+                val stepDeadline = listOfNotNull(
+                    until,
+                    if (qobuzPending) qobuzGraceUntil else null,
+                    losslessGraceUntil,
+                ).minOrNull()
                 val first = if (stepDeadline == null) {
                     awaiting()
                 } else {
@@ -1162,6 +1168,18 @@ object SourceResolver {
                     best.second.format.isLossless == true
                 ) {
                     break
+                }
+                // During upgrades (waitForAll = true), once any source has
+                // returned a verified lossless stream (and Atmos is not wanted),
+                // cap how long remaining slower/hanging addons can stall the
+                // upgrade while still giving fast higher-ranked sources a short
+                // window to win.
+                if (waitForAll && best != null && !atmosWanted() &&
+                    best.second.format.isLossless == true &&
+                    losslessGraceUntil == null &&
+                    losslessGraceMs > 0L
+                ) {
+                    losslessGraceUntil = System.nanoTime() + losslessGraceMs * 1_000_000
                 }
                 // Playback needs the first usable answer so sound can start,
                 // EXCEPT when a signed-in Qobuz lookup is still running: hold
@@ -1697,4 +1715,5 @@ object SourceResolver {
      * when Qobuz is unreachable.
      */
     private const val QOBUZ_PRIORITY_WAIT_MS = 3_500L
+    internal const val UPGRADE_LOSSLESS_GRACE_MS = 4_000L
 }

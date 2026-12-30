@@ -55,6 +55,7 @@ internal class PlaybackErrorRecovery(host: PlaybackErrorRecoveryHost) : Playback
      * the queue genuinely moves on, not when a track merely re-prepares.
      */
     val recoveries = mutableMapOf<String, Int>()
+    val stuckEscalator = StuckTrackEscalator()
 
     /**
      * The track [recoverFrom] is about to seek-and-prepare, so that the
@@ -99,10 +100,22 @@ internal class PlaybackErrorRecovery(host: PlaybackErrorRecoveryHost) : Playback
                 "${if (rawDsd.disconnected) "Raw DSD paused on disconnect" else "Raw DSD fallback to PCM"}: ${rawDsd.message.orEmpty()}",
             )
         }
-        if (AudioErrorRecovery.isOutputError(error)) {
+        val isStuck = AudioErrorRecovery.isStuckPlayingError(error.errorCode, error.cause)
+        val stuckItem = player.currentMediaItem
+        val stuckPosition = player.currentPosition.coerceAtLeast(0L)
+        val escalateStuckToStream = isStuck && stuckItem != null &&
+            stuckEscalator.shouldEscalateToStreamRecovery(stuckItem.mediaId, stuckPosition)
+        if (AudioErrorRecovery.isOutputError(error) && !escalateStuckToStream) {
             if (rawDsd == null) recordPlaybackDiagnostic(error, DiagnosticOutcome.REAL_ERROR)
             recoverFromOutputError(player)
             return
+        }
+        if (escalateStuckToStream) {
+            TrackLog.w(
+                "BitChord",
+                "repeated stuck playback on ${stuckItem!!.mediaId} at ${stuckPosition}ms; escalating to stream recovery",
+                about = stuckItem.mediaId,
+            )
         }
         val item = player.currentMediaItem ?: run {
             if (rawDsd == null) recordPlaybackDiagnostic(error, DiagnosticOutcome.REAL_ERROR)
@@ -374,6 +387,7 @@ internal class PlaybackErrorRecovery(host: PlaybackErrorRecoveryHost) : Playback
         }
         NerdStats.clearDeclared(mediaId)
         recoveries.remove(mediaId)
+        stuckEscalator.remove(mediaId)
         TrackLog.w(
             "BitChord",
             "$mediaId $why; falling back to YouTube audio",
@@ -451,6 +465,7 @@ internal class PlaybackErrorRecovery(host: PlaybackErrorRecoveryHost) : Playback
         // entirely. Letting the transition clear the count is the right answer
         // here — a stream that has never been tried deserves the full budget.
         recoveries.remove(mediaId)
+        stuckEscalator.remove(mediaId)
         player.replaceMediaItem(player.currentMediaItemIndex, restreamed)
         player.seekTo(player.currentMediaItemIndex, position)
         player.prepare()
@@ -528,6 +543,7 @@ internal class PlaybackErrorRecovery(host: PlaybackErrorRecoveryHost) : Playback
         // stream refilling its own budget, and this is the first attempt this
         // stream has had that could possibly work.
         recoveries.remove(mediaId)
+        stuckEscalator.remove(mediaId)
         val declared = item.buildUpon()
             // MIME selects DashMediaSource/HlsMediaSource; the marker makes
             // Media3 actually rebuild rather than update ProgressiveMediaSource.

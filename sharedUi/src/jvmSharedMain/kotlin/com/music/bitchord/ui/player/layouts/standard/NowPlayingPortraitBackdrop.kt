@@ -222,6 +222,7 @@ import com.music.bitchord.ui.player.automix.outgoingArtworkTailAlpha
 import com.music.bitchord.ui.player.automix.sharesHeroRevealFootprint
 import com.music.bitchord.ui.player.playerDeckSlideIn
 import com.music.bitchord.ui.player.playerDeckSlideOut
+import com.music.bitchord.ui.player.finiteScale
 import com.music.bitchord.ui.player.renderEffectBlurSupported
 
 @Composable
@@ -357,9 +358,10 @@ internal fun BoxScope.NowPlayingPortraitBackdropAndHero(
                                     if (heroMode) {
                                         compositingStrategy = CompositingStrategy.Offscreen
                                     } else {
-                                        scaleX = artScale
-                                        scaleY = artScale
-                                        translationX = swipeSettle.value
+                                        val safeScale = artScale.finiteScale()
+                                        scaleX = safeScale
+                                        scaleY = safeScale
+                                        translationX = swipeSettle.value.finiteScale(0f)
                                         shadowElevation = if (castsShadows) 10.dp.toPx() else 0f
                                         shape = TileShape
                                         clip = true
