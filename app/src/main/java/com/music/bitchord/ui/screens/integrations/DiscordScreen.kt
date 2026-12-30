@@ -79,6 +79,7 @@ import com.music.bitchord.ui.screens.settings.GROUP_INSET
 import com.music.bitchord.ui.screens.settings.GroupShape
 import com.music.bitchord.ui.screens.settings.RowDivider
 import com.music.bitchord.ui.screens.settings.SettingsGroup
+import com.music.bitchord.ui.components.glass.ReChordSubpageScaffold
 import com.music.bitchord.ui.screens.settings.SettingsPageTitle
 import com.music.bitchord.ui.screens.settings.SettingsRow
 
@@ -242,11 +243,9 @@ fun DiscordScreen(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
+    ReChordSubpageScaffold(
+        modifier = modifier,
+        contentPadding = contentPadding,
     ) {
         SettingsPageTitle(stringResource(R.string.discord))
 

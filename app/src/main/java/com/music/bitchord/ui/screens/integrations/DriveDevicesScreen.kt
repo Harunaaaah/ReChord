@@ -26,6 +26,7 @@ import com.music.bitchord.ui.icons.SfIcons
 import kotlinx.coroutines.launch
 import com.music.bitchord.ui.screens.settings.RowDivider
 import com.music.bitchord.ui.screens.settings.SettingsGroup
+import com.music.bitchord.ui.components.glass.ReChordSubpageScaffold
 import com.music.bitchord.ui.screens.settings.SettingsPageTitle
 import com.music.bitchord.ui.screens.settings.SettingsRow
 
@@ -49,11 +50,9 @@ fun DriveDevicesScreen(
 
     LaunchedEffect(Unit) { DriveBackup.refreshDevices(context) }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
+    ReChordSubpageScaffold(
+        modifier = modifier,
+        contentPadding = contentPadding,
     ) {
         SettingsPageTitle(stringResource(R.string.drive_devices_title))
 

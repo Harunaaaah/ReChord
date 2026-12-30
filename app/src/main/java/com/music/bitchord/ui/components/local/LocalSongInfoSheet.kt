@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -36,8 +37,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.music.bitchord.ui.components.glass.GlassBadgeTone
+import com.music.bitchord.ui.components.glass.ReChordBadge
 import com.music.bitchord.ui.components.glass.ReChordGlassButton
 import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
@@ -361,21 +363,13 @@ private fun GenreChipsRow(label: String, genres: List<String>) {
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             genres.forEach { genre ->
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = scheme.onSurface.copy(alpha = 0.08f),
-                    border = BorderStroke(1.dp, scheme.outline.copy(alpha = 0.45f)),
-                    tonalElevation = 0.dp,
-                ) {
-                    Text(
-                        text = genre,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = scheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
-                }
+                ReChordBadge(
+                    text = genre,
+                    tone = GlassBadgeTone.NEUTRAL,
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    textStyle = MaterialTheme.typography.labelMedium,
+                )
             }
         }
     }

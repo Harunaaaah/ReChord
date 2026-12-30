@@ -39,6 +39,7 @@ import com.music.bitchord.ui.screens.settings.AccountCard
 import com.music.bitchord.ui.screens.settings.DestructiveRow
 import com.music.bitchord.ui.screens.settings.RowDivider
 import com.music.bitchord.ui.screens.settings.SettingsGroup
+import com.music.bitchord.ui.components.glass.ReChordSubpageScaffold
 import com.music.bitchord.ui.screens.settings.SettingsPageTitle
 import com.music.bitchord.ui.screens.settings.SettingsRow
 
@@ -67,11 +68,9 @@ fun AccountAndScrobblingScreen(
     val appMode by AppSettings.appMode.collectAsStateWithLifecycle()
     val localOnly = appMode == com.music.bitchord.data.settings.AppMode.LOCAL_ONLY
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
+    ReChordSubpageScaffold(
+        modifier = modifier,
+        contentPadding = contentPadding,
     ) {
         SettingsPageTitle(stringResource(R.string.account_integrations))
 

@@ -89,6 +89,7 @@ import com.music.bitchord.ui.screens.settings.ICON_SIZE
 import com.music.bitchord.ui.screens.settings.ROW_INSET
 import com.music.bitchord.ui.screens.settings.RowDivider
 import com.music.bitchord.ui.screens.settings.SettingsGroup
+import com.music.bitchord.ui.components.glass.ReChordSubpageScaffold
 import com.music.bitchord.ui.screens.settings.SettingsPageTitle
 import com.music.bitchord.ui.screens.settings.SettingsRow
 import com.music.bitchord.ui.screens.settings.SliderRow
@@ -219,11 +220,9 @@ fun SourcesScreen(
     // invisible to it.
     val anyLosslessSource = configs.any { it.enabled && it.isComplete && it.kind.canServeLossless }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
+    ReChordSubpageScaffold(
+        modifier = modifier,
+        contentPadding = contentPadding,
     ) {
         SettingsPageTitle(stringResource(R.string.source))
 

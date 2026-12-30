@@ -51,6 +51,7 @@ import com.music.bitchord.ui.screens.settings.PrimaryButton
 import com.music.bitchord.ui.screens.settings.ROW_INSET
 import com.music.bitchord.ui.screens.settings.RowDivider
 import com.music.bitchord.ui.screens.settings.SettingsGroup
+import com.music.bitchord.ui.components.glass.ReChordSubpageScaffold
 import com.music.bitchord.ui.screens.settings.SettingsPageTitle
 import com.music.bitchord.ui.screens.settings.SettingsRow
 import com.music.bitchord.ui.screens.settings.countOfMonths
@@ -178,11 +179,9 @@ fun DriveBackupScreen(
     val connected = settings.account != null
     val ready = connected && !settings.needsDevice
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
+    ReChordSubpageScaffold(
+        modifier = modifier,
+        contentPadding = contentPadding,
     ) {
         SettingsPageTitle(stringResource(R.string.drive_backup_title))
 
@@ -190,7 +189,7 @@ fun DriveBackupScreen(
             SettingsGroup(topSpacing = 0.dp) {
                 SettingsRow(icon = SfIcons.CloudOff, title = stringResource(R.string.drive_backup_unavailable))
             }
-            return@Column
+            return@ReChordSubpageScaffold
         }
 
         // ---- Last sync, and the bar while one runs --------------------------

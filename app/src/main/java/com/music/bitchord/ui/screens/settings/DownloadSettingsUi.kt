@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import com.music.bitchord.ui.components.glass.ReChordGlassButton
 import com.music.bitchord.ui.components.glass.ReChordGlassTextField
 import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
+import com.music.bitchord.ui.components.glass.ReChordSubpageScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -142,11 +143,10 @@ internal fun DownloadSaveToChoicePage(
         add(DownloadSaveMode.PRIVATE)
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = ROW_INSET),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ReChordSubpageScaffold(
+        horizontalPadding = ROW_INSET,
+        verticalSpacing = 12.dp,
+        scrollable = false,
     ) {
         Box(
             modifier = Modifier
@@ -269,11 +269,10 @@ internal fun DownloadTemplateEditorPage(
         DownloadPathTemplate.DEFAULT_TEMPLATE
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = ROW_INSET),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ReChordSubpageScaffold(
+        horizontalPadding = ROW_INSET,
+        verticalSpacing = 12.dp,
+        scrollable = false,
     ) {
         ReChordGlassTextField(
             value = draft,
