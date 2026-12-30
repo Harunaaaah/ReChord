@@ -1596,20 +1596,26 @@ class SourcesTest {
 
     @Test
     fun `waitForAll caps wait on a hanging addon once another addon already returned lossless`() = runBlocking {
-        val hanging = FakeSource("Hanging Addon", answerAfterMs = 5_000, format = StreamFormat("flac"))
-        val fastLossless = FakeSource("Fast Addon", answerAfterMs = 10, format = StreamFormat("flac", bitDepth = 16, sampleRateHz = 44_100))
-        val elapsed = measureTimeMillis {
-            val (source, _) = SourceResolver.bestAcross(
-                listOf(hanging, fastLossless),
-                raceTarget(),
-                StreamRequest.Lossless,
-                waitForAll = true,
-                losslessGraceMs = 150,
-            )!!
-            assertEquals("Fast Addon", source.displayName)
+        val previousAtmos = AppSettings.dolbyAtmos.value
+        AppSettings.dolbyAtmos.value = false
+        try {
+            val hanging = FakeSource("Hanging Addon", answerAfterMs = 5_000, format = StreamFormat("flac"))
+            val fastLossless = FakeSource("Fast Addon", answerAfterMs = 10, format = StreamFormat("flac", bitDepth = 16, sampleRateHz = 44_100))
+            val elapsed = measureTimeMillis {
+                val (source, _) = SourceResolver.bestAcross(
+                    listOf(hanging, fastLossless),
+                    raceTarget(),
+                    StreamRequest.Lossless,
+                    waitForAll = true,
+                    losslessGraceMs = 150,
+                )!!
+                assertEquals("Fast Addon", source.displayName)
+            }
+            assertTrue("took ${elapsed}ms, expected lossless grace cap", elapsed < 1_000)
+            assertTrue("the hanging addon was left running", hanging.cancelled)
+        } finally {
+            AppSettings.dolbyAtmos.value = previousAtmos
         }
-        assertTrue("took ${elapsed}ms, expected lossless grace cap", elapsed < 1_000)
-        assertTrue("the hanging addon was left running", hanging.cancelled)
     }
 
     @Test
