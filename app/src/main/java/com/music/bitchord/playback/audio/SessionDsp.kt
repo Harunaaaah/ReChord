@@ -12,9 +12,11 @@ import com.music.bitchord.data.local.LocalLibraryIndex
 import com.music.bitchord.data.local.LocalMediaRepository
 import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.DeviceEqProfiles
 import com.music.bitchord.data.settings.EqualizerMode
 import com.music.bitchord.data.settings.ReplayGainMode
 import com.music.bitchord.download.Downloads
+import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
 import com.music.bitchord.playback.output.AudioOutputStatus
 import com.music.bitchord.playback.output.AudioRouting
 import com.music.bitchord.playback.crossfade.CrossfadeController
@@ -211,25 +213,48 @@ internal class SessionDsp(
                 AppSettings.equalizerLimiter,
                 AppSettings.equalizerPeqProfiles,
                 AppSettings.equalizerActivePeqId,
+                AppSettings.equalizerAutoSwitchByDevice,
+                AppSettings.equalizerDeviceProfiles,
+                AudioOutputStatus.current.map { it.routeKind to it.deviceName }.distinctUntilChanged(),
+                BitPerfectOutput.status.map { it.active to it.deviceName }.distinctUntilChanged(),
             ) { }.collect { applyEqualizer() }
         }
     }
 
     fun applyEqualizer() {
         val enabled = AppSettings.equalizerEnabled.value
-        val curve = when (AppSettings.equalizerMode.value) {
-            EqualizerMode.DYNAMIC -> toneCurve(
+        val mode = AppSettings.equalizerMode.value
+        val bitPerfect = BitPerfectOutput.status.value
+        val activeDevice = DeviceEqProfiles.resolveDeviceIdentity(
+            output = AudioOutputStatus.current.value,
+            bitPerfectActive = bitPerfect.active,
+            bitPerfectDeviceName = bitPerfect.deviceName,
+        )
+        val peqResolution = DeviceEqProfiles.resolveEffectivePeq(
+            mode = mode,
+            profiles = AppSettings.equalizerPeqProfiles.value,
+            activePeqId = AppSettings.equalizerActivePeqId.value,
+            autoSwitchEnabled = AppSettings.equalizerAutoSwitchByDevice.value,
+            bindings = AppSettings.equalizerDeviceProfiles.value,
+            activeDevice = activeDevice,
+        )
+        val curve = when {
+            peqResolution.matchedBinding != null && peqResolution.profile != null -> parametricCurve(
+                profile = peqResolution.profile,
+                autoPreamp = AppSettings.equalizerAutoPreamp.value,
+            )
+            mode == EqualizerMode.DYNAMIC -> toneCurve(
                 x = AppSettings.equalizerToneX.value,
                 y = AppSettings.equalizerToneY.value,
                 focused = AppSettings.equalizerFocused.value,
             )
-            EqualizerMode.MANUAL -> manualCurve(
+            mode == EqualizerMode.MANUAL -> manualCurve(
                 bandsDb = AppSettings.equalizerBands.value,
                 manualPreampDb = AppSettings.equalizerPreampDb.value,
                 autoPreamp = AppSettings.equalizerAutoPreamp.value,
             )
-            EqualizerMode.PARAMETRIC -> parametricCurve(
-                profile = AppSettings.activePeqProfile(),
+            else -> parametricCurve(
+                profile = peqResolution.profile,
                 autoPreamp = AppSettings.equalizerAutoPreamp.value,
             )
         }

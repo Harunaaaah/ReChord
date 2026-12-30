@@ -339,6 +339,12 @@ object AppSettings {
     /** Active parametric EQ profile ID when [equalizerMode] is [EqualizerMode.PARAMETRIC]. */
     val equalizerActivePeqId = MutableStateFlow<String?>(null)
 
+    /** Automatically switch parametric EQ when a bound Bluetooth, USB, wired, or speaker route connects. */
+    val equalizerAutoSwitchByDevice = MutableStateFlow(true)
+
+    /** Saved per-device AutoEQ / PEQ profile assignments keyed by stable `(routeKind, deviceName)`. */
+    val equalizerDeviceProfiles = MutableStateFlow<List<DeviceEqBinding>>(emptyList())
+
     /**
      * Which preset the bands currently are, or [EqualizerPreset.CUSTOM].
      *
@@ -1224,6 +1230,10 @@ object AppSettings {
     fun setActivePeqProfile(id: String?)= setActivePeqProfileImpl(id)
     fun renamePeqProfile(id: String, newName: String)= renamePeqProfileImpl(id, newName)
     fun deletePeqProfile(id: String)= deletePeqProfileImpl(id)
+    fun setEqualizerAutoSwitchByDevice(value: Boolean)= setEqualizerAutoSwitchByDeviceImpl(value)
+    fun bindPeqProfileToDevice(device: AudioDeviceIdentity, peqProfileId: String)= bindPeqProfileToDeviceImpl(device, peqProfileId)
+    fun unbindDevicePeqProfile(deviceKey: String)= unbindDevicePeqProfileImpl(deviceKey)
+    fun importAndBindPeqProfile(profile: com.music.bitchord.playback.PeqProfile, device: AudioDeviceIdentity?): com.music.bitchord.playback.PeqProfile? = importAndBindPeqProfileImpl(profile, device)
     fun setPlaybackSpeed(value: Float)= setPlaybackSpeedImpl(value)
     fun setPlaybackPitchSemitones(value: Float)= setPlaybackPitchSemitonesImpl(value)
     fun setConcertTuning(value: com.music.bitchord.playback.ConcertTuning)= setConcertTuningImpl(value)

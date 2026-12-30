@@ -181,9 +181,17 @@ internal fun AppSettings.readAll() {
     equalizerLimiter.value = prefs.getBoolean(KEY_EQ_LIMITER, true)
     equalizerCustomPresets.value = readCustomEqualizerPresets()
     equalizerPeqProfiles.value = readPeqProfiles()
-    val savedPeqId = prefs.getString(KEY_EQ_ACTIVE_PEQ_ID, null)
-    equalizerActivePeqId.value = savedPeqId?.takeIf { id -> equalizerPeqProfiles.value.any { it.id == id } }
-        ?: equalizerPeqProfiles.value.firstOrNull()?.id
+    equalizerAutoSwitchByDevice.value = prefs.getBoolean(KEY_EQ_AUTO_SWITCH_BY_DEVICE, true)
+    val validPeqIds = equalizerPeqProfiles.value.mapTo(HashSet()) { it.id }
+    val restoredBindings = DeviceEqProfiles.pruneDanglingBindings(
+        DeviceEqProfiles.parseBindingsJson(prefs.getString(KEY_EQ_DEVICE_PROFILES, null)),
+        validPeqIds,
+    )
+    equalizerDeviceProfiles.value = restoredBindings
+    val hasSavedPeqKey = prefs.contains(KEY_EQ_ACTIVE_PEQ_ID)
+    val savedPeqId = prefs.getString(KEY_EQ_ACTIVE_PEQ_ID, null)?.takeIf { it.isNotBlank() }
+    equalizerActivePeqId.value = savedPeqId?.takeIf { id -> id in validPeqIds }
+        ?: if (!hasSavedPeqKey && restoredBindings.isEmpty()) equalizerPeqProfiles.value.firstOrNull()?.id else null
     equalizerPreset.value = EqualizerPreset.matching(equalizerBands.value)
     playbackSpeed.value = com.music.bitchord.playback.PlaybackTuning.clampSpeed(prefs.getFloat(KEY_SPEED, 1.0f))
     playbackPitchSemitones.value = com.music.bitchord.playback.PlaybackTuning.clampSemitones(

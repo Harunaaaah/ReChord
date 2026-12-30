@@ -265,14 +265,14 @@ class WidgetSkinCanvasTest {
             // Matches Now Playing VinylDisc.kt 0.516r label proportion (zero ungrooved moat).
             assertEquals(ltr.radius * 0.516f, ltr.labelRadius, 0.01f)
 
-            // Hero presence: platter sweeps boldly while leaving top-right plinth mount clearance.
+            // Hero presence: platter sweeps boldly (matching Speaker scale) while leaving plinth mount clearance.
             val rightFraction = (ltr.center.x + ltr.radius) / w
             assertTrue("Expected vinyl right edge >= 0.60 on ${w}x$h, got $rightFraction", rightFraction >= 0.60f)
-            assertTrue("Expected vinyl right edge <= 0.88 on ${w}x$h, got $rightFraction", rightFraction <= 0.88f)
+            assertTrue("Expected vinyl right edge <= 0.90 on ${w}x$h, got $rightFraction", rightFraction <= 0.90f)
 
-            // Close-up Start-edge crop + 100% unclipped 0.516r center label strictly above bottom transport band.
+            // Close-up Start-edge crop + label center inside Start edge + top/bottom strictly above transport band.
             assertTrue("Expected Start-edge crop on ${w}x$h", ltr.center.x - ltr.radius < 0f)
-            assertTrue("Center label left clipped on ${w}x$h", ltr.center.x - ltr.labelRadius > 0f)
+            assertTrue("Label center outside Start edge on ${w}x$h", ltr.center.x > 0f)
             assertTrue("Center label top clipped on ${w}x$h", ltr.center.y - ltr.labelRadius > 0f)
             assertTrue(
                 "Center label overlaps bottom band on ${w}x$h (bottom=${ltr.center.y + ltr.labelRadius}, bandTop=${h - band})",
@@ -307,7 +307,7 @@ class WidgetSkinCanvasTest {
     }
 
     @Test
-    fun `close-up Vinyl 4x2 wide split keeps 0_516 label unclipped and platter clear of plinth mount and text`() {
+    fun `close-up Vinyl 4x2 wide split matches Speaker height fill and clears plinth mount and text`() {
         val wideSizes = listOf(
             250f to 110f, // 4×2 compact 4-col phone
             355f to 224f, // 4×2 tall Pixel Launcher
@@ -317,9 +317,15 @@ class WidgetSkinCanvasTest {
         for ((w, h) in wideSizes) {
             val ltr = WidgetSkinCanvas.resolveWidgetCloseUpVinylGeometry(w, h, bandPx = 0f, wideSplit = true, isRtl = false)
             val rtl = WidgetSkinCanvas.resolveWidgetCloseUpVinylGeometry(w, h, bandPx = 0f, wideSplit = true, isRtl = true)
+            val speaker = WidgetSkinCanvas.resolveWidgetCloseUpSpeakerGeometry(w, h, bandPx = 0f, wideSplit = true, isRtl = false)
 
             assertEquals(ltr.radius * 0.516f, ltr.labelRadius, 0.01f)
-            assertTrue("Center label left clipped in wide split ${w}x$h", ltr.center.x - ltr.labelRadius > 0f)
+            // Enlarged Vinyl matches Speaker's bold height-filling radius across all 4×2 footprints.
+            assertTrue(
+                "Expected Vinyl radius >= Speaker radius on ${w}x$h (vinyl=${ltr.radius}, speaker=${speaker.radius})",
+                ltr.radius >= speaker.radius - 0.5f,
+            )
+            assertTrue("Label center outside Start edge in wide split ${w}x$h", ltr.center.x > 0f)
             assertTrue("Expected Start-edge crop in wide split ${w}x$h", ltr.center.x - ltr.radius < 0f)
             assertTrue(
                 "Platter overflows wide stage on ${w}x$h",

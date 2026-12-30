@@ -84,6 +84,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /** Surface shape a home-screen widget asks [WidgetSkinCanvas] to compose. */
 enum class WidgetSkinForm {
@@ -279,14 +280,17 @@ object WidgetSkinCanvas {
     internal const val VINYL_LABEL_FRACTION = 0.516f
 
     /**
-     * Pure close-up Vinyl platter & tonearm geometry matching Now Playing Vinyl's Start-edge crop:
-     * - On `WIDE` (`4×2` split): fills the Start 45% stage while keeping the `0.516r` center album
-     *   label 100% unclipped inside the Start edge and keeping the outer wax rim clear of both the
-     *   top-right turntable plinth mount and the End text/controls column.
+     * Pure close-up Vinyl platter & tonearm geometry matching Now Playing Vinyl's Start-edge crop
+     * and Speaker's bold height-filling scale:
+     * - On `WIDE` (`4×2` split): fills the Start 46% stage vertically (`min(0.56h, 0.68 stageW)`,
+     *   matching Speaker's hero presence) while keeping the turntable plinth mount (`dist >= 1.16r`)
+     *   and outer wax rim clear of each other and of the End text/controls column, and keeping the
+     *   `0.516r` center label's center comfortably inside the Start edge (100% unclipped on wider
+     *   cards, gentle Now-Playing-style edge bleed on tall phone cards).
      * - On `COMPACT` / `LARGE` (`2×2`, `3×2`, `4×3`, `4×4`, wide tablets): bold Start-edge platter
-     *   with the `0.516r` center album label strictly inside card bounds and strictly above the bottom
-     *   transport band, generous top-right plinth mount clearance, and a tonearm `reach` guaranteed to
-     *   satisfy the law-of-cosines triangle inequality for both playing (0.84r) and paused (1.08r).
+     *   with the `0.516r` center album label strictly inside top/bottom bounds above the transport
+     *   band, generous top-right plinth mount clearance, and a tonearm `reach` guaranteed to satisfy
+     *   the law-of-cosines triangle inequality for both playing (0.84r) and paused (1.08r).
      */
     internal fun resolveWidgetCloseUpVinylGeometry(
         width: Float,
@@ -297,7 +301,7 @@ object WidgetSkinCanvas {
     ): WidgetCloseUpVinylPlacement {
         val safeW = width.coerceAtLeast(1f)
         val safeH = height.coerceAtLeast(1f)
-        val stageW = if (wideSplit) safeW * 0.45f else safeW
+        val stageW = if (wideSplit) safeW * 0.46f else safeW
         val stageOffsetX = if (wideSplit && isRtl) safeW - stageW else 0f
 
         val radius: Float
@@ -308,33 +312,47 @@ object WidgetSkinCanvas {
         val localPivotY: Float
 
         if (wideSplit) {
-            // 1.516 * 0.55 + 0.03 = 0.864 <= 0.88 -> 0.516r label stays unclipped AND platter clears plinth mount + text column.
-            radius = min(safeH * 0.54f, stageW * 0.55f).coerceAtLeast(12f)
+            // Match Speaker close-up's bold vertical scale (0.56h / 0.68 stageW).
+            radius = min(safeH * 0.56f, stageW * 0.68f).coerceAtLeast(12f)
             labelRadius = radius * VINYL_LABEL_FRACTION
-            val minLocalCx = labelRadius + stageW * 0.03f
-            val startCropCap = (radius * 0.72f).coerceAtLeast(minLocalCx)
-            val maxLocalCx = min(stageW * 0.88f - radius, startCropCap).coerceAtLeast(minLocalCx)
-            localCx = max(stageW * 0.28f, minLocalCx).coerceAtMost(maxLocalCx)
             localCy = safeH * 0.50f
-            val minPivotX = (localCx + radius * 1.04f).coerceAtMost(stageW * 0.92f)
-            localPivotX = min(stageW * 0.90f, localCx + radius * 1.42f).coerceAtLeast(minPivotX)
-            localPivotY = safeH * 0.16f
+            localPivotY = safeH * 0.15f
+            val pivotTargetX = stageW * 0.90f
+            val dy = localCy - localPivotY
+            val minMountClearance = radius * 1.16f
+            val minDxForMount = sqrt(max(0f, minMountClearance * minMountClearance - dy * dy))
+            val maxCxByMount = pivotTargetX - minDxForMount
+            val maxCxByStage = stageW * 0.93f - radius
+            val startCropCap = radius * 0.72f
+            val minCxFloor = min(stageW * 0.16f, radius * 0.55f)
+            val maxLocalCx = min(min(maxCxByStage, maxCxByMount), startCropCap).coerceAtLeast(minCxFloor)
+            val preferredCx = labelRadius + stageW * 0.03f
+            localCx = preferredCx.coerceIn(minCxFloor, maxLocalCx)
+            val minPivotX = (localCx + minDxForMount).coerceAtMost(stageW * 0.92f)
+            localPivotX = min(pivotTargetX, localCx + radius * 1.42f).coerceAtLeast(minPivotX)
         } else {
             val availStageH = (safeH - bandPx).coerceAtLeast(safeH * 0.22f)
             val topPad = max(2f, safeH * 0.04f).coerceAtMost(availStageH * 0.20f)
             val maxRadiusForLabel = ((availStageH - topPad) / (2f * VINYL_LABEL_FRACTION)).coerceAtLeast(12f)
-            radius = min(min(safeW * 0.53f, safeH * 0.72f), maxRadiusForLabel).coerceAtLeast(12f)
+            radius = min(min(safeW * 0.60f, safeH * 0.78f), maxRadiusForLabel).coerceAtLeast(12f)
             labelRadius = radius * VINYL_LABEL_FRACTION
-            val minLocalCx = labelRadius + safeW * 0.03f
-            val startCropCap = (radius * 0.75f).coerceAtLeast(minLocalCx)
-            val maxLocalCx = min(safeW * 0.84f - radius, startCropCap).coerceAtLeast(minLocalCx)
-            localCx = (safeW * 0.82f - radius).coerceIn(minLocalCx, maxLocalCx)
             val minCy = labelRadius + topPad
             val maxCy = (availStageH - labelRadius).coerceAtLeast(minCy)
             localCy = (radius * 0.84f).coerceIn(minCy, maxCy)
-            val minPivotX = (localCx + radius * 1.04f).coerceAtMost(safeW * 0.92f)
-            localPivotX = min(safeW * 0.89f, localCx + radius * 1.48f).coerceAtLeast(minPivotX)
             localPivotY = safeH * 0.14f
+            val pivotTargetX = safeW * 0.89f
+            val dy = localCy - localPivotY
+            val minMountClearance = radius * 1.16f
+            val minDxForMount = sqrt(max(0f, minMountClearance * minMountClearance - dy * dy))
+            val maxCxByMount = pivotTargetX - minDxForMount
+            val maxCxByStage = safeW * 0.88f - radius
+            val startCropCap = radius * 0.75f
+            val minCxFloor = min(safeW * 0.16f, radius * 0.55f)
+            val maxLocalCx = min(min(maxCxByStage, maxCxByMount), startCropCap).coerceAtLeast(minCxFloor)
+            val preferredCx = max(safeW * 0.86f - radius, labelRadius + safeW * 0.03f)
+            localCx = preferredCx.coerceIn(minCxFloor, maxLocalCx)
+            val minPivotX = (localCx + minDxForMount).coerceAtMost(safeW * 0.92f)
+            localPivotX = min(pivotTargetX, localCx + radius * 1.48f).coerceAtLeast(minPivotX)
         }
 
         val dist = hypot(localCx - localPivotX, localCy - localPivotY).coerceAtLeast(1f)

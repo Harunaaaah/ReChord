@@ -358,6 +358,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         com.music.bitchord.data.playlists.PlaylistMembershipIndex.trimMemory()
         com.music.bitchord.data.spotify.SpotifySnapshotCache.trimMemory()
         com.music.bitchord.data.spotify.SpotifyImporter.trimMemory()
+        com.music.bitchord.data.audio.AutoEqCatalog.trimMemory()
         com.music.bitchord.data.YtMusicRepository.trimMemory()
         com.music.bitchord.ui.replay.year.BestParts.trimMemory()
         SourceRegistry.trimMemory()

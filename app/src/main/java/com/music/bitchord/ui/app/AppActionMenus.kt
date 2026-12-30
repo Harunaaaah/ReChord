@@ -467,12 +467,35 @@ private fun rememberEqualizerMenuStatus(): Pair<String, String?> {
     val enabled by AppSettings.equalizerEnabled.collectAsStateWithLifecycle()
     if (!enabled) return stringResource(R.string.off) to null
     val mode by AppSettings.equalizerMode.collectAsStateWithLifecycle()
+    val profiles by AppSettings.equalizerPeqProfiles.collectAsStateWithLifecycle()
+    val activeId by AppSettings.equalizerActivePeqId.collectAsStateWithLifecycle()
+    val autoSwitch by AppSettings.equalizerAutoSwitchByDevice.collectAsStateWithLifecycle()
+    val bindings by AppSettings.equalizerDeviceProfiles.collectAsStateWithLifecycle()
+    val outputStatus by com.music.bitchord.playback.output.AudioOutputStatus.current.collectAsStateWithLifecycle()
+    val bitPerfect by com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput.status.collectAsStateWithLifecycle()
+    val activeDevice = remember(outputStatus.routeKind, outputStatus.deviceName, bitPerfect.active, bitPerfect.deviceName) {
+        com.music.bitchord.data.settings.DeviceEqProfiles.resolveDeviceIdentity(
+            output = outputStatus,
+            bitPerfectActive = bitPerfect.active,
+            bitPerfectDeviceName = bitPerfect.deviceName,
+        )
+    }
+    val effectivePeq = remember(mode, profiles, activeId, autoSwitch, bindings, activeDevice) {
+        com.music.bitchord.data.settings.DeviceEqProfiles.resolveEffectivePeq(
+            mode = mode,
+            profiles = profiles,
+            activePeqId = activeId,
+            autoSwitchEnabled = autoSwitch,
+            bindings = bindings,
+            activeDevice = activeDevice,
+        )
+    }
+    if (effectivePeq.matchedBinding != null && effectivePeq.profile != null) {
+        return EqualizerMode.PARAMETRIC.localizedLabel() to effectivePeq.profile.name
+    }
     if (mode == EqualizerMode.DYNAMIC) return mode.localizedLabel() to null
     if (mode == EqualizerMode.PARAMETRIC) {
-        val profiles by AppSettings.equalizerPeqProfiles.collectAsStateWithLifecycle()
-        val activeId by AppSettings.equalizerActivePeqId.collectAsStateWithLifecycle()
-        val active = profiles.firstOrNull { it.id == activeId } ?: profiles.firstOrNull()
-        return mode.localizedLabel() to active?.name
+        return mode.localizedLabel() to effectivePeq.profile?.name
     }
     val bands by AppSettings.equalizerBands.collectAsStateWithLifecycle()
     val preampDb by AppSettings.equalizerPreampDb.collectAsStateWithLifecycle()
