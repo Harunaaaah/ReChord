@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import com.music.bitchord.data.settings.NowPlayingLayout
 import com.music.bitchord.data.settings.PlayerTheme
@@ -11,6 +12,7 @@ import com.music.bitchord.data.settings.TapeColor
 import com.music.bitchord.data.settings.TapeDeckAppearance
 import com.music.bitchord.data.settings.VinylAppearance
 import com.music.bitchord.data.settings.VinylFinish
+import com.music.bitchord.ui.player.layouts.poster.posterSidewaysRimPoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -242,6 +244,163 @@ class WidgetSkinCanvasTest {
             assertEquals(w - ltr.center.x, rtl.center.x, 0.01f)
             assertEquals(ltr.center.y, rtl.center.y, 0.01f)
             assertEquals(ltr.radius, rtl.radius, 0.01f)
+        }
+    }
+
+    @Test
+    fun `close-up Vinyl geometry keeps center label unclipped above band and tonearm reach valid`() {
+        val footprints = listOf(
+            Triple(110f, 110f, 66f), // 2×2 compact 4-col phone
+            Triple(175f, 224f, 66f), // 2×2 tall Pixel Launcher
+            Triple(260f, 220f, 110f), // 3×2 large
+            Triple(355f, 336f, 110f), // 4×3 large
+            Triple(355f, 448f, 110f), // 4×4 large
+            Triple(480f, 340f, 110f), // 4×3 wide tablet large
+            Triple(480f, 300f, 110f), // 1.6 aspect wide large
+        )
+        for ((w, h, band) in footprints) {
+            val ltr = WidgetSkinCanvas.resolveWidgetCloseUpVinylGeometry(w, h, band, wideSplit = false, isRtl = false)
+            val rtl = WidgetSkinCanvas.resolveWidgetCloseUpVinylGeometry(w, h, band, wideSplit = false, isRtl = true)
+
+            // Hero presence: platter sweeps boldly across >= 70% and <= 88% width leaving top-right gimbal clearance.
+            val rightFraction = (ltr.center.x + ltr.radius) / w
+            assertTrue("Expected vinyl right edge >= 0.70 on ${w}x$h, got $rightFraction", rightFraction >= 0.70f)
+            assertTrue("Expected vinyl right edge <= 0.88 on ${w}x$h, got $rightFraction", rightFraction <= 0.88f)
+
+            // Close-up Start-edge crop + 100% unclipped center album label strictly above bottom transport band.
+            assertTrue("Expected Start-edge crop on ${w}x$h", ltr.center.x - ltr.radius < 0f)
+            assertTrue("Center label left clipped on ${w}x$h", ltr.center.x - ltr.labelRadius > 0f)
+            assertTrue("Center label top clipped on ${w}x$h", ltr.center.y - ltr.labelRadius > 0f)
+            assertTrue(
+                "Center label overlaps bottom band on ${w}x$h (bottom=${ltr.center.y + ltr.labelRadius}, bandTop=${h - band})",
+                ltr.center.y + ltr.labelRadius <= (h - band) + 0.01f,
+            )
+
+            // Tonearm reach strictly satisfies law-of-cosines triangle inequality for play (0.84r) & pause (1.08r).
+            val dist = (ltr.center - ltr.pivot).getDistance()
+            assertTrue("Gimbal overlaps platter on ${w}x$h (dist=$dist, r=${ltr.radius})", dist > ltr.radius)
+            for (target in listOf(ltr.radius * 0.84f, ltr.radius * 1.08f)) {
+                assertTrue("Tonearm too short on ${w}x$h", ltr.reach > kotlin.math.abs(dist - target))
+                assertTrue("Tonearm too long on ${w}x$h", ltr.reach < dist + target)
+            }
+
+            // Exact RTL mirror symmetry.
+            assertEquals(w - ltr.center.x, rtl.center.x, 0.01f)
+            assertEquals(ltr.center.y, rtl.center.y, 0.01f)
+            assertEquals(w - ltr.pivot.x, rtl.pivot.x, 0.01f)
+            assertEquals(ltr.pivot.y, rtl.pivot.y, 0.01f)
+            assertEquals(ltr.radius, rtl.radius, 0.01f)
+            assertEquals(ltr.reach, rtl.reach, 0.01f)
+        }
+
+        // Short 2×1 edge case: Start-cropped, label above band, valid tonearm reach.
+        val shortCompact = WidgetSkinCanvas.resolveWidgetCloseUpVinylGeometry(110f, 56f, 40f, wideSplit = false, isRtl = false)
+        assertTrue(shortCompact.center.x - shortCompact.radius < 0f)
+        assertTrue(shortCompact.center.x - shortCompact.labelRadius > 0f)
+        assertTrue(shortCompact.center.y + shortCompact.labelRadius <= 16.01f)
+        val shortDist = (shortCompact.center - shortCompact.pivot).getDistance()
+        assertTrue(shortCompact.reach > kotlin.math.abs(shortDist - shortCompact.radius * 0.84f))
+        assertTrue(shortCompact.reach < shortDist + shortCompact.radius * 0.84f)
+    }
+
+    @Test
+    fun `close-up Vinyl 4x2 wide split keeps center label unclipped and platter clear of gimbal and text column`() {
+        val wideSizes = listOf(
+            250f to 110f, // 4×2 compact 4-col phone
+            355f to 224f, // 4×2 tall Pixel Launcher
+            480f to 200f, // 4×2 tablet
+            480f to 110f, // ultra-wide short strip
+        )
+        for ((w, h) in wideSizes) {
+            val ltr = WidgetSkinCanvas.resolveWidgetCloseUpVinylGeometry(w, h, bandPx = 0f, wideSplit = true, isRtl = false)
+            val rtl = WidgetSkinCanvas.resolveWidgetCloseUpVinylGeometry(w, h, bandPx = 0f, wideSplit = true, isRtl = true)
+
+            assertTrue("Center label left clipped in wide split ${w}x$h", ltr.center.x - ltr.labelRadius > 0f)
+            assertTrue("Expected Start-edge crop in wide split ${w}x$h", ltr.center.x - ltr.radius < 0f)
+            assertTrue(
+                "Platter overflows wide stage on ${w}x$h",
+                ltr.center.x + ltr.radius <= ltr.stageWidth + 0.01f,
+            )
+
+            val dist = (ltr.center - ltr.pivot).getDistance()
+            assertTrue("Gimbal overlaps platter in wide split ${w}x$h", dist > ltr.radius)
+            for (target in listOf(ltr.radius * 0.84f, ltr.radius * 1.08f)) {
+                assertTrue("Tonearm too short in wide split ${w}x$h", ltr.reach > kotlin.math.abs(dist - target))
+                assertTrue("Tonearm too long in wide split ${w}x$h", ltr.reach < dist + target)
+            }
+
+            assertEquals(w - ltr.center.x, rtl.center.x, 0.01f)
+            assertEquals(ltr.center.y, rtl.center.y, 0.01f)
+            assertEquals(w - ltr.pivot.x, rtl.pivot.x, 0.01f)
+            assertEquals(ltr.pivot.y, rtl.pivot.y, 0.01f)
+            assertEquals(ltr.radius, rtl.radius, 0.01f)
+        }
+    }
+
+    @Test
+    fun `compact Tape Deck keeps both reels rollers and pinch strictly above controls band`() {
+        val compactSizes = listOf(
+            Triple(110f, 110f, 66f), // 2×2 4-col phone
+            Triple(175f, 224f, 66f), // 2×2 tall Pixel Launcher
+        )
+        for ((w, h, band) in compactSizes) {
+            val bandTop = h - band
+            for (level in listOf(false, true)) {
+                for (wholePref in listOf(false, true)) {
+                    val g = WidgetSkinCanvas.resolveWidgetTapeDeckGeometry(
+                        width = w,
+                        height = h,
+                        bandPx = band,
+                        form = WidgetSkinForm.COMPACT,
+                        wholeReels = wholePref,
+                        levelReels = level,
+                    )
+                    assertTrue("Supply reel dropped into band on ${w}x$h (level=$level)", g.supply.y + g.radius <= bandTop + 0.01f)
+                    assertTrue("Take-up reel dropped into band on ${w}x$h (level=$level)", g.takeUp.y + g.radius <= bandTop + 0.01f)
+                    assertTrue("Supply reel clipped left on ${w}x$h (level=$level)", g.supply.x - g.radius >= -0.01f)
+                    assertTrue("Take-up reel clipped right on ${w}x$h (level=$level)", g.takeUp.x + g.radius <= w + 0.01f)
+                    assertTrue(
+                        "Reels overlap on ${w}x$h (level=$level)",
+                        (g.takeUp - g.supply).getDistance() >= g.radius * 2f - 0.01f,
+                    )
+                    for (roller in g.rollers) {
+                        assertTrue(
+                            "Tape roller dropped into band on ${w}x$h (level=$level, y=${roller.y + g.rollerRadius}, bandTop=$bandTop)",
+                            roller.y + g.rollerRadius <= bandTop + 0.01f,
+                        )
+                    }
+                    g.pinch?.let { p ->
+                        assertTrue(
+                            "Pinch roller dropped into band on ${w}x$h (level=$level)",
+                            p.y + g.pinchRadius <= bandTop + 0.01f,
+                        )
+                    }
+                }
+            }
+        }
+        // Wide/Large still honor wholeReels=false (CROPPED) and levelReels=true (LEVEL).
+        val wideCropped = WidgetSkinCanvas.resolveWidgetTapeDeckGeometry(355f, 224f, 70f, WidgetSkinForm.WIDE, wholeReels = false, levelReels = false)
+        assertTrue("Expected CROPPED layout on WIDE when wholeReels=false", wideCropped.supply.x - wideCropped.radius < 0f)
+        val wideLevel = WidgetSkinCanvas.resolveWidgetTapeDeckGeometry(355f, 224f, 70f, WidgetSkinForm.WIDE, wholeReels = true, levelReels = true)
+        assertEquals(wideLevel.supply.y, wideLevel.takeUp.y, 0.01f)
+    }
+
+    @Test
+    fun `poster 4x1 pill curved rim stays strictly left of title and heart column`() {
+        val pillWidths = listOf(250f, 320f, 355f, 420f, 480f)
+        val pillH = 78f
+        // widget_media_pill.xml: 7dp pad + 64dp badge + 6dp margin + 9dp glyph pad = 86dp (~1.10 * h)
+        val titleColumnStart = pillH * 1.10f
+        for (w in pillWidths) {
+            val accentW = WidgetSkinCanvas.resolvePosterPillAccentWidth(w, pillH)
+            val rimMaxX = (0..10).maxOf { step ->
+                posterSidewaysRimPoint(Size(accentW, pillH), step / 10f).x
+            }
+            assertTrue(
+                "Poster 4x1 rim collided with text column on ${w}x$pillH (rimMaxX=$rimMaxX, textStart=$titleColumnStart)",
+                rimMaxX < titleColumnStart - 8f,
+            )
+            assertTrue("Poster 4x1 accent too wide on ${w}x$pillH", accentW <= w * 0.24f + 0.01f)
         }
     }
 

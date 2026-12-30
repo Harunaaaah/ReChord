@@ -122,7 +122,7 @@ internal class PosterArc(size: Size, inward: Float, horizontalInset: Float, curv
     }
 }
 
-private fun posterSidewaysRimPoint(size: Size, fraction: Float): Offset =
+internal fun posterSidewaysRimPoint(size: Size, fraction: Float): Offset =
     Offset(size.width * 0.90f - size.width * 0.24f * fraction * fraction, size.height * fraction)
 
 internal fun Path.addPosterSidewaysMask(bounds: Size, gutter: Float, leftBleed: Float = 0f) {

@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bespoke Poster curved-rim skin preview backdrop sized to 3×2/4×2 picker aspect ratio. -->
+<!-- Bespoke Poster curved-rim skin preview backdrop sized to 320×196 matching Vinyl/Speaker/Tape Deck. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:autoMirrored="true"
-    android:width="266dp"
-    android:height="210dp"
-    android:viewportWidth="266"
-    android:viewportHeight="210">
+    android:width="320dp"
+    android:height="196dp"
+    android:viewportWidth="320"
+    android:viewportHeight="196">
 
     <!-- Deep editorial card -->
-    <path android:pathData="M24,0 L242,0 A24,24 0 0 1 266,24 L266,186 A24,24 0 0 1 242,210 L24,210 A24,24 0 0 1 0,186 L0,24 A24,24 0 0 1 24,0 Z">
+    <path android:pathData="M24,0 L296,0 A24,24 0 0 1 320,24 L320,172 A24,24 0 0 1 296,196 L24,196 A24,24 0 0 1 0,172 L0,24 A24,24 0 0 1 24,0 Z">
         <aapt:attr name="android:fillColor">
             <gradient
                 android:endX="0"
-                android:endY="210"
+                android:endY="196"
                 android:startX="0"
                 android:startY="0"
                 android:type="linear">
@@ -24,11 +24,11 @@
     </path>
 
     <!-- Curved sideways cover panel matching PosterRim.addPosterSidewaysMask -->
-    <path android:pathData="M24,0 L118,0 C118,70 107,140 86,210 L24,210 A24,24 0 0 1 0,186 L0,24 A24,24 0 0 1 24,0 Z">
+    <path android:pathData="M24,0 L144,0 C144,65 130,131 104,196 L24,196 A24,24 0 0 1 0,172 L0,24 A24,24 0 0 1 24,0 Z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:endX="118"
-                android:endY="210"
+                android:endX="144"
+                android:endY="196"
                 android:startX="0"
                 android:startY="0"
                 android:type="linear">
@@ -41,11 +41,11 @@
 
     <!-- Glowing curved rim accent stroke -->
     <path
-        android:pathData="M118,0 C118,70 107,140 86,210"
+        android:pathData="M144,0 C144,65 130,131 104,196"
         android:strokeColor="#48E879F9"
         android:strokeWidth="7" />
     <path
-        android:pathData="M118,0 C118,70 107,140 86,210"
+        android:pathData="M144,0 C144,65 130,131 104,196"
         android:strokeColor="#FFF0ABFC"
         android:strokeWidth="2.4" />
 </vector>

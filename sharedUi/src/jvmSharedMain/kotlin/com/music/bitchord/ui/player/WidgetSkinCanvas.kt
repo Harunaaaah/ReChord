@@ -76,8 +76,10 @@ import com.music.bitchord.ui.player.layouts.vinyl.drawVinylWax
 import com.music.bitchord.ui.player.layouts.vinyl.resolveVinylColors
 import com.music.bitchord.ui.theme.artworkPlayerAccent
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.atan2
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -148,6 +150,17 @@ internal data class WidgetCloseUpDriverPlacement(
     val center: Offset,
     val radius: Float,
     val capRadius: Float,
+    val stageOffsetX: Float,
+    val stageWidth: Float,
+)
+
+/** Pure placement result for close-up Start-edge cropped Vinyl records & corner tonearm. */
+internal data class WidgetCloseUpVinylPlacement(
+    val center: Offset,
+    val pivot: Offset,
+    val radius: Float,
+    val labelRadius: Float,
+    val reach: Float,
     val stageOffsetX: Float,
     val stageWidth: Float,
 )
@@ -253,6 +266,131 @@ object WidgetSkinCanvas {
             stageOffsetX = 0f,
             stageWidth = safeW,
         )
+    }
+
+    private const val VINYL_LABEL_FRACTION = 0.38f
+
+    /**
+     * Pure close-up Vinyl platter & tonearm geometry matching Now Playing Vinyl's Start-edge crop:
+     * - On `WIDE` (`4×2` split): fills the Start 45% stage while keeping the center album label
+     *   100% unclipped inside the Start edge (on Black/Colored/Gold wax) and keeping the outer
+     *   wax rim clear of both the top-right gimbal and the End text/controls column.
+     * - On `COMPACT` / `LARGE` (`2×2`, `3×2`, `4×3`, `4×4`, wide tablets): bold Start-edge platter
+     *   with the center album label strictly inside card bounds and strictly above the bottom
+     *   transport band, and a tonearm `reach` guaranteed to satisfy the law-of-cosines triangle
+     *   inequality for both playing (0.84r groove) and paused (1.08r parked) positions.
+     */
+    internal fun resolveWidgetCloseUpVinylGeometry(
+        width: Float,
+        height: Float,
+        bandPx: Float,
+        wideSplit: Boolean,
+        isRtl: Boolean,
+    ): WidgetCloseUpVinylPlacement {
+        val safeW = width.coerceAtLeast(1f)
+        val safeH = height.coerceAtLeast(1f)
+        val stageW = if (wideSplit) safeW * 0.45f else safeW
+        val stageOffsetX = if (wideSplit && isRtl) safeW - stageW else 0f
+
+        val radius: Float
+        val labelRadius: Float
+        val localCx: Float
+        val localCy: Float
+        val localPivotX: Float
+        val localPivotY: Float
+
+        if (wideSplit) {
+            // 1.38 * 0.60 + 0.04 = 0.868 <= 0.88 -> center label stays unclipped AND platter clears gimbal + text column.
+            radius = min(safeH * 0.54f, stageW * 0.60f).coerceAtLeast(12f)
+            labelRadius = radius * VINYL_LABEL_FRACTION
+            val minLocalCx = labelRadius + stageW * 0.04f
+            val startCropCap = (radius * 0.72f).coerceAtLeast(minLocalCx)
+            val maxLocalCx = min(stageW * 0.88f - radius, startCropCap).coerceAtLeast(minLocalCx)
+            localCx = max(stageW * 0.28f, minLocalCx).coerceAtMost(maxLocalCx)
+            localCy = safeH * 0.50f
+            val minPivotX = (localCx + radius * 1.04f).coerceAtMost(stageW * 0.92f)
+            localPivotX = min(stageW * 0.90f, localCx + radius * 1.42f).coerceAtLeast(minPivotX)
+            localPivotY = safeH * 0.16f
+        } else {
+            val availStageH = (safeH - bandPx).coerceAtLeast(safeH * 0.22f)
+            val topPad = max(2f, safeH * 0.04f).coerceAtMost(availStageH * 0.20f)
+            val maxRadiusForLabel = ((availStageH - topPad) / (2f * VINYL_LABEL_FRACTION)).coerceAtLeast(12f)
+            radius = min(min(safeW * 0.58f, safeH * 0.72f), maxRadiusForLabel).coerceAtLeast(12f)
+            labelRadius = radius * VINYL_LABEL_FRACTION
+            val minLocalCx = labelRadius + safeW * 0.05f
+            val startCropCap = (radius * 0.75f).coerceAtLeast(minLocalCx)
+            val maxLocalCx = min(safeW * 0.76f - radius, startCropCap).coerceAtLeast(minLocalCx)
+            localCx = (safeW * 0.74f - radius).coerceIn(minLocalCx, maxLocalCx)
+            val minCy = labelRadius + topPad
+            val maxCy = (availStageH - labelRadius).coerceAtLeast(minCy)
+            localCy = (radius * 0.86f).coerceIn(minCy, maxCy)
+            val minPivotX = (localCx + radius * 1.04f).coerceAtMost(safeW * 0.92f)
+            localPivotX = min(safeW * 0.89f, localCx + radius * 1.48f).coerceAtLeast(minPivotX)
+            localPivotY = safeH * 0.14f
+        }
+
+        val dist = hypot(localCx - localPivotX, localCy - localPivotY).coerceAtLeast(1f)
+        val playGroove = radius * 0.84f
+        val pauseGroove = radius * 1.08f
+        val minValidReach = max(abs(dist - playGroove), abs(dist - pauseGroove)) + radius * 0.08f
+        val maxValidReach = (dist + playGroove - radius * 0.08f).coerceAtLeast(minValidReach)
+        val reach = (radius * if (wideSplit) 1.12f else 1.24f)
+            .coerceIn(minValidReach, maxValidReach)
+            .coerceAtLeast(1f)
+
+        val cx = if (isRtl) stageOffsetX + stageW - localCx else stageOffsetX + localCx
+        val pivotX = if (isRtl) stageOffsetX + stageW - localPivotX else stageOffsetX + localPivotX
+        return WidgetCloseUpVinylPlacement(
+            center = Offset(cx, localCy),
+            pivot = Offset(pivotX, localPivotY),
+            radius = radius,
+            labelRadius = labelRadius,
+            reach = reach,
+            stageOffsetX = stageOffsetX,
+            stageWidth = stageW,
+        )
+    }
+
+    /**
+     * Pure Tape Deck reel & transport geometry for card widgets:
+     * - `COMPACT` (`2×2`) uses whole `STAGGERED`/`LEVEL` layout strictly inside `height - bandPx`
+     *   so neither reel nor the lower tape rollers/pinch roller drop behind the bottom controls band.
+     * - `WIDE` (`4×2`) & `LARGE` (`4×3`/`4×4`) honor the user's `wholeReels` and `levelReels` toggles.
+     */
+    internal fun resolveWidgetTapeDeckGeometry(
+        width: Float,
+        height: Float,
+        bandPx: Float,
+        form: WidgetSkinForm,
+        wholeReels: Boolean,
+        levelReels: Boolean,
+    ): ReelsGeometry {
+        val safeW = width.coerceAtLeast(1f)
+        val safeH = height.coerceAtLeast(1f)
+        val isCompact = form == WidgetSkinForm.COMPACT
+        val deckH = if (isCompact) {
+            (safeH - bandPx).coerceAtLeast(safeH * 0.38f)
+        } else {
+            val bandShare = if (form == WidgetSkinForm.WIDE) 0.72f else 0.90f
+            (safeH - bandPx * bandShare).coerceAtLeast(safeH * 0.50f)
+        }
+        return ReelsGeometry(
+            size = Size(safeW, deckH),
+            landscape = true,
+            wholeReels = if (isCompact) true else wholeReels,
+            levelReels = levelReels,
+        )
+    }
+
+    /**
+     * Width of the curved sideways Poster rim accent panel on a `4×1` Pill capsule.
+     * Keeps the rim (`topX = 0.90 * width`) tucked beside the Start circular cover badge
+     * (`~0.91 * height`) and strictly clear of the title & heart column (`~1.10 * height`).
+     */
+    internal fun resolvePosterPillAccentWidth(width: Float, height: Float): Float {
+        val safeW = width.coerceAtLeast(1f)
+        val safeH = height.coerceAtLeast(1f)
+        return min(safeH * 1.04f, safeW * 0.24f).coerceAtLeast(1f)
     }
 
     /**
@@ -501,12 +639,8 @@ object WidgetSkinCanvas {
                     )
                 } else {
                     // Default close-up Start-edge cropped record matching Now Playing Vinyl.
-                    val stageW = w * 0.45f
                     drawCloseUpVinylStage(
-                        stageWidth = stageW,
-                        stageHeight = h,
                         bandPx = 0f,
-                        stageOffsetX = if (spec.isRtl) w - stageW else 0f,
                         wideSplit = true,
                         spec = spec,
                         cover = cover,
@@ -525,10 +659,7 @@ object WidgetSkinCanvas {
                 // Portrait/square Vinyl widgets always match Now Playing Vinyl Portrait's close-up framing
                 // (`vinylLandscapeFullDisc` is landscape-only).
                 drawCloseUpVinylStage(
-                    stageWidth = w,
-                    stageHeight = h,
                     bandPx = spec.bandPx.toFloat(),
-                    stageOffsetX = 0f,
                     wideSplit = false,
                     spec = spec,
                     cover = cover,
@@ -545,78 +676,54 @@ object WidgetSkinCanvas {
     }
 
     private fun DrawScope.drawCloseUpVinylStage(
-        stageWidth: Float,
-        stageHeight: Float,
         bandPx: Float,
-        stageOffsetX: Float,
         wideSplit: Boolean,
         spec: WidgetSkinSpec,
         cover: ImageBitmap?,
         artKey: String,
         palette: Color,
     ) {
-        val radius = if (wideSplit) {
-            min(stageHeight * 0.56f, stageWidth * 0.78f)
-        } else {
-            min(stageWidth * 0.58f, stageHeight * 0.54f)
-        }.coerceAtLeast(8f)
-        val localCenterX = if (wideSplit) {
-            stageWidth * 0.22f
-        } else {
-            max(stageWidth * 0.22f, radius * 0.30f)
-        }
-        val localCenterY = if (wideSplit) {
-            stageHeight * 0.50f
-        } else {
-            val labelR = radius * 0.38f
-            val minCy = labelR + stageHeight * 0.06f
-            val maxCy = ((stageHeight - bandPx * 0.96f) - labelR * 0.85f).coerceAtLeast(minCy)
-            (radius * 0.82f).coerceIn(minCy, maxCy)
-        }
-        val localPivotX = if (wideSplit) stageWidth * 0.90f else stageWidth * 0.89f
-        val localPivotY = if (wideSplit) stageHeight * 0.16f else stageHeight * 0.14f
-
-        val ltrCenter = Offset(localCenterX, localCenterY)
-        val ltrPivot = Offset(localPivotX, localPivotY)
-        val reach = (radius * if (wideSplit) 1.12f else 1.24f).coerceAtLeast(1f)
+        val placement = resolveWidgetCloseUpVinylGeometry(
+            width = size.width,
+            height = size.height,
+            bandPx = bandPx,
+            wideSplit = wideSplit,
+            isRtl = spec.isRtl,
+        )
+        val radius = placement.radius
+        val reach = placement.reach
         val u = radius / 0.703f
 
         // Compute law-of-cosines groove angle in canonical LTR space so needle lands cleanly on the groove.
-        val dist = (ltrCenter - ltrPivot).getDistance().coerceAtLeast(1f)
-        val towardCenter = atan2(ltrCenter.y - ltrPivot.y, ltrCenter.x - ltrPivot.x)
+        val ltrDx = if (spec.isRtl) placement.pivot.x - placement.center.x else placement.center.x - placement.pivot.x
+        val ltrDy = placement.center.y - placement.pivot.y
+        val dist = hypot(ltrDx, ltrDy).coerceAtLeast(1f)
+        val towardCenter = atan2(ltrDy, ltrDx)
         val targetGroove = if (spec.isPlaying) radius * 0.84f else radius * 1.08f
         val cosVal = ((reach * reach + dist * dist - targetGroove * targetGroove) / (2f * reach * dist))
             .coerceIn(-1f, 1f)
         val swingDeg = (towardCenter - acos(cosVal)) * (180f / PI.toFloat())
 
-        val center = if (spec.isRtl) {
-            Offset(stageOffsetX + stageWidth - localCenterX, localCenterY)
-        } else {
-            Offset(stageOffsetX + localCenterX, localCenterY)
-        }
-        val pivot = if (spec.isRtl) {
-            Offset(stageOffsetX + stageWidth - localPivotX, localPivotY)
-        } else {
-            Offset(stageOffsetX + localPivotX, localPivotY)
-        }
+        // Draw cast drop shadow unclipped on the split edge so its soft halo fades gently behind the text column.
+        drawVinylShadow(placement.center, radius)
         clipRect(
-            left = stageOffsetX,
+            left = placement.stageOffsetX,
             top = 0f,
-            right = (stageOffsetX + stageWidth).coerceAtMost(size.width),
+            right = (placement.stageOffsetX + placement.stageWidth).coerceAtMost(size.width),
             bottom = size.height,
         ) {
-            drawVinylShadow(center, radius)
             drawVinylRecord(
-                center = center,
+                center = placement.center,
                 radius = radius,
                 spec = spec,
                 cover = cover,
                 artKey = artKey,
                 palette = palette,
-                labelFraction = 0.38f,
+                labelFraction = VINYL_LABEL_FRACTION,
                 detailed = true,
             )
             // Gimbal housing & sweeping tonearm.
+            val pivot = placement.pivot
             drawCircle(Color.Black.copy(alpha = 0.42f), u * 0.068f, pivot + Offset(0f, u * 0.012f))
             drawCircle(Color(0xFF2B2E36), u * 0.062f, pivot)
             drawCircle(Color(0xFF8B929E), u * 0.044f, pivot)
@@ -821,18 +928,42 @@ object WidgetSkinCanvas {
                 drawThemedSkinBackdrop(spec, cover, blurredBackdrop, artKey, palette, accent) {
                     drawPosterCardBackdrop(palette, spec.isMonochrome)
                 }
-                val gutter = w * 0.64f
-                val coverSize = Size((w - gutter).coerceAtLeast(1f), h)
-                val mask = Path().apply { addPosterSidewaysMask(size, gutter) }
-                val arc = PosterSidewaysArc(coverSize, outward = 0f, verticalInset = 0f)
-                drawPosterClippedSideways(mask, arc.path, cover, Rect(0f, 0f, coverSize.width, h), rimInk, d, spec.isRtl)
+                // Keep white title & transport icons legible over bright Blend/Aura/Blur covers without dimming the Start rim accent.
                 drawRect(
                     Brush.horizontalGradient(
-                        0f to Color.Black.copy(alpha = 0.28f),
-                        0.45f to Color.Black.copy(alpha = 0.44f),
-                        1f to Color.Black.copy(alpha = 0.56f),
+                        0f to Color.Black.copy(alpha = 0.14f),
+                        0.32f to Color.Black.copy(alpha = 0.34f),
+                        1f to Color.Black.copy(alpha = 0.44f),
+                        startX = if (spec.isRtl) w else 0f,
+                        endX = if (spec.isRtl) 0f else w,
                     ),
                 )
+                val accentW = resolvePosterPillAccentWidth(w, h)
+                val gutter = (w - accentW).coerceAtLeast(1f)
+                val accentSize = Size(accentW, h)
+                val mask = Path().apply { addPosterSidewaysMask(size, gutter) }
+                val arc = PosterSidewaysArc(accentSize, outward = 0f, verticalInset = 0f)
+                val panelTop = if (spec.isMonochrome) Color(0xFF282B33) else lerp(accent, Color.Black, 0.48f)
+                val panelBottom = if (spec.isMonochrome) Color(0xFF14161B) else lerp(palette, Color.Black, 0.72f)
+                val paintPillAccent: DrawScope.() -> Unit = {
+                    clipPath(mask) {
+                        drawRect(
+                            Brush.linearGradient(
+                                listOf(panelTop, panelBottom),
+                                start = Offset.Zero,
+                                end = Offset(accentW, h),
+                            ),
+                            size = accentSize,
+                        )
+                    }
+                    drawPath(arc.path, rimInk.copy(alpha = 0.26f), style = Stroke(3.6f * d, cap = StrokeCap.Round))
+                    drawPath(arc.path, rimInk.copy(alpha = 0.88f), style = Stroke(1.4f * d, cap = StrokeCap.Round))
+                }
+                if (spec.isRtl) {
+                    withTransform({ scale(-1f, 1f, pivot = Offset(w / 2f, h / 2f)) }) { paintPillAccent() }
+                } else {
+                    paintPillAccent()
+                }
                 drawCapsuleRimHighlight(rimInk, d, spec.isMonochrome)
             }
             WidgetSkinForm.WIDE -> {
@@ -1005,21 +1136,11 @@ object WidgetSkinCanvas {
                 drawThemedSkinBackdrop(spec, cover, blurredBackdrop, artKey, palette, accent) {
                     drawTapeFaceplateBackdrop(palette, spec.isMonochrome)
                 }
-                val bandShare = when (spec.form) {
-                    WidgetSkinForm.WIDE -> 0.72f
-                    WidgetSkinForm.LARGE -> 0.90f
-                    else -> 0.84f
-                }
-                val deckH = (h - spec.bandPx * bandShare).coerceAtLeast(h * 0.50f)
-                // Match Now Playing Tape Deck framing:
-                // - Compact 2×2 uses PORTRAIT diagonal reels
-                // - Wide 4×2 & Large 4×3/4×4 honor tapeDeckWholeReels (default true -> STAGGERED, false -> CROPPED)
-                //   and tapeDeckReelsLevel (true -> LEVEL)
-                val isPortraitCard = spec.form == WidgetSkinForm.COMPACT
-                val g = ReelsGeometry(
-                    size = Size(w, deckH),
-                    landscape = !isPortraitCard,
-                    maxBottom = if (isPortraitCard) deckH else null,
+                val g = resolveWidgetTapeDeckGeometry(
+                    width = w,
+                    height = h,
+                    bandPx = spec.bandPx.toFloat(),
+                    form = spec.form,
                     wholeReels = spec.tapeDeckWholeReels,
                     levelReels = spec.tapeDeckReelsLevel,
                 )
