@@ -33,6 +33,7 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.ReChordBrandColors
 import com.music.bitchord.data.settings.computeAccentGradientArgbs
 import com.music.bitchord.data.settings.computeAccessibleAccentArgb
+import com.music.bitchord.data.settings.computeHarmonizedSurfacePalette
 import com.music.bitchord.data.settings.computeOnAccentArgb
 import com.music.bitchord.ui.player.automix.rememberArtworkSeedArgb
 
@@ -291,16 +292,43 @@ fun BitChordTheme(
     }
     val scheme = remember(baseScheme, useMonochromeSurfaces, accentColor, onAccentColor, amoled, darkTheme) {
         if (!useMonochromeSurfaces && accentColor != Color.Unspecified && onAccentColor != Color.Unspecified) {
-            baseScheme.copy(
-                primary = accentColor,
-                onPrimary = onAccentColor,
-                primaryContainer = if (amoled) {
-                    Color.Black
-                } else {
-                    lerp(baseScheme.primaryContainer, accentColor, if (darkTheme) 0.18f else 0.12f)
-                },
-                onPrimaryContainer = if (amoled) baseScheme.onPrimaryContainer else baseScheme.onSurface,
-            )
+            if (amoled) {
+                baseScheme.copy(
+                    primary = accentColor,
+                    onPrimary = onAccentColor,
+                    primaryContainer = Color.Black,
+                    onPrimaryContainer = baseScheme.onPrimaryContainer,
+                    outline = lerp(baseScheme.outline, accentColor, 0.22f),
+                    outlineVariant = lerp(baseScheme.outlineVariant, accentColor, 0.16f),
+                )
+            } else {
+                val surfaces = computeHarmonizedSurfacePalette(accentColor.toArgb(), darkTheme)
+                val onSurface = Color(surfaces.onSurface)
+                val containerHighest = Color(surfaces.containerHighest)
+                baseScheme.copy(
+                    primary = accentColor,
+                    onPrimary = onAccentColor,
+                    primaryContainer = lerp(containerHighest, accentColor, if (darkTheme) 0.18f else 0.12f),
+                    onPrimaryContainer = onSurface,
+                    secondaryContainer = Color(surfaces.containerHigh),
+                    onSecondaryContainer = onSurface,
+                    tertiaryContainer = Color(surfaces.container),
+                    onTertiaryContainer = onSurface,
+                    background = Color(surfaces.background),
+                    onBackground = onSurface,
+                    surface = Color(surfaces.surface),
+                    onSurface = onSurface,
+                    surfaceVariant = Color(surfaces.containerHigh),
+                    onSurfaceVariant = Color(surfaces.onSurfaceVariant),
+                    surfaceContainerLowest = Color(surfaces.background),
+                    surfaceContainerLow = Color(surfaces.containerLow),
+                    surfaceContainer = Color(surfaces.container),
+                    surfaceContainerHigh = Color(surfaces.containerHigh),
+                    surfaceContainerHighest = containerHighest,
+                    outline = Color(surfaces.outline),
+                    outlineVariant = Color(surfaces.outlineVariant),
+                )
+            }
         } else {
             baseScheme
         }

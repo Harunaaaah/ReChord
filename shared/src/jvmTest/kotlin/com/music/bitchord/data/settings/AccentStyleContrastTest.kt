@@ -133,4 +133,78 @@ class AccentStyleContrastTest {
             }
         }
     }
+
+    @Test
+    fun harmonizedSurfacesRemoveColdBlueDominanceForWarmGreenAndRedPresets() {
+        val amberDark = computeHarmonizedSurfacePalette(
+            computeAccessibleAccentArgb(AccentStyle.WARM_AMBER, darkTheme = true),
+            darkTheme = true,
+        )
+        assertTrue(
+            "Warm Amber dark card must not have blue > red (got ${amberDark.containerHigh.toUInt().toString(16)})",
+            redChannel(amberDark.containerHigh) > blueChannel(amberDark.containerHigh),
+        )
+
+        val emeraldDark = computeHarmonizedSurfacePalette(
+            computeAccessibleAccentArgb(AccentStyle.EMERALD, darkTheme = true),
+            darkTheme = true,
+        )
+        assertTrue(
+            "Emerald dark card must favor green over blue (got ${emeraldDark.containerHigh.toUInt().toString(16)})",
+            greenChannel(emeraldDark.containerHigh) >= blueChannel(emeraldDark.containerHigh),
+        )
+
+        val crimsonDark = computeHarmonizedSurfacePalette(
+            computeAccessibleAccentArgb(AccentStyle.CRIMSON, darkTheme = true),
+            darkTheme = true,
+        )
+        assertTrue(
+            "Crimson dark card must favor red over blue (got ${crimsonDark.containerHigh.toUInt().toString(16)})",
+            redChannel(crimsonDark.containerHigh) > blueChannel(crimsonDark.containerHigh),
+        )
+    }
+
+    @Test
+    fun harmonizedSurfacesPreserveWcagAaAccentsAndAaaInkAcrossAllPresetsAndSeeds() {
+        val seeds = listOf<Int?>(null) + extremeArtworkSeeds
+        for (style in AccentStyle.entries) {
+            if (style == AccentStyle.MONOCHROME) continue
+            val styleSeeds = if (style == AccentStyle.DYNAMIC) seeds else listOf<Int?>(null)
+            for (seed in styleSeeds) {
+                for (dark in listOf(true, false)) {
+                    val accent = computeAccessibleAccentArgb(style, darkTheme = dark, artworkSeedArgb = seed)
+                    val palette = computeHarmonizedSurfacePalette(accent, darkTheme = dark)
+                    val elevated = listOf(
+                        palette.background,
+                        palette.surface,
+                        palette.containerLow,
+                        palette.container,
+                        palette.containerHigh,
+                        palette.containerHighest,
+                    )
+                    for (surface in elevated) {
+                        val accentRatio = contrastRatioArgb(accent, surface)
+                        assertTrue(
+                            "$style dark=$dark seed=${seed?.toUInt()?.toString(16)} accent contrast $accentRatio < 4.5 on ${surface.toUInt().toString(16)}",
+                            accentRatio >= 4.5,
+                        )
+                        val inkRatio = contrastRatioArgb(palette.onSurface, surface)
+                        assertTrue(
+                            "$style dark=$dark ink contrast $inkRatio < 10.0 on ${surface.toUInt().toString(16)}",
+                            inkRatio >= 10.0,
+                        )
+                    }
+                    val secondaryRatio = contrastRatioArgb(palette.onSurfaceVariant, palette.containerHigh)
+                    assertTrue(
+                        "$style dark=$dark secondary ink contrast $secondaryRatio < 5.0",
+                        secondaryRatio >= 5.0,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun redChannel(argb: Int): Int = (argb ushr 16) and 0xFF
+    private fun greenChannel(argb: Int): Int = (argb ushr 8) and 0xFF
+    private fun blueChannel(argb: Int): Int = argb and 0xFF
 }

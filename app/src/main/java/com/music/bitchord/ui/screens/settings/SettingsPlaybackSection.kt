@@ -385,8 +385,7 @@ internal fun PinnedAudioFidelityScaffold(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = GROUP_INSET)
-                            .clip(GroupShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                            .settingsCardSurface(GroupShape),
                     ) {
                         LiveAudioFidelitySettingsCard(
                             reduceAnimation = reduceAnimation,

@@ -68,11 +68,101 @@ object ReChordBrandColors {
     const val ACCENT_LIGHT = 0xFF6D28D9.toInt()
 }
 
+/**
+ * Accent-harmonized surface ladder replacing the fixed navy-blue base for colored themes.
+ * Anchored to neutral dark charcoal / light alabaster and subtly tinted toward the active
+ * accent so warm, green, red, and dynamic themes never clash with cool blue cards.
+ */
+data class HarmonizedSurfacePalette(
+    val background: Int,
+    val surface: Int,
+    val containerLow: Int,
+    val container: Int,
+    val containerHigh: Int,
+    val containerHighest: Int,
+    val outline: Int,
+    val outlineVariant: Int,
+    val onSurface: Int,
+    val onSurfaceVariant: Int,
+)
+
+private const val NEUTRAL_DARK_BG = 0xFF0A0A0A.toInt()
+private const val NEUTRAL_DARK_SURFACE = 0xFF121212.toInt()
+private const val NEUTRAL_DARK_CONTAINER = 0xFF181818.toInt()
+private const val NEUTRAL_DARK_CONTAINER_HIGH = 0xFF1F1F1F.toInt()
+private const val NEUTRAL_DARK_CONTAINER_HIGHEST = 0xFF282828.toInt()
+private const val NEUTRAL_DARK_OUTLINE = 0xFF363636.toInt()
+private const val NEUTRAL_DARK_OUTLINE_VARIANT = 0xFF2A2A2A.toInt()
+private const val NEUTRAL_DARK_ON_SURFACE = 0xFFF5F5F5.toInt()
+private const val NEUTRAL_DARK_ON_SURFACE_VARIANT = 0xFFAAAAAA.toInt()
+
+private const val NEUTRAL_LIGHT_BG = 0xFFF9F9F9.toInt()
+private const val NEUTRAL_LIGHT_SURFACE = 0xFFF4F4F4.toInt()
+private const val NEUTRAL_LIGHT_CONTAINER_LOW = 0xFFF6F6F6.toInt()
+private const val NEUTRAL_LIGHT_CONTAINER = 0xFFEFEFEF.toInt()
+private const val NEUTRAL_LIGHT_CONTAINER_HIGH = 0xFFEAEAEA.toInt()
+private const val NEUTRAL_LIGHT_CONTAINER_HIGHEST = 0xFFE3E3E3.toInt()
+private const val NEUTRAL_LIGHT_OUTLINE = 0xFFD6D6D6.toInt()
+private const val NEUTRAL_LIGHT_OUTLINE_VARIANT = 0xFFE2E2E2.toInt()
+private const val NEUTRAL_LIGHT_ON_SURFACE = 0xFF111111.toInt()
+private const val NEUTRAL_LIGHT_ON_SURFACE_VARIANT = 0xFF5C5C5C.toInt()
+
+/**
+ * Computes an accent-harmonized dark or light surface palette from neutral charcoal/alabaster
+ * anchors blended gently toward [accentArgb]. Keeps relative luminance tightly bounded so
+ * primary ink exceeds WCAG AAA (`>= 10:1`) and WCAG-AA accents remain `>= 4.5:1` across every
+ * elevated container.
+ */
+fun computeHarmonizedSurfacePalette(
+    accentArgb: Int,
+    darkTheme: Boolean,
+): HarmonizedSurfacePalette = if (darkTheme) {
+    HarmonizedSurfacePalette(
+        background = lerpArgb(NEUTRAL_DARK_BG, accentArgb, 0.03f),
+        surface = lerpArgb(NEUTRAL_DARK_SURFACE, accentArgb, 0.05f),
+        containerLow = lerpArgb(NEUTRAL_DARK_SURFACE, accentArgb, 0.05f),
+        container = lerpArgb(NEUTRAL_DARK_CONTAINER, accentArgb, 0.06f),
+        containerHigh = lerpArgb(NEUTRAL_DARK_CONTAINER_HIGH, accentArgb, 0.075f),
+        containerHighest = lerpArgb(NEUTRAL_DARK_CONTAINER_HIGHEST, accentArgb, 0.085f),
+        outline = lerpArgb(NEUTRAL_DARK_OUTLINE, accentArgb, 0.13f),
+        outlineVariant = lerpArgb(NEUTRAL_DARK_OUTLINE_VARIANT, accentArgb, 0.10f),
+        onSurface = NEUTRAL_DARK_ON_SURFACE,
+        onSurfaceVariant = lerpArgb(NEUTRAL_DARK_ON_SURFACE_VARIANT, accentArgb, 0.06f),
+    )
+} else {
+    HarmonizedSurfacePalette(
+        background = lerpArgb(NEUTRAL_LIGHT_BG, accentArgb, 0.025f),
+        surface = lerpArgb(NEUTRAL_LIGHT_SURFACE, accentArgb, 0.035f),
+        containerLow = lerpArgb(NEUTRAL_LIGHT_CONTAINER_LOW, accentArgb, 0.03f),
+        container = lerpArgb(NEUTRAL_LIGHT_CONTAINER, accentArgb, 0.04f),
+        containerHigh = lerpArgb(NEUTRAL_LIGHT_CONTAINER_HIGH, accentArgb, 0.045f),
+        containerHighest = lerpArgb(NEUTRAL_LIGHT_CONTAINER_HIGHEST, accentArgb, 0.05f),
+        outline = lerpArgb(NEUTRAL_LIGHT_OUTLINE, accentArgb, 0.11f),
+        outlineVariant = lerpArgb(NEUTRAL_LIGHT_OUTLINE_VARIANT, accentArgb, 0.08f),
+        onSurface = NEUTRAL_LIGHT_ON_SURFACE,
+        onSurfaceVariant = lerpArgb(NEUTRAL_LIGHT_ON_SURFACE_VARIANT, accentArgb, 0.06f),
+    )
+}
+
+private fun lerpArgb(startArgb: Int, endArgb: Int, fraction: Float): Int {
+    val t = fraction.coerceIn(0f, 1f)
+    val sr = (startArgb ushr 16) and 0xFF
+    val sg = (startArgb ushr 8) and 0xFF
+    val sb = startArgb and 0xFF
+    val er = (endArgb ushr 16) and 0xFF
+    val eg = (endArgb ushr 8) and 0xFF
+    val eb = endArgb and 0xFF
+    val r = (sr + (er - sr) * t).roundToInt().coerceIn(0, 255)
+    val g = (sg + (eg - sg) * t).roundToInt().coerceIn(0, 255)
+    val b = (sb + (eb - sb) * t).roundToInt().coerceIn(0, 255)
+    return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+}
+
 private const val WCAG_AA_TEXT_CONTRAST = 4.5
-// Clamp against the highest-elevation container in each theme so every raised surface
-// (not just the base page background) meets or exceeds WCAG AA 4.5:1 contrast.
-private const val DARK_REF_SURFACE = ReChordBrandColors.OBSIDIAN_CONTAINER_HIGHEST
-private const val LIGHT_REF_SURFACE = ReChordBrandColors.LIGHT_CONTAINER_HIGHEST
+// Clamp against a conservative worst-case harmonized container in each theme so every raised
+// surface (including accent-tinted containers) meets or exceeds WCAG AA 4.5:1 contrast.
+private const val DARK_REF_SURFACE = 0xFF32323A.toInt()
+private const val LIGHT_REF_SURFACE = 0xFFD4D4DC.toInt()
 private const val PURE_WHITE = 0xFFFFFFFF.toInt()
 private const val PURE_BLACK = 0xFF000000.toInt()
 

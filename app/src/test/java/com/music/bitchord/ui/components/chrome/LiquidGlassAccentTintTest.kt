@@ -6,8 +6,14 @@ import androidx.compose.ui.graphics.luminance
 import com.music.bitchord.data.settings.AccentStyle
 import com.music.bitchord.data.settings.ReChordBrandColors
 import com.music.bitchord.data.settings.computeAccessibleAccentArgb
+import com.music.bitchord.data.settings.computeHarmonizedSurfacePalette
+import com.music.bitchord.ui.components.resolveSegmentedGlassPillBorder
+import com.music.bitchord.ui.components.resolveSegmentedGlassPillColor
+import com.music.bitchord.ui.components.resolveSegmentedGlassTrackColor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -111,6 +117,55 @@ class LiquidGlassAccentTintTest {
                 "Light contrast failed for $style: ${contrastRatio(lightAccent, lightPillBg)}",
                 contrastRatio(lightAccent, lightPillBg) >= 4.5,
             )
+        }
+    }
+
+    @Test
+    fun segmentedControlTintedGlassPillPreservesWcagAaTextContrastAndMonochromeDefault() {
+        assertNull(resolveSegmentedGlassPillColor(Color(0xFFFBBF24), AccentStyle.MONOCHROME, light = false))
+        assertNull(resolveSegmentedGlassPillBorder(Color(0xFFFBBF24), AccentStyle.MONOCHROME, light = false))
+
+        val dynamicSeeds = listOf<Int?>(
+            null,
+            0xFFFFFFFF.toInt(),
+            0xFFFFFF00.toInt(),
+            0xFF000000.toInt(),
+            0xFFFFFDF8.toInt(),
+            0xFF1DB954.toInt(),
+            0xFF0000AA.toInt(),
+        )
+        for (style in AccentStyle.entries) {
+            if (style == AccentStyle.MONOCHROME) continue
+            val seeds = if (style == AccentStyle.DYNAMIC) dynamicSeeds else listOf<Int?>(null)
+            for (seed in seeds) {
+                val darkAccentArgb = computeAccessibleAccentArgb(style, darkTheme = true, artworkSeedArgb = seed)
+                val darkAccent = Color(darkAccentArgb)
+                val darkSurfaces = computeHarmonizedSurfacePalette(darkAccentArgb, darkTheme = true)
+                val darkTrack = resolveSegmentedGlassTrackColor(style, light = false)
+                    .compositeOver(Color(darkSurfaces.containerHigh))
+                val darkPill = resolveSegmentedGlassPillColor(darkAccent, style, light = false)
+                assertNotNull(darkPill)
+                assertNotNull(resolveSegmentedGlassPillBorder(darkAccent, style, light = false))
+                val darkPillBg = darkPill!!.compositeOver(darkTrack)
+                assertTrue(
+                    "Dark segmented glass pill white text contrast failed for $style seed=${seed?.toUInt()?.toString(16)}: ${contrastRatio(Color.White, darkPillBg)}",
+                    contrastRatio(Color.White, darkPillBg) >= 4.5,
+                )
+
+                val lightAccentArgb = computeAccessibleAccentArgb(style, darkTheme = false, artworkSeedArgb = seed)
+                val lightAccent = Color(lightAccentArgb)
+                val lightSurfaces = computeHarmonizedSurfacePalette(lightAccentArgb, darkTheme = false)
+                val lightTrack = resolveSegmentedGlassTrackColor(style, light = true)
+                    .compositeOver(Color(lightSurfaces.containerHigh))
+                val lightPill = resolveSegmentedGlassPillColor(lightAccent, style, light = true)
+                assertNotNull(lightPill)
+                assertNotNull(resolveSegmentedGlassPillBorder(lightAccent, style, light = true))
+                val lightPillBg = lightPill!!.compositeOver(lightTrack)
+                assertTrue(
+                    "Light segmented glass pill black text contrast failed for $style seed=${seed?.toUInt()?.toString(16)}: ${contrastRatio(Color.Black, lightPillBg)}",
+                    contrastRatio(Color.Black, lightPillBg) >= 4.5,
+                )
+            }
         }
     }
 
