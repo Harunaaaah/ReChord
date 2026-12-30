@@ -2346,4 +2346,18 @@
     <string name="graphics_frame_rate">एनिमेशन फ़्रेम रेट</string>
     <string name="graphics_frame_rate_subtitle">चलते लेआउट और बोल के लिए प्रति सेकंड फ़्रेम</string>
     <string name="graphics_frame_rate_max">अधिकतम</string>
+    <string name="receipt_title">रसीद</string>
+    <string name="receipt_make">रसीद बनाएं</string>
+    <string name="receipt_dac_detected">DAC / आउटपुट: %1$s</string>
+    <string name="receipt_edit_dac">DAC या आउटपुट संपादित करें</string>
+    <string name="receipt_show_dac">DAC / आउटपुट दिखाएं</string>
+    <string name="receipt_dac_label">DAC / आउटपुट</string>
+    <string name="receipt_dac_placeholder">जैसे FiiO KA17</string>
+    <string name="receipt_theme_classic">क्लासिक</string>
+    <string name="receipt_theme_vintage">विंटेज</string>
+    <string name="receipt_format_receipt">रसीद</string>
+    <string name="receipt_format_story">स्टोरी 9:16</string>
+    <string name="receipt_metric_time">समय</string>
+    <string name="receipt_metric_plays">प्ले</string>
+    <string name="receipt_save">सहेजें</string>
 </resources>

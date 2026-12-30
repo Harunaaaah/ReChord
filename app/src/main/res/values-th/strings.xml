@@ -2319,4 +2319,18 @@
     <string name="graphics_frame_rate">อัตราเฟรมแอนิเมชัน</string>
     <string name="graphics_frame_rate_subtitle">เฟรมต่อวินาทีสำหรับเลย์เอาต์ที่เคลื่อนไหวและเนื้อเพลง</string>
     <string name="graphics_frame_rate_max">สูงสุด</string>
+    <string name="receipt_title">ใบเสร็จ</string>
+    <string name="receipt_make">สร้างใบเสร็จ</string>
+    <string name="receipt_dac_detected">DAC / เอาต์พุต: %1$s</string>
+    <string name="receipt_edit_dac">แก้ไข DAC หรือเอาต์พุต</string>
+    <string name="receipt_show_dac">แสดง DAC / เอาต์พุต</string>
+    <string name="receipt_dac_label">DAC / เอาต์พุต</string>
+    <string name="receipt_dac_placeholder">เช่น FiiO KA17</string>
+    <string name="receipt_theme_classic">คลาสสิก</string>
+    <string name="receipt_theme_vintage">วินเทจ</string>
+    <string name="receipt_format_receipt">ใบเสร็จ</string>
+    <string name="receipt_format_story">สตอรี่ 9:16</string>
+    <string name="receipt_metric_time">เวลา</string>
+    <string name="receipt_metric_plays">จำนวนครั้ง</string>
+    <string name="receipt_save">บันทึก</string>
 </resources>

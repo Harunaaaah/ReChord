@@ -2351,4 +2351,18 @@
     <string name="graphics_frame_rate">Taxa de quadros da animação</string>
     <string name="graphics_frame_rate_subtitle">Quadros por segundo para layouts animados e letras</string>
     <string name="graphics_frame_rate_max">Máx.</string>
+    <string name="receipt_title">Recibo</string>
+    <string name="receipt_make">Criar recibo</string>
+    <string name="receipt_dac_detected">DAC / Saída: %1$s</string>
+    <string name="receipt_edit_dac">Editar DAC ou saída</string>
+    <string name="receipt_show_dac">Mostrar DAC / saída</string>
+    <string name="receipt_dac_label">DAC / Saída</string>
+    <string name="receipt_dac_placeholder">ex. FiiO KA17</string>
+    <string name="receipt_theme_classic">Clássico</string>
+    <string name="receipt_theme_vintage">Vintage</string>
+    <string name="receipt_format_receipt">Recibo</string>
+    <string name="receipt_format_story">Story 9:16</string>
+    <string name="receipt_metric_time">Tempo</string>
+    <string name="receipt_metric_plays">Reproduções</string>
+    <string name="receipt_save">Salvar</string>
 </resources>

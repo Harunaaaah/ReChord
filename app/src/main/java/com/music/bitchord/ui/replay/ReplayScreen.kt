@@ -65,6 +65,7 @@ import com.music.bitchord.data.stats.ReplaySummary
 import com.music.bitchord.ui.components.uniqueKeys
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.icons.BitChordIcons
+import com.music.bitchord.ui.receipt.ReceiptIcon
 import com.music.bitchord.ui.player.automix.MeshGradientBackground
 import com.music.bitchord.ui.player.automix.rememberArtworkColors
 import com.music.bitchord.ui.theme.AccentRed
@@ -109,6 +110,7 @@ fun ReplayScreen(
     onOpenArtist: (String?, String) -> Unit,
     onOpenAlbum: (String?, String, String?, String?) -> Unit,
     onShare: () -> Unit,
+    onOpenReceipt: () -> Unit = {},
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
@@ -255,6 +257,14 @@ fun ReplayScreen(
                             stringResource(R.string.share_my_replay),
                             dark,
                             onShare,
+                        )
+                    }
+                    item("receipt") {
+                        ReplayActionRow(
+                            ReceiptIcon,
+                            stringResource(R.string.receipt_make),
+                            dark,
+                            onOpenReceipt,
                         )
                     }
                 }
