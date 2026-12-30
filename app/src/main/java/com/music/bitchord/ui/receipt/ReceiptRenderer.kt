@@ -14,6 +14,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
+import androidx.core.content.res.ResourcesCompat
 import com.music.bitchord.R
 import java.util.Locale
 import kotlin.random.Random
@@ -61,8 +62,11 @@ fun renderReceiptBitmap(
 ): Bitmap {
     val palette = paletteFor(theme)
     val isStory = format == ReceiptFormat.STORY_9_16
-    val mono = Typeface.MONOSPACE
-    val monoBold = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+    val mono = runCatching { ResourcesCompat.getFont(context, R.font.fake_receipt) }.getOrNull()
+        ?: Typeface.MONOSPACE
+    val monoBold = Typeface.create(mono, Typeface.BOLD)
+    val headerBold = runCatching { ResourcesCompat.getFont(context, R.font.sf_pro_display_bold) }.getOrNull()
+        ?: monoBold
     val multiplyInk = PorterDuffXfermode(PorterDuff.Mode.MULTIPLY)
 
     val rowCount = data.rows.size.coerceAtLeast(1)
@@ -99,11 +103,11 @@ fun renderReceiptBitmap(
     val rowTextSize = if (compactRows) 29f else 33f
 
     val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = monoBold
-        textSize = 70f
+        typeface = headerBold
+        textSize = 72f
         color = palette.inkPrimary
         textAlign = Paint.Align.CENTER
-        letterSpacing = 0.05f
+        letterSpacing = 0.04f
         xfermode = multiplyInk
     }
     val subtitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
