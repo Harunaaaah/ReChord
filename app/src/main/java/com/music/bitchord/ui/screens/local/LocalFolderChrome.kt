@@ -585,25 +585,22 @@ internal fun LocalFolderSelectionBar(
         folder.onDeleteFromDevice != null
 
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported() &&
-        !reduceDynamicBlur && !scheme.isAmoledScheme()
     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val effectiveWidthDp = maxWidth.value / fontScale.coerceAtLeast(1f)
         val compactBar = effectiveWidthDp < 640f
         val compactCancel = effectiveWidthDp < 360f
+        // Rendered inside AppPageHost's layerBackdrop(appBackdrop), so this bar must use
+        // lightweightLiquidGlass rather than Modifier.liquidGlass (recursive GraphicsLayer crash).
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 52.dp)
                 .then(
-                    if (useLiquidGlass) {
-                        Modifier
-                            .clip(shape)
-                            .liquidGlass(shape)
-                            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
-                    } else {
+                    if (reduceDynamicBlur || scheme.isAmoledScheme()) {
                         Modifier.rechordGlassBanner(shape)
+                    } else {
+                        Modifier.lightweightLiquidGlass(shape, fallbackColor = scheme.surface)
                     },
                 )
                 .padding(horizontal = 4.dp),

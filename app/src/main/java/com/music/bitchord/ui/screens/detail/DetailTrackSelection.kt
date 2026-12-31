@@ -39,11 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.ui.components.chrome.GLASS_EDGE_COLOR
-import com.music.bitchord.ui.components.chrome.GLASS_EDGE_WIDTH
-import com.music.bitchord.ui.components.chrome.LocalLiquidGlassEnabled
-import com.music.bitchord.ui.components.chrome.isGlassSupported
-import com.music.bitchord.ui.components.chrome.liquidGlass
+import com.music.bitchord.ui.components.chrome.lightweightLiquidGlass
 import com.music.bitchord.ui.components.glass.rechordGlassBanner
 import com.music.bitchord.ui.icons.automirrored.rounded.PlaylistAdd
 import com.music.bitchord.ui.icons.automirrored.rounded.QueueMusic
@@ -153,26 +149,24 @@ internal fun DetailTrackSelectionBar(
     val shape = RoundedCornerShape(26.dp)
     val scheme = MaterialTheme.colorScheme
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported() &&
-        !reduceDynamicBlur && !scheme.isAmoledScheme()
     val fontScale = LocalDensity.current.fontScale
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val effectiveWidthDp = maxWidth.value / fontScale.coerceAtLeast(1f)
         val compactBar = effectiveWidthDp < 640f
         val compactCancel = effectiveWidthDp < 360f
+        // Rendered inside AppPageHost's layerBackdrop(appBackdrop), so this bar must use
+        // lightweightLiquidGlass rather than Modifier.liquidGlass (which samples appBackdrop
+        // recursively and crashes GraphicsLayer on Android).
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 52.dp)
                 .then(
-                    if (useLiquidGlass) {
-                        Modifier
-                            .clip(shape)
-                            .liquidGlass(shape)
-                            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
-                    } else {
+                    if (reduceDynamicBlur || scheme.isAmoledScheme()) {
                         Modifier.rechordGlassBanner(shape)
+                    } else {
+                        Modifier.lightweightLiquidGlass(shape, fallbackColor = scheme.surface)
                     },
                 )
                 .padding(horizontal = 4.dp),

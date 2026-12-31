@@ -227,6 +227,33 @@ class GlassUiArchitectureTest {
         return out.toString() to LexState(inBlockComment = inBlock, inTripleQuote = inTriple)
     }
 
+    @Test
+    fun selectionBarsAvoidRecursiveLiquidGlass() {
+        val repoRoot = resolveRepoRoot()
+        val guardedFiles = listOf(
+            "app/src/main/java/com/music/bitchord/ui/screens/detail/DetailTrackSelection.kt",
+            "app/src/main/java/com/music/bitchord/ui/screens/local/LocalFolderChrome.kt",
+        )
+        val violations = mutableListOf<String>()
+        for (rel in guardedFiles) {
+            val file = File(repoRoot, rel)
+            if (!file.isFile) continue
+            var state = LexState()
+            file.readLines().forEachIndexed { idx, line ->
+                val (code, next) = stripCommentsAndStrings(line, state)
+                state = next
+                if (Regex("""\.liquidGlass\s*\(""").containsMatchIn(code)) {
+                    violations += "$rel:${idx + 1}: ${line.trim()}"
+                }
+            }
+        }
+        assertTrue(
+            "Selection bars live inside AppPageHost's layerBackdrop(appBackdrop) and must use " +
+                "lightweightLiquidGlass instead of recursive Modifier.liquidGlass:\n${violations.joinToString("\n")}",
+            violations.isEmpty(),
+        )
+    }
+
     private fun resolveRepoRoot(): File {
         val cwd = File(System.getProperty("user.dir")).canonicalFile
         return if (File(cwd, "settings.gradle.kts").exists()) cwd else cwd.parentFile
