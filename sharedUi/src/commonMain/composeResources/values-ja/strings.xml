@@ -313,4 +313,6 @@
     <string name="home_speed_dial">スピードダイヤル</string>
     <string name="speed_dial_pin">スピードダイヤルに固定</string>
     <string name="speed_dial_unpin">スピードダイヤルから解除</string>
+    <string name="queue_empty_title">次の曲はありません</string>
+    <string name="queue_empty_subtitle">ミックス曲を表示するには自動再生をオンにしてください</string>
 </resources>

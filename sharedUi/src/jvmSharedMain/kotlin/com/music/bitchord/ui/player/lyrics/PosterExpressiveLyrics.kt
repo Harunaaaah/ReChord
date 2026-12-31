@@ -79,8 +79,10 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.lyrics.LyricAlignment
 import com.music.bitchord.data.lyrics.LyricLine
+import com.music.bitchord.ui.player.PlayerSettings
 import java.text.Bidi
 import java.text.BreakIterator
 import kotlin.math.PI
@@ -148,10 +150,14 @@ internal fun posterIsRtlText(text: CharSequence): Boolean {
  * Picks one short word (>= 3 chars, first shortest) to be emphasized at 1.55x
  * while stepping down very long words so they fit comfortably in the poster box.
  */
-internal fun posterWordScales(words: List<String>): FloatArray {
-    val emphasised = words.withIndex()
-        .filter { it.value.length >= 3 }
-        .minByOrNull { it.value.length }?.index ?: -1
+internal fun posterWordScales(words: List<String>, wordZoom: Boolean = true): FloatArray {
+    val emphasised = if (wordZoom) {
+        words.withIndex()
+            .filter { it.value.length >= 3 }
+            .minByOrNull { it.value.length }?.index ?: -1
+    } else {
+        -1
+    }
     return FloatArray(words.size) { i ->
         val length = words[i].length
         when {
@@ -220,6 +226,7 @@ private data class PosterTitleFitKey(
     val maxHeight: Int,
     val density: Float,
     val fontScale: Float,
+    val wordZoom: Boolean,
 )
 
 private object PosterTitleFitCache {
@@ -325,7 +332,8 @@ internal fun PosterExpressiveTitle(
 ) {
     val words = remember(text) { text.trim().split(Regex("\\s+")).filter { it.isNotBlank() } }
     if (words.isEmpty()) return
-    val scales = remember(words) { posterWordScales(words) }
+    val wordZoom by PlayerSettings.posterWordZoom.collectAsStateWithLifecycle()
+    val scales = remember(words, wordZoom) { posterWordScales(words, wordZoom) }
     val rtl = remember(text) { posterIsRtlText(text) }
     val enter = remember(text, reduceMotion) { Animatable(if (reduceMotion) 1f else 0f) }
 
@@ -337,7 +345,7 @@ internal fun PosterExpressiveTitle(
         val maxHeight = constraints.maxHeight
         if (maxWidth <= 0 || maxHeight <= 0) return@BoxWithConstraints
 
-        val fitKey = PosterTitleFitKey(text, baseSize, maxWidth, maxHeight, density.density, density.fontScale)
+        val fitKey = PosterTitleFitKey(text, baseSize, maxWidth, maxHeight, density.density, density.fontScale, wordZoom)
         val fit = remember(text) { mutableStateOf(PosterTitleFitCache.get(fitKey)) }
         LaunchedEffect(fitKey) {
             fit.value = PosterTitleFitCache.get(fitKey) ?: withContext(Dispatchers.Default) {
@@ -633,6 +641,36 @@ internal fun posterOverlapsOf(
         val toleranceMs = if (crossVoice) 100L else 250L
         ends[i] - toleranceMs > next.line.timeMs
     }
+}
+
+/**
+ * Chain-continuity overlap check for Poster stacking. Tracks the running latest
+ * vocal end so a long held voice keeps subsequent sequential countermelody lines
+ * grouped in one stacking chain rather than splitting and colliding on screen.
+ */
+internal fun posterChainOverlapsOf(
+    entries: List<PosterLineEntry>,
+    ends: LongArray,
+): BooleanArray {
+    val result = BooleanArray(entries.size)
+    var maxEndMs = Long.MIN_VALUE
+    var maxEndIsBackground = false
+    var maxEndAlignment: LyricAlignment? = null
+    for (i in 0 until entries.lastIndex) {
+        val cur = entries[i]
+        if (ends[i] >= maxEndMs) {
+            maxEndMs = ends[i]
+            maxEndIsBackground = cur.isBackground
+            maxEndAlignment = cur.line.alignment
+        }
+        val next = entries[i + 1]
+        val crossVoice = next.isBackground || cur.isBackground || maxEndIsBackground ||
+            next.line.alignment != cur.line.alignment ||
+            (maxEndAlignment != null && next.line.alignment != maxEndAlignment)
+        val toleranceMs = if (crossVoice) 100L else 250L
+        result[i] = maxEndMs - toleranceMs > next.line.timeMs
+    }
+    return result
 }
 
 /**
@@ -982,6 +1020,7 @@ private fun measurePosterLine(
     color: Color,
     fontFamily: FontFamily?,
     side: PosterLineSide,
+    wordZoom: Boolean = true,
 ): PosterLineCells {
     val minSizePx = with(density) { POSTER_MIN_LINE_SP.sp.toPx() }
     val maxBasePx = basePx.takeIf { it.isFinite() && it > 0f } ?: minSizePx
@@ -1034,7 +1073,7 @@ private fun measurePosterLine(
         }
     }
 
-    val scales = posterWordScales(words.map { it.text })
+    val scales = posterWordScales(words.map { it.text }, wordZoom)
     fun style(i: Int, base: Float) =
         posterExpressiveType(with(density) { (base * scales[i]).toSp() }, fontFamily, FontWeight.Bold).copy(color = color)
 
@@ -1184,6 +1223,7 @@ internal fun PosterExpressiveLyrics(
     val density = LocalDensity.current
     val fontFamilyResolver = LocalFontFamilyResolver.current
     val layoutDirection = LocalLayoutDirection.current
+    val wordZoom by PlayerSettings.posterWordZoom.collectAsStateWithLifecycle()
 
     val duet = remember(entries) { entries.any { it.line.alignment == LyricAlignment.End || it.isBackground } }
     val rtl = remember(entries) { posterReadsRightToLeft(entries) }
@@ -1199,6 +1239,9 @@ internal fun PosterExpressiveLyrics(
     }
     val overlaps = remember(entries, ends, enterAts) {
         posterOverlapsOf(entries, ends, enterAts)
+    }
+    val chainOverlaps = remember(entries, ends) {
+        posterChainOverlapsOf(entries, ends)
     }
     val exitAts = remember(entries, ends, enterAts, interludes, overlaps) {
         posterExitTimes(entries, ends, enterAts, interludes, overlaps)
@@ -1240,7 +1283,7 @@ internal fun PosterExpressiveLyrics(
         val basePx = with(density) { baseSize.toPx() }
         val stackGapPx = with(density) { 12.dp.toPx() }
         val verticalFitRatio = if (maxHeight < 150.dp) 0.86f else 0.92f
-        val cache = remember(entries, widthPx, heightPx, basePx, color, fontFamily, density.density, density.fontScale) {
+        val cache = remember(entries, widthPx, heightPx, basePx, color, fontFamily, density.density, density.fontScale, wordZoom) {
             PosterLineCache()
         }
 
@@ -1263,6 +1306,7 @@ internal fun PosterExpressiveLyrics(
                 color,
                 fontFamily,
                 posterSideOf(entries[index], duet, rtl),
+                wordZoom,
             )
         }
 
@@ -1317,7 +1361,7 @@ internal fun PosterExpressiveLyrics(
                         cells = cells,
                         enterAt = enterAts[index],
                         exitAt = exitAts[index],
-                        overlapsNext = overlaps[index],
+                        overlapsNext = chainOverlaps[index],
                     )
                 }
             }
@@ -1355,6 +1399,7 @@ internal fun PosterExpressiveLyrics(
                             dimAlpha = dimAlpha,
                             reduceMotion = reduceMotion,
                             reduceBlur = reduceBlur,
+                            wordZoom = wordZoom,
                             stackTransform = { t ->
                                 if (chain.size == 1) {
                                     node.cells.frameAt(t)
@@ -1595,6 +1640,7 @@ private fun PosterAnimatedLine(
     dimAlpha: Float,
     reduceMotion: Boolean,
     reduceBlur: Boolean,
+    wordZoom: Boolean,
     stackTransform: (Long) -> PosterLineStackTransform,
 ) {
     val density = LocalDensity.current
@@ -1701,10 +1747,10 @@ private fun PosterAnimatedLine(
                         cells.frameAt(t)
                         if (moving && blurLayer != null) {
                             drawBlurred(blurLayer, blurOf(w, clockMs)) {
-                                drawPosterWord(cell, cells.scale[w], cells.headAt(t), t, color, dim, glowLayer, reduceMotion)
+                                drawPosterWord(cell, cells.scale[w], cells.headAt(t), t, color, dim, glowLayer, reduceMotion, wordZoom)
                             }
                         } else {
-                            drawPosterWord(cell, cells.scale[w], cells.headAt(t), t, color, dim, glowLayer, reduceMotion)
+                            drawPosterWord(cell, cells.scale[w], cells.headAt(t), t, color, dim, glowLayer, reduceMotion, wordZoom)
                         }
                     },
             )
@@ -1776,6 +1822,7 @@ private fun DrawScope.drawPosterWord(
     dim: Color,
     glowLayer: GraphicsLayer?,
     reduceMotion: Boolean,
+    wordZoom: Boolean = true,
 ) {
     val word = cell.word
     val n = cell.letters.size
@@ -1809,7 +1856,7 @@ private fun DrawScope.drawPosterWord(
             val wave = smootherstep((d + 1.6f) / 1.6f) * (1f - smootherstep(d / 3.2f)) * active
             val swell = swellEnvelope * smootherstep((k - c + 0.35f) / 1.4f)
             cell.lift[i] = (rise * 0.07f + wave * 0.025f + swell * 0.02f) * cell.sizePx
-            cell.zoom[i] = 1f + wave * 0.035f + swell * 0.07f
+            cell.zoom[i] = if (wordZoom) 1f + wave * 0.035f + swell * 0.07f else 1f
             val lit = ((front - (lx + lw / 2f)) / soft).coerceIn(0f, 1f)
             val since = k - (c + 0.5f)
             val trail = if (since <= 0f) 1f else 1f - smootherstep(since / POSTER_GLOW_TRAIL_CHARS)

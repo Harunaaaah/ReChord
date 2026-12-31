@@ -338,6 +338,7 @@ interface PlayerSettingsSource {
     val vinylAppearance: StateFlow<VinylAppearance> get() = DefaultVinylAppearance
     val posterVisualizer: StateFlow<Boolean> get() = DefaultPosterVisualizer
     val posterInteractiveLyrics: StateFlow<Boolean> get() = DefaultTrue
+    val posterWordZoom: StateFlow<Boolean> get() = DefaultTrue
     val posterAnimatedArtwork: StateFlow<Boolean> get() = DefaultTrue
     val vinylLandscapeFullDisc: StateFlow<Boolean> get() = DefaultVinylLandscapeFullDisc
     val tapeDeckAppearance: StateFlow<TapeDeckAppearance> get() = DefaultTapeDeckAppearance

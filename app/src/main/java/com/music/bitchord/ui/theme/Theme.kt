@@ -258,6 +258,35 @@ private val LegacyTypography = Typography(
     labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp),
 ).withFamily(SFProDisplayLegacy)
 
+/**
+ * Siglo, drawn at its true weights.
+ *
+ * Unlike [SFProDisplay], which shifts every weight one cut lighter, Siglo maps
+ * each [FontWeight] straight to the cut of the same name so the family draws
+ * its own design rather than an SF Pro approximation.
+ */
+val Siglo = FontFamily(
+    Font(R.font.siglo_regular, FontWeight.W400),
+    Font(R.font.siglo_medium, FontWeight.W500),
+    Font(R.font.siglo_semibold, FontWeight.W600),
+    Font(R.font.siglo_bold, FontWeight.W700),
+    Font(R.font.siglo_extrabold, FontWeight.W800),
+    Font(R.font.siglo_black, FontWeight.W900),
+)
+
+// Same scale as [BitChordTypography], set in [Siglo].
+private val SigloTypography = Typography(
+    displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp, letterSpacing = (-0.5).sp),
+    headlineLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 30.sp, letterSpacing = (-0.4).sp),
+    headlineMedium = TextStyle(fontWeight = FontWeight.W700, fontSize = 22.sp, letterSpacing = (-0.25).sp),
+    titleLarge = TextStyle(fontWeight = FontWeight.W700, fontSize = 20.sp, letterSpacing = (-0.2).sp),
+    titleMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 16.sp, letterSpacing = 0.05.sp),
+    bodyLarge = TextStyle(fontWeight = FontWeight.W400, fontSize = 16.sp, letterSpacing = 0.2.sp),
+    bodyMedium = TextStyle(fontWeight = FontWeight.W400, fontSize = 14.sp, letterSpacing = 0.3.sp),
+    labelMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 12.sp, letterSpacing = 0.25.sp),
+    labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp, letterSpacing = 0.3.sp),
+).withFamily(Siglo)
+
 /** Applies [family] to every style in the scale, so nothing is left on Roboto. */
 private fun Typography.withFamily(family: FontFamily) = Typography(
     displayLarge = displayLarge.copy(fontFamily = family),
@@ -344,6 +373,7 @@ fun BitChordTheme(
         typography = when (font) {
             AppFont.DEFAULT -> BitChordTypography
             AppFont.LEGACY -> LegacyTypography
+            AppFont.SIGLO -> SigloTypography
         },
     ) {
         CompositionLocalProvider(LocalContentColor provides scheme.onBackground) {

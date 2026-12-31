@@ -18,15 +18,15 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import com.music.bitchord.ui.components.chrome.LocalStartRailClearance
-import com.music.bitchord.ui.components.chrome.horizontalSafeInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshState
+import com.music.bitchord.ui.components.PullToRefresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -64,6 +64,7 @@ import com.music.bitchord.ui.screens.local.label
  * doubles as a queue that has already been approved once. That is the useful
  * reading of a history: not a receipt, but everything worth playing again.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
     state: UiState<List<Song>>,
@@ -77,14 +78,16 @@ fun HistoryScreen(
     isPlaying: Boolean = false,
     floatingBarsHeightPx: () -> Int = { 0 },
     trackSelectionHost: com.music.bitchord.ui.screens.detail.DetailTrackSelectionHost? = null,
+    refreshing: Boolean = false,
+    onRefresh: (() -> Unit)? = null,
+    pullState: PullToRefreshState? = null,
     modifier: Modifier = Modifier,
 ) {
     val rows = (state as? UiState.Success)?.data.orEmpty()
     val keys = remember(rows) { uniqueKeys(rows) { it.videoId } }
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val trackSelection = remember { com.music.bitchord.ui.screens.detail.DetailTrackSelectionState() }
-    val selectionVisible = trackSelectionHost != null && trackSelection.active
-    androidx.activity.compose.BackHandler(enabled = selectionVisible) { trackSelection.clear() }
+    val trackSelection = trackSelectionHost?.state
+    val selectionVisible = trackSelection?.active == true
     var scrollPreview by remember { mutableStateOf<String?>(null) }
     val canScroll by remember(listState, rows.size) {
         derivedStateOf { rows.size >= 12 || listState.canScrollForward || listState.canScrollBackward }
@@ -102,6 +105,7 @@ fun HistoryScreen(
         .calculateEndPadding(layoutDirection)
     val gutter = if (rows.size >= 12) 32.dp else 0.dp
     com.music.bitchord.ui.components.ProvideShimmerClock(active = state is UiState.Loading) {
+        val body: @Composable () -> Unit = {
         BoxWithConstraints(modifier.fillMaxSize()) {
             val endMargin = safeEndInset + if (maxWidth > maxHeight) 8.dp else 6.dp
             LazyColumn(
@@ -131,14 +135,14 @@ fun HistoryScreen(
                         val songs = state.data
                         val isCurrentRow = playingRowMatcher(songs, currentSong)
                         itemsIndexed(songs, keys) { index, song ->
-                            val isSelected = selectionVisible && song.videoId in trackSelection.selectedIds
+                            val isSelected = trackSelection?.active == true && song.videoId in trackSelection.selectedIds
                             SongRow(
                                 song = song,
                                 onClick = {
-                                    if (selectionVisible) trackSelection.toggle(song)
+                                    if (trackSelection?.active == true) trackSelection.toggle(song)
                                     else onSongClick(songs, index)
                                 },
-                                onLongPress = if (trackSelectionHost != null) {
+                                onLongPress = if (trackSelection != null) {
                                     {
                                         if (trackSelection.active) trackSelection.toggle(song)
                                         else trackSelection.start(song)
@@ -184,15 +188,14 @@ fun HistoryScreen(
                         .width(24.dp),
                 )
             }
-            if (selectionVisible && trackSelectionHost != null) {
+            if (selectionVisible && trackSelectionHost != null && trackSelection != null) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .windowInsetsPadding(horizontalSafeInsets)
                         .padding(
                             top = topInset,
-                            start = com.music.bitchord.ui.components.PAGE_GUTTER + LocalStartRailClearance.current,
+                            start = com.music.bitchord.ui.components.PAGE_GUTTER,
                             end = com.music.bitchord.ui.components.PAGE_GUTTER,
                             bottom = 6.dp,
                         ),
@@ -219,6 +222,18 @@ fun HistoryScreen(
                     )
                 }
             }
+        }
+        }
+        if (onRefresh != null && pullState != null) {
+            PullToRefresh(
+                refreshing = refreshing,
+                onRefresh = onRefresh,
+                state = pullState,
+                modifier = Modifier.fillMaxSize(),
+                content = body,
+            )
+        } else {
+            body()
         }
     }
 }

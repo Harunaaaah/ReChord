@@ -116,7 +116,7 @@ class OutputNegotiatorTest {
         assertEquals(PcmEncoding.PCM_FLOAT, btWithFloat.output.encoding)
         assertEquals(FallbackReason.NONE, btWithFloat.output.fallbackReason)
 
-        val btPcm16Only = OutputNegotiator.negotiate(
+        val btPcm16Requested = OutputNegotiator.negotiate(
             source = flac96kHz24BitSource,
             decoderName = "c2.android.flac.decoder",
             sampleRateHz = 96000,
@@ -125,10 +125,25 @@ class OutputNegotiatorTest {
             deviceName = "SBC Headset",
             advertisedEncodings = listOf(AudioFormat.ENCODING_PCM_16BIT),
             advertisedSampleRates = listOf(44100, 48000),
+            requestedMode = OutputPcmMode.PCM_16,
+        )
+        assertEquals(PcmEncoding.PCM_16BIT, btPcm16Requested.output.encoding)
+        assertEquals(FallbackReason.USER_PREFERENCE, btPcm16Requested.output.fallbackReason)
+
+        // Manual FLOAT_32 override enables Float32 on Bluetooth even when A2DP only advertises PCM_16BIT.
+        val btManualFloatOverride = OutputNegotiator.negotiate(
+            source = flac96kHz24BitSource,
+            decoderName = "c2.android.flac.decoder",
+            sampleRateHz = 96000,
+            channelCount = 2,
+            routeKind = AudioRouting.Kind.BLUETOOTH,
+            deviceName = "LDAC TWS (restricted telemetry)",
+            advertisedEncodings = listOf(AudioFormat.ENCODING_PCM_16BIT),
+            advertisedSampleRates = listOf(44100, 48000),
             requestedMode = OutputPcmMode.FLOAT_32,
         )
-        assertEquals(PcmEncoding.PCM_16BIT, btPcm16Only.output.encoding)
-        assertEquals(FallbackReason.ROUTE_LIMITATION, btPcm16Only.output.fallbackReason)
+        assertEquals(PcmEncoding.PCM_FLOAT, btManualFloatOverride.output.encoding)
+        assertEquals(FallbackReason.NONE, btManualFloatOverride.output.fallbackReason)
     }
 
     @Test
@@ -411,5 +426,41 @@ class OutputNegotiatorTest {
 
         assertEquals("LDAC / 24-bit / 96000 Hz (High Quality (990 kbps nominal))", telemetry.formattedSummary())
         assertTrue(telemetry.isHighRes)
+    }
+
+    @Test
+    fun manualFloat32OnBluetoothUsesFloatWhenTelemetryIsRestrictedWhileAutoStaysPcm16() {
+        val manualFloat = OutputNegotiator.negotiate(
+            source = flac96kHz24BitSource,
+            decoderName = "c2.android.flac.decoder",
+            sampleRateHz = 96000,
+            channelCount = 2,
+            routeKind = AudioRouting.Kind.BLUETOOTH,
+            deviceName = "LDAC TWS",
+            advertisedEncodings = listOf(AudioFormat.ENCODING_PCM_16BIT),
+            advertisedSampleRates = listOf(96000),
+            requestedMode = OutputPcmMode.FLOAT_32,
+            bluetoothTelemetry = null,
+            delegateSupportsFloat = true,
+            delegateSupportsPcm24 = true,
+        )
+        assertEquals(PcmEncoding.PCM_FLOAT, manualFloat.output.encoding)
+        assertEquals(FallbackReason.NONE, manualFloat.output.fallbackReason)
+
+        val autoWithoutFloatDelegate = OutputNegotiator.negotiate(
+            source = flac96kHz24BitSource,
+            decoderName = "c2.android.flac.decoder",
+            sampleRateHz = 96000,
+            channelCount = 2,
+            routeKind = AudioRouting.Kind.BLUETOOTH,
+            deviceName = "LDAC TWS",
+            advertisedEncodings = listOf(AudioFormat.ENCODING_PCM_16BIT),
+            advertisedSampleRates = listOf(96000),
+            requestedMode = OutputPcmMode.AUTO,
+            bluetoothTelemetry = null,
+            delegateSupportsFloat = false,
+            delegateSupportsPcm24 = true,
+        )
+        assertEquals(PcmEncoding.PCM_16BIT, autoWithoutFloatDelegate.output.encoding)
     }
 }

@@ -19,6 +19,7 @@ internal object LocalMusicViewPrefs {
 
     fun hiResKey(browseId: String): String = "hires:$browseId"
     fun sortKey(browseId: String, tabName: String): String = "sort:$browseId:$tabName"
+    fun universalSortKey(tabName: String): String = "universal_sort:$tabName"
     fun viewKey(browseId: String, tabName: String): String = "view:$browseId:$tabName"
     fun scrollKey(browseId: String, tabName: String): String = "scroll:$browseId:$tabName"
 
@@ -38,8 +39,46 @@ internal object LocalMusicViewPrefs {
         tabName: String,
         allowedSorts: List<LocalMusicSort>,
     ): LocalMusicSort? {
-        val saved = prefs.getString(sortKey(browseId, tabName), null) ?: return null
+        val saved = prefs.getString(sortKey(browseId, tabName), null)
+        if (saved != null) {
+            allowedSorts.firstOrNull { it.name == saved }?.let { return it }
+        }
+        return getUniversalSort(prefs, tabName, allowedSorts)
+    }
+
+    fun getUniversalSort(
+        prefs: SharedPreferences,
+        tabName: String,
+        allowedSorts: List<LocalMusicSort>,
+    ): LocalMusicSort? {
+        val saved = prefs.getString(universalSortKey(tabName), null) ?: return null
         return allowedSorts.firstOrNull { it.name == saved }
+    }
+
+    /**
+     * Persists [sort] as the universal sort for [tabName] and clears existing
+     * per-folder sort and scroll overrides for that tab so every artist, album,
+     * and folder adopts it immediately.
+     */
+    fun setUniversalSort(
+        context: Context,
+        tabName: String,
+        sort: LocalMusicSort,
+    ) = setUniversalSort(prefs(context), tabName, sort)
+
+    fun setUniversalSort(
+        prefs: SharedPreferences,
+        tabName: String,
+        sort: LocalMusicSort,
+    ) {
+        val editor = prefs.edit().putString(universalSortKey(tabName), sort.name)
+        val sortSuffix = ":$tabName"
+        for (key in prefs.all.keys) {
+            if ((key.startsWith("sort:") || key.startsWith("scroll:")) && key.endsWith(sortSuffix)) {
+                editor.remove(key)
+            }
+        }
+        editor.apply()
     }
 
     /**

@@ -393,4 +393,6 @@
     <string name="home_speed_dial">스피드 다이얼</string>
     <string name="speed_dial_pin">스피드 다이얼에 고정</string>
     <string name="speed_dial_unpin">스피드 다이얼에서 해제</string>
+    <string name="queue_empty_title">다음 재생할 곡이 없습니다</string>
+    <string name="queue_empty_subtitle">믹스 곡을 보려면 자동 재생을 켜세요</string>
 </resources>

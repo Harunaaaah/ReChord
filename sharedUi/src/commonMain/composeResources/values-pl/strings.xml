@@ -313,4 +313,6 @@
     <string name="home_speed_dial">Szybkie wybieranie</string>
     <string name="speed_dial_pin">Przypnij do Szybkiego wybierania</string>
     <string name="speed_dial_unpin">Odepnij z Szybkiego wybierania</string>
+    <string name="queue_empty_title">Brak kolejnych utworów</string>
+    <string name="queue_empty_subtitle">Włącz Autoodtwarzanie, aby dodać utwory miksu</string>
 </resources>

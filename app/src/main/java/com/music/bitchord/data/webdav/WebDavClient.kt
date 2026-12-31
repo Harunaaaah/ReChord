@@ -339,10 +339,17 @@ object WebDavClient {
      * directory it was asked of — the entry the server echoes back for the
      * directory itself is dropped.
      */
-    fun parseMultistatus(xml: String, dirUrl: String): List<Entry> {
+    fun parseMultistatus(xml: String, dirUrl: String): List<Entry> =
+        parseMultistatus(xml, dirUrl, DocumentBuilderFactory.newInstance())
+
+    internal fun parseMultistatus(
+        xml: String,
+        dirUrl: String,
+        baseFactory: DocumentBuilderFactory,
+    ): List<Entry> {
         if (xml.isBlank()) return emptyList()
         val doc = runCatching {
-            xmlFactory().newDocumentBuilder().parse(xml.byteInputStream(Charsets.UTF_8))
+            xmlFactory(baseFactory).newDocumentBuilder().parse(xml.byteInputStream(Charsets.UTF_8))
         }.getOrNull() ?: return emptyList()
         val responses = doc.getElementsByTagNameNS("*", "response")
         val out = ArrayList<Entry>(responses.length)
@@ -416,10 +423,12 @@ object WebDavClient {
      * every parser; where one is unsupported the rest still apply, and the
      * entity-resolution ones below are the ones that matter.
      */
-    private fun xmlFactory(): DocumentBuilderFactory = DocumentBuilderFactory.newInstance().apply {
+    internal fun xmlFactory(
+        base: DocumentBuilderFactory = DocumentBuilderFactory.newInstance(),
+    ): DocumentBuilderFactory = base.apply {
         isNamespaceAware = true
-        isXIncludeAware = false
-        isExpandEntityReferences = false
+        runCatching { isXIncludeAware = false }
+        runCatching { isExpandEntityReferences = false }
         harden(XMLConstants.FEATURE_SECURE_PROCESSING, true)
         harden("http://apache.org/xml/features/disallow-doctype-decl", true)
         harden("http://xml.org/sax/features/external-general-entities", false)

@@ -27,7 +27,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.music.bitchord.ui.effects.tactileCardPress
 import com.music.bitchord.ui.components.chrome.horizontalSafeInsets
 import com.music.bitchord.ui.components.chrome.liquidGlassRim
 import com.music.bitchord.ui.components.chrome.continuous
@@ -349,9 +351,12 @@ internal fun ActionPill(
     // says so.
     val haptics = rememberHaptics()
     val content = if (filled) Color.Black else androidx.compose.material3.LocalContentColor.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     Row(
         modifier = modifier
             .height(size)
+            .tactileCardPress(interactionSource, reduceAnimation, pressedScale = 0.96f)
             .clip(CircleShape)
             .then(
                 if (filled) {
@@ -363,7 +368,10 @@ internal fun ActionPill(
                         .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
                 },
             )
-            .clickable {
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+            ) {
                 haptics.play(Haptic.Resume)
                 onClick()
             }

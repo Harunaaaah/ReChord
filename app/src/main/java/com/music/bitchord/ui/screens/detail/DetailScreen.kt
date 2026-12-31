@@ -27,7 +27,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import com.music.bitchord.ui.components.chrome.horizontalSafeInsets
 import com.music.bitchord.ui.components.chrome.liquidGlassRim
 import com.music.bitchord.ui.components.chrome.continuous
@@ -98,7 +97,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import com.music.bitchord.ui.components.PullToRefresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -352,8 +351,14 @@ fun DetailScreen(
      */
     folder: LocalFolder? = null,
     floatingBarsHeightPx: () -> Int = { 0 },
-    /** Pull-to-refresh callback for cached online playlists (null for local/album/artist pages). */
-    onRefreshPlaylist: (() -> Unit)? = null,
+    /** Hoisted pull-to-refresh state wired to [FrostedTopBar]'s circular spinner. */
+    pullState: PullToRefreshState? = null,
+    /** Whether a manual pull-to-refresh is currently active for this page. */
+    pullRefreshing: Boolean = false,
+    /** Pull-to-refresh callback for refreshable online playlists, albums/artists, and local library root. */
+    onManualRefresh: (() -> Unit)? = null,
+    /** True when this page is an online playlist backed by PlaylistSnapshotCache / SpotifySnapshotCache. */
+    isPlaylistRefreshable: Boolean = false,
     allArtistSongsLoading: Boolean = false,
     onLoadAllArtistSongs: () -> Unit = {},
     /** Opens a nested LocalGroup (local album from artist shelf, child subfolder or breadcrumb). */
@@ -368,11 +373,7 @@ fun DetailScreen(
     reorder: (@Composable (ArtworkPalette) -> Unit)? = null,
     trackSelectionHost: DetailTrackSelectionHost? = null,
 ) {
-    val isPlaylistSyncing = rememberIsPlaylistSyncing(page.browseId, onRefreshPlaylist != null)
-    var manualPlaylistRefreshing by remember(page.browseId) { mutableStateOf(false) }
-    LaunchedEffect(manualPlaylistRefreshing, isPlaylistSyncing) {
-        if (manualPlaylistRefreshing && !isPlaylistSyncing) { delay(350); if (!isPlaylistSyncing) manualPlaylistRefreshing = false }
-    }
+    val isPlaylistSyncing = rememberIsPlaylistSyncing(page.browseId, isPlaylistRefreshable)
     val rawSongs = (page.songs as? UiState.Success)?.data.orEmpty()
     val localRoot = LocalGroups.folderOf(page.browseId)
     val isLocalDeviceRoot = page.browseId == "local:all"
@@ -874,7 +875,7 @@ fun DetailScreen(
         rememberLocalFolderGroups(page.browseId, folder, folderState.tab, filteredRawSongs, effectiveQuery, scanProgress.isActive)
     } else emptyList<com.music.bitchord.data.local.LocalGroup>() to false
     BackHandler(enabled = folderState?.selecting == true) { folderState?.clear() }
-    val trackSelection = rememberOnlineTrackSelection(page, folder, reorder != null, trackSelectionHost)
+    val trackSelection = rememberOnlineTrackSelection(folder, reorder != null, trackSelectionHost)
 
     // What marks a row as already downloaded, tinted from the sleeve like the
     // rest of the page. Null on any page that is itself a reading of this
@@ -1249,7 +1250,6 @@ fun DetailScreen(
                         reorder(palette)
                     }
                 } else {
-                    val playlistPullState = rememberPullToRefreshState()
                     val headerSongs = rememberHeaderFolderSongs(
                         browseId = page.browseId,
                         folderTree = folderTree,
@@ -1259,6 +1259,7 @@ fun DetailScreen(
                         trackAlphabet = trackAlphabet,
                         newestFirstDateOrder = newestFirstDateOrder,
                     )
+                    val selectionBarSpace = if (trackSelection?.active == true || folderState?.selecting == true) 60.dp else 0.dp
                     val headerBundle = DetailHeaderBundle(
                         isArtistLayout = isArtistLayout,
                         page = page,
@@ -1274,8 +1275,9 @@ fun DetailScreen(
                         allowFallbackBestCover = !isLocalRootLibrary,
                         heroUrl = artistHeroUrl,
                         compactLandscape = adaptive.isCompactLandscape && folder != null,
+                        selectionBarSpace = selectionBarSpace,
                         isSyncing = isPlaylistSyncing,
-                        manualRefreshing = manualPlaylistRefreshing,
+                        manualRefreshing = pullRefreshing,
                         collageCovers = collageCovers,
                         fallbackRemoteCover = remoteGroupCover,
                         canvas = visibleCanvas,
@@ -1302,7 +1304,7 @@ fun DetailScreen(
                                 Modifier.layerBackdrop(backdrop = stickyTabsBackdrop, frozen = { !showStickyTabs })
                             } else Modifier,
                             bottomPadding = contentPadding.calculateBottomPadding(),
-                            topBarClearance = topBarContentPadding(),
+                            topBarClearance = topBarContentPadding() + selectionBarSpace,
                         ) {
 
             if (searching) {
@@ -1447,6 +1449,7 @@ fun DetailScreen(
                 onOpenLocalGroup = onOpenLocalGroup,
                 onLocalGroupLongPress = onLocalGroupLongPress,
                 trackSelection = trackSelection,
+                reduceAnimation = reduceAnimation,
             )
 
             detailSuggestedAndSections(
@@ -1466,6 +1469,7 @@ fun DetailScreen(
                 onActiveShelfChange = onActiveShelfChange,
                 handleSectionItemClick = handleSectionItemClick,
                 handleSectionItemLongPress = handleSectionItemLongPress,
+                reduceAnimation = reduceAnimation,
             )
 
             if (isArtist) {
@@ -1483,14 +1487,11 @@ fun DetailScreen(
                         }
                         }
                     }
-                    if (onRefreshPlaylist != null) {
+                    if (onManualRefresh != null && pullState != null) {
                         PullToRefresh(
-                            refreshing = manualPlaylistRefreshing && isPlaylistSyncing,
-                            onRefresh = {
-                                manualPlaylistRefreshing = true
-                                onRefreshPlaylist()
-                            },
-                            state = playlistPullState,
+                            refreshing = pullRefreshing,
+                            onRefresh = onManualRefresh,
+                            state = pullState,
                         ) {
                             listContent()
                         }

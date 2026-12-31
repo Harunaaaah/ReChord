@@ -313,4 +313,6 @@
     <string name="home_speed_dial">स्पीड डायल</string>
     <string name="speed_dial_pin">स्पीड डायल पर पिन करें</string>
     <string name="speed_dial_unpin">स्पीड डायल से अनपिन करें</string>
+    <string name="queue_empty_title">आगे कोई गाना नहीं</string>
+    <string name="queue_empty_subtitle">मिक्स गानों के लिए ऑटोप्ले चालू करें</string>
 </resources>

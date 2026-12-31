@@ -27,6 +27,7 @@ import com.music.bitchord.download.Downloads
 import com.music.bitchord.download.SavedCollection
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.ReplayCardRowSkeleton
+import com.music.bitchord.ui.replay.ReplayCardGrid
 import com.music.bitchord.ui.replay.ReplayCardRow
 import com.music.bitchord.ui.replay.ReplayHeroCard
 import com.music.bitchord.ui.replay.ReplayStoryPage
@@ -196,17 +197,27 @@ fun LibraryReplayEntry(
     holder: String,
     memberSince: String?,
     onOpenReplay: (ReplayStoryPage) -> Unit,
+    localOnly: Boolean = false,
 ) {
     if (loading) {
         ReplayCardRowSkeleton()
     } else if (cards.isNotEmpty()) {
-        ReplayCardRow(
-            cards = cards,
-            holder = holder,
-            memberSince = memberSince,
-            onCardClick = onOpenReplay,
-            modifier = Modifier.padding(vertical = 6.dp),
-            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-        )
+        if (localOnly) {
+            ReplayCardGrid(
+                cards = cards,
+                onCardClick = onOpenReplay,
+                modifier = Modifier.padding(vertical = 6.dp),
+                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+            )
+        } else {
+            ReplayCardRow(
+                cards = cards,
+                holder = holder,
+                memberSince = memberSince,
+                onCardClick = onOpenReplay,
+                modifier = Modifier.padding(vertical = 6.dp),
+                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+            )
+        }
     }
 }

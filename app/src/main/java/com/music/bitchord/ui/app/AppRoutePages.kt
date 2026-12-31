@@ -136,6 +136,8 @@ import com.music.bitchord.ui.screens.settings.SettingsChoicePage
 import com.music.bitchord.ui.screens.settings.SettingsChoiceKind
 import com.music.bitchord.ui.screens.integrations.SourcesScreen
 import com.music.bitchord.ui.screens.integrations.SpotifyLibraryScreen
+import com.music.bitchord.ui.screens.ExtensionPageHost
+import com.music.bitchord.ui.screens.ExtensionsScreen
 import com.music.bitchord.ui.screens.settings.WearOsScreen
 import com.music.bitchord.ui.screens.libraryDeviceItems
 import com.music.bitchord.ui.screens.libraryFavoriteLocalArtistItems
@@ -166,7 +168,7 @@ internal fun AppRoutePage(
     signedIn: Boolean,
     account: Account?,
     refreshing: Set<MainViewModel.Feed>,
-    explorePull: PullToRefreshState,
+    pullStates: AppPullRefreshStates,
     listPadding: PaddingValues,
     replay: ReplayState,
     setReplayPeriod: (ReplayPeriod) -> Unit,
@@ -191,12 +193,12 @@ internal fun AppRoutePage(
                 },
                 onSongSwipe = actions::onSongSwipe,
                 onRetry = viewModel::loadHistory,
+                refreshing = MainViewModel.Feed.HISTORY in refreshing,
+                onRefresh = { viewModel.refresh(MainViewModel.Feed.HISTORY) },
+                pullState = pullStates.history,
                 contentPadding = listPadding,
                 floatingBarsHeightPx = { railBarsPx(windowWidth, windowHeight, shell.floatingBarsHeight.intValue) },
-                trackSelectionHost = com.music.bitchord.ui.screens.detail.DetailTrackSelectionHost(
-                    onAddToPlaylist = actions::openBulkPlaylistPicker,
-                    onAddToQueue = actions::addSongsToQueue,
-                ),
+                trackSelectionHost = actions.trackSelectionHost(),
             )
         }
         pageRoute is AppRoute.LibraryShowAll -> {
@@ -262,7 +264,9 @@ internal fun AppRoutePage(
             viewModel = viewModel,
             actions = actions,
             refreshing = MainViewModel.Feed.EXPLORE in refreshing,
-            explorePull = explorePull,
+            moodGenreRefreshing = MainViewModel.Feed.MOOD_GENRE in refreshing,
+            explorePull = pullStates.explore,
+            moodGenrePull = pullStates.moodGenre,
             listPadding = listPadding,
         )
         pageRoute == AppRoute.Radio -> RadioRoutePage(
@@ -271,6 +275,7 @@ internal fun AppRoutePage(
             account = account,
             listState = shell.chromeModals.radioListState,
             refreshing = MainViewModel.Feed.MIXES in refreshing,
+            pullState = pullStates.mixes,
             onItemLongPress = actions::onShelfLongPress,
             onSignIn = { shell.webSession = WebSessionMode.SIGN_IN },
             contentPadding = listPadding,
@@ -327,6 +332,9 @@ internal fun AppRoutePage(
                     shell.replayLandingPage = ReplayStoryPage.INTRO
                     viewModel.navigator.push(AppRoute.Replay)
                 },
+                spotifyPull = pullStates.spotify,
+                spotifyRefreshing = pullStates.spotifyRefreshing,
+                onTriggerSpotifyPull = pullStates.onTriggerSpotifyPull,
                 contentPadding = listPadding,
             )
         }
@@ -340,7 +348,9 @@ private fun ExploreRoutePage(
     viewModel: MainViewModel,
     actions: AppPlaybackActions,
     refreshing: Boolean,
+    moodGenreRefreshing: Boolean,
     explorePull: PullToRefreshState,
+    moodGenrePull: PullToRefreshState,
     listPadding: PaddingValues,
 ) {
     val exploreState by viewModel.explore.collectAsStateWithLifecycle()
@@ -376,6 +386,9 @@ private fun ExploreRoutePage(
                 }
             },
             onRetry = { viewModel.openMoodGenre(category) },
+            refreshing = moodGenreRefreshing,
+            onRefresh = { viewModel.refresh(MainViewModel.Feed.MOOD_GENRE) },
+            pullState = moodGenrePull,
             contentPadding = listPadding,
         )
     } ?: ExploreScreen(
@@ -406,6 +419,8 @@ internal fun isSettingsOrIntegrationRoute(route: AppRoute?): Boolean = when (rou
     AppRoute.ListenTogether,
     AppRoute.Equalizer,
     AppRoute.EqualizerPresets,
+    AppRoute.Extensions,
+    is AppRoute.ExtensionPage,
     AppRoute.Settings,
     is AppRoute.SettingsChoice,
     is AppRoute.SettingsSection,
@@ -413,6 +428,7 @@ internal fun isSettingsOrIntegrationRoute(route: AppRoute?): Boolean = when (rou
     else -> false
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsAndIntegrationRoute(
     pageRoute: AppRoute,
@@ -429,6 +445,9 @@ internal fun SettingsAndIntegrationRoute(
     onClearJamInvite: () -> Unit,
     onSignIn: () -> Unit,
     onOpenReplay: () -> Unit,
+    spotifyPull: PullToRefreshState,
+    spotifyRefreshing: Boolean,
+    onTriggerSpotifyPull: () -> Unit,
     contentPadding: PaddingValues,
 ) {
     val context = LocalContext.current
@@ -447,6 +466,19 @@ internal fun SettingsAndIntegrationRoute(
                 },
                 onOpenLogin = { showSpotifyLogin = true },
                 onOpenTokenSetup = { showSpotifyCanvasAuth = true },
+                refreshing = spotifyRefreshing,
+                onRefresh = {
+                    val cookie = AppSettings.spotifySpdcToken.value
+                    if (cookie.isNotBlank()) {
+                        onTriggerSpotifyPull()
+                        com.music.bitchord.data.spotify.SpotifySnapshotCache.ensureMenuLoaded(
+                            context,
+                            cookie,
+                            force = true,
+                        )
+                    }
+                },
+                pullState = spotifyPull,
                 contentPadding = contentPadding,
             )
             AppRoute.Discord -> DiscordScreen(
@@ -518,6 +550,17 @@ internal fun SettingsAndIntegrationRoute(
                 onChosen = { navigator.pop() },
                 contentPadding = contentPadding,
             )
+            AppRoute.Extensions -> ExtensionsScreen(
+                alerts = extensionAlerts,
+                onOpenPage = { extension, page -> navigator.push(AppRoute.ExtensionPage(extension, page)) },
+                contentPadding = contentPadding,
+            )
+            is AppRoute.ExtensionPage -> ExtensionPageHost(
+                extensionId = pageRoute.extensionId,
+                pageId = pageRoute.pageId,
+                contentPadding = contentPadding,
+                onGone = { if (navigator.visibleRoute() == pageRoute) navigator.pop() },
+            )
             is AppRoute.SettingsChoice -> SettingsChoicePage(
                 choice = pageRoute.choice,
                 windowWidth = windowWidth,
@@ -546,6 +589,7 @@ internal fun SettingsAndIntegrationRoute(
                 onSources = { navigator.push(AppRoute.Sources) },
                 onListenTogether = { navigator.push(AppRoute.ListenTogether) },
                 onWearOs = { navigator.push(AppRoute.WearOs) },
+                onExtensions = { navigator.push(AppRoute.Extensions) },
                 onSpotifyCanvasAuth = { showSpotifyCanvasAuth = true },
                 onAppLanguage = { navigator.push(AppRoute.SettingsChoice(SettingsChoiceKind.APP_LANGUAGE)) },
                 onEditSignatureApi = { editingSignatureApi = true },
@@ -566,11 +610,11 @@ internal fun RadioRoutePage(
     account: Account?,
     listState: LazyListState,
     refreshing: Boolean,
+    pullState: PullToRefreshState,
     onItemLongPress: (ShelfItem) -> Unit,
     onSignIn: () -> Unit,
     contentPadding: PaddingValues,
 ) {
-    val pullState = rememberPullToRefreshState()
     val mixesState by viewModel.mixes.collectAsStateWithLifecycle()
     LaunchedEffect(signedIn, account) {
         viewModel.onMixesShown()

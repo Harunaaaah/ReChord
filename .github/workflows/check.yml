@@ -59,7 +59,7 @@ jobs:
       - run: chmod +x gradlew
 
       - name: Run shared & app unit tests
-        run: ./gradlew :rustCore:testDebugUnitTest :shared:jvmTest :sharedUi:jvmTest :app:testDevDebugUnitTest --build-cache --parallel --max-workers=4
+        run: ./gradlew :rustCore:testDebugUnitTest :extensionHook:testDebugUnitTest :shared:jvmTest :sharedUi:jvmTest :app:testDevDebugUnitTest --build-cache --parallel --max-workers=4
 
       - name: Upload test reports on failure
         if: failure()

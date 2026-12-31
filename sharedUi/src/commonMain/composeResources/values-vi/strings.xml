@@ -313,4 +313,6 @@
     <string name="home_speed_dial">Truy cập nhanh</string>
     <string name="speed_dial_pin">Ghim vào Truy cập nhanh</string>
     <string name="speed_dial_unpin">Bỏ ghim khỏi Truy cập nhanh</string>
+    <string name="queue_empty_title">Không có bài tiếp theo</string>
+    <string name="queue_empty_subtitle">Bật Tự động phát để thêm bài hát trộn</string>
 </resources>

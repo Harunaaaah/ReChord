@@ -246,4 +246,60 @@ class AudioOutputPolicyTest {
             ),
         )
     }
+
+    @Test
+    fun audioFocusFollowsSessionOwnerUnlessPlayingAlongsideOtherApps() {
+        assertTrue(
+            AudioOutputPolicy.shouldHandleAudioFocus(
+                ownsSession = true,
+                playAlongsideOtherApps = false,
+            ),
+        )
+        assertFalse(
+            AudioOutputPolicy.shouldHandleAudioFocus(
+                ownsSession = false,
+                playAlongsideOtherApps = false,
+            ),
+        )
+        assertFalse(
+            AudioOutputPolicy.shouldHandleAudioFocus(
+                ownsSession = true,
+                playAlongsideOtherApps = true,
+            ),
+        )
+        assertFalse(
+            AudioOutputPolicy.shouldHandleAudioFocus(
+                ownsSession = false,
+                playAlongsideOtherApps = true,
+            ),
+        )
+    }
+
+    @Test
+    fun rebuildFocusBridgeSkipsAcquisitionWhenPlayingAlongsideOtherApps() {
+        assertTrue(
+            AudioOutputPolicy.shouldAcquireRebuildFocusBridge(
+                resumes = true,
+                playAlongsideOtherApps = false,
+            ),
+        )
+        assertFalse(
+            AudioOutputPolicy.shouldAcquireRebuildFocusBridge(
+                resumes = false,
+                playAlongsideOtherApps = false,
+            ),
+        )
+        assertFalse(
+            AudioOutputPolicy.shouldAcquireRebuildFocusBridge(
+                resumes = true,
+                playAlongsideOtherApps = true,
+            ),
+        )
+        assertFalse(
+            AudioOutputPolicy.shouldAcquireRebuildFocusBridge(
+                resumes = false,
+                playAlongsideOtherApps = true,
+            ),
+        )
+    }
 }

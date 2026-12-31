@@ -141,6 +141,12 @@ private val NATIVE_AND_ASSET_CREDITS = listOf(
         description = "Open-source typeface bundled for Persian and Arabic script support.",
         url = null,
     ),
+    CreditEntry(
+        title = "Siglo Font",
+        license = "SIL OFL 1.1",
+        description = "Open-source neogrotesk typeface by Albert Zedrick Dela Cruz.",
+        url = "https://github.com/albertzedrick/siglo",
+    ),
 )
 
 private val LICENSE_AND_SOURCE_CREDITS = listOf(

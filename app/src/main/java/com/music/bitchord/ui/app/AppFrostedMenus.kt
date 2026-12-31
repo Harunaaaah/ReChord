@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.app
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -358,6 +359,13 @@ internal fun FolderMenuOverlay(
             else AppSettings.setLocalMusicSort(option)
             onSortApplied()
         },
+        onApplySortToAll = if (folderState != null && activeSorts.isNotEmpty()) ({
+            LocalMusicViewPrefs.setUniversalSort(context, tab.name, currentSort)
+            folderState.groupSorts = folderState.groupSorts + (tab to currentSort)
+            folderState.savedScrollByTab = folderState.savedScrollByTab - tab
+            Toast.makeText(context, R.string.local_sort_applied_all, Toast.LENGTH_SHORT).show()
+            onSortApplied()
+        }) else null,
         isHubLayout = isHub,
         onToggleLocalLayout = if (isLocalRoot) ({
             AppSettings.setLocalMusicLayout(
@@ -395,6 +403,7 @@ private fun FrostedFolderMenu(
     onManageFolders: (() -> Unit)? = null,
     onClearLibrary: (() -> Unit)? = null,
     onSort: (LocalMusicSort) -> Unit,
+    onApplySortToAll: (() -> Unit)? = null,
     isHubLayout: Boolean = false,
     onToggleLocalLayout: (() -> Unit)? = null,
     onToggleViewType: (() -> Unit)?,
@@ -453,6 +462,13 @@ private fun FrostedFolderMenu(
                     }
                     onSort(next)
                 },
+            )
+        }
+        onApplySortToAll?.let { applyAll ->
+            FrostedMenuRow(
+                label = stringResource(R.string.local_apply_sort_to_all),
+                checked = false,
+                onClick = applyAll,
             )
         }
         if (hasActionsSection) {

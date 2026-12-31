@@ -95,13 +95,7 @@ object MusicVideoEngine {
 
     private const val TAG = "MusicVideo"
 
-    /** Past this the picture jumps to the audio; under it, its rate is nudged. */
-    private const val SEEK_DRIFT_MS = 280L
-    private const val IGNORE_DRIFT_MS = 25L
     private const val SYNC_EVERY_MS = 180L
-
-    /** No second seek inside this, while the first is still landing. */
-    private const val SEEK_COOLDOWN_MS = 900L
 
     /** How long the picture outlives its last surface: a rotation, a sheet reopened. */
     private const val RELEASE_GRACE_MS = 4_000L
@@ -144,11 +138,7 @@ object MusicVideoEngine {
     private var alignmentJob: Job? = null
     private var syncJob: Job? = null
     private var releaseJob: Job? = null
-    private var lastSeekAt = 0L
-    private var seekStartedAt = 0L
-
-    /** How far ahead of the audio a seek is aimed: what the last mid-playback seek took to land. */
-    private var seekLeadMs = 180L
+    private val syncController = MusicVideoSyncController()
 
     /** Resolved streams by video: the stream, the height it was asked at, and when. */
     private val streams = LinkedHashMap<String, Triple<InnerTubeXResolver.VideoStream, Int, Long>>()
@@ -261,9 +251,16 @@ object MusicVideoEngine {
             newPosition: Player.PositionInfo,
             reason: Int,
         ) {
-            // A seek on the audio: follow it at once rather than on the next tick.
-            lastSeekAt = 0L
-            sync()
+            // Only snap immediately on real seeks or track transitions; ignore
+            // internal Media3 or silence-skip discontinuities.
+            if (reason == Player.DISCONTINUITY_REASON_SEEK ||
+                reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT ||
+                reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION ||
+                reason == Player.DISCONTINUITY_REASON_SKIP
+            ) {
+                syncController.onDiscontinuity()
+                sync()
+            }
         }
     }
 
@@ -287,10 +284,8 @@ object MusicVideoEngine {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
-            if (playbackState == Player.STATE_READY && seekStartedAt > 0L) {
-                val took = System.currentTimeMillis() - seekStartedAt
-                seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 500L)
-                seekStartedAt = 0L
+            if (playbackState == Player.STATE_READY) {
+                syncController.onVideoReady(SystemClock.elapsedRealtime())
             }
         }
 
@@ -482,7 +477,7 @@ object MusicVideoEngine {
                 }
                 if (refined != null && companion === shown && isCurrent()) {
                     companion = shown.copy(videoTime = refined)
-                    lastSeekAt = 0L
+                    syncController.onVideoMapChanged()
                     sync()
                 }
             }
@@ -772,11 +767,14 @@ object MusicVideoEngine {
             loadedProfile = stream.profileId
             val start = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
             val playing = controller?.isPlaying == true
-            exo.setMediaSource(source, picturePosition(start + if (playing) seekLeadMs else 0L))
-            exo.playWhenReady = controller?.isPlaying == true
+            val nowMs = SystemClock.elapsedRealtime()
+            syncController.reset(nowMs = nowMs, initialAudioPosMs = start)
+            exo.setMediaSource(
+                source,
+                picturePosition(start + if (playing) syncController.currentSeekLeadMs else 0L),
+            )
+            exo.playWhenReady = playing
             exo.prepare()
-            lastSeekAt = System.currentTimeMillis()
-            seekStartedAt = 0L
             startSync()
         }
     }
@@ -809,6 +807,7 @@ object MusicVideoEngine {
         loadJob = null
         syncJob?.cancel()
         syncJob = null
+        syncController.reset()
         loadedId = null
         loadedProfile = null
         _shownVideoId.value = null
@@ -836,41 +835,30 @@ object MusicVideoEngine {
         val audio = controller ?: return
         val exo = player ?: return
         if (loadedId == null || exo.playbackState == Player.STATE_IDLE) return
-        val speed = audio.playbackParameters.speed
-        val audioPos = picturePosition(audio.currentPosition)
-        val now = System.currentTimeMillis()
-        if (exo.playbackState == Player.STATE_ENDED) {
-            // A repeat or seek can take the audio back into the clip after its last frame.
-            if (audioPos < exo.duration - 100L && now - lastSeekAt > 120L) seek(exo, audioPos)
-            return
-        }
-        if (!audio.isPlaying) {
-            exo.playWhenReady = false
-            setSpeed(exo, speed)
-            // Paused: the exact frame, so a scrub shows where it lands.
-            if (abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L) seek(exo, audioPos)
-            return
-        }
-        exo.playWhenReady = true
-        if (exo.playbackState == Player.STATE_BUFFERING) return
-        val drift = exo.currentPosition - audioPos
-        if (abs(drift) > SEEK_DRIFT_MS) {
-            if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, picturePosition(audio.currentPosition + seekLeadMs))
-            return
-        }
-        // Catch up (or wait) smoothly rather than jumping.
-        val nudge = if (abs(drift) > IGNORE_DRIFT_MS) (-drift / 650f).coerceIn(-0.15f, 0.15f) else 0f
-        setSpeed(exo, speed * (1f + nudge))
+        val baseSpeed = audio.playbackParameters.speed
+        val action = syncController.evaluate(
+            rawAudioPosMs = audio.currentPosition,
+            audioIsPlaying = audio.isPlaying,
+            audioSpeed = baseSpeed,
+            videoPosMs = exo.currentPosition,
+            videoDurationMs = exo.duration,
+            videoIsBuffering = exo.playbackState == Player.STATE_BUFFERING,
+            videoIsEnded = exo.playbackState == Player.STATE_ENDED,
+            nowMs = SystemClock.elapsedRealtime(),
+            mapToVideoPosition = ::picturePosition,
+        )
+        action.playWhenReady?.let { exo.playWhenReady = it }
+        action.targetSpeed?.let { setSpeed(exo, it, baseSpeed) }
+        action.seekToMs?.let { exo.seekTo(it.coerceAtLeast(0L)) }
     }
 
-    private fun seek(exo: ExoPlayer, positionMs: Long) {
-        lastSeekAt = System.currentTimeMillis()
-        seekStartedAt = lastSeekAt
-        exo.seekTo(positionMs.coerceAtLeast(0L))
-    }
-
-    private fun setSpeed(exo: ExoPlayer, speed: Float) {
-        if (abs(exo.playbackParameters.speed - speed) > 0.005f) {
+    private fun setSpeed(exo: ExoPlayer, speed: Float, baseSpeed: Float) {
+        val threshold = if (abs(speed - baseSpeed) < 0.001f) {
+            MusicVideoSyncController.BASE_SPEED_SNAP_THRESHOLD
+        } else {
+            MusicVideoSyncController.SPEED_UPDATE_THRESHOLD
+        }
+        if (abs(exo.playbackParameters.speed - speed) > threshold) {
             exo.playbackParameters = PlaybackParameters(speed)
         }
     }

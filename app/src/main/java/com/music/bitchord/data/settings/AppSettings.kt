@@ -432,6 +432,9 @@ object AppSettings {
     /** Stop playback when the app is swiped away from the recent apps screen. */
     val stopOnTaskRemoved = MutableStateFlow(true)
 
+    /** Keep playing without requesting or yielding Android audio focus to other apps. */
+    val playAlongsideOtherApps = MutableStateFlow(false)
+
     /** Hides the volume slider on the main player, leaving the rest of the layout to reflow. */
     val hideVolumeBar = MutableStateFlow(false)
     val hideVinylVolumeBar = MutableStateFlow(false)
@@ -440,6 +443,7 @@ object AppSettings {
     val hideSpeakerVolumeBar = MutableStateFlow(false)
     val posterVisualizer = MutableStateFlow(false)
     val posterInteractiveLyrics = MutableStateFlow(true)
+    val posterWordZoom = MutableStateFlow(true)
     val posterAnimatedArtwork = MutableStateFlow(true)
     val vinylLandscapeFullDisc = MutableStateFlow(false)
     val tapeDeckWholeReels = MutableStateFlow(true)
@@ -1251,6 +1255,7 @@ object AppSettings {
     fun setReduceAnimation(value: Boolean)= setReduceAnimationImpl(value)
     fun setOnboardingComplete()= setOnboardingCompleteImpl()
     fun setStopOnTaskRemoved(value: Boolean)= setStopOnTaskRemovedImpl(value)
+    fun setPlayAlongsideOtherApps(value: Boolean)= setPlayAlongsideOtherAppsImpl(value)
     fun setHideVolumeBar(value: Boolean)= setHideVolumeBarImpl(value)
     fun setHideStatusBarInPlayer(value: Boolean)= setHideStatusBarInPlayerImpl(value)
     fun setHideSongStatus(value: Boolean)= setHideSongStatusImpl(value)
@@ -1317,6 +1322,7 @@ object AppSettings {
     fun setNowPlayingLayout(value: NowPlayingLayout)= setNowPlayingLayoutImpl(value)
     fun setPosterVisualizer(enabled: Boolean)= setPosterVisualizerImpl(enabled)
     fun setPosterInteractiveLyrics(enabled: Boolean)= setPosterInteractiveLyricsImpl(enabled)
+    fun setPosterWordZoom(enabled: Boolean) = setPosterWordZoomImpl(enabled)
     fun setPosterAnimatedArtwork(enabled: Boolean)= setPosterAnimatedArtworkImpl(enabled)
     fun setTapeDeckWholeReels(enabled: Boolean)= setTapeDeckWholeReelsImpl(enabled)
     fun setTapeDeckReelsLevel(enabled: Boolean)= setTapeDeckReelsLevelImpl(enabled)

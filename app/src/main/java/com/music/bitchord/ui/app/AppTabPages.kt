@@ -103,6 +103,8 @@ import com.music.bitchord.ui.SearchSource
 import com.music.bitchord.ui.components.dialogs.BrowseTarget
 import com.music.bitchord.ui.components.chrome.GlassMotion
 import com.music.bitchord.ui.components.LocalPlayingBarsMotion
+import com.music.bitchord.ui.components.LocalSongPicking
+import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.ReorderPlaylistPage
 import com.music.bitchord.ui.components.backdrop.backdrops.LayerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.layerBackdrop
@@ -118,6 +120,7 @@ import com.music.bitchord.ui.replay.ReplayStoryPage
 import com.music.bitchord.ui.replay.ReplayScreen
 import com.music.bitchord.ui.screens.integrations.AccountAndScrobblingScreen
 import com.music.bitchord.ui.screens.detail.DetailScreen
+import com.music.bitchord.ui.screens.detail.DetailTrackSelectionBar
 import com.music.bitchord.ui.screens.integrations.DiscordScreen
 import com.music.bitchord.ui.screens.integrations.DriveBackupScreen
 import com.music.bitchord.ui.screens.integrations.DriveDevicesScreen
@@ -306,96 +309,112 @@ private fun HomeTabContent(
     val speedDialLabel = stringResource(R.string.home_speed_dial)
     val navigator = viewModel.navigator
 
-    HomeScreen(
-        state = visibleHomeState,
-        listState = shell.homeListState,
-        currentSong = player.song,
-        isPlaying = player.isPlaying,
-        title = stringResource(R.string.listen_now),
-        signedIn = signedIn,
-        onSignIn = { shell.webSession = WebSessionMode.SIGN_IN },
-        onItemClick = { item, shelfTitle ->
-            val song = actions.shelfSong(item)
-            val browseId = item.browseId
-            when {
-                song != null -> actions.playRadio(song, QueueSource(shelfTitle, PlaybackSourceType.HOME))
-                browseId != null -> viewModel.openDetail(
-                    browseId = browseId,
-                    title = item.title,
-                    subtitle = item.subtitle,
-                    thumbnailUrl = item.thumbnailUrl,
-                )
-            }
-        },
-        onItemLongPress = actions::onShelfLongPress,
-        onRetry = viewModel::loadHome,
-        refreshing = refreshing,
-        onRefresh = { viewModel.refresh(MainViewModel.Feed.HOME) },
-        pullState = homePull,
-        contentPadding = listPadding,
-        onLoadMore = viewModel::loadMoreHome,
-        loadingMore = homeLoadingMore,
-        recentlyPlayedLoading = homeRecentlyPlayedLoading && HomeSections.visible(HomeSections.RECENTS, homeSections),
-        topPicks = topPicks,
-        topPicksLoading = topPicksLoading,
-        listenerName = account?.name,
-        homeSections = homeSections,
-        featuredHeightLimit = minOf(
-            windowHeight * 0.56f,
-            (windowHeight - listPadding.calculateTopPadding() -
-                listPadding.calculateBottomPadding() - 100.dp).coerceAtLeast(140.dp),
-        ),
-        onTopPickClick = { pick, label ->
-            if (pick.kind == TopPickKind.CONTINUE_LISTENING) {
-                if (player.isPlaying) shell.showNowPlaying = true else actions.togglePlayPause()
-            } else {
-                actions.openTopPick(pick, label)
-            }
-        },
-        onMoodClick = if (HomeSections.visible(HomeSections.MOODS, homeSections)) actions::playMood else null,
-        onMoodsShowAll = { navigator.push(AppRoute.Moods) },
-        exploreTitle = exploreLabel,
-        onExploreClick = {
-            viewModel.closeMoodGenre()
-            navigator.push(AppRoute.Explore)
-            viewModel.onExploreShown()
-        },
-        radioTitle = stringResource(R.string.radio),
-        onRadioClick = {
-            navigator.push(AppRoute.Radio)
-            viewModel.onMixesShown()
-        },
-        artworkMotion = artworkMotion,
-        replayYear = replayYearBadge,
-        onTopPickLongPress = { pick ->
-            shell.featuredHeldPick = pick.takeIf {
-                pick.kind == TopPickKind.CONTINUE_LISTENING && player.song != null
-            }
-            handleTopPickLongPress(pick, player.song, shell::openSongMenu, shell::openBrowseMenu)
-        },
-        speedDialSongs = speedDialSongs,
-        pinnedSpeedDialIds = pinnedSpeedDialSet,
-        onSpeedDialClick = { song ->
-            if (song.isDirectFilePlayback) {
-                actions.playFrom(listOf(song), 0, QueueSource(speedDialLabel, PlaybackSourceType.HOME))
-            } else {
-                actions.playRadio(song, QueueSource(speedDialLabel, PlaybackSourceType.HOME))
-            }
-        },
-        onSpeedDialPinToggle = { song ->
-            val wasPinned = AppSettings.pinnedSpeedDial.value.any { it.videoId == song.videoId }
-            val nowPinned = AppSettings.togglePinnedSpeedDial(song, localOnly = localOnly)
-            if (!wasPinned && !nowPinned) {
-                Toast.makeText(context, R.string.speed_dial_pin_limit, Toast.LENGTH_SHORT).show()
-            }
-        },
-        onSpeedDialPlayNext = actions::playNext,
-        onSpeedDialMore = shell::openSongMenu,
-        onFlowPlay = actions::startFlow,
-        flowLoadingMood = flowLoadingMood,
-        isLandscape = isLandscape,
-        onContinuePlayPause = actions::togglePlayPause,
-    )
+    val selection = shell.trackSelection
+    val selectionHost = remember(actions) { actions.trackSelectionHost(backClears = true) }
+    CompositionLocalProvider(LocalSongPicking provides selection) {
+        HomeScreen(
+            state = visibleHomeState,
+            listState = shell.homeListState,
+            currentSong = player.song,
+            isPlaying = player.isPlaying,
+            title = stringResource(R.string.listen_now),
+            signedIn = signedIn,
+            onSignIn = { shell.webSession = WebSessionMode.SIGN_IN },
+            onItemClick = { item, shelfTitle ->
+                val song = actions.shelfSong(item)
+                val browseId = item.browseId
+                when {
+                    song != null -> actions.playRadio(song, QueueSource(shelfTitle, PlaybackSourceType.HOME))
+                    browseId != null -> viewModel.openDetail(
+                        browseId = browseId,
+                        title = item.title,
+                        subtitle = item.subtitle,
+                        thumbnailUrl = item.thumbnailUrl,
+                    )
+                }
+            },
+            onItemLongPress = actions::onShelfLongPress,
+            onRetry = viewModel::loadHome,
+            refreshing = refreshing,
+            onRefresh = { viewModel.refresh(MainViewModel.Feed.HOME) },
+            pullState = homePull,
+            contentPadding = PaddingValues(
+                top = listPadding.calculateTopPadding() + if (selection.active) 60.dp else 0.dp,
+                bottom = listPadding.calculateBottomPadding(),
+            ),
+            onLoadMore = viewModel::loadMoreHome,
+            loadingMore = homeLoadingMore,
+            recentlyPlayedLoading = homeRecentlyPlayedLoading && HomeSections.visible(HomeSections.RECENTS, homeSections),
+            topPicks = topPicks,
+            topPicksLoading = topPicksLoading,
+            listenerName = account?.name,
+            homeSections = homeSections,
+            featuredHeightLimit = minOf(
+                windowHeight * 0.56f,
+                (windowHeight - listPadding.calculateTopPadding() -
+                    listPadding.calculateBottomPadding() - 100.dp).coerceAtLeast(140.dp),
+            ),
+            onTopPickClick = { pick, label ->
+                if (pick.kind == TopPickKind.CONTINUE_LISTENING) {
+                    if (player.isPlaying) shell.showNowPlaying = true else actions.togglePlayPause()
+                } else {
+                    actions.openTopPick(pick, label)
+                }
+            },
+            onMoodClick = if (HomeSections.visible(HomeSections.MOODS, homeSections)) actions::playMood else null,
+            onMoodsShowAll = { navigator.push(AppRoute.Moods) },
+            exploreTitle = exploreLabel,
+            onExploreClick = {
+                viewModel.closeMoodGenre()
+                navigator.push(AppRoute.Explore)
+                viewModel.onExploreShown()
+            },
+            radioTitle = stringResource(R.string.radio),
+            onRadioClick = {
+                navigator.push(AppRoute.Radio)
+                viewModel.onMixesShown()
+            },
+            artworkMotion = artworkMotion,
+            replayYear = replayYearBadge,
+            onTopPickLongPress = { pick ->
+                shell.featuredHeldPick = pick.takeIf {
+                    pick.kind == TopPickKind.CONTINUE_LISTENING && player.song != null
+                }
+                handleTopPickLongPress(pick, player.song, shell::openSongMenu, shell::openBrowseMenu)
+            },
+            speedDialSongs = speedDialSongs,
+            pinnedSpeedDialIds = pinnedSpeedDialSet,
+            onSpeedDialClick = { song ->
+                if (song.isDirectFilePlayback) {
+                    actions.playFrom(listOf(song), 0, QueueSource(speedDialLabel, PlaybackSourceType.HOME))
+                } else {
+                    actions.playRadio(song, QueueSource(speedDialLabel, PlaybackSourceType.HOME))
+                }
+            },
+            onSpeedDialPinToggle = { song ->
+                val wasPinned = AppSettings.pinnedSpeedDial.value.any { it.videoId == song.videoId }
+                val nowPinned = AppSettings.togglePinnedSpeedDial(song, localOnly = localOnly)
+                if (!wasPinned && !nowPinned) {
+                    Toast.makeText(context, R.string.speed_dial_pin_limit, Toast.LENGTH_SHORT).show()
+                }
+            },
+            onSpeedDialPlayNext = actions::playNext,
+            onSpeedDialMore = shell::openSongMenu,
+            onFlowPlay = actions::startFlow,
+            flowLoadingMood = flowLoadingMood,
+            isLandscape = isLandscape,
+            onContinuePlayPause = actions::togglePlayPause,
+        )
+    }
+    if (selection.active) {
+        // Home is shelves rather than one list, so there is nothing for Select all to take.
+        DetailTrackSelectionBar(
+            state = selection,
+            host = selectionHost,
+            songs = emptyList(),
+            modifier = Modifier.padding(top = listPadding.calculateTopPadding(), start = PAGE_GUTTER, end = PAGE_GUTTER),
+        )
+    }
 }
 
 @Composable
@@ -427,14 +446,8 @@ private fun SearchTabContent(
         metered = AppSettings.meteredConnection.collectAsStateWithLifecycle().value,
         override = AppSettings.streamCeilingOverride.collectAsStateWithLifecycle().value,
     )
-    val searchSelection = remember { com.music.bitchord.ui.screens.detail.DetailTrackSelectionState() }
-    val searchSelectionHost = remember(actions) {
-        com.music.bitchord.ui.screens.detail.DetailTrackSelectionHost(
-            onAddToPlaylist = actions::openBulkPlaylistPicker,
-            onAddToQueue = actions::addSongsToQueue,
-        )
-    }
-    androidx.activity.compose.BackHandler(enabled = searchSelection.active) { searchSelection.clear() }
+    val searchSelection = shell.trackSelection
+    val searchSelectionHost = remember(actions) { actions.trackSelectionHost() }
 
     SearchScreen(
         query = query,
@@ -703,6 +716,7 @@ private fun LibraryTabContent(
                     shell.replayLandingPage = page
                     navigator.push(AppRoute.Replay)
                 },
+                localOnly = localOnly,
             )
         },
         onSignIn = { shell.webSession = WebSessionMode.SIGN_IN },
@@ -720,6 +734,7 @@ private fun LibraryTabContent(
                 ?: song.localAlbumArtwork?.takeIf(String::isNotBlank)
                 ?: song.thumbnailUrl
         },
+        startPaneScrollState = shell.libraryStartPaneScrollState,
     )
 }
 

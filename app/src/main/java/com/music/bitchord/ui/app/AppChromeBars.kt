@@ -86,6 +86,9 @@ import com.music.bitchord.sharedui.resources.search_library_hint
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.SearchSource
 import com.music.bitchord.ui.components.chrome.BottomFadeScrim
+import com.music.bitchord.extension.ExtensionPages
+import com.music.bitchord.ui.extension.ExtensionSlot
+import com.rechord.extension.UiSlot
 import com.music.bitchord.ui.components.chrome.BottomTab
 import com.music.bitchord.ui.components.dialogs.BrowseTarget
 import com.music.bitchord.ui.components.FLOATING_BAR_MAX_WIDTH
@@ -155,8 +158,7 @@ internal fun BoxScope.AppTopChromeBar(
     scrolled: Boolean,
     replayScrolled: Boolean,
     detailScrolled: Boolean,
-    currentFeed: MainViewModel.Feed?,
-    refreshing: Set<MainViewModel.Feed>,
+    isPullRefreshing: Boolean,
     currentPull: PullToRefreshState?,
     songSort: SongSort,
 ) {
@@ -253,7 +255,7 @@ internal fun BoxScope.AppTopChromeBar(
                     else -> scrolled || shell.selectedTab == TAB_SEARCH
                 }
             },
-            refreshing = currentFeed != null && currentFeed in refreshing,
+            refreshing = isPullRefreshing,
             pullFraction = { currentPull?.distanceFraction ?: 0f },
             onBack = when {
                 route != null || detail != null || selectedMoodGenre != null -> actions::goBack
@@ -355,6 +357,8 @@ private fun resolveTopBarTitle(
     is AppRoute.SettingsSection -> stringResource(route.category.title)
     is AppRoute.SettingsChoice -> stringResource(route.choice.title)
     AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
+    AppRoute.Extensions -> stringResource(R.string.extensions)
+    is AppRoute.ExtensionPage -> ExtensionPages.find(route.extensionId, route.pageId)?.title.orEmpty()
     AppRoute.Replay -> stringResource(R.string.replay)
     null -> when {
         detail != null && detailActiveShelf != null -> detailActiveShelf.title
@@ -814,6 +818,14 @@ internal fun BoxScope.AppBottomChromeBars(
         haptics.play(Haptic.Select)
         scrollJob?.cancel()
         scrollJob = scrollScope.launch {
+            if (shell.selectedTab == TAB_LIBRARY && shell.libraryStartPaneScrollState.value > 0) {
+                launch {
+                    shell.libraryStartPaneScrollState.animateScrollTo(
+                        value = 0,
+                        animationSpec = tween(SCROLL_TO_TOP_DURATION_MS, easing = FastOutSlowInEasing),
+                    )
+                }
+            }
             currentListState.scrollToTopEased()
         }
     }
@@ -894,29 +906,31 @@ internal fun BoxScope.AppBottomChromeBars(
         ) {
             Isolated {
                 QueueActionNoticeHost(shell.queueNotice)
-                GlassNavBar(
-                    tabs = tabs,
-                    selectedIndex = selectedBarIndex,
-                    onTabSelected = actions::onTabSelected,
-                    scrollConnection = shell.navBarScroll,
-                    song = player.song,
-                    isPlaying = player.isPlaying,
-                    isLoading = playPauseBusy,
-                    animationsActive = !shell.showNowPlaying,
-                    onPlayPause = actions::togglePlayPause,
-                    onNext = { controller?.seekToNextMediaItem() },
-                    onPrevious = { controller?.seekToPrevious() },
-                    onExpand = onExpand,
-                    controlsLocked = controlsLocked,
-                    onBlockedControl = actions::showHostOnlyNotice,
-                    dock = activeDock,
-                    pull = shell.playerSheetMotion.takeIf { !reducePlayerMotion },
-                    modifier = Modifier.fillMaxWidth(),
-                    onActiveTabTap = onActiveTabTap,
-                    autoMixArtwork = miniArtwork,
-                    position = player.position,
-                    durationMs = player.durationMs,
-                )
+                ExtensionSlot(UiSlot.BOTTOM_BAR) {
+                    GlassNavBar(
+                        tabs = tabs,
+                        selectedIndex = selectedBarIndex,
+                        onTabSelected = actions::onTabSelected,
+                        scrollConnection = shell.navBarScroll,
+                        song = player.song,
+                        isPlaying = player.isPlaying,
+                        isLoading = playPauseBusy,
+                        animationsActive = !shell.showNowPlaying,
+                        onPlayPause = actions::togglePlayPause,
+                        onNext = { controller?.seekToNextMediaItem() },
+                        onPrevious = { controller?.seekToPrevious() },
+                        onExpand = onExpand,
+                        controlsLocked = controlsLocked,
+                        onBlockedControl = actions::showHostOnlyNotice,
+                        dock = activeDock,
+                        pull = shell.playerSheetMotion.takeIf { !reducePlayerMotion },
+                        modifier = Modifier.fillMaxWidth(),
+                        onActiveTabTap = onActiveTabTap,
+                        autoMixArtwork = miniArtwork,
+                        position = player.position,
+                        durationMs = player.durationMs,
+                    )
+                }
             }
         }
     } else {
@@ -932,19 +946,46 @@ internal fun BoxScope.AppBottomChromeBars(
         ) {
             Isolated {
                 QueueActionNoticeHost(shell.queueNotice)
-                if (sideBySideChrome) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Bottom,
-                    ) {
-                        FloatingBottomBar(
-                            tabs = tabs,
-                            selectedIndex = selectedBarIndex,
-                            hazeState = shell.hazeState,
-                            onTabSelected = actions::onTabSelected,
-                            onActiveTabTap = onActiveTabTap,
-                            modifier = Modifier.weight(if (tabs.size >= 5) 1.18f else 1.08f),
-                        )
+                ExtensionSlot(UiSlot.BOTTOM_BAR) {
+                    if (sideBySideChrome) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            FloatingBottomBar(
+                                tabs = tabs,
+                                selectedIndex = selectedBarIndex,
+                                hazeState = shell.hazeState,
+                                onTabSelected = actions::onTabSelected,
+                                onActiveTabTap = onActiveTabTap,
+                                modifier = Modifier.weight(if (tabs.size >= 5) 1.18f else 1.08f),
+                            )
+                            player.song?.let { song ->
+                                MiniPlayer(
+                                    song = song,
+                                    isPlaying = player.isPlaying,
+                                    isLoading = playPauseBusy,
+                                    animationsActive = !shell.showNowPlaying,
+                                    hazeState = shell.hazeState,
+                                    onPlayPause = actions::togglePlayPause,
+                                    onNext = { controller?.seekToNextMediaItem() },
+                                    onPrevious = { controller?.seekToPrevious() },
+                                    onExpand = onExpand,
+                                    controlsLocked = controlsLocked,
+                                    onBlockedControl = actions::showHostOnlyNotice,
+                                    dock = activeDock,
+                                    pull = shell.playerSheetMotion.takeIf { !reducePlayerMotion },
+                                    modifier = Modifier
+                                        .weight(if (tabs.size >= 5) 0.82f else 0.92f)
+                                        .windowInsetsPadding(floatingBarInsets)
+                                        .padding(bottom = NAV_BAR_LIFT),
+                                    autoMixArtwork = miniArtwork,
+                                    position = player.position,
+                                    durationMs = player.durationMs,
+                                )
+                            }
+                        }
+                    } else {
                         player.song?.let { song ->
                             MiniPlayer(
                                 song = song,
@@ -960,46 +1001,21 @@ internal fun BoxScope.AppBottomChromeBars(
                                 onBlockedControl = actions::showHostOnlyNotice,
                                 dock = activeDock,
                                 pull = shell.playerSheetMotion.takeIf { !reducePlayerMotion },
-                                modifier = Modifier
-                                    .weight(if (tabs.size >= 5) 0.82f else 0.92f)
-                                    .windowInsetsPadding(floatingBarInsets)
-                                    .padding(bottom = NAV_BAR_LIFT),
+                                modifier = Modifier.fillMaxWidth(),
                                 autoMixArtwork = miniArtwork,
                                 position = player.position,
                                 durationMs = player.durationMs,
                             )
+                            Spacer(Modifier.height(8.dp))
                         }
-                    }
-                } else {
-                    player.song?.let { song ->
-                        MiniPlayer(
-                            song = song,
-                            isPlaying = player.isPlaying,
-                            isLoading = playPauseBusy,
-                            animationsActive = !shell.showNowPlaying,
+                        FloatingBottomBar(
+                            tabs = tabs,
+                            selectedIndex = selectedBarIndex,
                             hazeState = shell.hazeState,
-                            onPlayPause = actions::togglePlayPause,
-                            onNext = { controller?.seekToNextMediaItem() },
-                            onPrevious = { controller?.seekToPrevious() },
-                            onExpand = onExpand,
-                            controlsLocked = controlsLocked,
-                            onBlockedControl = actions::showHostOnlyNotice,
-                            dock = activeDock,
-                            pull = shell.playerSheetMotion.takeIf { !reducePlayerMotion },
-                            modifier = Modifier.fillMaxWidth(),
-                            autoMixArtwork = miniArtwork,
-                            position = player.position,
-                            durationMs = player.durationMs,
+                            onTabSelected = actions::onTabSelected,
+                            onActiveTabTap = onActiveTabTap,
                         )
-                        Spacer(Modifier.height(8.dp))
                     }
-                    FloatingBottomBar(
-                        tabs = tabs,
-                        selectedIndex = selectedBarIndex,
-                        hazeState = shell.hazeState,
-                        onTabSelected = actions::onTabSelected,
-                        onActiveTabTap = onActiveTabTap,
-                    )
                 }
             }
         }

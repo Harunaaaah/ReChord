@@ -154,6 +154,7 @@ import kotlinx.coroutines.withContext
 
 import androidx.compose.runtime.Stable
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppReleaseDetailPage(
     page: DetailPage,
@@ -175,6 +176,7 @@ internal fun AppReleaseDetailPage(
     folderViewTypeOf: (String) -> LibraryViewType,
     importLocalPlaylist: () -> Unit,
     launchMediaPermission: () -> Unit,
+    pullStates: AppPullRefreshStates,
     listPadding: PaddingValues,
 ) {
     val localMusicScanMode by AppSettings.localMusicScanMode.collectAsStateWithLifecycle()
@@ -219,7 +221,10 @@ internal fun AppReleaseDetailPage(
                 playSongsNext = actions::playSongsNext,
                 addSongsToQueue = actions::addSongsToQueue,
                 onOpenDownloadsPlaylistPicker = actions::openBulkPlaylistPicker,
-                onOpenOfflinePlaylistPicker = { sel -> shell.offlinePlaylistTarget = sel },
+                onOpenOfflinePlaylistPicker = { sel, onAdded ->
+                    shell.offlinePlaylistTarget = sel
+                    shell.onOfflinePlaylistAdded = onAdded
+                },
                 playFrom = { songs, idx, src -> actions.playFrom(songs, idx, src) },
                 showQueueNotice = shell::showQueueNotice,
             ),
@@ -455,12 +460,33 @@ internal fun AppReleaseDetailPage(
         folder = folder,
         contentPadding = listPadding,
         floatingBarsHeightPx = { railBarsPx(windowWidth, windowHeight, shell.floatingBarsHeight.intValue) },
-        onRefreshPlaylist = if (
-            PlaylistSnapshotCache.isPlaylist(page.browseId) ||
-            SpotifySnapshotCache.isSpotifyPlaylist(page.browseId)
-        ) {
-            { viewModel.refreshPlaylist(page.browseId) }
-        } else null,
+        pullState = when {
+            isRefreshablePlaylistBrowseId(page.browseId) -> pullStates.detail
+            isOnlineRefreshableDetail(page.browseId, page.browseId.isDeviceFolder()) -> pullStates.detail
+            page.browseId == "local:all" && localMusicScanMode != LocalMusicScanMode.NOT_CONFIGURED -> pullStates.local
+            else -> null
+        },
+        pullRefreshing = when {
+            isRefreshablePlaylistBrowseId(page.browseId) -> pullStates.detailPlaylistRefreshing
+            isOnlineRefreshableDetail(page.browseId, page.browseId.isDeviceFolder()) -> pullStates.detailOnlineRefreshing
+            page.browseId == "local:all" && localMusicScanMode != LocalMusicScanMode.NOT_CONFIGURED -> pullStates.localRefreshing
+            else -> false
+        },
+        onManualRefresh = when {
+            isRefreshablePlaylistBrowseId(page.browseId) -> ({
+                pullStates.onTriggerPlaylistPull()
+                viewModel.refreshPlaylist(page.browseId)
+            })
+            isOnlineRefreshableDetail(page.browseId, page.browseId.isDeviceFolder()) -> ({
+                viewModel.refreshOnlineDetail(page.browseId)
+            })
+            page.browseId == "local:all" && localMusicScanMode != LocalMusicScanMode.NOT_CONFIGURED -> ({
+                pullStates.onTriggerLocalPull()
+                viewModel.refreshLocalLibrary()
+            })
+            else -> null
+        },
+        isPlaylistRefreshable = isRefreshablePlaylistBrowseId(page.browseId),
         onOpenLocalGroup = { group ->
             if (group.songs.isEmpty()) {
                 viewModel.openDetail(
@@ -508,9 +534,7 @@ internal fun AppReleaseDetailPage(
         } else {
             null
         },
-        trackSelectionHost = com.music.bitchord.ui.screens.detail.DetailTrackSelectionHost(
-            onAddToPlaylist = actions::openBulkPlaylistPicker,
-            onAddToQueue = actions::addSongsToQueue,
+        trackSelectionHost = actions.trackSelectionHost(
             selectRequested = shell.detailSelectTracksBrowseId == page.browseId,
             onConsumeSelectRequest = {
                 if (shell.detailSelectTracksBrowseId == page.browseId) {

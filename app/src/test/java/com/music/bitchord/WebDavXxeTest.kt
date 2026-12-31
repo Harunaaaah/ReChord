@@ -6,6 +6,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import javax.xml.parsers.DocumentBuilder
+import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * PROPFIND responses are XML chosen by the server, so they are parsed as
@@ -92,4 +94,45 @@ class WebDavXxeTest {
         assertEquals("Artist - Title.flac", entries.first().displayName)
         assertEquals("audio/flac", entries.first().contentType)
     }
-}
+
+    @Test
+    fun `unsupported XInclude and ExpandEntityReferences setters still parse multistatus`() {
+        val delegate = DocumentBuilderFactory.newInstance()
+        val androidLikeFactory = object : DocumentBuilderFactory() {
+            override fun newDocumentBuilder(): DocumentBuilder = delegate.newDocumentBuilder()
+            override fun setAttribute(name: String?, value: Any?) { delegate.setAttribute(name, value) }
+            override fun getAttribute(name: String?): Any? = delegate.getAttribute(name)
+            override fun setFeature(name: String?, value: Boolean) { delegate.setFeature(name, value) }
+            override fun getFeature(name: String?): Boolean = delegate.getFeature(name)
+            override fun setNamespaceAware(awareness: Boolean) { delegate.isNamespaceAware = awareness }
+            override fun isNamespaceAware(): Boolean = delegate.isNamespaceAware
+            override fun setXIncludeAware(state: Boolean) {
+                throw UnsupportedOperationException("""This parser does not support specification "Unknown" version "0.0"""")
+            }
+            override fun setExpandEntityReferences(expandEntityRef: Boolean) {
+                throw UnsupportedOperationException("ExpandEntityReferences not supported")
+            }
+        }
+
+        val xml = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <d:multistatus xmlns:d="DAV:">
+              <d:response>
+                <d:href>/music/</d:href>
+                <d:displayname>music</d:displayname>
+                <d:resourcetype><d:collection/></d:resourcetype>
+              </d:response>
+              <d:response>
+                <d:href>/music/Artist%20-%20Title.flac</d:href>
+                <d:displayname>Artist - Title.flac</d:displayname>
+                <d:getcontenttype>audio/flac</d:getcontenttype>
+              </d:response>
+            </d:multistatus>
+        """.trimIndent()
+
+        val entries = WebDavClient.parseMultistatus(xml, dir, androidLikeFactory)
+
+        assertEquals(1, entries.size)
+        assertEquals("Artist - Title.flac", entries.first().displayName)
+    }
+} 

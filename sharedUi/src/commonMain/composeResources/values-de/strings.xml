@@ -313,4 +313,6 @@
     <string name="home_speed_dial">Kurzwahl</string>
     <string name="speed_dial_pin">An Kurzwahl anpinnen</string>
     <string name="speed_dial_unpin">Von Kurzwahl lösen</string>
+    <string name="queue_empty_title">Nichts als Nächstes</string>
+    <string name="queue_empty_subtitle">AutoPlay für Mix-Songs einschalten</string>
 </resources>

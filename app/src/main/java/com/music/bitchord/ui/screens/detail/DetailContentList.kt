@@ -27,7 +27,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import com.music.bitchord.ui.components.ShelfRow
+import com.music.bitchord.ui.components.rechordAnimateItem
 import com.music.bitchord.ui.components.chrome.LocalStartRailClearance
 import com.music.bitchord.ui.components.chrome.horizontalSafeInsets
 import com.music.bitchord.ui.components.chrome.liquidGlassRim
@@ -384,6 +385,7 @@ internal fun LazyListScope.detailSongsContent(
     onOpenLocalGroup: ((com.music.bitchord.data.local.LocalGroup) -> Unit)?,
     onLocalGroupLongPress: ((com.music.bitchord.data.local.LocalGroup) -> Unit)?,
     trackSelection: DetailTrackSelectionState? = null,
+    reduceAnimation: Boolean = false,
 ) {
             when (val state = page.songs) {
                 is UiState.Loading -> if (isLocalHub && folder != null && folderState != null) {
@@ -405,6 +407,7 @@ internal fun LazyListScope.detailSongsContent(
                         onSongClick = onSongClick,
                         onSongLongPress = onSongLongPress,
                         onSongSwipe = onSongSwipe,
+                        reduceAnimation = reduceAnimation,
                     )
                 } else {
                     detailSkeleton(isArtist)
@@ -430,6 +433,7 @@ internal fun LazyListScope.detailSongsContent(
                         onSongClick = onSongClick,
                         onSongLongPress = onSongLongPress,
                         onSongSwipe = onSongSwipe,
+                        reduceAnimation = reduceAnimation,
                     )
                 } else {
                     item { MessageState(state.message) }
@@ -453,6 +457,7 @@ internal fun LazyListScope.detailSongsContent(
                         onSongClick = onSongClick,
                         onSongLongPress = onSongLongPress,
                         onSongSwipe = onSongSwipe,
+                        reduceAnimation = reduceAnimation,
                     )
                 } else if (folder != null && folderState != null) {
                     localFolderItems(
@@ -503,14 +508,13 @@ internal fun LazyListScope.detailSongsContent(
                             BoxWithConstraints(Modifier.animateItem()) {
                                 val columnWidth = trackColumnWidth(maxWidth - gutter)
                                 val topSongsState = rememberLazyListState()
-                                LazyRow(
+                                ShelfRow(
                                     state = topSongsState,
                                     contentPadding = PaddingValues(
                                         start = ARTIST_CONTENT_GUTTER,
                                         end = ARTIST_CONTENT_GUTTER + gutter,
                                     ),
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    flingBehavior = rememberSnapFlingBehavior(lazyListState = topSongsState),
                                 ) {
                                     items(top.chunked(SONGS_PER_COLUMN)) { column ->
                                         Column(Modifier.width(columnWidth)) {
@@ -578,17 +582,19 @@ internal fun LazyListScope.detailSongsContent(
                         }
                         if (activeTree != null && activeTree.childFolders.isNotEmpty()) {
                             items(activeTree.childFolders, key = { "child-dir:${it.browseId}" }) { child ->
-                                LocalChildFolderRow(
-                                    group = child,
-                                    palette = palette,
-                                    onClick = { onOpenLocalGroup(child) },
-                                    onMore = onLocalGroupLongPress?.let { { it(child) } },
-                                )
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
-                                    thickness = 0.5.dp,
-                                    color = palette.divider,
-                                )
+                                Column(rechordAnimateItem(reduceAnimation)) {
+                                    LocalChildFolderRow(
+                                        group = child,
+                                        palette = palette,
+                                        onClick = { onOpenLocalGroup(child) },
+                                        onMore = onLocalGroupLongPress?.let { { it(child) } },
+                                    )
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
+                                        thickness = 0.5.dp,
+                                        color = palette.divider,
+                                    )
+                                }
                             }
                         }
                     }
@@ -652,7 +658,9 @@ internal fun LazyListScope.detailSongsContent(
                         val isTrackSelected = selectingOnline && song.videoId in trackSelection.selectedIds
                         SongRow(
                             song = displaySong,
-                            modifier = Modifier.padding(end = gutter),
+                            modifier = Modifier
+                                .padding(end = gutter)
+                                .then(rechordAnimateItem(reduceAnimation)),
                             onClick = {
                                 if (selectingOnline) {
                                     trackSelection.toggle(song)
@@ -723,6 +731,7 @@ internal fun LazyListScope.detailSuggestedAndSections(
     onActiveShelfChange: (HomeShelf?) -> Unit,
     handleSectionItemClick: (ShelfItem) -> Unit,
     handleSectionItemLongPress: ((ShelfItem) -> Unit)?,
+    reduceAnimation: Boolean = false,
 ) {
             if (suggested.isNotEmpty()) {
                 item(key = "suggested-heading") {
@@ -762,7 +771,7 @@ internal fun LazyListScope.detailSuggestedAndSections(
                     if (canShowAll) shelf.items.take(ARTIST_ROW_MAX_ITEMS) else shelf.items
                 }
                 val cardKeys = remember(displayItems) { uniqueKeys(displayItems) { it.browseId ?: it.videoId ?: it.title } }
-                Column(Modifier.padding(top = 22.dp)) {
+                Column(Modifier.padding(top = 22.dp).then(rechordAnimateItem(reduceAnimation))) {
                     SectionHeading(
                         title = shelf.title,
                         palette = palette,
@@ -771,14 +780,13 @@ internal fun LazyListScope.detailSuggestedAndSections(
                         modifier = Modifier.padding(end = gutter),
                     )
                     val carouselState = rememberLazyListState()
-                    LazyRow(
+                    ShelfRow(
                         state = carouselState,
                         contentPadding = PaddingValues(
                             start = ARTIST_CONTENT_GUTTER,
                             end = ARTIST_CONTENT_GUTTER + gutter,
                         ),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        flingBehavior = rememberSnapFlingBehavior(lazyListState = carouselState),
                     ) {
                         items(displayItems.size, key = { cardKeys[it] }, contentType = { "card" }) { index ->
                             val item = displayItems[index]

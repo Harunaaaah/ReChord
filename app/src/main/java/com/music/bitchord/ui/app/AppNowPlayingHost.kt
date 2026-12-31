@@ -158,7 +158,7 @@ internal fun AppPortraitNowPlayingSheet(
     val playPauseBusy by remember(player, awaitingPartyStart) {
         derivedStateOf { player.isLoading || awaitingPartyStart }
     }
-    val autoplayEnabled = if (localOnly) autoplay else autoplayEnabledFor(partyState, autoplay)
+    val autoplayEnabled = !localOnly && autoplayEnabledFor(partyState, autoplay)
     val sheetDensity = LocalDensity.current
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {

@@ -461,7 +461,11 @@ fun FrostedTopBar(
             }
         }
         HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
-        RefreshPuck(refreshing = refreshing, pullFraction = pullFraction)
+        RefreshPuck(
+            refreshing = refreshing,
+            pullFraction = pullFraction,
+            leadingRailWidth = leadingRailWidth,
+        )
     }
 }
 
@@ -720,7 +724,12 @@ fun TopBarAccountButton(
  * the content without taking any touches from it.
  */
 @Composable
-private fun RefreshPuck(refreshing: Boolean, pullFraction: () -> Float, modifier: Modifier = Modifier) {
+private fun RefreshPuck(
+    refreshing: Boolean,
+    pullFraction: () -> Float,
+    leadingRailWidth: Dp = 0.dp,
+    modifier: Modifier = Modifier,
+) {
     val currentFraction by rememberUpdatedState(pullFraction)
     val pulling by remember { derivedStateOf { currentFraction() > 0f } }
     if (!refreshing && !pulling) return
@@ -733,6 +742,7 @@ private fun RefreshPuck(refreshing: Boolean, pullFraction: () -> Float, modifier
                 layout(placeable.width, 0) { placeable.place(0, 0) }
             }
             .fillMaxWidth()
+            .padding(start = leadingRailWidth)
             .height(PUCK_REST + PUCK_SIZE + PUCK_OVERSHOOT + 12.dp)
             .clipToBounds(),
         contentAlignment = Alignment.TopCenter,
@@ -740,7 +750,10 @@ private fun RefreshPuck(refreshing: Boolean, pullFraction: () -> Float, modifier
         Box(
             modifier = Modifier
                 .graphicsLayer {
-                    val f = currentFraction().coerceIn(0f, 2f)
+                    val f = com.music.bitchord.ui.app.resolveRefreshPuckFraction(
+                        distanceFraction = currentFraction(),
+                        refreshing = refreshing,
+                    )
                     // Past the threshold the puck keeps following, but
                     // reluctantly, like the list under it.
                     val eased = if (f <= 1f) f else 1f + (f - 1f) * 0.35f

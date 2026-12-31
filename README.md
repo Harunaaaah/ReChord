@@ -52,6 +52,7 @@ Built on upstream **[BitChord](docs/UPSTREAM-SYNC-POLICY.md)** (YouTube Music, s
 - **Now Playing Skins (Phone & TV)** — **Default**, **Vinyl** (16 finishes + tonearm), **Poster** (interactive multi-line lyrics + motion artwork + rim visualizer), **Tape deck** (reel-to-reel deck with 5 metallic finishes), and **Speaker**, plus audio-first music videos.
 - **Local Hi-Res, Jellyfin & Downloads** — Multi-folder indexing (internal/SD/USB), **Jellyfin** personal server streaming, AIFF/MKA/ALAC/FLAC/DSD support, `.cue` splitting, multi-value genre splitting, `.m3u8`/`.pls` playlists, safe atomic tag editing, and custom download templates.
 - **Lyrics & Discovery** — Distinct Lyrics Styles, Auto-translate, Auto-romanize, Swap translated lyrics, unlocked share cards & videos, global & per-song offset, Auto-Sync, and Familiar / Discovery Autoplay.
+- **Extensions** — Add your own features or change existing ones with code made by others, off unless you turn it on ([docs/EXTENSIONS.md](docs/EXTENSIONS.md)).
 - **Smooth Everywhere** — Adaptive phone, tablet, **Android TV**, DAP, and car layouts with 22 liquid glass/chrome app icons and fast cold startup.
 - **Free & Open** — No ads, no paywalls, and local cross-fork backups.
 
@@ -76,7 +77,7 @@ Every APK is built from this repository, where complete **Corresponding Source**
 
 ## Build from Source
 
-Requires Android Studio, Android SDK, NDK 27, JDK 17, and Rust + `cargo-ndk` ([CONTRIBUTING.md](CONTRIBUTING.md) · [RECHORD-STANDARDS.md](docs/RECHORD-STANDARDS.md)).
+Requires Android Studio, Android SDK, NDK 27, CMake 3.31.6, JDK 17, and Rust + `cargo-ndk` ([CONTRIBUTING.md](CONTRIBUTING.md) · [RECHORD-STANDARDS.md](docs/RECHORD-STANDARDS.md)).
 
 ```bash
 ./gradlew :app:assembleDevDebug      # Phone preview debug build
@@ -91,6 +92,7 @@ Requires Android Studio, Android SDK, NDK 27, JDK 17, and Rust + `cargo-ndk` ([C
 - **[Auris](https://github.com/OreoMuncher45/Auris)** by **[@OreoMuncher45](https://github.com/OreoMuncher45)** *(GPL-3.0)* — **Behavioral inspiration & adapted components** for the **Audio Fidelity UI & score**, **skeleton loading**, and **startup optimization**.
 - **[usbdac](https://github.com/johnneerdael/usbdac)** by **[@johnneerdael](https://github.com/johnneerdael)** *(GPL-3.0-only; incorporating Flick Player MIT-licensed origins)* — Direct USB DAC core driver (Rust `usbdac-core` & Kotlin SDK; full license notices in [NOTICE](NOTICE)).
 - **Community Contributors** — **[@jomzxc](https://github.com/jomzxc)** (**Tape deck** skin, Speaker optimization & Wear OS packaging), **[@OwPor](https://github.com/OwPor)** (safe atomic tag writes, playlist recovery & Default layout polish), and **[@MaeSantos](https://github.com/MaeSantos)** (Global Lyrics Offset).
+- **[Siglo](https://github.com/albertzedrick/siglo)** by **Albert Zedrick Dela Cruz** *(SIL OFL 1.1)* — Bundled neogrotesk typeface available as the optional **Siglo** app font. Full license in [NOTICE](NOTICE).
 - **Third-Party Components** — Full third-party copyrights and licenses live in **[NOTICE](NOTICE)**.
 
 ## Contributors

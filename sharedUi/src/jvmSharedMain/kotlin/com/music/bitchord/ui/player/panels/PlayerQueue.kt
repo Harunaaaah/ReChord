@@ -2,6 +2,7 @@ package com.music.bitchord.ui.player.panels
 
 import com.music.bitchord.ui.components.trackArtSize
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
 import com.music.bitchord.sharedui.resources.*
 import com.music.bitchord.ui.components.DownloadedBadge
 import com.music.bitchord.ui.components.ExplicitSongTitle
@@ -797,6 +798,38 @@ internal fun InlineQueue(
                 if (autoplayEnabled || tracks.autoplay.isNotEmpty()) {
                     queueSection(tracks.autoplay, QueueSection.AUTOPLAY, drag, controlsLocked, jumpTo, onSongMenu,
                         swipesEnabled, reduceAnimation, canCommitSwipe, commitSwipe, selectionState, stopAfterTrack)
+                }
+                val isEmpty = tracks.history.isEmpty() &&
+                    tracks.user.isEmpty() &&
+                    tracks.context.isEmpty() &&
+                    tracks.append.isEmpty() &&
+                    tracks.autoplay.isEmpty() &&
+                    !autoplayEnabled
+                if (isEmpty) {
+                    item(key = "queue-empty-state") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 48.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.queue_empty_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Color.White.copy(alpha = 0.78f),
+                                textAlign = TextAlign.Center,
+                            )
+                            if (!controlsLocked) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = stringResource(Res.string.queue_empty_subtitle),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.50f),
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                    }
                 }
             }
             // The held row, drawn over the list where the finger is. Positioned

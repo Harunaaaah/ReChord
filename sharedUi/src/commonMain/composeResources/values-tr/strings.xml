@@ -313,4 +313,6 @@
     <string name="home_speed_dial">Hızlı Erişim</string>
     <string name="speed_dial_pin">Hızlı Erişim’e sabitle</string>
     <string name="speed_dial_unpin">Hızlı Erişim’den kaldır</string>
+    <string name="queue_empty_title">Sırada parça yok</string>
+    <string name="queue_empty_subtitle">Karışık şarkılar için Otomatik Oynatmayı açın</string>
 </resources>

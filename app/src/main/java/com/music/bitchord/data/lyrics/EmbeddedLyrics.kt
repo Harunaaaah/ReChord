@@ -72,7 +72,7 @@ object EmbeddedLyrics {
         if (filePath != null) {
             val file = File(filePath).takeIf { it.isFile && it.canRead() }
             if (file != null) {
-                return ReChordNative.extractEmbeddedLyricsFromPath(file.path)
+                return runCatching { ReChordNative.extractEmbeddedLyricsFromPath(file.path) }.getOrNull()
             }
         }
         openContentSeekableReader(context, uri)?.let { reader ->
@@ -82,7 +82,9 @@ object EmbeddedLyrics {
                 runCatching { reader.close() }
             }
         }
-        return open(context, uri)?.use { fromBytes(it.readAtMost(MAX_TAG_BYTES)) }
+        return runCatching {
+            open(context, uri)?.use { fromBytes(it.readAtMost(MAX_TAG_BYTES)) }
+        }.getOrNull()
     }
 
     /** The `lyrics.lrc` or `<basename>.lrc` sidecar next to [path], skipping `#cue:` virtual tracks. */
@@ -162,11 +164,13 @@ object EmbeddedLyrics {
     }
 
     private fun open(context: Context, uri: Uri): InputStream? =
-        if (uri.scheme == "file") {
-            uri.path?.let { File(it).takeIf(File::exists)?.inputStream() }
-        } else {
-            context.contentResolver.openInputStream(uri)
-        }
+        runCatching {
+            if (uri.scheme == "file") {
+                uri.path?.let { File(it).takeIf(File::exists)?.inputStream() }
+            } else {
+                context.contentResolver.openInputStream(uri)
+            }
+        }.getOrNull()
 
     private fun InputStream.readAtMost(max: Int): ByteArray {
         val out = ByteArrayOutputStream(minOf(max, 1 shl 16))

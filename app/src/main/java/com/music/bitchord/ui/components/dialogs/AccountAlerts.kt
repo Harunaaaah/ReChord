@@ -184,6 +184,7 @@ fun TextValueAlert(
     saveEnabled: Boolean = true,
     /** A third action between Save and Cancel, for a value that can be cleared. */
     onRemove: (() -> Unit)? = null,
+    saveLabel: String = stringResource(R.string.save),
 ) {
     AlertScaffold(hazeState = hazeState, onDismiss = onDismiss) {
         Column(
@@ -210,12 +211,12 @@ fun TextValueAlert(
                 onValueChange = onValueChange,
                 placeholder = placeholder,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { onSave() }),
+                keyboardActions = KeyboardActions(onDone = { if (saveEnabled) onSave() }),
             )
         }
         AlertRule()
         AlertAction(
-            label = stringResource(R.string.save),
+            label = saveLabel,
             emphasised = true,
             onClick = onSave,
             enabled = saveEnabled,

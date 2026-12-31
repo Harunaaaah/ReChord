@@ -240,6 +240,8 @@ android {
             // Excluding third-party 32-bit x86 libs keeps ReChordTV free of
             // incomplete x86 binaries and ~35 MB smaller for low-storage TV sticks.
             excludes += "lib/x86/**"
+            // Loaded only for extensions, which ReChordTV doesn't have.
+            excludes += "lib/*/librechord_hook.so"
         }
         resources {
             // SMBJ's BouncyCastle and jspecify both ship this descriptor.
@@ -410,6 +412,8 @@ dependencies {
     implementation(project(":shared"))
     implementation(project(":sharedUi"))
     implementation(project(":rustCore"))
+    // Only so the phone app's sources compile: there is no way to turn extensions on here.
+    implementation(project(":extensionHook"))
     implementation(files(usbdacAar))
 
     // ---- Compose (Material 3) ----

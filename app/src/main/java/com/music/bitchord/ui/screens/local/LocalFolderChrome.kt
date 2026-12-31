@@ -70,18 +70,11 @@ import com.music.bitchord.data.playlists.OfflinePlaylists
 import com.music.bitchord.data.playlists.PlaylistFileParser
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
-import androidx.compose.foundation.border
 import com.music.bitchord.ui.components.PAGE_GUTTER
-import com.music.bitchord.ui.components.chrome.GLASS_EDGE_COLOR
-import com.music.bitchord.ui.components.chrome.GLASS_EDGE_WIDTH
-import com.music.bitchord.ui.components.chrome.LocalLiquidGlassEnabled
-import com.music.bitchord.ui.components.chrome.isGlassSupported
 import com.music.bitchord.ui.components.chrome.lightweightLiquidGlass
-import com.music.bitchord.ui.components.chrome.liquidGlass
 import com.music.bitchord.ui.components.glass.rechordGlassBanner
 import com.music.bitchord.ui.components.glass.rechordGlassCard
 import com.music.bitchord.ui.components.menuAnchor
-import com.music.bitchord.ui.effects.effectShadow
 import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.ui.theme.isAmoledScheme
 import com.music.bitchord.ui.theme.AccentRed
@@ -571,7 +564,8 @@ internal fun LocalFolderSelectionBar(
 ) {
     val count = state.selectedIds.size
     val allSelected = songs.isNotEmpty() && songs.all { it.videoId in state.selectedIds }
-    fun chosen() = songs.filter { it.videoId in state.selectedIds }.also { state.clear() }
+    fun selected() = songs.filter { it.videoId in state.selectedIds }
+    fun chosen() = selected().also { state.clear() }
     val shape = RoundedCornerShape(26.dp)
     val scheme = MaterialTheme.colorScheme
     var overflowOpen by remember { mutableStateOf(false) }
@@ -630,7 +624,7 @@ internal fun LocalFolderSelectionBar(
                     color = scheme.onSurface,
                     enabled = count > 0,
                     compact = compactBar,
-                    onClick = { addPlaylist(chosen()) },
+                    onClick = { addPlaylist(selected(), state::clear) },
                 )
             }
             folder.onAddToQueue?.let { addQueue ->

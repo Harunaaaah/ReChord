@@ -69,6 +69,11 @@ class AppSettingsWave2Test {
         assertTrue(KEY_LOCAL_MUSIC_FOLDERS in DEVICE_LOCAL)
         assertTrue(KEY_ONBOARDING_COMPLETE in DEVICE_LOCAL)
         assertTrue(KEY_BUILT_IN_DAC_MODE in DEVICE_LOCAL)
+
+        // User-facing playback behavior preference is exported/imported across backups.
+        assertFalse(KEY_PLAY_ALONGSIDE_OTHER_APPS in SECRETS)
+        assertFalse(KEY_PLAY_ALONGSIDE_OTHER_APPS in DEVICE_LOCAL)
+        assertFalse(AppSettings.playAlongsideOtherApps.value)
     }
 
     @Test

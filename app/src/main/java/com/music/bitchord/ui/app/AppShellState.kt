@@ -8,10 +8,12 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
@@ -74,6 +76,7 @@ import com.music.bitchord.download.MediaTagger
 import com.music.bitchord.playback.cache.AudioCache
 import com.music.bitchord.playback.upgrade.QualityUpgrade
 import com.music.bitchord.playback.SessionTasteFeedback
+import com.music.bitchord.ui.screens.ExtensionAlerts
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.SearchSource
 import com.music.bitchord.ui.components.dialogs.BrowseTarget
@@ -91,6 +94,7 @@ import com.music.bitchord.ui.player.controls.PlayerDock
 import com.music.bitchord.ui.player.PlayerSheetMotion
 import com.music.bitchord.ui.replay.ReplayStoryPage
 import com.music.bitchord.ui.screens.CACHE_FOLDER_BROWSE_ID
+import com.music.bitchord.ui.screens.detail.DetailTrackSelectionState
 import com.music.bitchord.ui.screens.integrations.DiscordDialog
 import com.music.bitchord.ui.screens.integrations.DriveBackupAlerts
 import com.music.bitchord.ui.screens.local.LocalFolderState
@@ -193,6 +197,7 @@ internal class AppChromeModals {
     var confirmJioSaavn by mutableStateOf(false)
     var showAudioPipeline by mutableStateOf(false)
     val driveAlerts = DriveBackupAlerts()
+    val extensionAlerts = ExtensionAlerts()
     val radioListState = LazyListState()
 }
 
@@ -209,6 +214,7 @@ internal class AppShellState(
     val exploreListState: LazyListState,
     val moodGenreListState: LazyListState,
     val libraryListState: LazyListState,
+    val libraryStartPaneScrollState: ScrollState,
     val localTabListState: LazyListState,
     val historyListState: LazyListState,
     val libraryShowAllGridState: LazyGridState,
@@ -295,8 +301,12 @@ internal class AppShellState(
     var playlistTarget by mutableStateOf<Song?>(null)
     var albumPlaylistTarget by mutableStateOf<BrowseTarget?>(null)
     val bulkPlaylistPicker = BulkPlaylistPickerState()
+    /** Songs selected on any online page, kept while moving between them. */
+    val trackSelection = DetailTrackSelectionState()
     var creatingPlaylist by mutableStateOf(false)
     var offlinePlaylistTarget by mutableStateOf<List<Song>>(emptyList())
+    /** Called once [offlinePlaylistTarget] is in a playlist; not when the picker is dismissed. */
+    var onOfflinePlaylistAdded: (() -> Unit)? = null
     var creatingOfflinePlaylist by mutableStateOf(false)
     var showSpotifyImportDialog by mutableStateOf(false)
     var pendingImportLink by mutableStateOf<String?>(null)
@@ -420,6 +430,7 @@ internal fun rememberAppShellState(): AppShellState {
     val exploreListState = rememberLazyListState()
     val moodGenreListState = rememberLazyListState()
     val libraryListState = rememberLazyListState()
+    val libraryStartPaneScrollState = rememberScrollState()
     val localTabListState = rememberLazyListState()
     val historyListState = rememberLazyListState()
     val libraryShowAllGridState = rememberLazyGridState()
@@ -440,6 +451,7 @@ internal fun rememberAppShellState(): AppShellState {
             exploreListState = exploreListState,
             moodGenreListState = moodGenreListState,
             libraryListState = libraryListState,
+            libraryStartPaneScrollState = libraryStartPaneScrollState,
             localTabListState = localTabListState,
             historyListState = historyListState,
             libraryShowAllGridState = libraryShowAllGridState,

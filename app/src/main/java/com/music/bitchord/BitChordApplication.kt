@@ -256,6 +256,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             com.music.bitchord.playback.smart.AutomixModelStore.init(this@BitChordApplication)
         }
         ScrobbleRetry.flushAsync()
+        com.music.bitchord.extension.ExtensionManager.start(this)
     }
 
     /**

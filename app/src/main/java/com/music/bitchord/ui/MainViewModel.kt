@@ -162,6 +162,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     internal val _history = MutableStateFlow<UiState<List<Song>>>(UiState.Loading)
     val history: StateFlow<UiState<List<Song>>> = _history.asStateFlow()
 
+    internal val _refreshingDetailIds = MutableStateFlow<Set<String>>(emptySet())
+    val refreshingDetailIds: StateFlow<Set<String>> = _refreshingDetailIds.asStateFlow()
+
     internal val _library = MutableStateFlow<UiState<LibraryPage>>(UiState.Loading)
     val library: StateFlow<UiState<LibraryPage>> = _library.asStateFlow()
 
@@ -267,6 +270,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         playlistsProvider = { _playlists.value },
         libraryProvider = { _library.value },
         fetchLibrary = ::fetchLibrary,
+        fetchHistory = { identity -> fetchHistoryInPlace(identity, forceRefresh = true) },
         text = ::text,
         friendlyError = { it.friendly() },
     )
@@ -840,7 +844,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * as one flag: a pull on Library while Home is still refreshing in the
      * background shouldn't leave the wrong tab showing a loader.
      */
-    enum class Feed { HOME, EXPLORE, LIBRARY, MIXES }
+    enum class Feed { HOME, EXPLORE, MOOD_GENRE, LIBRARY, MIXES, HISTORY }
 
     fun refresh(feed: Feed) = feedDelegate.refresh(feed)
 
@@ -988,15 +992,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val identity = listenerKey()
         _history.value = UiState.Loading
         viewModelScope.launch {
-            val next = YtMusicRepository.history().fold(
-                onSuccess = { songs ->
-                    if (songs.isEmpty()) UiState.Error(text(R.string.history_empty))
-                    else UiState.Success(songs)
-                },
-                onFailure = { UiState.Error(it.friendly()) },
-            )
-            if (identity == listenerKey()) _history.value = next
+            fetchHistoryInPlace(identity)
         }
+    }
+
+    internal suspend fun fetchHistoryInPlace(
+        identity: String? = listenerKey(),
+        forceRefresh: Boolean = false,
+    ) {
+        if (!_signedIn.value) {
+            _history.value = UiState.Error(text(R.string.history_sign_in_required))
+            return
+        }
+        if (forceRefresh) YtMusicRepository.invalidateHistoryCache()
+        val next = YtMusicRepository.history().fold(
+            onSuccess = { songs ->
+                if (songs.isEmpty()) UiState.Error(text(R.string.history_empty))
+                else UiState.Success(songs)
+            },
+            onFailure = { failure ->
+                // Preserve existing visible tracks if a manual pull-to-refresh fails offline.
+                (_history.value as? UiState.Success) ?: UiState.Error(failure.friendly())
+            },
+        )
+        if (identity == listenerKey()) _history.value = next
     }
 
     /** Removes a track from the account's listening history via its feedback token. Optimistically removes it from the in-memory list on success; leaves the list untouched on failure. */
@@ -1152,6 +1171,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     ) { yt, sp -> yt + sp }.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     fun refreshPlaylist(browseId: String) = refreshPlaylistImpl(browseId)
+
+    fun refreshOnlineDetail(browseId: String) = refreshOnlineDetailImpl(browseId)
 
     fun openLocalGroup(group: LocalGroup) = localDelegate.openLocalGroup(group)
 

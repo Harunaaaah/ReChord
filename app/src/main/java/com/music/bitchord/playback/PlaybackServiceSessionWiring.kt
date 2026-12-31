@@ -349,7 +349,15 @@ internal fun PlaybackService.currentAudioAttributes() = AudioOutputPolicy.playba
 internal fun PlaybackService.syncSpatialAudioAttributes() {
     if (serviceDestroyed || !outputHost.isSettled()) return
     val attrs = currentAudioAttributes()
-    eachPlayer { if (AudioOutputPolicy.shouldSyncAudioAttributes(true, attrs, it.audioAttributes)) it.setAudioAttributes(attrs, it === player) }
+    val playAlongside = AppSettings.playAlongsideOtherApps.value
+    eachPlayer {
+        if (AudioOutputPolicy.shouldSyncAudioAttributes(true, attrs, it.audioAttributes)) {
+            it.setAudioAttributes(
+                attrs,
+                AudioOutputPolicy.shouldHandleAudioFocus(it === player, playAlongside),
+            )
+        }
+    }
 }
 
 /**
@@ -358,11 +366,35 @@ internal fun PlaybackService.syncSpatialAudioAttributes() {
  * Two focus-handling players in one process fight each other: the standby
  * taking focus as it starts would have Media3 pause the player that lost it,
  * cutting the outgoing track dead instead of fading it. Focus follows the
- * session. "Becoming noisy" is [outputTriggers]' to hear: only Bluetooth loss pauses.
+ * session unless the listener asked to play alongside other apps. "Becoming
+ * noisy" is [outputTriggers]' to hear: only Bluetooth loss pauses.
  */
 internal fun PlaybackService.setSessionOwner(target: ExoPlayer, owns: Boolean) {
     val attrs = AudioOutputPolicy.sessionOwnerAudioAttributes(outputHost.isSettled(), currentAudioAttributes(), target.audioAttributes)
-    target.setAudioAttributes(attrs, /* handleAudioFocus = */ owns)
+    target.setAudioAttributes(
+        attrs,
+        /* handleAudioFocus = */ AudioOutputPolicy.shouldHandleAudioFocus(owns, AppSettings.playAlongsideOtherApps.value),
+    )
+}
+
+/**
+ * Updates audio-focus handling live when [AppSettings.playAlongsideOtherApps] changes.
+ * Passing each player's current [ExoPlayer.getAudioAttributes] keeps Media3 from sending
+ * `MSG_SET_AUDIO_ATTRIBUTES` to renderers (no AudioTrack flush, even mid-blend) while
+ * still updating `AudioFocusManager` immediately.
+ */
+internal fun PlaybackService.syncAudioFocusPolicy(playAlongside: Boolean) {
+    if (serviceDestroyed) return
+    if (playAlongside) rebuildFocusBridge.release(audioManager)
+    eachPlayer { target ->
+        target.setAudioAttributes(
+            target.audioAttributes,
+            AudioOutputPolicy.shouldHandleAudioFocus(
+                ownsSession = target === player,
+                playAlongsideOtherApps = playAlongside,
+            ),
+        )
+    }
 }
 
 
@@ -408,6 +440,9 @@ internal fun PlaybackService.observeSettings() {
     }
     scope.launch {
         AppSettings.skipSilence.collect { on -> eachPlayer { it.skipSilenceEnabled = on } }
+    }
+    scope.launch {
+        AppSettings.playAlongsideOtherApps.drop(1).collect(::syncAudioFocusPolicy)
     }
     scope.launch {
         AppSettings.preferMusicOnly.drop(1).collect { on -> readAhead.onPreferMusicOnlyToggled(player, on) }

@@ -153,4 +153,26 @@ class LocalMediaFilterTest {
             ),
         )
     }
+
+    @Test
+    fun shortDownloadedTracksInReChordFolderBypassMinimumDurationFilter() {
+        assertTrue(
+            LocalMediaRepository.isEligibleLocalMusic(
+                durationMs = 14_000,
+                displayName = "!!!!!!!.flac",
+                path = "/storage/emulated/0/Music/ReChord/Billie Eilish/!!!!!!!.flac",
+                minDurationMs = 30_000L,
+                filterNonMusic = true,
+            ),
+        )
+        assertFalse(
+            LocalMediaRepository.isEligibleLocalMusic(
+                durationMs = 14_000,
+                displayName = "ping.ogg",
+                path = "/storage/emulated/0/Notifications/ping.ogg",
+                minDurationMs = 30_000L,
+                filterNonMusic = true,
+            ),
+        )
+    }
 }

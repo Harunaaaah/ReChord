@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.ComponentCallbacks2
 import android.content.res.Configuration
 import android.os.Build
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,6 +30,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.media3.session.MediaController
 import com.music.bitchord.R
 import com.music.bitchord.data.AppUpdateChecker
@@ -154,11 +157,10 @@ internal class AppChromeScrollBundle(
     val folderSortOf: (String) -> LocalMusicSort,
     val folderViewTypeOf: (String) -> LibraryViewType,
     val currentListState: LazyListState,
-    val homePull: PullToRefreshState,
-    val explorePull: PullToRefreshState,
-    val libraryPull: PullToRefreshState,
+    val pullStates: AppPullRefreshStates,
     val refreshing: Set<MainViewModel.Feed>,
     val currentFeed: MainViewModel.Feed?,
+    val isPullRefreshing: Boolean,
     val currentPull: PullToRefreshState?,
     val scrolled: Boolean,
     val replayListState: LazyListState,
@@ -210,22 +212,163 @@ internal fun rememberAppChromeScrollBundle(
     }
     val homePull = rememberPullToRefreshState()
     val explorePull = rememberPullToRefreshState()
+    val moodGenrePull = rememberPullToRefreshState()
     val libraryPull = rememberPullToRefreshState()
+    val mixesPull = rememberPullToRefreshState()
+    val historyPull = rememberPullToRefreshState()
+    val spotifyPull = rememberPullToRefreshState()
+    val detailPull = rememberPullToRefreshState()
+    val localPull = rememberPullToRefreshState()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
-    val currentFeed = when {
-        route == AppRoute.Explore && detail == null && selectedMoodGenre == null -> MainViewModel.Feed.EXPLORE
-        route == AppRoute.Radio && detail == null -> MainViewModel.Feed.MIXES
-        route != null || detail != null -> null
-        shell.selectedTab == TAB_HOME -> MainViewModel.Feed.HOME
-        shell.selectedTab == TAB_LIBRARY -> MainViewModel.Feed.LIBRARY
+    val syncingPlaylists by viewModel.syncingPlaylists.collectAsStateWithLifecycle()
+    val refreshingDetailIds by viewModel.refreshingDetailIds.collectAsStateWithLifecycle()
+    val localScanMode by AppSettings.localMusicScanMode.collectAsStateWithLifecycle()
+    val localScanActive by remember {
+        LocalLibraryIndex.progress.map { it.isActive }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = LocalLibraryIndex.progress.value.isActive)
+    val spotifyCookie by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
+    val spotifyMenuLoading by remember {
+        com.music.bitchord.data.spotify.SpotifySnapshotCache.menuState
+            .map { it.loading }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = com.music.bitchord.data.spotify.SpotifySnapshotCache.menuState.value.loading)
+
+    val openDetailId = detail?.browseId
+    val isDetailPlaylist = openDetailId != null && isRefreshablePlaylistBrowseId(openDetailId)
+    val isDetailOnline = openDetailId != null && isOnlineRefreshableDetail(openDetailId, isLocalDetail)
+    val isConfiguredLocalRoot = localScanMode != com.music.bitchord.data.settings.LocalMusicScanMode.NOT_CONFIGURED
+    val isDetailPlaylistSyncing = isDetailPlaylist && openDetailId in syncingPlaylists
+    val isDetailOnlineRefreshing = isDetailOnline && openDetailId in refreshingDetailIds
+    val isSpotifyMenuLoading = spotifyCookie.isNotBlank() && spotifyMenuLoading
+
+    var playlistLatch by remember(openDetailId) { mutableStateOf(DetailPullLatchState()) }
+    LaunchedEffect(playlistLatch.active, playlistLatch.triggeredAtMs, isDetailPlaylistSyncing) {
+        if (!playlistLatch.active) return@LaunchedEffect
+        val now = SystemClock.elapsedRealtime()
+        val updated = DetailPullRefreshLatch.onSyncState(playlistLatch, isDetailPlaylistSyncing, now)
+        if (updated != playlistLatch) {
+            playlistLatch = updated
+            if (!updated.active) return@LaunchedEffect
+        }
+        val waitMs = if (updated.observedSync) {
+            (DetailPullRefreshLatch.MAX_TIMEOUT_MS - (now - updated.triggeredAtMs)).coerceAtLeast(100L)
+        } else {
+            DetailPullRefreshLatch.remainingGraceMs(updated, now).coerceAtLeast(50L)
+        }
+        kotlinx.coroutines.delay(waitMs)
+        playlistLatch = DetailPullRefreshLatch.onSyncState(
+            playlistLatch,
+            isDetailPlaylistSyncing,
+            SystemClock.elapsedRealtime(),
+        )
+    }
+
+    var spotifyLatch by remember { mutableStateOf(DetailPullLatchState()) }
+    LaunchedEffect(spotifyLatch.active, spotifyLatch.triggeredAtMs, isSpotifyMenuLoading) {
+        if (!spotifyLatch.active) return@LaunchedEffect
+        val now = SystemClock.elapsedRealtime()
+        val updated = DetailPullRefreshLatch.onSyncState(spotifyLatch, isSpotifyMenuLoading, now)
+        if (updated != spotifyLatch) {
+            spotifyLatch = updated
+            if (!updated.active) return@LaunchedEffect
+        }
+        val waitMs = if (updated.observedSync) {
+            (DetailPullRefreshLatch.MAX_TIMEOUT_MS - (now - updated.triggeredAtMs)).coerceAtLeast(100L)
+        } else {
+            DetailPullRefreshLatch.remainingGraceMs(updated, now).coerceAtLeast(50L)
+        }
+        kotlinx.coroutines.delay(waitMs)
+        spotifyLatch = DetailPullRefreshLatch.onSyncState(
+            spotifyLatch,
+            isSpotifyMenuLoading,
+            SystemClock.elapsedRealtime(),
+        )
+    }
+
+    var localLatch by remember { mutableStateOf(DetailPullLatchState()) }
+    LaunchedEffect(localLatch.active, localLatch.triggeredAtMs, localScanActive) {
+        if (!localLatch.active) return@LaunchedEffect
+        val now = SystemClock.elapsedRealtime()
+        val updated = DetailPullRefreshLatch.onSyncState(localLatch, localScanActive, now)
+        if (updated != localLatch) {
+            localLatch = updated
+            if (!updated.active) return@LaunchedEffect
+        }
+        val waitMs = if (updated.observedSync) {
+            (DetailPullRefreshLatch.MAX_TIMEOUT_MS - (now - updated.triggeredAtMs)).coerceAtLeast(100L)
+        } else {
+            DetailPullRefreshLatch.remainingGraceMs(updated, now).coerceAtLeast(50L)
+        }
+        kotlinx.coroutines.delay(waitMs)
+        localLatch = DetailPullRefreshLatch.onSyncState(
+            localLatch,
+            localScanActive,
+            SystemClock.elapsedRealtime(),
+        )
+    }
+
+    val pullStates = AppPullRefreshStates(
+        home = homePull,
+        explore = explorePull,
+        moodGenre = moodGenrePull,
+        library = libraryPull,
+        mixes = mixesPull,
+        history = historyPull,
+        spotify = spotifyPull,
+        detail = detailPull,
+        local = localPull,
+        detailPlaylistRefreshing = playlistLatch.active,
+        detailOnlineRefreshing = isDetailOnlineRefreshing,
+        spotifyRefreshing = spotifyLatch.active,
+        localRefreshing = localLatch.active,
+        onTriggerPlaylistPull = { playlistLatch = DetailPullRefreshLatch.trigger(SystemClock.elapsedRealtime()) },
+        onTriggerSpotifyPull = { spotifyLatch = DetailPullRefreshLatch.trigger(SystemClock.elapsedRealtime()) },
+        onTriggerLocalPull = { localLatch = DetailPullRefreshLatch.trigger(SystemClock.elapsedRealtime()) },
+    )
+    val activePullSlot = resolveActivePullSlot(
+        route = route,
+        detailBrowseId = openDetailId,
+        isLocalDetail = isLocalDetail,
+        selectedTab = shell.selectedTab,
+        hasSelectedMoodGenre = selectedMoodGenre != null,
+        isRefreshablePlaylist = isDetailPlaylist,
+        isOnlineDetail = isDetailOnline,
+        isConfiguredLocalRoot = isConfiguredLocalRoot,
+        isSpotifyConnected = spotifyCookie.isNotBlank(),
+    )
+    val currentFeed = when (activePullSlot) {
+        PullRefreshSlot.HOME -> MainViewModel.Feed.HOME
+        PullRefreshSlot.EXPLORE -> MainViewModel.Feed.EXPLORE
+        PullRefreshSlot.MOOD_GENRE -> MainViewModel.Feed.MOOD_GENRE
+        PullRefreshSlot.LIBRARY -> MainViewModel.Feed.LIBRARY
+        PullRefreshSlot.MIXES -> MainViewModel.Feed.MIXES
+        PullRefreshSlot.HISTORY -> MainViewModel.Feed.HISTORY
         else -> null
     }
-    val currentPull = when (currentFeed) {
-        MainViewModel.Feed.HOME -> homePull
-        MainViewModel.Feed.EXPLORE -> explorePull
-        MainViewModel.Feed.LIBRARY -> libraryPull
-        MainViewModel.Feed.MIXES -> explorePull
+    val currentPull = when (activePullSlot) {
+        PullRefreshSlot.HOME -> homePull
+        PullRefreshSlot.EXPLORE -> explorePull
+        PullRefreshSlot.MOOD_GENRE -> moodGenrePull
+        PullRefreshSlot.LIBRARY -> libraryPull
+        PullRefreshSlot.MIXES -> mixesPull
+        PullRefreshSlot.HISTORY -> historyPull
+        PullRefreshSlot.SPOTIFY_LIBRARY -> spotifyPull
+        PullRefreshSlot.DETAIL_PLAYLIST, PullRefreshSlot.DETAIL_ONLINE -> detailPull
+        PullRefreshSlot.LOCAL_LIBRARY -> localPull
         null -> null
+    }
+    val isPullRefreshing = when (activePullSlot) {
+        PullRefreshSlot.HOME -> MainViewModel.Feed.HOME in refreshing
+        PullRefreshSlot.EXPLORE -> MainViewModel.Feed.EXPLORE in refreshing
+        PullRefreshSlot.MOOD_GENRE -> MainViewModel.Feed.MOOD_GENRE in refreshing
+        PullRefreshSlot.LIBRARY -> MainViewModel.Feed.LIBRARY in refreshing
+        PullRefreshSlot.MIXES -> MainViewModel.Feed.MIXES in refreshing
+        PullRefreshSlot.HISTORY -> MainViewModel.Feed.HISTORY in refreshing
+        PullRefreshSlot.SPOTIFY_LIBRARY -> spotifyLatch.active
+        PullRefreshSlot.DETAIL_PLAYLIST -> playlistLatch.active
+        PullRefreshSlot.DETAIL_ONLINE -> isDetailOnlineRefreshing
+        PullRefreshSlot.LOCAL_LIBRARY -> localLatch.active
+        null -> false
     }
     val detailTitleDrop = with(LocalDensity.current) { DETAIL_TITLE_DROP.toPx() }
     val scrolled by remember(currentListState, shell.selectedTab, route, detailTitleDrop) {
@@ -270,11 +413,10 @@ internal fun rememberAppChromeScrollBundle(
         folderSortOf = folderSortOf,
         folderViewTypeOf = folderViewTypeOf,
         currentListState = currentListState,
-        homePull = homePull,
-        explorePull = explorePull,
-        libraryPull = libraryPull,
+        pullStates = pullStates,
         refreshing = refreshing,
         currentFeed = currentFeed,
+        isPullRefreshing = isPullRefreshing,
         currentPull = currentPull,
         scrolled = scrolled,
         replayListState = replayListState,

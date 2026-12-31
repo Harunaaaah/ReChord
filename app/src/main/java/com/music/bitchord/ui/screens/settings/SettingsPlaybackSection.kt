@@ -191,6 +191,8 @@ import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import com.music.bitchord.ui.components.PillSegmentedControl
 import com.music.bitchord.ui.components.chrome.isGlassSupported
+import com.music.bitchord.ui.components.glass.GlassSurfaceRole
+import com.music.bitchord.ui.components.glass.rememberGlassSurfaceSpec
 import com.music.bitchord.ui.components.languageDisplayNameRes
 import com.music.bitchord.ui.components.MessageState
 import com.music.bitchord.ui.components.SearchField
@@ -272,6 +274,8 @@ private class PlaybackSectionPrefs(
     val loudnessOffOnSpeaker: Boolean,
     val playResetsShuffle: Boolean,
     val continueNextAlbum: Boolean,
+    val stopOnTaskRemoved: Boolean,
+    val playAlongsideOtherApps: Boolean,
     val outputStatusState: androidx.compose.runtime.State<AudioOutputStatus.Snapshot>,
 ) {
     val bitPerfectStatus by bitPerfectStatusState
@@ -300,6 +304,8 @@ private fun rememberPlaybackSectionPrefs(): PlaybackSectionPrefs {
     val loudnessOffOnSpeaker by AppSettings.loudnessOffOnSpeaker.collectAsStateWithLifecycle()
     val playResetsShuffle by AppSettings.playResetsShuffle.collectAsStateWithLifecycle()
     val continueNextAlbum by AppSettings.continueNextAlbum.collectAsStateWithLifecycle()
+    val stopOnTaskRemoved by AppSettings.stopOnTaskRemoved.collectAsStateWithLifecycle()
+    val playAlongsideOtherApps by AppSettings.playAlongsideOtherApps.collectAsStateWithLifecycle()
     val outputStatusState = AudioOutputStatus.current.collectAsStateWithLifecycle()
     return PlaybackSectionPrefs(
         crossfade = crossfade,
@@ -322,6 +328,8 @@ private fun rememberPlaybackSectionPrefs(): PlaybackSectionPrefs {
         loudnessOffOnSpeaker = loudnessOffOnSpeaker,
         playResetsShuffle = playResetsShuffle,
         continueNextAlbum = continueNextAlbum,
+        stopOnTaskRemoved = stopOnTaskRemoved,
+        playAlongsideOtherApps = playAlongsideOtherApps,
         outputStatusState = outputStatusState,
     )
 }
@@ -351,15 +359,16 @@ internal fun PinnedAudioFidelityScaffold(
                 animationSpec = tween(durationMillis = if (reduceAnimation) 0 else 160),
                 label = "pinnedFidelityDividerAlpha",
             )
+            val stickySpec = rememberGlassSurfaceSpec(role = GlassSurfaceRole.BANNER)
+            val stickyBorderColor = stickySpec.borderColor.takeIf { it.alpha > 0.001f }
+                ?: MaterialTheme.colorScheme.outline
             Column(Modifier.fillMaxSize()) {
+                // Stacked above the scrolling Column (not overlaid), so keeping this pinned header
+                // transparent lets AppAmbientBackdrop flow seamlessly top-to-bottom while the
+                // fading divider separates it once the list scrolls.
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            MaterialTheme.colorScheme.background.copy(
-                                alpha = if (isScrolled) 0.88f else 0f,
-                            ),
-                        )
                         .padding(
                             top = contentPadding.calculateTopPadding() + 4.dp,
                             start = startPad,
@@ -395,7 +404,7 @@ internal fun PinnedAudioFidelityScaffold(
                     Spacer(Modifier.height(8.dp))
                     HorizontalDivider(
                         thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = stickyBorderColor,
                         modifier = Modifier.graphicsLayer { alpha = dividerAlpha },
                     )
                 }
@@ -785,6 +794,38 @@ internal fun SettingsPlaybackSection(
                         )
                     },
                     onClick = { AppSettings.setSleepTimerFadeOut(!sleepTimerFadeOut) },
+                )
+            }
+            val stopMusicOnCloseTitle = stringResource(R.string.stop_music_on_close)
+            row(stopMusicOnCloseTitle, "notification", "background", "close", "recents", "swipe") {
+                SettingsRow(
+                    icon = SfIcons.MusicOff,
+                    title = stopMusicOnCloseTitle,
+                    subtitle = stringResource(R.string.stop_music_on_close_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = stopOnTaskRemoved,
+                            onCheckedChange = AppSettings::setStopOnTaskRemoved,
+                        )
+                    },
+                    onClick = { AppSettings.setStopOnTaskRemoved(!stopOnTaskRemoved) },
+                    titleMaxLines = 2,
+                )
+            }
+            val playAlongsideTitle = stringResource(R.string.play_alongside_other_apps)
+            row(playAlongsideTitle, "audio focus", "focus", "notifications", "other apps", "mix", "pause", "duck", "alongside") {
+                SettingsRow(
+                    icon = SfIcons.VolumeUp,
+                    title = playAlongsideTitle,
+                    subtitle = stringResource(R.string.play_alongside_other_apps_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = playAlongsideOtherApps,
+                            onCheckedChange = AppSettings::setPlayAlongsideOtherApps,
+                        )
+                    },
+                    onClick = { AppSettings.setPlayAlongsideOtherApps(!playAlongsideOtherApps) },
+                    titleMaxLines = 2,
                 )
             }
         }

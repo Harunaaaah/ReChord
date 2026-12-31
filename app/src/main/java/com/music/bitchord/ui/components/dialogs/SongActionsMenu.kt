@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.components.dialogs
 
+import com.music.bitchord.ui.extension.ExtensionSlot
+import com.rechord.extension.UiSlot
 import com.music.bitchord.ui.icons.BrokenHeart
 import com.music.bitchord.ui.icons.SfIcons
 import com.music.bitchord.ui.components.trackArtSize
@@ -230,13 +232,15 @@ fun SongActionsMenu(
     isStopAfterTarget: Boolean = false,
     /** Sets or cancels this queue row as the playback stopping point. */
     onToggleStopAfterTrack: (() -> Unit)? = null,
-    /** Enters multi-select mode in the queue with this row checked. */
+    /** Enters multi-select mode with this song checked, in the queue or on the page. */
     onSelectSongs: (() -> Unit)? = null,
     /** Removes this single row from the active queue (with Undo). */
     onRemoveFromQueue: (() -> Unit)? = null,
     /** True when opened from Now Playing's ••• button (trims redundant rows to keep the menu compact). */
     fromNowPlaying: Boolean = false,
     localOnly: Boolean = false,
+    /** Closes the menu, for the rows extensions add. */
+    onDismiss: () -> Unit = {},
 ) {
     var showingSongInfo by remember(song.videoId) { mutableStateOf(false) }
     var pickingSleepTimer by remember { mutableStateOf(false) }
@@ -453,7 +457,8 @@ fun SongActionsMenu(
         // Remove stands without an account too: a playlist imported onto
         // this device is the user's to edit while signed out.
         val showAddToPlaylistRow = canRate && !fromNowPlaying
-        if (showAddToPlaylistRow || onRemoveFromPlaylist != null) {
+        val selectSongs = onSelectSongs.takeIf { !fromQueue }
+        if (showAddToPlaylistRow || onRemoveFromPlaylist != null || selectSongs != null) {
             if (startsGroup()) IosMenuSeparator()
             if (showAddToPlaylistRow) {
                 ActionRow(
@@ -461,6 +466,14 @@ fun SongActionsMenu(
                     label = stringResource(R.string.add_to_playlist),
                     accent = palette.accent,
                     onClick = onAddToPlaylist,
+                )
+            }
+            selectSongs?.let {
+                ActionRow(
+                    icon = SfIcons.Downloaded,
+                    label = stringResource(R.string.select_songs),
+                    accent = palette.accent,
+                    onClick = it,
                 )
             }
             onRemoveFromPlaylist?.let {
@@ -684,10 +697,17 @@ fun SongActionsMenu(
             if (pickingSleepTimer) {
                 SleepTimerPicker(palette = palette, onBack = { pickingSleepTimer = false })
             } else {
-                rows()
+                ExtensionSlot(UiSlot.SONG_MENU, song = song, onDismiss = onDismiss) { rows() }
             }
         }
     }
+}
+
+/** A row an extension has added, set apart from ReChord's own. */
+@Composable
+internal fun ExtensionMenuRow(title: String, icon: ImageVector?, onClick: () -> Unit) {
+    IosMenuSeparator()
+    ActionRow(icon = icon ?: SfIcons.Extension, label = title, onClick = onClick)
 }
 
 /**

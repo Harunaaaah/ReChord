@@ -150,7 +150,7 @@ internal fun PosterArtwork(
                     val arc = seekArc(size)
                     val measure = PathMeasure().apply { setPath(arc.path, false) }
                     val anchors = buildRimBarAnchors(measure, visualizerLevels().size, outwardSign = 1f)
-                    val maxBarPx = 18.dp.toPx()
+                    val maxBarPx = 24.dp.toPx()
                     val baseOffsetPx = POSTER_RIM_VISUALIZER_OFFSET_DP.dp.toPx()
                     val barStrokePx = 3.dp.toPx()
                     onDrawBehind {
@@ -316,7 +316,7 @@ internal fun PosterArtworkSideways(
                     val arc = seekArc(size)
                     val measure = PathMeasure().apply { setPath(arc.path, false) }
                     val anchors = buildRimBarAnchors(measure, visualizerLevels().size, outwardSign = 1f)
-                    val maxBarPx = 15.dp.toPx()
+                    val maxBarPx = 20.dp.toPx()
                     val baseOffsetPx = POSTER_RIM_VISUALIZER_OFFSET_DP.dp.toPx()
                     val barStrokePx = 2.8.dp.toPx()
                     onDrawBehind {

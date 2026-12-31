@@ -402,4 +402,6 @@
     <string name="home_speed_dial">Speed Dial</string>
     <string name="speed_dial_pin">Pin to Speed Dial</string>
     <string name="speed_dial_unpin">Unpin from Speed Dial</string>
+    <string name="queue_empty_title">Nothing up next</string>
+    <string name="queue_empty_subtitle">Turn on AutoPlay for mix songs</string>
 </resources>

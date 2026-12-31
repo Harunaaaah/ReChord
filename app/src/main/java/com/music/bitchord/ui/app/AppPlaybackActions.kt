@@ -27,7 +27,6 @@ import com.music.bitchord.data.playlists.OfflinePlaylists
 import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.YtMusicRepository
-import com.music.bitchord.data.innertube.InnertubeParser
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.listentogether.partyQueueIndexOf
 import com.music.bitchord.data.lyrics.lyricsArtist
@@ -46,6 +45,7 @@ import com.music.bitchord.data.model.TrackMutationTarget
 import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.data.model.isUnresolvedSpotify
 import com.music.bitchord.data.model.resolveMutationTarget
+import com.music.bitchord.data.model.toSong
 import com.music.bitchord.data.model.QueueTier
 import com.music.bitchord.data.settings.AppMode
 import com.music.bitchord.data.settings.AppSettings
@@ -86,6 +86,8 @@ import com.music.bitchord.ui.navigation.searchTapFor
 import com.music.bitchord.ui.player.MusicVideoEngine
 import com.music.bitchord.ui.player.panels.QueueBulkAction
 import com.music.bitchord.ui.screens.SPOTIFY_BROWSE_ID
+import com.music.bitchord.ui.screens.detail.DetailTrackSelectionHost
+import com.music.bitchord.ui.screens.detail.withDeviceFiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -831,16 +833,7 @@ internal class AppPlaybackActions(
         }
     }
 
-    fun shelfSong(item: ShelfItem): Song? =
-        item.videoId?.let { videoId ->
-            Song(
-                videoId = videoId,
-                title = item.title,
-                artist = InnertubeParser.artistFromSubtitle(item.subtitle),
-                thumbnailUrl = item.thumbnailUrl,
-                isVideo = item.isVideo,
-            )
-        }
+    fun shelfSong(item: ShelfItem): Song? = item.toSong()
 
     fun onShelfLongPress(item: ShelfItem) {
         val song = shelfSong(item)
@@ -941,18 +934,52 @@ internal class AppPlaybackActions(
         startDownload(listOf(withDuration), null)
     }
 
-    fun openBulkPlaylistPicker(songs: List<Song>) {
-        scope.launch { shell.bulkPlaylistPicker.pick(songs) }
+    /** [onAdded] runs once the songs are in; a dismissed picker never calls it. */
+    fun openBulkPlaylistPicker(songs: List<Song>, onAdded: () -> Unit) {
+        scope.launch { if (shell.bulkPlaylistPicker.pick(songs)) onAdded() }
+    }
+
+    fun trackSelectionHost(
+        selectRequested: Boolean = false,
+        onConsumeSelectRequest: () -> Unit = {},
+        backClears: Boolean = false,
+    ) = DetailTrackSelectionHost(
+        state = shell.trackSelection,
+        onAddToPlaylist = ::addSelectedToPlaylist,
+        onAddToQueue = ::addSelectedToQueue,
+        onDownload = ::downloadSelected,
+        selectRequested = selectRequested,
+        onConsumeSelectRequest = onConsumeSelectRequest,
+        backClears = backClears,
+    )
+
+    private fun addSelectedToPlaylist(songs: List<Song>) =
+        openBulkPlaylistPicker(songs.withDeviceFiles(LocalLibraryIndex.songs.value)) { shell.trackSelection.finish(songs) }
+
+    private fun addSelectedToQueue(songs: List<Song>) {
+        addSongsToQueue(songs.withDeviceFiles(LocalLibraryIndex.songs.value))
+        shell.trackSelection.finish(songs)
+    }
+
+    private fun downloadSelected(songs: List<Song>) {
+        downloadSongs(songs.withDeviceFiles(LocalLibraryIndex.songs.value))
+        shell.trackSelection.finish(songs)
+    }
+
+    private fun downloadSongs(songs: List<Song>) {
+        val requested = songs.filter { it.localUri == null }.distinctBy { it.videoId }
+        if (requested.isEmpty()) {
+            Toast.makeText(context, R.string.already_downloaded, Toast.LENGTH_SHORT).show()
+        } else {
+            startDownload(requested, null)
+        }
     }
 
     suspend fun performQueueBulkAction(songs: List<Song>, action: QueueBulkAction): Boolean = try {
         when (action) {
             QueueBulkAction.PLAYLIST -> shell.bulkPlaylistPicker.pick(songs)
             QueueBulkAction.DOWNLOAD -> {
-                val requested = songs.filter { it.localUri == null }.distinctBy { it.videoId }
-                if (requested.isEmpty()) {
-                    Toast.makeText(context, R.string.already_downloaded, Toast.LENGTH_SHORT).show()
-                } else startDownload(requested, null)
+                downloadSongs(songs)
                 true
             }
             QueueBulkAction.PLAY_NEXT -> {

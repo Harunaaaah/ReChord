@@ -1,8 +1,10 @@
 package com.music.bitchord.ui.components.glass
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,6 +21,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.ui.effects.tactileCardPress
+import com.music.bitchord.ui.player.PlayerSettings
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -180,13 +187,23 @@ fun ReChordPrimaryButton(
         Modifier
     }
 
+    val interactionSource = remember { MutableInteractionSource() }
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+
     Row(
         modifier = modifier
             .defaultMinSize(minWidth = minWidth, minHeight = minHeight)
+            .tactileCardPress(interactionSource, reduceAnimation, pressedScale = 0.96f)
             .clip(shape)
             .background(bg, shape)
             .then(disabledBorder)
-            .clickable(enabled = enabled && !loading, role = Role.Button, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                enabled = enabled && !loading,
+                role = Role.Button,
+                onClick = onClick,
+            )
             .padding(contentPadding),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -256,13 +273,22 @@ fun ReChordGlassButton(
         contentOverride = contentColor,
     )
     val activeStyle = enabled || loading
+    val interactionSource = remember { MutableInteractionSource() }
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
 
     Row(
         modifier = modifier
             .defaultMinSize(minWidth = minWidth, minHeight = minHeight)
+            .tactileCardPress(interactionSource, reduceAnimation, pressedScale = 0.96f)
             .alpha(if (activeStyle) 1f else 0.45f)
             .applyGlassSurfaceSpec(shape = shape, spec = spec, includeLiquidRim = false)
-            .clickable(enabled = enabled && !loading, role = Role.Button, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                enabled = enabled && !loading,
+                role = Role.Button,
+                onClick = onClick,
+            )
             .padding(contentPadding),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,

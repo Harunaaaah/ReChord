@@ -27,7 +27,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import com.music.bitchord.ui.components.chrome.horizontalSafeInsets
 import com.music.bitchord.ui.components.chrome.liquidGlassRim
 import com.music.bitchord.ui.components.chrome.continuous
@@ -289,6 +288,7 @@ internal fun ReleaseHeader(
     onDownloadAll: (() -> Unit)? = null,
     compactLandscape: Boolean = false,
     inTwoPane: Boolean = false,
+    selectionBarSpace: Dp = 0.dp,
     isSyncing: Boolean = false,
     manualRefreshing: Boolean = false,
     /** Play and Shuffle fold away while a local page is being searched. */
@@ -368,7 +368,7 @@ internal fun ReleaseHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    top = topBarContentPadding(),
+                    top = topBarContentPadding() + selectionBarSpace,
                     start = HEADER_GUTTER,
                     end = HEADER_GUTTER,
                     bottom = 12.dp,
@@ -541,7 +541,7 @@ internal fun ReleaseHeader(
             .fillMaxWidth()
             // Clear of the floating bar, which only a full-bleed sleeve runs under.
             .padding(
-                top = if (bleed) 0.dp else topBarContentPadding(),
+                top = if (bleed) 0.dp else topBarContentPadding() + selectionBarSpace,
                 bottom = if (compactLandscape) 10.dp else 18.dp,
             ),
         horizontalAlignment = Alignment.CenterHorizontally,

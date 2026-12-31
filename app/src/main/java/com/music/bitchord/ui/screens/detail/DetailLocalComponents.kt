@@ -255,8 +255,8 @@ internal fun rememberLocalDetailScrollHandlers(
     )
 }
 
-private const val SYNC_FOLDER_TREE_LIMIT = 1_500
-private const val SYNC_DETAIL_COLLAGE_LIMIT = 400
+private const val SYNC_FOLDER_TREE_LIMIT = 100
+private const val SYNC_DETAIL_COLLAGE_LIMIT = 60
 
 @Composable
 internal fun rememberFolderTree(

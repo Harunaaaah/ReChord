@@ -911,6 +911,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.NowPlayingLayoutChoic
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
     val posterVisualizer by AppSettings.posterVisualizer.collectAsStateWithLifecycle()
     val posterInteractiveLyrics by AppSettings.posterInteractiveLyrics.collectAsStateWithLifecycle()
+    val posterWordZoom by AppSettings.posterWordZoom.collectAsStateWithLifecycle()
     val posterAnimatedArtwork by AppSettings.posterAnimatedArtwork.collectAsStateWithLifecycle()
     val vinylLandscapeFullDisc by AppSettings.vinylLandscapeFullDisc.collectAsStateWithLifecycle()
     val hideVolume: (NowPlayingLayout) -> Boolean = { skin ->
@@ -1060,6 +1061,16 @@ private fun androidx.compose.foundation.layout.ColumnScope.NowPlayingLayoutChoic
                         trailing = { IosSwitch(checked = posterInteractiveLyrics, onCheckedChange = AppSettings::setPosterInteractiveLyrics) },
                         onClick = { AppSettings.setPosterInteractiveLyrics(!posterInteractiveLyrics) },
                     )
+                    if (posterInteractiveLyrics) {
+                        SettingsRow(
+                            icon = SfIcons.AutoAwesome,
+                            title = stringResource(R.string.poster_word_zoom),
+                            subtitle = stringResource(R.string.poster_word_zoom_subtitle),
+                            titleMaxLines = 2,
+                            trailing = { IosSwitch(checked = posterWordZoom, onCheckedChange = AppSettings::setPosterWordZoom) },
+                            onClick = { AppSettings.setPosterWordZoom(!posterWordZoom) },
+                        )
+                    }
                     if (!localOnly) {
                         SettingsRow(
                             icon = SfIcons.AutoAwesome,

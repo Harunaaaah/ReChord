@@ -27,6 +27,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
@@ -462,6 +463,31 @@ object ListeningStats {
                 cached = Cached(period, startVersion, facts, today, it)
             }
         }
+    }
+
+    private val DAILY_LABEL_FORMAT: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
+
+    /**
+     * Single-day listening summary (used by Receiptify's "Today" period) without
+     * altering [ReplayPeriod]'s 4-tab Replay screen picker.
+     */
+    suspend fun summaryForDay(day: LocalDate = LocalDate.now()): ReplaySummary = withContext(Dispatchers.IO) {
+        ReChordStoreBridge.awaitMigrationOffMainThread()
+        flushAndAwait()
+        val label = day.format(DAILY_LABEL_FORMAT)
+        val store = storeHandle ?: return@withContext emptySummary(ReplayPeriod.THIS_WEEK, day).copy(label = label)
+        synchronized(lock) { importLegacyFilesLocked() }
+        PeerListening.months()
+
+        val dayStr = day.toString()
+        val targetMonths = listOf(YearMonth.from(day).toString())
+        val agg = runCatching {
+            store.computeReplaySummary(targetMonths, dayStr, dayStr)
+        }.onFailure { Log.w(TAG, "Rust Replay daily summary query failed", it) }
+            .getOrNull() ?: return@withContext emptySummary(ReplayPeriod.THIS_WEEK, day).copy(label = label)
+
+        mapAggregateToSummary(agg, ReplayPeriod.THIS_WEEK, day).copy(label = label)
     }
 
     suspend fun year(year: Int): ReplayYearData = withContext(Dispatchers.IO) {

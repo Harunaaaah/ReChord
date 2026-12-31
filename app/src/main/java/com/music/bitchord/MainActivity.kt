@@ -113,6 +113,8 @@ import com.music.bitchord.ui.screens.local.rememberLocalPlaylistExportLauncher
 import com.music.bitchord.ui.screens.local.rememberLocalPlaylistImportLauncher
 import com.music.bitchord.ui.theme.ReChordThemeHost
 import com.music.bitchord.ui.utils.rememberIosOverscrollFactory
+import com.music.bitchord.ui.extension.ExtensionSlot
+import com.rechord.extension.UiSlot
 
 internal fun shouldSkipAfterDislike(
     previousStatus: LikeStatus,
@@ -202,12 +204,14 @@ class MainActivity : AppCompatActivity() {
                             .background(windowBackground),
                     ) {
                         BoxWithConstraints(Modifier.fillMaxSize()) {
-                            BitChordApp(
-                                darkTheme = darkTheme,
-                                windowWidth = maxWidth,
-                                windowHeight = maxHeight,
-                                appBackdrop = appBackdrop,
-                            )
+                            ExtensionSlot(UiSlot.APP) {
+                                BitChordApp(
+                                    darkTheme = darkTheme,
+                                    windowWidth = maxWidth,
+                                    windowHeight = maxHeight,
+                                    appBackdrop = appBackdrop,
+                                )
+                            }
                         }
                     }
                 }
@@ -487,9 +491,7 @@ private fun BitChordApp(
                     ),
                     library = AppPageLibraryActions(
                         refreshing = chrome.refreshing,
-                        homePull = chrome.homePull,
-                        explorePull = chrome.explorePull,
-                        libraryPull = chrome.libraryPull,
+                        pullStates = chrome.pullStates,
                         importLocalPlaylist = importLocalPlaylist,
                         launchMediaPermission = launchMediaPermission,
                     ),
@@ -535,8 +537,7 @@ private fun BitChordApp(
                     scrolled = chrome.scrolled,
                     replayScrolled = chrome.replayScrolled,
                     detailScrolled = chrome.detailScrolled,
-                    currentFeed = chrome.currentFeed,
-                    refreshing = chrome.refreshing,
+                    isPullRefreshing = chrome.isPullRefreshing,
                     currentPull = chrome.currentPull,
                     songSort = chrome.songSort,
                 )

@@ -342,32 +342,48 @@ fun MoodGenrePlaylistsScreen(
     onRetry: () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    refreshing: Boolean = false,
+    onRefresh: (() -> Unit)? = null,
+    pullState: PullToRefreshState? = null,
 ) {
     com.music.bitchord.ui.components.ProvideShimmerClock(active = state is UiState.Loading) {
-    LazyColumn(
-        state = listState,
-        contentPadding = contentPadding,
-        modifier = modifier.fillMaxSize(),
-    ) {
-        item {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.displayLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
-            )
-        }
-        when (state) {
-            UiState.Loading -> feedSkeleton()
-            is UiState.Error -> item {
-                MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
+    val content: @Composable () -> Unit = {
+        LazyColumn(
+            state = listState,
+            contentPadding = contentPadding,
+            modifier = modifier.fillMaxSize(),
+        ) {
+            item {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.displayLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+                )
             }
-            is UiState.Success -> items(state.data, key = { it.title }, contentType = { "shelf" }) { shelf ->
-                Shelf(shelf = shelf, onItemClick = onItemClick)
+            when (state) {
+                UiState.Loading -> feedSkeleton()
+                is UiState.Error -> item {
+                    MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
+                }
+                is UiState.Success -> items(state.data, key = { it.title }, contentType = { "shelf" }) { shelf ->
+                    Shelf(shelf = shelf, onItemClick = onItemClick)
+                }
             }
         }
+    }
+    if (onRefresh != null && pullState != null) {
+        PullToRefresh(
+            refreshing = refreshing,
+            onRefresh = onRefresh,
+            state = pullState,
+            modifier = Modifier.fillMaxSize(),
+            content = content,
+        )
+    } else {
+        content()
     }
     }
 }

@@ -27,7 +27,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -297,13 +296,14 @@ fun SongRow(
     onMore: (() -> Unit)? = null,
     onSwipeToQueue: (() -> Unit)? = null,
     /**
-     * What the row paints over the swipe reveal as it slides back.
+     * Optional opaque fill behind the row content.
      *
-     * It has to be the colour of the page the row is *on*, not the theme's
-     * background — an album page tinted from its sleeve would otherwise drag a
-     * black band across itself on every swipe.
+     * Defaults to [Color.Transparent] so every list page (History, Search, Local
+     * Music, Detail) lets `AppAmbientBackdrop` or an artwork mesh show through
+     * cleanly at rest and during horizontal swipe-to-queue gestures. Pass a
+     * non-transparent color only when a caller explicitly needs an opaque band.
      */
-    rowBackground: Color = MaterialTheme.colorScheme.background,
+    rowBackground: Color = Color.Transparent,
     /**
      * Drawn in place of the artwork, for lists where every row would otherwise
      * repeat the same cover — an album's own track listing.
@@ -355,6 +355,7 @@ fun SongRow(
     showHiRes: Boolean = true,
     showInPlaylistBadge: Boolean = true,
 ) {
+    val rowBgMod = if (rowBackground != Color.Transparent) Modifier.background(rowBackground) else Modifier
     SwipeToQueueBox(
         onSwipeToQueue = onSwipeToQueue,
         modifier = modifier,
@@ -364,7 +365,7 @@ fun SongRow(
             onClick = onClick,
             onLongPress = onLongPress,
             onMore = onMore ?: onLongPress,
-            modifier = if (onSwipeToQueue != null) Modifier.background(rowBackground) else modifier,
+            modifier = if (onSwipeToQueue != null) rowBgMod else modifier.then(rowBgMod),
             trackNumber = trackNumber,
             titleColor = titleColor,
             subtitleColor = subtitleColor,
@@ -441,15 +442,13 @@ fun SwipeToQueueBox(
         if (offsetX.floatValue != 0f) {
             QueueSwipeBackground(offsetProvider = { offsetX.floatValue })
         }
-        val swipeBg = MaterialTheme.colorScheme.background
+        // QueueSwipeBackground clips strictly to the exposed strip ([0, offset] or
+        // [width + offset, width]), so it never overlaps the translated row and needs
+        // no opaque drag-time fill that would paint a solid band over AppAmbientBackdrop.
         Box(
-            Modifier
-                .graphicsLayer {
-                    translationX = offsetX.floatValue
-                }
-                .drawBehind {
-                    if (offsetX.floatValue != 0f) drawRect(swipeBg)
-                },
+            Modifier.graphicsLayer {
+                translationX = offsetX.floatValue
+            },
         ) {
             content()
         }

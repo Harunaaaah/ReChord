@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.stats.ReplayPeriod
 import com.music.bitchord.data.stats.ReplaySummary
 import com.music.bitchord.playback.output.AudioOutputStatus
 import com.music.bitchord.playback.output.AudioRouting
@@ -53,6 +54,25 @@ enum class ReplayReceiptKind {
 enum class ReplayReceiptMetric {
     LISTEN_TIME,
     PLAYS,
+}
+
+/** Period options available inside Receiptify's Replay mode (including Today). */
+enum class ReceiptReplayPeriod(val replayPeriod: ReplayPeriod?) {
+    TODAY(null),
+    THIS_WEEK(ReplayPeriod.THIS_WEEK),
+    THIS_MONTH(ReplayPeriod.THIS_MONTH),
+    THIS_YEAR(ReplayPeriod.THIS_YEAR),
+    ALL_TIME(ReplayPeriod.ALL_TIME),
+    ;
+
+    companion object {
+        fun from(period: ReplayPeriod): ReceiptReplayPeriod = when (period) {
+            ReplayPeriod.THIS_WEEK -> THIS_WEEK
+            ReplayPeriod.THIS_MONTH -> THIS_MONTH
+            ReplayPeriod.THIS_YEAR -> THIS_YEAR
+            ReplayPeriod.ALL_TIME -> ALL_TIME
+        }
+    }
 }
 
 data class ReceiptRow(

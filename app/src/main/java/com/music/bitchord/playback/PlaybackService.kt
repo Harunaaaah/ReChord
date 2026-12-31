@@ -52,6 +52,7 @@ import com.music.bitchord.playback.output.BackgroundFocusGate
 import com.music.bitchord.playback.output.BluetoothLossGuard
 import com.music.bitchord.playback.output.OutputTriggers
 import com.music.bitchord.playback.output.PlayerRebuilder
+import com.music.bitchord.playback.output.AudioOutputPolicy
 import com.music.bitchord.playback.output.RebuildAudioFocusBridge
 import com.music.bitchord.playback.recovery.checkDirectManifestReopen
 import com.music.bitchord.playback.audio.bitperfect.DacVolume
@@ -1010,6 +1011,8 @@ class PlaybackService : MediaLibraryService() {
     internal val formatListener: AnalyticsListener by lazy { buildFormatListener() }
     override fun onCreate() {
         super.onCreate()
+        exitingForAppExit = false
+        activeInstance = this
 
         if (com.music.bitchord.data.innertube.Innertube.cookie == null) {
             com.music.bitchord.data.innertube.Innertube.cookie = com.music.bitchord.auth.AuthStore(this).cookie
@@ -1420,7 +1423,9 @@ class PlaybackService : MediaLibraryService() {
 
         override fun detach(player: ExoPlayer) {
             val resumes = player.playWhenReady
-            if (resumes) rebuildFocusBridge.acquire(audioManager)
+            if (AudioOutputPolicy.shouldAcquireRebuildFocusBridge(resumes, AppSettings.playAlongsideOtherApps.value)) {
+                rebuildFocusBridge.acquire(audioManager)
+            }
             player.playWhenReady = false
             crossfade?.release()
             player.removeListener(playbackListener)
@@ -1544,22 +1549,57 @@ class PlaybackService : MediaLibraryService() {
         super.onTaskRemoved(rootIntent)
         com.music.bitchord.data.AppDiagnostics.recordPlayback("app swiped away", urgent = true)
         if (AppSettings.stopOnTaskRemoved.value) {
-            crossfade?.cancelAutoMixVisual()
-            // A receiver left playing with nothing on the phone to drive it
-            // would run out its few queued tracks and stop on its own anyway;
-            // better to say so now than leave the TV on a casting screen.
-            if (castPlayback.active) CastController.disconnect(resumeHere = false)
-            // Both, or a swipe-away mid-crossfade leaves the outgoing track
-            // playing on its own out of a service that is on its way out.
-            eachPlayer { it.stop() }
-            stopSelf()
+            stopPlaybackAndService(removeForeground = false)
         }
+    }
+
+    /**
+     * Unconditional clean shutdown invoked when the user confirms "Exit app" in Settings.
+     * Releases USB DAC before stopping playback/removing the foreground notification so
+     * [onUpdateNotificationAsync] cannot re-promote it during teardown.
+     */
+    @Volatile
+    private var exitingForAppExit = false
+
+    internal fun shutdownForAppExit() {
+        exitingForAppExit = true
+        if (!playerRebuilder.isBusy) player?.let { queue.saveQueueSnapshotImmediately(it) }
+        BitPerfectOutput.onAppClosed()
+        com.music.bitchord.data.AppDiagnostics.recordPlayback("app exit requested", urgent = true)
+        stopPlaybackAndService(removeForeground = true)
+    }
+
+    private fun stopPlaybackAndService(removeForeground: Boolean) {
+        crossfade?.cancelAutoMixVisual()
+        // A receiver left playing with nothing on the phone to drive it
+        // would run out its few queued tracks and stop on its own anyway;
+        // better to say so now than leave the TV on a casting screen.
+        if (castPlayback.active) CastController.disconnect(resumeHere = false)
+        // Both, or a swipe-away mid-crossfade leaves the outgoing track
+        // playing on its own out of a service that is on its way out.
+        eachPlayer { it.stop() }
+        if (removeForeground) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            getSystemService(android.app.NotificationManager::class.java)
+                ?.cancel(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID)
+        }
+        stopSelf()
     }
 
 
     // Frozen in the background, this process could not hand a held DAC to another app.
-    override fun onUpdateNotificationAsync(session: MediaSession, startInForegroundRequired: Boolean) =
-        super.onUpdateNotificationAsync(session, startInForegroundRequired || BitPerfectOutput.holdsDirectUsb.value)
+    override fun onUpdateNotificationAsync(
+        session: MediaSession,
+        startInForegroundRequired: Boolean,
+    ): com.google.common.util.concurrent.ListenableFuture<Void?> {
+        if (exitingForAppExit) {
+            if (player?.playbackState == Player.STATE_IDLE) {
+                return com.google.common.util.concurrent.Futures.immediateVoidFuture()
+            }
+            exitingForAppExit = false
+        }
+        return super.onUpdateNotificationAsync(session, startInForegroundRequired || BitPerfectOutput.holdsDirectUsb.value)
+    }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig); outputTriggers.onCarUiModeChanged()
@@ -1573,6 +1613,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        if (activeInstance === this) activeInstance = null
         DirectSourceGate.reset()
         crossfade?.cancelAutoMixVisual()
         queue.invalidateQueueUndo()
@@ -1645,6 +1686,19 @@ class PlaybackService : MediaLibraryService() {
     }
 
     internal companion object {
+
+        @Volatile
+        private var activeInstance: PlaybackService? = null
+
+        internal fun requestAppExit(context: Context) {
+            val instance = activeInstance
+            if (instance != null) {
+                instance.shutdownForAppExit()
+            } else {
+                BitPerfectOutput.onAppClosed()
+                runCatching { context.stopService(Intent(context, PlaybackService::class.java)) }
+            }
+        }
 
         val ROOT_CHILDREN: List<String> = listOf(
             MEDIA_QUICK_PICKS_ID,

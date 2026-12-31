@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens.settings
 
+import com.music.bitchord.ui.screens.ExtensionsSearchGroup
+import com.music.bitchord.ui.screens.ExtensionsSettingsGroup
 import com.music.bitchord.ui.icons.SfIcons
 import com.music.bitchord.wear.WatchInstaller
 import android.content.Context
@@ -242,6 +244,7 @@ fun SettingsScreen(
     onSources: () -> Unit,
     onListenTogether: () -> Unit,
     onWearOs: () -> Unit,
+    onExtensions: () -> Unit,
     onSpotifyCanvasAuth: () -> Unit,
     onAppLanguage: () -> Unit,
     onEditSignatureApi: () -> Unit,
@@ -294,6 +297,7 @@ fun SettingsScreen(
     }
     var showPerformanceWarning by remember { mutableStateOf(false) }
     var showPerformanceConfirmation by remember { mutableStateOf(false) }
+    var confirmExitApp by remember { mutableStateOf(false) }
     val backupScope = rememberCoroutineScope()
 
     val batterySettingsLauncher = rememberLauncherForActivityResult(
@@ -492,6 +496,7 @@ fun SettingsScreen(
                         WearOsSettingsRow(onClick = onWearOs)
                     }
                 }
+                ExtensionsSettingsGroup(onClick = onExtensions)
             }
             SupportDeveloperGroup(search)
         }
@@ -579,6 +584,8 @@ fun SettingsScreen(
             }
         }
 
+        if (searching) ExtensionsSearchGroup(search, onClick = onExtensions)
+
         if (shows(SettingsCategory.YOUR_DATA)) {
             SettingsYourDataSection(
                 search = search,
@@ -619,6 +626,7 @@ fun SettingsScreen(
             CreditsSection()
         } else if (searching) {
             CreditsSearchGroup(search = search, onOpenSection = onOpenSection)
+            SettingsExitSearchGroup(search = search, onRequestExit = { confirmExitApp = true })
         }
 
         if (searching && !search.anyMatch) {
@@ -626,6 +634,7 @@ fun SettingsScreen(
         }
 
         if (section == null && searchQuery.isBlank()) {
+            SettingsExitGroup(onRequestExit = { confirmExitApp = true })
             SettingsColophon(
                 version = version,
                 onOpenCredits = { onOpenSection(SettingsCategory.CREDITS) },
@@ -680,6 +689,7 @@ fun SettingsScreen(
         showListenBrainzTokenDialog = showListenBrainzTokenDialog,
         onDismissListenBrainzTokenDialog = { showListenBrainzTokenDialog = false },
     )
+    if (confirmExitApp) ExitAppConfirmDialog(onDismiss = { confirmExitApp = false })
 }
 
 @Composable

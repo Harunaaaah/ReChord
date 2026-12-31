@@ -254,6 +254,93 @@ class GlassUiArchitectureTest {
         )
     }
 
+    @Test
+    fun songRowAndStickyHeadersStayTransparentOverAppAmbientBackdrop() {
+        val repoRoot = resolveRepoRoot()
+        val commonFile = File(
+            repoRoot,
+            "sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/components/Common.kt",
+        )
+        assertTrue("Expected Common.kt to exist", commonFile.isFile)
+        val commonCode = stripFileCommentsAndStrings(commonFile)
+        val songRowHeader = extractFunctionSignature(commonCode, "fun SongRow(")
+        assertTrue(
+            "SongRow must default rowBackground to Color.Transparent so History, Search, and other list " +
+                "pages never paint opaque black bars over AppAmbientBackdrop.",
+            Regex("""rowBackground\s*:\s*Color\s*=\s*Color\.Transparent""").containsMatchIn(songRowHeader),
+        )
+        val swipeBody = extractFunctionBody(commonCode, "fun SwipeToQueueBox(")
+        assertTrue(
+            "SwipeToQueueBox must not paint MaterialTheme.colorScheme.background over AppAmbientBackdrop " +
+                "(QueueSwipeBackground already clips strictly to the exposed reveal strip).",
+            !swipeBody.contains("colorScheme.background"),
+        )
+
+        val playbackSectionFile = File(
+            repoRoot,
+            "app/src/main/java/com/music/bitchord/ui/screens/settings/SettingsPlaybackSection.kt",
+        )
+        assertTrue("Expected SettingsPlaybackSection.kt to exist", playbackSectionFile.isFile)
+        val playbackCode = stripFileCommentsAndStrings(playbackSectionFile)
+        val pinnedBody = extractFunctionBody(playbackCode, "fun PinnedAudioFidelityScaffold(")
+        assertTrue(
+            "PinnedAudioFidelityScaffold is stacked in a Column (not overlaid) and must stay transparent " +
+                "over AppAmbientBackdrop with no colorScheme.background or drawRect band.",
+            !pinnedBody.contains("colorScheme.background") &&
+                !pinnedBody.contains(".background(") &&
+                !pinnedBody.contains("drawRect("),
+        )
+    }
+
+    private fun extractFunctionSignature(code: String, marker: String): String {
+        val start = code.indexOf(marker)
+        assertTrue("Expected $marker in source file", start >= 0)
+        var i = start + marker.length - 1 // points at '('
+        var depth = 0
+        while (i < code.length) {
+            when (code[i]) {
+                '(' -> depth++
+                ')' -> {
+                    depth--
+                    if (depth == 0) return code.substring(start, i + 1)
+                }
+            }
+            i++
+        }
+        error("Unbalanced parentheses for $marker")
+    }
+
+    private fun extractFunctionBody(code: String, marker: String): String {
+        val sig = extractFunctionSignature(code, marker)
+        val afterSig = code.indexOf(marker) + sig.length
+        val openBrace = code.indexOf('{', startIndex = afterSig)
+        assertTrue("Expected function body '{' for $marker", openBrace >= 0)
+        var i = openBrace
+        var depth = 0
+        while (i < code.length) {
+            when (code[i]) {
+                '{' -> depth++
+                '}' -> {
+                    depth--
+                    if (depth == 0) return code.substring(openBrace, i + 1)
+                }
+            }
+            i++
+        }
+        error("Unbalanced braces for $marker")
+    }
+
+    private fun stripFileCommentsAndStrings(file: File): String {
+        val out = StringBuilder()
+        var state = LexState()
+        for (raw in file.readLines()) {
+            val (code, next) = stripCommentsAndStrings(raw, state)
+            state = next
+            out.append(code).append('\n')
+        }
+        return out.toString()
+    }
+
     private fun resolveRepoRoot(): File {
         val cwd = File(System.getProperty("user.dir")).canonicalFile
         return if (File(cwd, "settings.gradle.kts").exists()) cwd else cwd.parentFile

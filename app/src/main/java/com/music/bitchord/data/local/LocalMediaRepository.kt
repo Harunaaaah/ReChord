@@ -878,7 +878,9 @@ object LocalMediaRepository {
                     append(
                         " AND (${MediaStore.Audio.Media.DURATION} >= ?" +
                             " OR ${MediaStore.Audio.Media.DURATION} <= 0" +
-                            " OR ${MediaStore.Audio.Media.DURATION} IS NULL)",
+                            " OR ${MediaStore.Audio.Media.DURATION} IS NULL" +
+                            " OR ${MediaStore.Audio.Media.DATA} LIKE ?" +
+                            " OR ${MediaStore.Audio.Media.DATA} LIKE ?)",
                     )
                 }
             }
@@ -886,7 +888,7 @@ object LocalMediaRepository {
             null
         }
         val selectionArgs = if (filterNonMusic && minDurationMs > 0L) {
-            arrayOf(minDurationMs.toString())
+            arrayOf(minDurationMs.toString(), "%/Music/ReChord/%", "%/Music/BitChord/%")
         } else {
             null
         }
@@ -1721,6 +1723,11 @@ object LocalMediaRepository {
         return true
     }
 
+    internal fun isAppDownloadPath(path: String?): Boolean {
+        val normalized = path?.replace('\\', '/')?.lowercase(Locale.ROOT) ?: return false
+        return normalized.contains("/music/rechord/") || normalized.contains("/music/bitchord/")
+    }
+
     /**
      * MediaStore's `IS_MUSIC` flag is advisory and often includes notification
      * sounds, voice notes and recorder output. Keep this second gate independent
@@ -1738,7 +1745,9 @@ object LocalMediaRepository {
         hasVideo: Boolean = false,
     ): Boolean {
         if (hasVideo) return false
-        if (filterNonMusic && minDurationMs > 0L && durationMs in 1 until minDurationMs) return false
+        if (filterNonMusic && minDurationMs > 0L && durationMs in 1 until minDurationMs && !isAppDownloadPath(path)) {
+            return false
+        }
 
         val fileName = path?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
             ?: displayName

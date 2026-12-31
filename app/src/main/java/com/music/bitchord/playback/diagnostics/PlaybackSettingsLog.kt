@@ -38,6 +38,7 @@ internal object PlaybackSettingsLog {
             "seamlessUpgrade" to seamlessQualityUpgrade,
             "appMode" to appMode,
             "stopWhenSwipedAway" to stopOnTaskRemoved,
+            "playAlongsideOtherApps" to playAlongsideOtherApps,
         )
     }
 
