@@ -97,7 +97,8 @@ internal fun BulkPlaylistPicker(
                     R.string.queue_playlist_partial, base, incompatible, alreadyThere, failed,
                 ),
             )
-            onComplete()
+            // Nothing got in, as when offline: the songs are still the caller's to try again.
+            if (added == 0 && alreadyThere == 0 && failed > 0) onDismiss() else onComplete()
         }
     }
 

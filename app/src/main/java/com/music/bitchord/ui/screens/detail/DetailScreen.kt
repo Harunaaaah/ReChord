@@ -874,7 +874,7 @@ fun DetailScreen(
         rememberLocalFolderGroups(page.browseId, folder, folderState.tab, filteredRawSongs, effectiveQuery, scanProgress.isActive)
     } else emptyList<com.music.bitchord.data.local.LocalGroup>() to false
     BackHandler(enabled = folderState?.selecting == true) { folderState?.clear() }
-    val trackSelection = rememberOnlineTrackSelection(page, folder, reorder != null, trackSelectionHost)
+    val trackSelection = rememberOnlineTrackSelection(folder, reorder != null, trackSelectionHost)
 
     // What marks a row as already downloaded, tinted from the sleeve like the
     // rest of the page. Null on any page that is itself a reading of this
@@ -1259,6 +1259,7 @@ fun DetailScreen(
                         trackAlphabet = trackAlphabet,
                         newestFirstDateOrder = newestFirstDateOrder,
                     )
+                    val selectionBarSpace = if (trackSelection?.active == true || folderState?.selecting == true) 60.dp else 0.dp
                     val headerBundle = DetailHeaderBundle(
                         isArtistLayout = isArtistLayout,
                         page = page,
@@ -1274,6 +1275,7 @@ fun DetailScreen(
                         allowFallbackBestCover = !isLocalRootLibrary,
                         heroUrl = artistHeroUrl,
                         compactLandscape = adaptive.isCompactLandscape && folder != null,
+                        selectionBarSpace = selectionBarSpace,
                         isSyncing = isPlaylistSyncing,
                         manualRefreshing = manualPlaylistRefreshing,
                         collageCovers = collageCovers,
@@ -1302,7 +1304,7 @@ fun DetailScreen(
                                 Modifier.layerBackdrop(backdrop = stickyTabsBackdrop, frozen = { !showStickyTabs })
                             } else Modifier,
                             bottomPadding = contentPadding.calculateBottomPadding(),
-                            topBarClearance = topBarContentPadding() + if (trackSelection?.active == true) 60.dp else 0.dp,
+                            topBarClearance = topBarContentPadding() + selectionBarSpace,
                         ) {
 
             if (searching) {

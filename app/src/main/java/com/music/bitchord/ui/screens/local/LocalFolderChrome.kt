@@ -564,7 +564,8 @@ internal fun LocalFolderSelectionBar(
 ) {
     val count = state.selectedIds.size
     val allSelected = songs.isNotEmpty() && songs.all { it.videoId in state.selectedIds }
-    fun chosen() = songs.filter { it.videoId in state.selectedIds }.also { state.clear() }
+    fun selected() = songs.filter { it.videoId in state.selectedIds }
+    fun chosen() = selected().also { state.clear() }
     val shape = RoundedCornerShape(26.dp)
     val scheme = MaterialTheme.colorScheme
     var overflowOpen by remember { mutableStateOf(false) }
@@ -623,7 +624,7 @@ internal fun LocalFolderSelectionBar(
                     color = scheme.onSurface,
                     enabled = count > 0,
                     compact = compactBar,
-                    onClick = { addPlaylist(chosen()) },
+                    onClick = { addPlaylist(selected(), state::clear) },
                 )
             }
             folder.onAddToQueue?.let { addQueue ->

@@ -1204,9 +1204,8 @@ internal fun ArtistAllSongsPage(
     }
     val songKeys = remember(filteredSongs) { uniqueKeys(filteredSongs) { it.videoId } }
     val isCurrentRow = playingRowMatcher(filteredSongs, currentSong)
-    val trackSelection = remember(title) { DetailTrackSelectionState() }
-    val selectionVisible = trackSelectionHost != null && trackSelection.active
-    androidx.activity.compose.BackHandler(enabled = selectionVisible) { trackSelection.clear() }
+    val trackSelection = trackSelectionHost?.state
+    val selectionVisible = trackSelection?.active == true
     var lastResetQuery by remember { mutableStateOf(query) }
     LaunchedEffect(query) {
         if (query == lastResetQuery) return@LaunchedEffect
@@ -1272,14 +1271,14 @@ internal fun ArtistAllSongsPage(
                 }
             } else {
                 itemsIndexed(filteredSongs, key = { i, _ -> songKeys[i] }, contentType = { _, _ -> "song" }) { index, song ->
-                    val isSelected = selectionVisible && song.videoId in trackSelection.selectedIds
+                    val isSelected = trackSelection?.active == true && song.videoId in trackSelection.selectedIds
                     SongRow(
                         song = song,
                         onClick = {
-                            if (selectionVisible) trackSelection.toggle(song)
+                            if (trackSelection?.active == true) trackSelection.toggle(song)
                             else onSongClick(filteredSongs, index)
                         },
-                        onLongPress = if (trackSelectionHost != null) {
+                        onLongPress = if (trackSelection != null) {
                             {
                                 if (trackSelection.active) trackSelection.toggle(song)
                                 else trackSelection.start(song)
@@ -1335,7 +1334,7 @@ internal fun ArtistAllSongsPage(
                         type = type,
                     )
                 }
-                if (selectionVisible && trackSelectionHost != null) {
+                if (selectionVisible && trackSelectionHost != null && trackSelection != null) {
                     DetailTrackSelectionBar(
                         state = trackSelection,
                         host = trackSelectionHost,

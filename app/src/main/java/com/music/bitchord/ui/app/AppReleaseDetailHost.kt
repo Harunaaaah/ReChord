@@ -219,7 +219,10 @@ internal fun AppReleaseDetailPage(
                 playSongsNext = actions::playSongsNext,
                 addSongsToQueue = actions::addSongsToQueue,
                 onOpenDownloadsPlaylistPicker = actions::openBulkPlaylistPicker,
-                onOpenOfflinePlaylistPicker = { sel -> shell.offlinePlaylistTarget = sel },
+                onOpenOfflinePlaylistPicker = { sel, onAdded ->
+                    shell.offlinePlaylistTarget = sel
+                    shell.onOfflinePlaylistAdded = onAdded
+                },
                 playFrom = { songs, idx, src -> actions.playFrom(songs, idx, src) },
                 showQueueNotice = shell::showQueueNotice,
             ),
@@ -508,9 +511,7 @@ internal fun AppReleaseDetailPage(
         } else {
             null
         },
-        trackSelectionHost = com.music.bitchord.ui.screens.detail.DetailTrackSelectionHost(
-            onAddToPlaylist = actions::openBulkPlaylistPicker,
-            onAddToQueue = actions::addSongsToQueue,
+        trackSelectionHost = actions.trackSelectionHost(
             selectRequested = shell.detailSelectTracksBrowseId == page.browseId,
             onConsumeSelectRequest = {
                 if (shell.detailSelectTracksBrowseId == page.browseId) {

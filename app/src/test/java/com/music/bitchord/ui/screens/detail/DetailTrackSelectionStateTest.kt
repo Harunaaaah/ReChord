@@ -106,4 +106,52 @@ class DetailTrackSelectionStateTest {
         assertFalse(state.active)
         assertTrue(state.selectedIds.isEmpty())
     }
+
+    @Test
+    fun selectionCarriesFromOnePageToTheNext() {
+        val state = DetailTrackSelectionState()
+        val album = listOf(song("a"), song("b"), song("c"))
+        val results = listOf(song("x"), song("b"), song("y"))
+
+        state.start(album[2])
+        state.toggle(album[1])
+        // Asking to select on another page adds to what is already selected.
+        state.start()
+        state.toggle(results[2])
+        state.toggle(results[0])
+
+        assertEquals(listOf("c", "x", "b", "y"), state.selectedSongs(results).map { it.videoId })
+        assertEquals(listOf("y", "x", "b", "c"), state.selectedSongs(album).map { it.videoId })
+        assertEquals(listOf("c", "b", "y", "x"), state.selectedSongs(emptyList()).map { it.videoId })
+    }
+
+    @Test
+    fun selectAllOnOnePageLeavesTheOtherPagesAlone() {
+        val state = DetailTrackSelectionState()
+        val page = listOf(song("a"), song("b"))
+        state.start(song("elsewhere"))
+
+        state.toggleSelectAll(page)
+        assertEquals(listOf("elsewhere", "a", "b"), state.selectedSongs(page).map { it.videoId })
+
+        state.toggleSelectAll(page)
+        assertEquals(setOf("elsewhere"), state.selectedIds)
+    }
+
+    @Test
+    fun finishingEndsTheSelectionOnlyWhenNothingElseIsSelected() {
+        val state = DetailTrackSelectionState()
+        val added = listOf(song("a"), song("b"))
+        added.forEach(state::toggle)
+        // Selected while the first two were still being added to a playlist.
+        state.toggle(song("later"))
+
+        state.finish(added)
+        assertTrue(state.active)
+        assertEquals(setOf("later"), state.selectedIds)
+
+        state.finish(listOf(song("later")))
+        assertFalse(state.active)
+        assertTrue(state.selectedIds.isEmpty())
+    }
 }

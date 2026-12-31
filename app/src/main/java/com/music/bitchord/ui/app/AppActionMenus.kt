@@ -232,6 +232,8 @@ internal fun AppSongMenuBody(
         controller = controller,
     )
 
+    // Holding a song on Home opens this menu, where on other pages it starts selecting.
+    val homeShown = shell.selectedTab == TAB_HOME && detail == null && viewModel.navigator.entries.isEmpty()
     val canPlayNextInQueue = canMoveQueueEntryToPlayNext(
         fromQueue = fromQueue,
         controlsLocked = controlsLocked,
@@ -287,6 +289,11 @@ internal fun AppSongMenuBody(
                 val index = shell.menuQueueIndex
                 modals.songActions = null
                 shell.queueSelectTarget = index to song
+            }
+        } else if (!fromPlayer && !fromQueue && homeShown) {
+            {
+                modals.songActions = null
+                shell.trackSelection.start(song)
             }
         } else null,
         onRemoveFromQueue = if (fromQueue && !controlsLocked && shell.menuQueueIndex >= 0 && shell.menuQueueIndex != player.queueIndex) {
@@ -797,6 +804,7 @@ internal fun AppPlaylistPickersHost(
         val targets = shell.offlinePlaylistTarget
         val dismiss = {
             shell.offlinePlaylistTarget = emptyList()
+            shell.onOfflinePlaylistAdded = null
             shell.creatingOfflinePlaylist = false
         }
         val choices = remember(offlinePlaylists) {
@@ -841,6 +849,7 @@ internal fun AppPlaylistPickersHost(
                         songs = targets,
                         allowDuplicates = allowDuplicates,
                     )
+                    if (result.added > 0 || result.alreadyThere > 0) shell.onOfflinePlaylistAdded?.invoke()
                     shell.showQueueNotice(
                         when {
                             result.added > 1 -> context.resources.getQuantityString(
@@ -856,6 +865,7 @@ internal fun AppPlaylistPickersHost(
             },
             onCreate = { title, _, finish ->
                 OfflinePlaylists.create(title, targets)
+                shell.onOfflinePlaylistAdded?.invoke()
                 if (targets.isNotEmpty()) shell.showQueueNotice(context.getString(R.string.song_added_to_playlist))
                 finish()
             },

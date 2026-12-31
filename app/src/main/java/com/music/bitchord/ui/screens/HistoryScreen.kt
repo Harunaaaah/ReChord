@@ -79,9 +79,8 @@ fun HistoryScreen(
     val rows = (state as? UiState.Success)?.data.orEmpty()
     val keys = remember(rows) { uniqueKeys(rows) { it.videoId } }
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val trackSelection = remember { com.music.bitchord.ui.screens.detail.DetailTrackSelectionState() }
-    val selectionVisible = trackSelectionHost != null && trackSelection.active
-    androidx.activity.compose.BackHandler(enabled = selectionVisible) { trackSelection.clear() }
+    val trackSelection = trackSelectionHost?.state
+    val selectionVisible = trackSelection?.active == true
     var scrollPreview by remember { mutableStateOf<String?>(null) }
     val canScroll by remember(listState, rows.size) {
         derivedStateOf { rows.size >= 12 || listState.canScrollForward || listState.canScrollBackward }
@@ -128,14 +127,14 @@ fun HistoryScreen(
                         val songs = state.data
                         val isCurrentRow = playingRowMatcher(songs, currentSong)
                         itemsIndexed(songs, keys) { index, song ->
-                            val isSelected = selectionVisible && song.videoId in trackSelection.selectedIds
+                            val isSelected = trackSelection?.active == true && song.videoId in trackSelection.selectedIds
                             SongRow(
                                 song = song,
                                 onClick = {
-                                    if (selectionVisible) trackSelection.toggle(song)
+                                    if (trackSelection?.active == true) trackSelection.toggle(song)
                                     else onSongClick(songs, index)
                                 },
-                                onLongPress = if (trackSelectionHost != null) {
+                                onLongPress = if (trackSelection != null) {
                                     {
                                         if (trackSelection.active) trackSelection.toggle(song)
                                         else trackSelection.start(song)
@@ -181,7 +180,7 @@ fun HistoryScreen(
                         .width(24.dp),
                 )
             }
-            if (selectionVisible && trackSelectionHost != null) {
+            if (selectionVisible && trackSelectionHost != null && trackSelection != null) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
