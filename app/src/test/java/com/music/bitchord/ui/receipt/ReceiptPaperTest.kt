@@ -1,9 +1,11 @@
 package com.music.bitchord.ui.receipt
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.PI
 import kotlin.math.abs
 
 class ReceiptPaperTest {
@@ -39,18 +41,54 @@ class ReceiptPaperTest {
                 assertTrue(plan.cropShiftX in 0f..1f)
                 assertTrue(plan.cropShiftY in 0f..1f)
                 assertTrue(abs(plan.toneDelta) <= 0.018f)
-                assertTrue(plan.folds.size in 2..3)
+                assertTrue(plan.lightCenterX in 0f..1f)
+                assertTrue(plan.lightCenterY in 0f..1f)
+                assertTrue(plan.lightStrength in 0.06f..0.12f)
+                assertTrue(plan.edgeDarkness in 0.025f..0.06f)
+                assertTrue(plan.noiseScale in 2.4f..4.2f)
+                assertTrue(abs(plan.noiseAngle) <= 16f)
+                assertTrue(plan.noiseOffsetX in 0f..PAPER_NOISE_TILE_SIZE.toFloat())
+                assertTrue(plan.noiseOffsetY in 0f..PAPER_NOISE_TILE_SIZE.toFloat())
+                assertTrue(plan.mottles.size in 3..5)
+                plan.mottles.forEach { mottle ->
+                    assertTrue(mottle.x in 0.08f..0.92f)
+                    assertTrue(mottle.y in 0.06f..0.94f)
+                    assertTrue(mottle.radius in 0.12f..0.30f)
+                    if (mottle.light) {
+                        assertTrue(mottle.alpha in 0.02f..0.04f)
+                    } else {
+                        assertTrue(mottle.alpha in 0.012f..0.025f)
+                    }
+                }
+                assertTrue(plan.fibers.size in 24..40)
+                plan.fibers.forEach { fiber ->
+                    assertTrue(fiber.x in 0f..1f)
+                    assertTrue(fiber.y in 0f..1f)
+                    assertTrue(fiber.length in 0.008f..0.032f)
+                    assertTrue(fiber.angle in 0f..(2f * PI.toFloat()))
+                    assertTrue(abs(fiber.bend) <= 0.8f)
+                    assertTrue(fiber.alpha in 0.02f..0.06f)
+                }
+                assertTrue(plan.folds.size in 2..4)
                 assertEquals(plan.folds.map { it.position }.sorted(), plan.folds.map { it.position })
                 plan.folds.forEach { fold ->
                     assertTrue(fold.position in 0.10f..0.90f)
                     assertTrue(abs(fold.tilt) <= 0.012f)
                     assertTrue(fold.strength in 0.55f..1.0f)
                 }
+                assertTrue(plan.wrinkles.size in 2..3)
+                plan.wrinkles.forEach { wrinkle ->
+                    assertTrue(wrinkle.centerX in 0.15f..0.85f)
+                    assertTrue(wrinkle.centerY in 0.10f..0.90f)
+                    assertTrue(abs(wrinkle.angleDeg) in 18f..52f)
+                    assertTrue(wrinkle.length in 0.35f..0.85f)
+                    assertTrue(wrinkle.strength in 0.35f..0.80f)
+                }
                 assertTrue(plan.verticalCrease.position in 0.18f..0.82f)
                 assertTrue(abs(plan.verticalCrease.tilt) <= 0.003f)
                 assertTrue(plan.verticalCrease.strength in 0.35f..0.70f)
             }
-            // Toggling Classic/Vintage on one sheet must keep the same base paper and folds.
+            // Toggling Classic/Vintage on one sheet must keep the same generated base paper.
             assertEquals(classic, vintage.copy(stains = emptyList()))
             assertTrue(classic.stains.isEmpty())
             assertTrue(vintage.stains.size in 1..2)
@@ -58,9 +96,18 @@ class ReceiptPaperTest {
                 assertTrue(stain.x in 0.18f..0.82f)
                 assertTrue(stain.y in 0.20f..0.88f)
                 assertTrue(stain.radius in 0.09f..0.21f)
-                assertTrue(stain.alpha in 0.025f..0.050f)
+                assertTrue(stain.alpha in 0.04f..0.075f)
             }
         }
+    }
+
+    @Test
+    fun `generated paper grain is deterministic and changes with the sheet seed`() {
+        val first = buildPaperNoisePixels(111L, 48)
+        assertArrayEquals(first, buildPaperNoisePixels(111L, 48))
+        assertTrue(!first.contentEquals(buildPaperNoisePixels(222L, 48)))
+        assertTrue(first.any { (it ushr 24) != 0 })
+        assertTrue(first.any { (it ushr 24) == 0 })
     }
 
     @Test

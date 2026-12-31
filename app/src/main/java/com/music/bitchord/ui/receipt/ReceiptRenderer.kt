@@ -93,11 +93,12 @@ private class ReceiptPrinter(private val seed: Long) {
 }
 
 /**
- * Renders [ReceiptData] onto the bundled real CC0 crumpled thermal-paper photograph
- * (`drawable-nodpi/receipt_paper_texture.jpg`) plus a seeded procedural wear layer, then
- * prints everything in one thermal receipt face (`fake_receipt.otf`) with seeded ink
- * density, bleed, jitter, fade bands, and a faint print-head streak. [paperSeed] is owned by
- * the open sheet, so every new sheet gets unique paper while option toggles stay stable.
+ * Renders [ReceiptData] onto the bundled real CC0 crumpled thermal-paper photograph plus a
+ * fully seeded procedural imperfection layer (light, mottle, grain, fibers, stains, folds,
+ * diagonal wrinkles, creases and edge wear), then prints everything in one thermal receipt
+ * face (`fake_receipt.otf`) with seeded ink density, bleed, jitter, fade bands, and a faint
+ * print-head streak. [paperSeed] is owned by the open sheet, so every new sheet gets unique
+ * paper while option toggles stay stable.
  */
 fun renderReceiptBitmap(
     context: Context,
@@ -210,7 +211,7 @@ fun renderReceiptBitmap(
     }.getOrNull()
 
     try {
-        // 1. Seeded paper: photo base + folds, tone and (Vintage only) faint stains
+        // 1. Paper: seeded photo framing + generated light, mottle, grain, fibers, stains and creases
         drawReceiptPaper(
             canvas = canvas,
             width = RECEIPT_WIDTH,

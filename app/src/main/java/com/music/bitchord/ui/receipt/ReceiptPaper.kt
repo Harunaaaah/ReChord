@@ -1,18 +1,25 @@
 package com.music.bitchord.ui.receipt
 
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 
 internal data class ReceiptPalette(
@@ -51,6 +58,7 @@ internal const val MIN_FADE_BAND_ALPHA = 0.025f
 internal const val MAX_FADE_BAND_ALPHA = 0.06f
 internal const val MIN_HEAD_STREAK_ALPHA = 0.018f
 internal const val MAX_HEAD_STREAK_ALPHA = 0.04f
+internal const val PAPER_NOISE_TILE_SIZE = 192
 
 internal data class PaperFold(
     val position: Float,
@@ -64,6 +72,14 @@ internal data class PaperVerticalCrease(
     val strength: Float,
 )
 
+internal data class PaperWrinkle(
+    val centerX: Float,
+    val centerY: Float,
+    val angleDeg: Float,
+    val length: Float,
+    val strength: Float,
+)
+
 internal data class PaperStain(
     val x: Float,
     val y: Float,
@@ -71,12 +87,42 @@ internal data class PaperStain(
     val alpha: Float,
 )
 
+internal data class PaperMottle(
+    val x: Float,
+    val y: Float,
+    val radius: Float,
+    val alpha: Float,
+    val light: Boolean,
+)
+
+internal data class PaperFiber(
+    val x: Float,
+    val y: Float,
+    val length: Float,
+    val angle: Float,
+    val bend: Float,
+    val alpha: Float,
+    val dark: Boolean,
+)
+
 internal data class PaperPlan(
     val cropShiftX: Float,
     val cropShiftY: Float,
     val mirror: Boolean,
     val toneDelta: Float,
+    val lightCenterX: Float,
+    val lightCenterY: Float,
+    val lightStrength: Float,
+    val edgeDarkness: Float,
+    val noiseSeed: Long,
+    val noiseScale: Float,
+    val noiseAngle: Float,
+    val noiseOffsetX: Float,
+    val noiseOffsetY: Float,
+    val mottles: List<PaperMottle>,
+    val fibers: List<PaperFiber>,
     val folds: List<PaperFold>,
+    val wrinkles: List<PaperWrinkle>,
     val verticalCrease: PaperVerticalCrease,
     val stains: List<PaperStain>,
 )
@@ -108,12 +154,44 @@ internal data class PrintInk(
 internal fun buildPaperPlan(seed: Long, theme: ReceiptTheme): PaperPlan {
     val rng = Random(seed xor 0x50415045524C4F4CL)
     // Shared base fields are consumed before the theme-only stain branch so Classic/Vintage
-    // share the exact same crop, mirror and tone for one seed.
+    // share the exact same base paper and overlays for one seed.
     val cropShiftX = rng.nextFloat()
     val cropShiftY = rng.nextFloat()
     val mirror = rng.nextBoolean()
     val toneDelta = (rng.nextFloat() * 2f - 1f) * 0.018f
-    val foldCount = 2 + rng.nextInt(2)
+    val lightCenterX = rng.nextFloat()
+    val lightCenterY = rng.nextFloat()
+    val lightStrength = 0.06f + rng.nextFloat() * 0.06f
+    val edgeDarkness = 0.025f + rng.nextFloat() * 0.035f
+    val noiseSeed = seed xor 0x4E4F495345534545L
+    val noiseScale = 2.4f + rng.nextFloat() * 1.8f
+    val noiseAngle = (rng.nextFloat() * 2f - 1f) * 16f
+    val noiseOffsetX = rng.nextFloat() * PAPER_NOISE_TILE_SIZE
+    val noiseOffsetY = rng.nextFloat() * PAPER_NOISE_TILE_SIZE
+    val mottleCount = 3 + rng.nextInt(3)
+    val mottles = (0 until mottleCount).map {
+        val light = rng.nextBoolean()
+        PaperMottle(
+            x = 0.08f + rng.nextFloat() * 0.84f,
+            y = 0.06f + rng.nextFloat() * 0.88f,
+            radius = 0.12f + rng.nextFloat() * 0.18f,
+            alpha = if (light) 0.02f + rng.nextFloat() * 0.02f else 0.012f + rng.nextFloat() * 0.013f,
+            light = light,
+        )
+    }
+    val fiberCount = 24 + rng.nextInt(17)
+    val fibers = (0 until fiberCount).map {
+        PaperFiber(
+            x = rng.nextFloat(),
+            y = rng.nextFloat(),
+            length = 0.008f + rng.nextFloat() * 0.024f,
+            angle = rng.nextFloat() * (2f * PI.toFloat()),
+            bend = (rng.nextFloat() * 2f - 1f) * 0.8f,
+            alpha = 0.02f + rng.nextFloat() * 0.04f,
+            dark = rng.nextBoolean(),
+        )
+    }
+    val foldCount = 2 + rng.nextInt(3)
     val folds = (0 until foldCount)
         .map {
             PaperFold(
@@ -123,6 +201,17 @@ internal fun buildPaperPlan(seed: Long, theme: ReceiptTheme): PaperPlan {
             )
         }
         .sortedBy { it.position }
+    val wrinkleCount = 2 + rng.nextInt(2)
+    val wrinkles = (0 until wrinkleCount).map {
+        val baseAngle = if (rng.nextBoolean()) 1f else -1f
+        PaperWrinkle(
+            centerX = 0.15f + rng.nextFloat() * 0.70f,
+            centerY = 0.10f + rng.nextFloat() * 0.80f,
+            angleDeg = baseAngle * (18f + rng.nextFloat() * 34f),
+            length = 0.35f + rng.nextFloat() * 0.50f,
+            strength = 0.35f + rng.nextFloat() * 0.45f,
+        )
+    }
     val verticalCrease = PaperVerticalCrease(
         position = 0.18f + rng.nextFloat() * 0.64f,
         tilt = (rng.nextFloat() * 2f - 1f) * 0.003f,
@@ -134,7 +223,7 @@ internal fun buildPaperPlan(seed: Long, theme: ReceiptTheme): PaperPlan {
                 x = 0.18f + rng.nextFloat() * 0.64f,
                 y = 0.20f + rng.nextFloat() * 0.68f,
                 radius = 0.09f + rng.nextFloat() * 0.12f,
-                alpha = 0.025f + rng.nextFloat() * 0.025f,
+                alpha = 0.04f + rng.nextFloat() * 0.035f,
             )
         }
     } else {
@@ -145,11 +234,50 @@ internal fun buildPaperPlan(seed: Long, theme: ReceiptTheme): PaperPlan {
         cropShiftY = cropShiftY,
         mirror = mirror,
         toneDelta = toneDelta,
+        lightCenterX = lightCenterX,
+        lightCenterY = lightCenterY,
+        lightStrength = lightStrength,
+        edgeDarkness = edgeDarkness,
+        noiseSeed = noiseSeed,
+        noiseScale = noiseScale,
+        noiseAngle = noiseAngle,
+        noiseOffsetX = noiseOffsetX,
+        noiseOffsetY = noiseOffsetY,
+        mottles = mottles,
+        fibers = fibers,
         folds = folds,
+        wrinkles = wrinkles,
         verticalCrease = verticalCrease,
         stains = stains,
     )
 }
+
+/**
+ * Deterministic generated-paper grain. Pure Kotlin so JVM tests can verify that different
+ * seeds really produce different micro-texture; drawn as a small mirrored shader tile.
+ */
+internal fun buildPaperNoisePixels(seed: Long, size: Int = PAPER_NOISE_TILE_SIZE): IntArray {
+    require(size > 0) { "size must be positive" }
+    val rng = Random(seed)
+    val pixels = IntArray(size * size)
+    for (index in pixels.indices) {
+        val value = rng.nextFloat()
+        if (value < 0.5f) {
+            val amount = (0.5f - value) * 2f
+            pixels[index] = packArgb((amount * 24f).toInt(), 58, 54, 48)
+        } else {
+            val amount = (value - 0.5f) * 2f
+            pixels[index] = packArgb((amount * 30f).toInt(), 255, 253, 247)
+        }
+    }
+    return pixels
+}
+
+private fun packArgb(alpha: Int, red: Int, green: Int, blue: Int): Int =
+    (alpha.coerceIn(0, 255) shl 24) or
+        (red.coerceIn(0, 255) shl 16) or
+        (green.coerceIn(0, 255) shl 8) or
+        blue.coerceIn(0, 255)
 
 /** Pure, deterministic thermal-wear parameters shared by every ink element on the sheet. */
 internal fun buildPrintPlan(seed: Long): PrintPlan {
@@ -191,9 +319,10 @@ private fun elementSeed(seed: Long, role: String, index: Int): Long {
 }
 
 /**
- * Draws the receipt paper directly onto the destination bitmap. The photo texture stays the
- * base so fibers and crumples remain photographic; every extra layer is seeded so no two
- * opened sheets share the same paper while option toggles inside one sheet stay still.
+ * Draws the receipt paper directly onto the destination bitmap. The real crumpled thermal-paper
+ * photograph is the base, framed by a seeded crop/mirror and Vintage tint; every extra layer —
+ * light, mottled clouds, generated grain, fibers, stains, folds, diagonal wrinkles, creases and
+ * edge wear — also derives from [seed], so no two opened sheets share the same paper.
  */
 internal fun drawReceiptPaper(
     canvas: Canvas,
@@ -206,6 +335,7 @@ internal fun drawReceiptPaper(
     val palette = paletteFor(theme)
     val plan = buildPaperPlan(seed, theme)
     val fullRect = RectF(0f, 0f, width.toFloat(), height.toFloat())
+
     if (texture != null) {
         val src = centerCropRect(
             srcW = texture.width,
@@ -232,25 +362,206 @@ internal fun drawReceiptPaper(
         canvas.drawRect(fullRect, Paint().apply { color = palette.fallbackPaper })
     }
 
-    val toneAlpha = (abs(plan.toneDelta) * 255f).toInt().coerceIn(0, 8)
-    if (toneAlpha > 0) {
-        val toneColor = if (plan.toneDelta > 0f) Color.WHITE else Color.BLACK
-        canvas.drawRect(
-            fullRect,
-            Paint().apply {
-                color = toneColor
-                alpha = toneAlpha
-            },
-        )
-    }
-
+    drawCenterLight(canvas, width, height, fullRect, plan, palette)
+    drawToneOverlay(canvas, fullRect, plan.toneDelta)
+    drawMottles(canvas, width, height, plan.mottles, palette)
+    drawGrain(canvas, fullRect, plan)
+    drawFibers(canvas, width, height, plan.fibers, palette)
     for (stain in plan.stains) {
         drawStain(canvas, width, height, stain)
     }
     for (fold in plan.folds) {
         drawFold(canvas, width, height, fold, palette)
     }
+    for (wrinkle in plan.wrinkles) {
+        drawWrinkle(canvas, width, height, wrinkle, palette)
+    }
     drawVerticalCrease(canvas, width, height, plan.verticalCrease, palette)
+    drawEdgeWear(canvas, width, height, plan.edgeDarkness, palette)
+}
+
+private fun drawCenterLight(
+    canvas: Canvas,
+    width: Int,
+    height: Int,
+    fullRect: RectF,
+    plan: PaperPlan,
+    palette: ReceiptPalette,
+) {
+    val hr = Color.red(palette.paperHighlight)
+    val hg = Color.green(palette.paperHighlight)
+    val hb = Color.blue(palette.paperHighlight)
+    val cx = width * plan.lightCenterX
+    val cy = height * plan.lightCenterY
+    val radius = sqrt(width.toFloat() * width + height.toFloat() * height) * 0.68f
+    val alpha = (plan.lightStrength * 255f).toInt().coerceIn(1, 255)
+    val shader = RadialGradient(
+        cx,
+        cy,
+        radius,
+        intArrayOf(Color.argb(alpha, hr, hg, hb), Color.argb(0, hr, hg, hb)),
+        floatArrayOf(0f, 1f),
+        Shader.TileMode.CLAMP,
+    )
+    canvas.drawRect(
+        fullRect,
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.shader = shader
+            isDither = true
+        },
+    )
+}
+
+private fun drawToneOverlay(canvas: Canvas, fullRect: RectF, toneDelta: Float) {
+    val alpha = (abs(toneDelta) * 255f).toInt().coerceIn(0, 6)
+    if (alpha <= 0) return
+    canvas.drawRect(
+        fullRect,
+        Paint().apply {
+            color = if (toneDelta > 0f) Color.WHITE else Color.BLACK
+            this.alpha = alpha
+        },
+    )
+}
+
+private fun drawMottles(
+    canvas: Canvas,
+    width: Int,
+    height: Int,
+    mottles: List<PaperMottle>,
+    palette: ReceiptPalette,
+) {
+    for (mottle in mottles) {
+        val cx = width * mottle.x
+        val cy = height * mottle.y
+        val radius = (width * mottle.radius).coerceAtLeast(24f)
+        val color = if (mottle.light) palette.paperHighlight else palette.inkSecondary
+        val r = Color.red(color)
+        val g = Color.green(color)
+        val b = Color.blue(color)
+        val alpha = (mottle.alpha * 255f).toInt().coerceAtLeast(1)
+        val shader = RadialGradient(
+            cx,
+            cy,
+            radius,
+            intArrayOf(
+                Color.argb(alpha, r, g, b),
+                Color.argb((alpha * 0.6f).toInt().coerceAtLeast(1), r, g, b),
+                Color.argb(0, r, g, b),
+            ),
+            floatArrayOf(0f, 0.55f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawCircle(
+            cx,
+            cy,
+            radius,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.shader = shader
+                isDither = true
+            },
+        )
+    }
+}
+
+private fun drawGrain(canvas: Canvas, fullRect: RectF, plan: PaperPlan) {
+    val size = PAPER_NOISE_TILE_SIZE
+    val tile = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    try {
+        tile.setPixels(buildPaperNoisePixels(plan.noiseSeed, size), 0, size, 0, 0, size, size)
+        val shader = BitmapShader(tile, Shader.TileMode.MIRROR, Shader.TileMode.MIRROR)
+        shader.setLocalMatrix(
+            Matrix().apply {
+                setScale(plan.noiseScale, plan.noiseScale)
+                postRotate(plan.noiseAngle)
+                postTranslate(plan.noiseOffsetX, plan.noiseOffsetY)
+            },
+        )
+        canvas.drawRect(
+            fullRect,
+            Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.shader = shader },
+        )
+    } finally {
+        tile.recycle()
+    }
+}
+
+private fun drawFibers(
+    canvas: Canvas,
+    width: Int,
+    height: Int,
+    fibers: List<PaperFiber>,
+    palette: ReceiptPalette,
+) {
+    for (fiber in fibers) {
+        val length = width * fiber.length
+        val x = width * fiber.x
+        val y = height * fiber.y
+        val dx = cos(fiber.angle) * length
+        val dy = sin(fiber.angle) * length
+        val endX = x + dx
+        val endY = y + dy
+        val bendOffset = fiber.bend * length * 0.45f
+        val controlX = x + dx * 0.5f - sin(fiber.angle) * bendOffset
+        val controlY = y + dy * 0.5f + cos(fiber.angle) * bendOffset
+        val path = Path().apply {
+            moveTo(x, y)
+            quadTo(controlX, controlY, endX, endY)
+        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeWidth = (0.7f + length * 0.03f).coerceIn(0.8f, 2.0f)
+            color = if (fiber.dark) palette.inkSecondary else Color.WHITE
+            alpha = (fiber.alpha * 255f).toInt().coerceAtLeast(1)
+        }
+        canvas.drawPath(path, paint)
+    }
+}
+
+private fun drawEdgeWear(
+    canvas: Canvas,
+    width: Int,
+    height: Int,
+    edgeDarkness: Float,
+    palette: ReceiptPalette,
+) {
+    val ink = palette.inkSecondary
+    val r = Color.red(ink)
+    val g = Color.green(ink)
+    val b = Color.blue(ink)
+    val alpha = (edgeDarkness * 255f).toInt().coerceIn(1, 255)
+    val colored = Color.argb(alpha, r, g, b)
+    val clear = Color.argb(0, r, g, b)
+    val w = width.toFloat()
+    val h = height.toFloat()
+    val bandW = width * 0.10f
+    val bandH = height * 0.10f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isDither = true }
+
+    paint.shader = LinearGradient(
+        0f, 0f, 0f, bandH,
+        intArrayOf(colored, clear), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP,
+    )
+    canvas.drawRect(0f, 0f, w, bandH, paint)
+
+    paint.shader = LinearGradient(
+        0f, h - bandH, 0f, h,
+        intArrayOf(clear, colored), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP,
+    )
+    canvas.drawRect(0f, h - bandH, w, h, paint)
+
+    paint.shader = LinearGradient(
+        0f, 0f, bandW, 0f,
+        intArrayOf(colored, clear), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP,
+    )
+    canvas.drawRect(0f, 0f, bandW, h, paint)
+
+    paint.shader = LinearGradient(
+        w - bandW, 0f, w, 0f,
+        intArrayOf(clear, colored), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP,
+    )
+    canvas.drawRect(w - bandW, 0f, w, h, paint)
 }
 
 /** Soft thermal fade bands and a faint vertical print-head streak, applied after all ink. */
@@ -286,7 +597,10 @@ internal fun drawReceiptPrintWear(
             top,
             width.toFloat(),
             bottom,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply { this.shader = shader },
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.shader = shader
+                isDither = true
+            },
         )
     }
 
@@ -308,7 +622,10 @@ internal fun drawReceiptPrintWear(
         0f,
         cx + halfWidth,
         height.toFloat(),
-        Paint(Paint.ANTI_ALIAS_FLAG).apply { this.shader = shader },
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.shader = shader
+            isDither = true
+        },
     )
 }
 
@@ -319,29 +636,40 @@ private fun drawFold(
     fold: PaperFold,
     palette: ReceiptPalette,
 ) {
-    val centerY = height * fold.position
-    val halfTilt = fold.tilt * width
-    val startY = centerY - halfTilt
-    val endY = centerY + halfTilt
-    val right = width.toFloat()
-    val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = palette.inkSecondary
-        alpha = (9f * fold.strength).toInt().coerceAtLeast(1)
-        strokeWidth = 7f
-    }
-    canvas.drawLine(0f, startY, right, endY, shadow)
-    val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = palette.inkSecondary
-        alpha = (8f * fold.strength).toInt().coerceAtLeast(1)
-        strokeWidth = 1.8f
-    }
-    canvas.drawLine(0f, startY, right, endY, line)
-    val highlight = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
-        alpha = (22f * fold.strength).toInt().coerceAtLeast(1)
-        strokeWidth = 1.6f
-    }
-    canvas.drawLine(0f, startY + 1.4f, right, endY + 1.4f, highlight)
+    val angleDeg = Math.toDegrees(Math.atan(fold.tilt.toDouble())).toFloat()
+    drawCreaseBand(
+        canvas = canvas,
+        centerX = width / 2f,
+        centerY = height * fold.position,
+        length = width * 2f,
+        angleDeg = angleDeg,
+        halfWidth = 10f + 6f * fold.strength,
+        shadowAlpha = 22f * fold.strength,
+        highlightAlpha = 40f * fold.strength,
+        lineAlpha = 10f * fold.strength,
+        palette = palette,
+    )
+}
+
+private fun drawWrinkle(
+    canvas: Canvas,
+    width: Int,
+    height: Int,
+    wrinkle: PaperWrinkle,
+    palette: ReceiptPalette,
+) {
+    drawCreaseBand(
+        canvas = canvas,
+        centerX = width * wrinkle.centerX,
+        centerY = height * wrinkle.centerY,
+        length = width * wrinkle.length,
+        angleDeg = wrinkle.angleDeg,
+        halfWidth = 7f + 5f * wrinkle.strength,
+        shadowAlpha = 16f * wrinkle.strength,
+        highlightAlpha = 30f * wrinkle.strength,
+        lineAlpha = 8f * wrinkle.strength,
+        palette = palette,
+    )
 }
 
 private fun drawVerticalCrease(
@@ -351,29 +679,88 @@ private fun drawVerticalCrease(
     crease: PaperVerticalCrease,
     palette: ReceiptPalette,
 ) {
-    val centerX = width * crease.position
-    val dx = crease.tilt * height
-    val topX = centerX - dx
-    val bottomX = centerX + dx
-    val bottom = height.toFloat()
-    val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = palette.inkSecondary
-        alpha = (7f * crease.strength).toInt().coerceAtLeast(1)
-        strokeWidth = 6f
-    }
-    canvas.drawLine(topX, 0f, bottomX, bottom, shadow)
-    val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = palette.inkSecondary
-        alpha = (6f * crease.strength).toInt().coerceAtLeast(1)
-        strokeWidth = 1.5f
-    }
-    canvas.drawLine(topX, 0f, bottomX, bottom, line)
-    val highlight = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
-        alpha = (16f * crease.strength).toInt().coerceAtLeast(1)
-        strokeWidth = 1.4f
-    }
-    canvas.drawLine(topX + 1.2f, 0f, bottomX + 1.2f, bottom, highlight)
+    val angleDeg = 90f - Math.toDegrees(Math.atan((crease.tilt * 2f).toDouble())).toFloat()
+    drawCreaseBand(
+        canvas = canvas,
+        centerX = width * crease.position,
+        centerY = height / 2f,
+        length = height * 2f,
+        angleDeg = angleDeg,
+        halfWidth = 8f + 6f * crease.strength,
+        shadowAlpha = 16f * crease.strength,
+        highlightAlpha = 28f * crease.strength,
+        lineAlpha = 8f * crease.strength,
+        palette = palette,
+    )
+}
+
+private fun drawCreaseBand(
+    canvas: Canvas,
+    centerX: Float,
+    centerY: Float,
+    length: Float,
+    angleDeg: Float,
+    halfWidth: Float,
+    shadowAlpha: Float,
+    highlightAlpha: Float,
+    lineAlpha: Float,
+    palette: ReceiptPalette,
+) {
+    val ink = palette.inkSecondary
+    val r = Color.red(ink)
+    val g = Color.green(ink)
+    val b = Color.blue(ink)
+    val clearInk = Color.argb(0, r, g, b)
+    val clearWhite = Color.argb(0, 255, 255, 255)
+    val shadow = Color.argb(shadowAlpha.toInt().coerceIn(1, 255), r, g, b)
+    val highlight = Color.argb(highlightAlpha.toInt().coerceIn(1, 255), 255, 255, 255)
+    // Tight shadow ramp above the fold and a crisp highlight just below it keep creases
+    // reading like a folded paper ridge rather than a broad airbrushed smudge.
+    val shader = LinearGradient(
+        0f,
+        -halfWidth,
+        0f,
+        halfWidth,
+        intArrayOf(clearInk, clearInk, shadow, clearWhite, highlight, clearWhite, clearWhite),
+        floatArrayOf(0f, 0.36f, 0.46f, 0.50f, 0.55f, 0.72f, 1f),
+        Shader.TileMode.CLAMP,
+    )
+    canvas.save()
+    canvas.translate(centerX, centerY)
+    canvas.rotate(angleDeg)
+    canvas.drawRect(
+        -length / 2f,
+        -halfWidth,
+        length / 2f,
+        halfWidth,
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.shader = shader
+            isDither = true
+        },
+    )
+    canvas.drawLine(
+        -length / 2f,
+        -0.3f,
+        length / 2f,
+        -0.3f,
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ink
+            alpha = lineAlpha.toInt().coerceIn(1, 255)
+            strokeWidth = 1.3f
+        },
+    )
+    canvas.drawLine(
+        -length / 2f,
+        1.3f,
+        length / 2f,
+        1.3f,
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            alpha = (highlightAlpha * 1.15f).toInt().coerceIn(1, 255)
+            strokeWidth = 1.2f
+        },
+    )
+    canvas.restore()
 }
 
 private fun drawStain(canvas: Canvas, width: Int, height: Int, stain: PaperStain) {
