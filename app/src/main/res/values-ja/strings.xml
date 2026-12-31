@@ -1474,9 +1474,11 @@
     <string name="font">フォント</string>
     <string name="font_default">デフォルト</string>
     <string name="font_legacy">従来</string>
+    <string name="font_siglo">Siglo</string>
     <string name="font_default_subtitle">SF Pro Display · Apple Music のウェイト</string>
     <string name="font_legacy_subtitle">SF Pro Display · 元の太いウェイト</string>
-    <string name="font_footer">「従来」では、Apple Music に合わせる前にアプリで使われていた、太めで詰まった書体に戻します。</string>
+    <string name="font_siglo_subtitle">Siglo · ネオグロテスクのサンセリフ体</string>
+    <string name="font_footer">「従来」では以前の SF Pro 書体に戻ります。Siglo はアプリ全体で独自の書体を使用します。対応していない文字のテキストはシステムのフォントで表示されます。</string>
     <string name="extensions">拡張機能</string>
     <string name="extensions_use">拡張機能を使用</string>
     <string name="extensions_on">オン</string>

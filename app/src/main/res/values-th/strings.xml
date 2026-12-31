@@ -1479,9 +1479,11 @@
     <string name="font">ฟอนต์</string>
     <string name="font_default">ค่าเริ่มต้น</string>
     <string name="font_legacy">แบบเดิม</string>
+    <string name="font_siglo">Siglo</string>
     <string name="font_default_subtitle">SF Pro Display · น้ำหนักแบบ Apple Music</string>
     <string name="font_legacy_subtitle">SF Pro Display · น้ำหนักหนาแบบดั้งเดิม</string>
-    <string name="font_footer">แบบเดิมจะนำตัวอักษรที่หนาและชิดกว่าซึ่งแอปเคยใช้ก่อนปรับให้เข้ากับ Apple Music กลับมา</string>
+    <string name="font_siglo_subtitle">Siglo · ฟอนต์นีโอกรอเทสก์แบบซานส์เซอริฟ</string>
+    <string name="font_footer">แบบเดิมจะนำฟอนต์ SF Pro แบบก่อนหน้ากลับมา Siglo ใช้ฟอนต์ของตัวเองทั่วทั้งแอป ข้อความในอักษรที่ฟอนต์ไม่รองรับจะแสดงด้วยฟอนต์ของระบบ</string>
     <string name="extensions">ส่วนขยาย</string>
     <string name="extensions_use">ใช้ส่วนขยาย</string>
     <string name="extensions_on">เปิด</string>

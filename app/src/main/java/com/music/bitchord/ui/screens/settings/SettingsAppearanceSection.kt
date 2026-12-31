@@ -356,7 +356,7 @@ internal fun SettingsAppearanceSection(
                     KeepScreenOnSettingsRow(keepScreenOnTitle)
                 }
                 val fontTitle = stringResource(R.string.font)
-                row(fontTitle, "typeface", "sf pro", "legacy") {
+                row(fontTitle, "typeface", "sf pro", "legacy", "siglo") {
                     SettingsRow(
                         icon = SfIcons.Font,
                         title = fontTitle,

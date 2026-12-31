@@ -1501,9 +1501,11 @@
     <string name="font">Police</string>
     <string name="font_default">Par défaut</string>
     <string name="font_legacy">Classique</string>
+    <string name="font_siglo">Siglo</string>
     <string name="font_default_subtitle">SF Pro Display · Graisses d\'Apple Music</string>
     <string name="font_legacy_subtitle">SF Pro Display · Graisses épaisses d\'origine</string>
-    <string name="font_footer">Classique rétablit la typographie plus épaisse et plus serrée que l\'app utilisait avant de s\'aligner sur Apple Music.</string>
+    <string name="font_siglo_subtitle">Siglo · Police sans empattement néo-grotesque</string>
+    <string name="font_footer">Classique rétablit la police SF Pro précédente. Siglo utilise sa propre police dans toute l\'application ; le texte des écritures qu\'elle ne couvre pas s\'affiche avec la police du système.</string>
     <string name="extensions">Extensions</string>
     <string name="extensions_use">Utiliser les extensions</string>
     <string name="extensions_on">Activé</string>

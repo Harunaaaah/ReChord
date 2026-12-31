@@ -92,6 +92,7 @@ Requires Android Studio, Android SDK, NDK 27, CMake 3.31.6, JDK 17, and Rust + `
 - **[Auris](https://github.com/OreoMuncher45/Auris)** by **[@OreoMuncher45](https://github.com/OreoMuncher45)** *(GPL-3.0)* — **Behavioral inspiration & adapted components** for the **Audio Fidelity UI & score**, **skeleton loading**, and **startup optimization**.
 - **[usbdac](https://github.com/johnneerdael/usbdac)** by **[@johnneerdael](https://github.com/johnneerdael)** *(GPL-3.0-only; incorporating Flick Player MIT-licensed origins)* — Direct USB DAC core driver (Rust `usbdac-core` & Kotlin SDK; full license notices in [NOTICE](NOTICE)).
 - **Community Contributors** — **[@jomzxc](https://github.com/jomzxc)** (**Tape deck** skin, Speaker optimization & Wear OS packaging), **[@OwPor](https://github.com/OwPor)** (safe atomic tag writes, playlist recovery & Default layout polish), and **[@MaeSantos](https://github.com/MaeSantos)** (Global Lyrics Offset).
+- **[Siglo](https://github.com/albertzedrick/siglo)** by **Albert Zedrick Dela Cruz** *(SIL OFL 1.1)* — Bundled neogrotesk typeface available as the optional **Siglo** app font. Full license in [NOTICE](NOTICE).
 - **Third-Party Components** — Full third-party copyrights and licenses live in **[NOTICE](NOTICE)**.
 
 ## Contributors

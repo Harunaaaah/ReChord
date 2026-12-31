@@ -1439,9 +1439,11 @@
     <string name="font">Carattere</string>
     <string name="font_default">Predefinito</string>
     <string name="font_legacy">Classico</string>
+    <string name="font_siglo">Siglo</string>
     <string name="font_default_subtitle">SF Pro Display · Pesi di Apple Music</string>
     <string name="font_legacy_subtitle">SF Pro Display · Pesi marcati originali</string>
-    <string name="font_footer">Classico riporta il carattere più marcato e compatto che l\'app usava prima di essere allineata ad Apple Music.</string>
+    <string name="font_siglo_subtitle">Siglo · Carattere sans serif neogrottesco</string>
+    <string name="font_footer">Classico riporta il precedente carattere SF Pro. Siglo usa un carattere proprio in tutta l\'app; il testo in sistemi di scrittura che non copre passa al carattere di sistema.</string>
     <string name="extensions">Estensioni</string>
     <string name="extensions_use">Usa estensioni</string>
     <string name="extensions_on">Attivato</string>
