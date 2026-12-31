@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
+import com.music.bitchord.ui.components.chrome.LocalStartRailClearance
 import com.music.bitchord.ui.components.glass.resolveSideBySideChrome
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -513,7 +514,8 @@ fun SettingsChoicePage(
     // screen and scroll their own options, so the page around them must not.
     val appMode by AppSettings.appMode.collectAsStateWithLifecycle()
     val localOnly = appMode == com.music.bitchord.data.settings.AppMode.LOCAL_ONLY
-    val landscapeWindow = resolveSideBySideChrome(windowWidth.value, windowHeight.value)
+    val railActive = LocalStartRailClearance.current > 0.dp
+    val landscapeWindow = railActive || resolveSideBySideChrome(windowWidth.value, windowHeight.value)
     val editorPage = choice == SettingsChoiceKind.VINYL_APPEARANCE || choice == SettingsChoiceKind.TAPE_DECK_APPEARANCE ||
         choice == SettingsChoiceKind.SPEAKER_APPEARANCE
     val fixedPage = editorPage || (
@@ -537,7 +539,7 @@ fun SettingsChoicePage(
             end = contentPadding.calculateEndPadding(direction),
             bottom = 0.dp,
         )
-    } else if (fixedPage && landscapeWindow) {
+    } else if (fixedPage && landscapeWindow && !railActive) {
         val direction = LocalLayoutDirection.current
         val oneRow = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp
         PaddingValues(

@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.music.bitchord.ui.components.chrome.LocalStartRailClearance
 import com.music.bitchord.ui.components.chrome.horizontalSafeInsets
 import com.music.bitchord.ui.components.glass.ReChordTwoPaneLayout
 import com.music.bitchord.ui.components.glass.resolveReChordWindowClass
@@ -51,10 +52,12 @@ internal fun rememberDetailAdaptiveMetrics(
 ): DetailAdaptiveMetrics {
     val layoutDir = LocalLayoutDirection.current
     val safeHorizontal = horizontalSafeInsets.asPaddingValues()
+    val startRailClearance = LocalStartRailClearance.current
     val safeWidth = (
         maxWidth -
             safeHorizontal.calculateStartPadding(layoutDir) -
-            safeHorizontal.calculateEndPadding(layoutDir)
+            safeHorizontal.calculateEndPadding(layoutDir) -
+            startRailClearance
         ).coerceAtLeast(240.dp)
     val windowClass = resolveReChordWindowClass(safeWidth.value, maxHeight.value)
     val isCompact = windowClass.isCompactHeight
@@ -89,7 +92,12 @@ internal fun DetailAdaptiveListHost(
     topBarClearance: Dp,
     listBody: LazyListScope.() -> Unit,
 ) {
-    val singlePaneModifier = Modifier.fillMaxSize().then(backdropModifier).windowInsetsPadding(horizontalSafeInsets)
+    val startRailClearance = LocalStartRailClearance.current
+    val singlePaneModifier = Modifier
+        .fillMaxSize()
+        .then(backdropModifier)
+        .windowInsetsPadding(horizontalSafeInsets)
+        .padding(start = startRailClearance)
     // Track top-of-list state across single-pane <-> two-pane transitions so Compose's key-based
     // scroll tracking neither hides the header when folding at top nor carries header scroll offset
     // onto row 0 when unfolding. Skip while searching so active search results never jump away.
@@ -132,7 +140,8 @@ internal fun DetailAdaptiveListHost(
     ReChordTwoPaneLayout(
         modifier = Modifier
             .fillMaxSize()
-            .windowInsetsPadding(horizontalSafeInsets),
+            .windowInsetsPadding(horizontalSafeInsets)
+            .padding(start = startRailClearance),
         startFraction = 0.38f,
         minStartDp = 240.dp,
         maxStartDp = 360.dp,

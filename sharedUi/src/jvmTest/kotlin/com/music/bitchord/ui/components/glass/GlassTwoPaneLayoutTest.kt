@@ -100,4 +100,28 @@ class GlassTwoPaneLayoutTest {
         assertTrue(resolveTwoPaneLayoutSpec(599.5f, 390f, forceTwoPane = true).isTwoPane)
         assertFalse(resolveTwoPaneLayoutSpec(844f, 390f, forceTwoPane = false).isTwoPane)
     }
+
+    @Test
+    fun chromeModeRoutesShortLandscapeAndWideTabletsToLeftRailAndFoldsToBottomSideBySide() {
+        // Portrait phones, Flip outer covers, upright tablets, and invalid sizes stay BOTTOM_STACKED
+        for ((w, h) in listOf(390f to 844f, 344f to 840f, 360f to 374f, 412f to 412f, 800f to 1280f, Float.NaN to 400f, 0f to 400f)) {
+            assertEquals(ReChordChromeMode.BOTTOM_STACKED, resolveReChordChromeMode(w, h), "Expected BOTTOM_STACKED for ${w}x$h")
+        }
+
+        // Tall-square unfolded Folds (Z Fold 6/7/8, vivo X Fold, OPPO Find N) keep BOTTOM_SIDE_BY_SIDE
+        for ((w, h) in listOf(690f to 820f, 707f to 823f, 740f to 810f, 760f to 760f)) {
+            val mode = resolveReChordChromeMode(w, h)
+            assertEquals(ReChordChromeMode.BOTTOM_SIDE_BY_SIDE, mode, "Expected BOTTOM_SIDE_BY_SIDE for ${w}x$h")
+            assertFalse(mode.usesLeftRail)
+            assertTrue(resolveSideBySideChrome(w, h))
+        }
+
+        // Landscape phones, DAPs, Car head units, and wide landscape tablets use LEFT_RAIL_TOP_MINIPLAYER
+        for ((w, h) in listOf(560f to 360f, 640f to 360f, 720f to 360f, 853f to 411f, 800f to 480f, 1280f to 800f, 900f to 600f)) {
+            val mode = resolveReChordChromeMode(w, h)
+            assertEquals(ReChordChromeMode.LEFT_RAIL_TOP_MINIPLAYER, mode, "Expected LEFT_RAIL_TOP_MINIPLAYER for ${w}x$h")
+            assertTrue(mode.usesLeftRail)
+            assertTrue(resolveSideBySideChrome(w, h))
+        }
+    }
 }

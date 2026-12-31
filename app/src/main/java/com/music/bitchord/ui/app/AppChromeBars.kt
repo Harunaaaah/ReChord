@@ -6,10 +6,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -48,6 +52,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import com.music.bitchord.ui.components.glass.ReChordChromeMode
+import com.music.bitchord.ui.components.glass.resolveReChordChromeMode
 import com.music.bitchord.ui.components.glass.resolveSideBySideChrome
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -87,15 +93,19 @@ import com.music.bitchord.ui.components.chrome.FloatingBarsTapGuard
 import com.music.bitchord.ui.components.chrome.FloatingBottomBar
 import com.music.bitchord.ui.components.chrome.FrostedTopBar
 import com.music.bitchord.ui.components.chrome.GlassNavBar
+import com.music.bitchord.ui.components.chrome.LANDSCAPE_RAIL_WIDTH
+import com.music.bitchord.ui.components.chrome.LandscapeNavRail
 import com.music.bitchord.ui.components.chrome.MiniPlayer
 import com.music.bitchord.ui.components.chrome.NAV_BAR_LIFT
 import com.music.bitchord.ui.components.QueueActionNoticeHost
 import com.music.bitchord.ui.components.SearchField
 import com.music.bitchord.ui.components.chrome.TopBarAccountButton
+import com.music.bitchord.ui.components.chrome.TopBarMiniPlayer
 import com.music.bitchord.ui.components.dialogs.TopBarDownloadButton
 import com.music.bitchord.ui.components.chrome.TopFadeBlur
 import com.music.bitchord.ui.components.chrome.floatingBarInsets
 import com.music.bitchord.ui.components.chrome.horizontalSafeInsets
+import com.music.bitchord.ui.components.chrome.topBarContentPadding
 import com.music.bitchord.ui.components.menuAnchor
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
@@ -116,6 +126,13 @@ internal fun BoxScope.AppTopChromeBar(
     shell: AppShellState,
     viewModel: MainViewModel,
     actions: AppPlaybackActions,
+    player: PlayerReads,
+    controller: MediaController?,
+    windowWidth: Dp,
+    windowHeight: Dp,
+    nowPlayingLayout: NowPlayingLayout,
+    activeDock: PlayerDock?,
+    reducePlayerMotion: Boolean,
     route: AppRoute?,
     detail: DetailPage?,
     activeLocalPage: DetailPage?,
@@ -183,6 +200,32 @@ internal fun BoxScope.AppTopChromeBar(
     }
 
     if (shell.reorderTarget == null) {
+        val chromeMode = resolveChromeMode(windowWidth, windowHeight)
+        val railActive = chromeMode.usesLeftRail
+        val awaitingPartyStart by ListenTogether.awaitingStart.collectAsStateWithLifecycle()
+        val playPauseBusy by remember(player, awaitingPartyStart) {
+            derivedStateOf { player.isLoading || awaitingPartyStart }
+        }
+        val partyControlsLocked by remember {
+            ListenTogether.state.map { it.controlsLocked }.distinctUntilChanged()
+        }.collectAsStateWithLifecycle(initialValue = remember { ListenTogether.state.value.controlsLocked })
+        val controlsLocked = partyControlsLocked && !localOnly
+        val miniArtwork = if (
+            railActive && (nowPlayingLayout == NowPlayingLayout.DEFAULT || nowPlayingLayout == NowPlayingLayout.POSTER)
+        ) {
+            rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex, dock = activeDock)
+        } else {
+            null
+        }
+        val onExpand: () -> Unit = if (reducePlayerMotion) {
+            { shell.showNowPlaying = true }
+        } else {
+            shell.playerSheetMotion::open
+        }
+        val currentSong = player.song
+        var lastTopMiniSong by remember { mutableStateOf(currentSong) }
+        if (currentSong != null) lastTopMiniSong = currentSong
+        val displayedTopSong = currentSong ?: lastTopMiniSong
         val title = resolveTopBarTitle(
             route = route,
             detail = detail,
@@ -234,6 +277,31 @@ internal fun BoxScope.AppTopChromeBar(
             ) {
                 { TopBarSearchAccessory(shell = shell, viewModel = viewModel, localOnly = localOnly) }
             } else null,
+            centerContent = if (railActive) {
+                {
+                    displayedTopSong?.let { topSong ->
+                        TopBarMiniPlayer(
+                            song = topSong,
+                            isPlaying = player.isPlaying,
+                            isLoading = playPauseBusy,
+                            animationsActive = !shell.showNowPlaying,
+                            hazeState = shell.hazeState,
+                            onPlayPause = actions::togglePlayPause,
+                            onNext = { controller?.seekToNextMediaItem() },
+                            onPrevious = { controller?.seekToPrevious() },
+                            onExpand = onExpand,
+                            controlsLocked = controlsLocked,
+                            onBlockedControl = actions::showHostOnlyNotice,
+                            dock = activeDock,
+                            autoMixArtwork = miniArtwork,
+                            position = player.position,
+                            durationMs = player.durationMs,
+                        )
+                    }
+                }
+            } else null,
+            centerVisible = railActive && currentSong != null,
+            leadingRailWidth = if (railActive) LANDSCAPE_RAIL_WIDTH else 0.dp,
             actions = {
                 AppTopBarActions(
                     shell = shell,
@@ -737,6 +805,50 @@ internal fun BoxScope.AppBottomChromeBars(
     selectedMoodGenre: MoodGenre?,
     currentListState: LazyListState,
 ) {
+    val haptics = rememberHaptics()
+    val scrollScope = rememberCoroutineScope()
+    var scrollJob by remember { mutableStateOf<Job?>(null) }
+    val onActiveTabTap: () -> Unit = fun() {
+        if (route != null || detail != null || selectedMoodGenre != null) return
+        if (shell.selectedTab == TAB_SEARCH) return
+        haptics.play(Haptic.Select)
+        scrollJob?.cancel()
+        scrollJob = scrollScope.launch {
+            currentListState.scrollToTopEased()
+        }
+    }
+
+    val chromeMode = resolveChromeMode(windowWidth, windowHeight)
+    if (chromeMode.usesLeftRail) {
+        LaunchedEffect(Unit) {
+            shell.floatingBarsHeight.intValue = 0
+        }
+        if (shell.reorderTarget == null) {
+            LandscapeNavRail(
+                tabs = tabs,
+                selectedIndex = selectedBarIndex,
+                onTabSelected = actions::onTabSelected,
+                hazeState = shell.hazeState,
+                onActiveTabTap = onActiveTabTap,
+                modifier = Modifier.align(Alignment.CenterStart),
+            )
+        }
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(floatingBarInsets)
+                .windowInsetsPadding(horizontalSafeInsets)
+                .widthIn(max = 420.dp)
+                .fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Isolated {
+                QueueActionNoticeHost(shell.queueNotice)
+            }
+        }
+        return
+    }
+
     val awaitingPartyStart by ListenTogether.awaitingStart.collectAsStateWithLifecycle()
     val playPauseBusy by remember(player, awaitingPartyStart) {
         derivedStateOf { player.isLoading || awaitingPartyStart }
@@ -760,19 +872,6 @@ internal fun BoxScope.AppBottomChromeBars(
             .align(Alignment.BottomCenter)
             .widthIn(max = bottomScrimMaxWidth(windowWidth, windowHeight)),
     )
-
-    val haptics = rememberHaptics()
-    val scrollScope = rememberCoroutineScope()
-    var scrollJob by remember { mutableStateOf<Job?>(null) }
-    val onActiveTabTap: () -> Unit = fun() {
-        if (route != null || detail != null || selectedMoodGenre != null) return
-        if (shell.selectedTab == TAB_SEARCH) return
-        haptics.play(Haptic.Select)
-        scrollJob?.cancel()
-        scrollJob = scrollScope.launch {
-            currentListState.scrollToTopEased()
-        }
-    }
 
     val miniArtwork = if (nowPlayingLayout == NowPlayingLayout.DEFAULT || nowPlayingLayout == NowPlayingLayout.POSTER) {
         rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex, dock = activeDock)
@@ -966,7 +1065,39 @@ internal suspend fun LazyListState.scrollToTopEased() {
 
 private fun Float?.orZero(): Float = this ?: 0f
 
-/** Landscape & unfolded foldable windows put the menu and Now Playing side by side. */
+/** Resolves whether chrome uses portrait stacked bars, unfolded-Fold side-by-side bars, or left rail + top MiniPlayer. */
+internal fun resolveChromeMode(width: Dp, height: Dp): ReChordChromeMode =
+    resolveReChordChromeMode(width.value, height.value)
+
+/** Computes bottom content clearance matching the active [ReChordChromeMode]. */
+internal fun computeListBottomPadding(
+    chromeMode: ReChordChromeMode,
+    hasSong: Boolean,
+    navBarBottom: Dp,
+): Dp = when (chromeMode) {
+    ReChordChromeMode.BOTTOM_STACKED -> if (hasSong) 210.dp else 140.dp
+    ReChordChromeMode.BOTTOM_SIDE_BY_SIDE -> navBarBottom + 112.dp
+    ReChordChromeMode.LEFT_RAIL_TOP_MINIPLAYER -> navBarBottom + 16.dp
+}
+
+/** Composes page list padding outside `BitChordApp` to keep `MainActivity.kt` under its register budget. */
+@Composable
+internal fun rememberAppListPadding(
+    chromeMode: ReChordChromeMode,
+    hasSong: Boolean,
+): PaddingValues {
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    return PaddingValues(
+        top = topBarContentPadding(),
+        bottom = computeListBottomPadding(
+            chromeMode = chromeMode,
+            hasSong = hasSong,
+            navBarBottom = navBarBottom,
+        ),
+    )
+}
+
+/** Landscape & unfolded foldable windows put the menu and Now Playing side by side (or in rail + top bar). */
 internal fun landscapeChrome(width: Dp, height: Dp): Boolean =
     resolveSideBySideChrome(width.value, height.value)
 

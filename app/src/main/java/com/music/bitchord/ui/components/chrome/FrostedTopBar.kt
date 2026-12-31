@@ -2,6 +2,8 @@ package com.music.bitchord.ui.components.chrome
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -10,6 +12,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -19,16 +23,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material.icons.Icons
@@ -186,6 +194,12 @@ fun FrostedTopBar(
     accessory: (@Composable () -> Unit)? = null,
     /** Home's wordmark shares the same vertically centered bar as the account avatar. */
     leading: (@Composable () -> Unit)? = null,
+    /** Optional centered pill (e.g. landscape TopBarMiniPlayer) measured clear of leading and actions. */
+    centerContent: (@Composable () -> Unit)? = null,
+    /** Drives smooth enter/exit animation for [centerContent] without dangling spacing when hidden. */
+    centerVisible: Boolean = centerContent != null,
+    /** Non-zero when [LandscapeNavRail] occupies the start edge, aligning Back/Logo to its centerline. */
+    leadingRailWidth: Dp = 0.dp,
     actions: @Composable () -> Unit = {},
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
@@ -293,65 +307,156 @@ fun FrostedTopBar(
                 }
             }
              */
-            // On a pushed page the back affordance is always visible, since
-            // there is no large in-list header to fall back on.
-            if (onBack != null) {
-                if (useFloatingChrome) {
-                    ArtworkPageBackButton(
-                        onClick = onBack,
-                        hazeState = backButtonHazeState,
-                        // The surface edge aligns with the floating navbar. The
-                        // padding belongs outside the circle; its icon remains
-                        // centred in the same 44dp control in every material.
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(start = BAR_GUTTER),
-                    )
-                } else {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.align(Alignment.CenterStart).padding(start = 4.dp),
-                    ) {
-                        Icon(
-                            SfIcons.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-            }
-            if (leading != null && onBack == null) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = BAR_GUTTER),
-                    contentAlignment = Alignment.Center,
-                ) { leading() }
-            }
-            // The Home wordmark uses this same bar's vertical center as the account avatar.
-            // The accessory takes everything from the leading gutter up to the
-            // actions, which keep their own width at the trailing end.
             val edge = if (useFloatingChrome) BAR_GUTTER else 4.dp
-            Row(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .then(if (accessory != null) Modifier.fillMaxWidth().padding(start = edge) else Modifier)
-                    // The page's gutter (the navbar keeps Apple's wider one);
-                    // the pill's inset below is internal padding around the
-                    // icons, not extra margin.
-                    .padding(end = edge),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (accessory != null) {
-                    Box(Modifier.weight(1f)) {
-                        AccessoryPill(content = accessory)
+            val backStartPad = if (leadingRailWidth > 0.dp) {
+                (LANDSCAPE_RAIL_OUTER_MARGIN + (leadingRailWidth - TOP_CONTROL_SIZE) / 2).coerceAtLeast(edge)
+            } else {
+                edge
+            }
+            val logoStartPad = if (leadingRailWidth > 0.dp) {
+                (LANDSCAPE_RAIL_OUTER_MARGIN + (leadingRailWidth - 36.dp) / 2).coerceAtLeast(edge)
+            } else {
+                edge
+            }
+            val leadingSlot: @Composable () -> Unit = {
+                if (onBack != null) {
+                    if (useFloatingChrome) {
+                        ArtworkPageBackButton(
+                            onClick = onBack,
+                            hazeState = backButtonHazeState,
+                            modifier = Modifier.padding(start = backStartPad),
+                        )
+                    } else {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.padding(start = if (leadingRailWidth > 0.dp) backStartPad else 4.dp),
+                        ) {
+                            Icon(
+                                SfIcons.ArrowBack,
+                                contentDescription = stringResource(R.string.back),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
-                    Spacer(Modifier.width(ACCESSORY_GAP))
+                } else if (leading != null) {
+                    Box(
+                        modifier = Modifier.padding(start = logoStartPad),
+                        contentAlignment = Alignment.Center,
+                    ) { leading() }
                 }
+            }
+            val actionsSlot: @Composable () -> Unit = {
                 if (useFloatingChrome) {
                     ArtworkPageActions(hazeState = backButtonHazeState, content = actions)
                 } else {
                     actions()
+                }
+            }
+
+            val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+            val centerEnter = if (reduceAnimation) EnterTransition.None else fadeIn(tween(180)) + scaleIn(tween(180), initialScale = 0.96f)
+            val centerExit = if (reduceAnimation) ExitTransition.None else fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.96f)
+
+            if (centerContent != null) {
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val searchMiniMaxWidth = when {
+                        maxWidth >= 760.dp -> 260.dp
+                        maxWidth >= 600.dp -> 188.dp
+                        else -> 108.dp
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(end = edge),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (accessory != null) {
+                            val searchStart = if (leadingRailWidth > 0.dp) LANDSCAPE_RAIL_CLEARANCE else edge
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .padding(start = searchStart),
+                            ) {
+                                AccessoryPill(content = accessory)
+                            }
+                            AnimatedVisibility(
+                                visible = centerVisible,
+                                enter = centerEnter,
+                                exit = centerExit,
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Spacer(Modifier.width(ACCESSORY_GAP))
+                                    Box(Modifier.widthIn(max = searchMiniMaxWidth)) {
+                                        centerContent()
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.width(ACCESSORY_GAP))
+                            actionsSlot()
+                        } else {
+                            val leadingColumnWidth = when {
+                                leadingRailWidth > 0.dp -> LANDSCAPE_RAIL_CLEARANCE
+                                onBack != null -> BackInset
+                                leading != null -> WordmarkInset
+                                else -> edge
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .width(leadingColumnWidth)
+                                    .fillMaxHeight(),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                leadingSlot()
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                androidx.compose.animation.AnimatedVisibility(
+                                    visible = centerVisible,
+                                    enter = centerEnter,
+                                    exit = centerExit,
+                                ) {
+                                    Box(Modifier.widthIn(max = 320.dp)) {
+                                        centerContent()
+                                    }
+                                }
+                            }
+                            actionsSlot()
+                        }
+                    }
+                }
+            } else {
+                // On a pushed page the back affordance is always visible, since
+                // there is no large in-list header to fall back on.
+                if (onBack != null || leading != null) {
+                    Box(modifier = Modifier.align(Alignment.CenterStart)) {
+                        leadingSlot()
+                    }
+                }
+                // The Home wordmark uses this same bar's vertical center as the account avatar.
+                // The accessory takes everything from the leading gutter up to the
+                // actions, which keep their own width at the trailing end.
+                val searchStart = if (leadingRailWidth > 0.dp) LANDSCAPE_RAIL_CLEARANCE else edge
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .then(if (accessory != null) Modifier.fillMaxWidth().padding(start = searchStart) else Modifier)
+                        // The page's gutter (the navbar keeps Apple's wider one);
+                        // the pill's inset below is internal padding around the
+                        // icons, not extra margin.
+                        .padding(end = edge),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (accessory != null) {
+                        Box(Modifier.weight(1f)) {
+                            AccessoryPill(content = accessory)
+                        }
+                        Spacer(Modifier.width(ACCESSORY_GAP))
+                    }
+                    actionsSlot()
                 }
             }
         }
@@ -678,7 +783,7 @@ private val PUCK_SIZE = 40.dp
  * The floating top controls' height — the back circle and the actions pill
  * alike — and each action's slot in the pill: Apple's 44pt.
  */
-private val TOP_CONTROL_SIZE = 44.dp
+internal val TOP_CONTROL_SIZE = 44.dp
 
 /**
  * Between two actions in the pill, and from each end to the action there,

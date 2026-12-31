@@ -18,7 +18,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -89,12 +88,15 @@ import com.music.bitchord.ui.app.explainedDownloadExclusions
 import com.music.bitchord.ui.app.isDeviceFolder
 import com.music.bitchord.ui.app.localPlaylistShelfItems
 import com.music.bitchord.ui.app.rememberAppChromeScrollBundle
+import com.music.bitchord.ui.app.rememberAppListPadding
 import com.music.bitchord.ui.app.rememberAppReplayBundle
 import com.music.bitchord.ui.app.rememberAppShellLabels
 import com.music.bitchord.ui.app.rememberAppShellState
 import com.music.bitchord.ui.app.rememberBackfilledPlayerSong
 import com.music.bitchord.ui.app.rememberDownloadStarter
 import com.music.bitchord.ui.app.rememberMediaPermissionStarter
+import com.music.bitchord.ui.app.resolveChromeMode
+import com.music.bitchord.ui.components.chrome.LANDSCAPE_RAIL_CLEARANCE
 import com.music.bitchord.ui.components.chrome.LocalAppBackdrop
 import com.music.bitchord.ui.components.chrome.LocalLiquidGlassEnabled
 import com.music.bitchord.ui.components.backdrop.backdrops.LayerBackdrop
@@ -102,7 +104,6 @@ import com.music.bitchord.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.snapshotBackdropSource
 import com.music.bitchord.ui.components.handleDacVolumeKey
 import com.music.bitchord.ui.components.chrome.isGlassSupported
-import com.music.bitchord.ui.components.chrome.topBarContentPadding
 import com.music.bitchord.ui.navigation.AppRoute
 import com.music.bitchord.ui.effects.LocalGraphicsEffects
 import com.music.bitchord.ui.performance.rememberGraphicsEffects
@@ -377,10 +378,13 @@ private fun BitChordApp(
         detail = detail,
         replayEntryId = chrome.replayEntryId,
     )
-    val listPadding = PaddingValues(
-        top = topBarContentPadding(),
-        bottom = if (player.song != null) 210.dp else 140.dp,
-    )
+    val chromeMode = resolveChromeMode(windowWidth, windowHeight)
+    val startRailClearance = if (chromeMode.usesLeftRail && shell.reorderTarget == null) {
+        LANDSCAPE_RAIL_CLEARANCE
+    } else {
+        0.dp
+    }
+    val listPadding = rememberAppListPadding(chromeMode = chromeMode, hasSong = player.song != null)
     val playerSong = rememberBackfilledPlayerSong(player.song, shell.showNowPlaying, shell, player.queueIndex)
 
     AppShellLifecycleEffects(
@@ -452,6 +456,7 @@ private fun BitChordApp(
                         controller = controller,
                         windowWidth = windowWidth,
                         windowHeight = windowHeight,
+                        startRailClearance = startRailClearance,
                         appBackdrop = appBackdrop,
                         reduceDynamicBlur = reduceDynamicBlur,
                         glassActive = glassActive,
@@ -501,6 +506,13 @@ private fun BitChordApp(
                     shell = shell,
                     viewModel = viewModel,
                     actions = actions,
+                    player = player,
+                    controller = controller,
+                    windowWidth = windowWidth,
+                    windowHeight = windowHeight,
+                    nowPlayingLayout = nowPlayingLayout,
+                    activeDock = activeDock,
+                    reducePlayerMotion = reducePlayerMotion,
                     route = route,
                     detail = detail,
                     activeLocalPage = activeLocalPage,

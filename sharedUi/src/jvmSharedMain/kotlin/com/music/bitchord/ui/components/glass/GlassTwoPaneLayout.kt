@@ -120,13 +120,56 @@ fun resolveLandscapePlayerAvailable(
 fun resolveSideBySideChrome(
     maxWidthDp: Float,
     maxHeightDp: Float,
-): Boolean {
+): Boolean = resolveReChordChromeMode(maxWidthDp, maxHeightDp) != ReChordChromeMode.BOTTOM_STACKED
+
+/** Height ceiling below which wide screens relocate bottom pills into the left rail + top MiniPlayer. */
+const val RAIL_CHROME_MAX_SHORT_HEIGHT_DP: Float = 560f
+
+/** Width floor at which tall landscape tablets also adopt the left rail + top MiniPlayer. */
+const val RAIL_CHROME_WIDE_TABLET_MIN_WIDTH_DP: Float = 840f
+
+/**
+ * Navigation & MiniPlayer chrome placement across ReChord form factors:
+ * - [BOTTOM_STACKED]: Portrait phones, Fold narrow outer covers, upright tablets, and compact Flip outer covers (`< 560dp`).
+ * - [BOTTOM_SIDE_BY_SIDE]: Tall-square unfolded Folds (`560–839dp` wide, `>= 560dp` tall, aspect `>= 0.82f`)
+ *   where vertical height is abundant and full horizontal width keeps 2-pane splits roomy.
+ * - [LEFT_RAIL_TOP_MINIPLAYER]: Short wide screens (landscape phones, DAPs, Car head units: `>= 560dp` wide, `< 560dp` tall)
+ *   and wide landscape tablets (`>= 840dp` wide, aspect `>= 0.82f`), reclaiming bottom vertical height.
+ */
+enum class ReChordChromeMode {
+    BOTTOM_STACKED,
+    BOTTOM_SIDE_BY_SIDE,
+    LEFT_RAIL_TOP_MINIPLAYER,
+    ;
+
+    /** True when navigation tabs live in the floating start rail and MiniPlayer docks in the top bar. */
+    val usesLeftRail: Boolean
+        get() = this == LEFT_RAIL_TOP_MINIPLAYER
+}
+
+/** Pure resolver for [ReChordChromeMode] with NaN/zero/negative guards. */
+fun resolveReChordChromeMode(
+    maxWidthDp: Float,
+    maxHeightDp: Float,
+): ReChordChromeMode {
     if (!maxWidthDp.isFinite() || !maxHeightDp.isFinite() || maxWidthDp <= 0f || maxHeightDp <= 0f) {
-        return false
+        return ReChordChromeMode.BOTTOM_STACKED
     }
-    if (maxWidthDp < SIDE_BY_SIDE_CHROME_MIN_WIDTH_DP) return false
+    if (maxWidthDp < SIDE_BY_SIDE_CHROME_MIN_WIDTH_DP) {
+        return ReChordChromeMode.BOTTOM_STACKED
+    }
     val aspect = maxWidthDp / maxHeightDp
-    return aspect >= LANDSCAPE_ASPECT_TOLERANCE || maxHeightDp < COMPACT_HEIGHT_THRESHOLD_DP
+    if (aspect < LANDSCAPE_ASPECT_TOLERANCE && maxHeightDp >= COMPACT_HEIGHT_THRESHOLD_DP) {
+        return ReChordChromeMode.BOTTOM_STACKED
+    }
+    return if (
+        maxHeightDp < RAIL_CHROME_MAX_SHORT_HEIGHT_DP ||
+        maxWidthDp >= RAIL_CHROME_WIDE_TABLET_MIN_WIDTH_DP
+    ) {
+        ReChordChromeMode.LEFT_RAIL_TOP_MINIPLAYER
+    } else {
+        ReChordChromeMode.BOTTOM_SIDE_BY_SIDE
+    }
 }
 
 /**

@@ -28,6 +28,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import com.music.bitchord.ui.components.chrome.LocalStartRailClearance
 import com.music.bitchord.ui.components.chrome.horizontalSafeInsets
 import com.music.bitchord.ui.components.chrome.liquidGlassRim
 import com.music.bitchord.ui.components.chrome.continuous
@@ -950,7 +951,8 @@ internal fun ArtistShelfGridPage(
         }
         val layoutDir = LocalLayoutDirection.current
         val safeH = horizontalSafeInsets.asPaddingValues()
-        val safeW = (maxWidth - safeH.calculateStartPadding(layoutDir) - safeH.calculateEndPadding(layoutDir))
+        val startRailClearance = LocalStartRailClearance.current
+        val safeW = (maxWidth - safeH.calculateStartPadding(layoutDir) - safeH.calculateEndPadding(layoutDir) - startRailClearance)
             .coerceAtLeast(240.dp)
         val grid = libraryGrid(safeW - PAGE_GUTTER * 2)
         val topInset = topBarContentPadding()
@@ -966,6 +968,7 @@ internal fun ArtistShelfGridPage(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(horizontalSafeInsets)
+                .padding(start = startRailClearance)
                 .padding(horizontal = PAGE_GUTTER),
         ) {
             if (!searching && shelf.title.isNotBlank()) {
@@ -1006,7 +1009,7 @@ internal fun ArtistShelfGridPage(
                         else Modifier.background(palette.background),
                     )
                     .windowInsetsPadding(horizontalSafeInsets)
-                    .padding(top = topInset),
+                    .padding(start = startRailClearance, top = topInset),
             ) {
                 DetailSearchField(
                     query = query,
@@ -1204,6 +1207,7 @@ internal fun ArtistAllSongsPage(
             }
         }
         val topInset = topBarContentPadding()
+        val startRailClearance = LocalStartRailClearance.current
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(
@@ -1212,7 +1216,8 @@ internal fun ArtistAllSongsPage(
             ),
             modifier = Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(horizontalSafeInsets),
+                .windowInsetsPadding(horizontalSafeInsets)
+                .padding(start = startRailClearance),
         ) {
             if (!searching && title.isNotBlank()) {
                 item(key = "all-songs-title", contentType = "header") {
@@ -1279,7 +1284,7 @@ internal fun ArtistAllSongsPage(
                         else Modifier.background(palette.background),
                     )
                     .windowInsetsPadding(horizontalSafeInsets)
-                    .padding(top = topInset),
+                    .padding(start = startRailClearance, top = topInset),
             ) {
                 DetailSearchField(
                     query = query,
