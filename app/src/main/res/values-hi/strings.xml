@@ -2458,4 +2458,8 @@
     <string name="exit_app_confirm_title">ReChord से बाहर निकलें?</string>
     <string name="exit_app_confirm_message">प्लेबैक और कोई भी सक्रिय डाउनलोड बंद हो जाएंगे और ऐप बंद हो जाएगा।</string>
     <string name="exit_app_action">बाहर निकलें</string>
+    <string name="poster_word_zoom">शब्द ज़ूम</string>
+    <string name="poster_word_zoom_subtitle">छोटे शब्दों को उभारें और गाते समय अक्षरों को बड़ा करें</string>
+    <string name="local_apply_sort_to_all">सभी पर क्रम लागू करें</string>
+    <string name="local_sort_applied_all">सभी फ़ोल्डरों पर क्रम लागू किया गया</string>
 </resources>

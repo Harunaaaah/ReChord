@@ -2426,4 +2426,8 @@
     <string name="exit_app_confirm_title">ReChordを終了しますか？</string>
     <string name="exit_app_confirm_message">再生と実行中のダウンロードを停止し、アプリを終了します。</string>
     <string name="exit_app_action">終了</string>
+    <string name="poster_word_zoom">単語ズーム</string>
+    <string name="poster_word_zoom_subtitle">短い単語を強調し、歌唱中に文字を拡大する</string>
+    <string name="local_apply_sort_to_all">すべてのフォルダに並び替えを適用</string>
+    <string name="local_sort_applied_all">すべてのフォルダに並び替えを適用しました</string>
 </resources>

@@ -530,6 +530,17 @@ internal fun SettingsAppearanceSection(
                             onClick = { onOpenChoice(SettingsChoiceKind.POSTER_LAYOUT_SETTINGS) },
                         )
                     }
+                    if (AppSettings.posterInteractiveLyrics.collectAsStateWithLifecycle().value) {
+                        val posterWordZoomTitle = stringResource(R.string.poster_word_zoom)
+                        row(posterWordZoomTitle, "poster", "word", "zoom", "lyrics", "interactive", "scale") {
+                            SettingsRow(
+                                icon = SfIcons.AutoAwesome,
+                                title = posterWordZoomTitle,
+                                subtitle = nowPlayingLayoutLabel(NowPlayingLayout.POSTER),
+                                onClick = { onOpenChoice(SettingsChoiceKind.POSTER_LAYOUT_SETTINGS) },
+                            )
+                        }
+                    }
                     if (!localOnly) {
                         val posterAnimatedArtworkTitle = stringResource(R.string.poster_animated_artwork)
                         row(posterAnimatedArtworkTitle, "poster", "animated", "motion", "artwork", "canvas", "spotify") {

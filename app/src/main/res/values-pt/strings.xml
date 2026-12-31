@@ -2463,4 +2463,8 @@
     <string name="exit_app_confirm_title">Sair do ReChord?</string>
     <string name="exit_app_confirm_message">A reprodução e todos os downloads ativos serão interrompidos e o aplicativo será fechado.</string>
     <string name="exit_app_action">Sair</string>
+    <string name="poster_word_zoom">Zoom de palavras</string>
+    <string name="poster_word_zoom_subtitle">Destacar palavras curtas e ampliar letras ao cantar</string>
+    <string name="local_apply_sort_to_all">Aplicar ordenação a todos</string>
+    <string name="local_sort_applied_all">Ordenação aplicada a todas as pastas</string>
 </resources>

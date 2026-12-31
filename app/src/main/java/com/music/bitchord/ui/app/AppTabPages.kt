@@ -703,6 +703,7 @@ private fun LibraryTabContent(
                     shell.replayLandingPage = page
                     navigator.push(AppRoute.Replay)
                 },
+                localOnly = localOnly,
             )
         },
         onSignIn = { shell.webSession = WebSessionMode.SIGN_IN },

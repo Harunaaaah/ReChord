@@ -110,6 +110,7 @@ internal class AutoplayRadio(
     },
 ) {
     private val usedSeeds = mutableSetOf<String>()
+    private val seedFailures = mutableMapOf<String, Int>()
     private var seedSong: Song? = null
     private var seedId: String? = null
     private var continuation: String? = null
@@ -253,31 +254,68 @@ internal class AutoplayRadio(
             }
         if (source == null) {
             usedSeeds.clear()
+            seedFailures.clear()
             return emptyList()
         }
         val id = if (online != null) online.videoId else youtubeSeedFor(source)
         coroutineContext.ensureActive()
-        usedSeeds += source.videoId
-        if (id == null) return emptyList()
+        if (id == null) {
+            usedSeeds += source.videoId
+            return emptyList()
+        }
         val initial = page(id, null, takesVideos(source))
         coroutineContext.ensureActive()
-        usedSeeds += id
-        seedSong = source
-        seedId = id
-        continuation = initial?.continuation
-        pending = initial?.songs.orEmpty()
-        pick(source, pending).takeIf { it.isNotEmpty() }?.let { return it }
+        if (initial != null) {
+            usedSeeds += source.videoId
+            usedSeeds += id
+            seedFailures.remove(source.videoId)
+            seedSong = source
+            seedId = id
+            continuation = initial.continuation
+            pending = initial.songs
+            pick(source, pending).takeIf { it.isNotEmpty() }?.let { return it }
+        }
 
         val relatedTracks = related(id)
         coroutineContext.ensureActive()
-        pick(source, relatedTracks).takeIf { it.isNotEmpty() }?.let { return it }
+        pick(source, relatedTracks).takeIf { it.isNotEmpty() }?.let { picked ->
+            usedSeeds += source.videoId
+            usedSeeds += id
+            seedFailures.remove(source.videoId)
+            seedSong = source
+            seedId = id
+            continuation = null
+            pending = emptyList()
+            return picked
+        }
 
         val artistTracks = artistSongs(source, id)
         coroutineContext.ensureActive()
-        return pick(source, artistTracks)
+        val artistPicked = pick(source, artistTracks)
+        if (artistPicked.isNotEmpty()) {
+            usedSeeds += source.videoId
+            usedSeeds += id
+            seedFailures.remove(source.videoId)
+            seedSong = source
+            seedId = id
+            continuation = null
+            pending = emptyList()
+            return artistPicked
+        }
+
+        val failures = (seedFailures[source.videoId] ?: 0) + 1
+        if (failures >= MAX_SEED_FAILURES) {
+            seedFailures.remove(source.videoId)
+            usedSeeds += source.videoId
+            usedSeeds += id
+        } else {
+            seedFailures[source.videoId] = failures
+        }
+        return emptyList()
     }
 
     private companion object {
+        const val MAX_SEED_FAILURES = 2
         val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
     }
 }

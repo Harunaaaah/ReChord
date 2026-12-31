@@ -313,4 +313,6 @@
     <string name="home_speed_dial">Accès rapide</string>
     <string name="speed_dial_pin">Épingler à l’accès rapide</string>
     <string name="speed_dial_unpin">Retirer de l’accès rapide</string>
+    <string name="queue_empty_title">Rien à suivre</string>
+    <string name="queue_empty_subtitle">Activez la lecture auto pour les titres du mix</string>
 </resources>

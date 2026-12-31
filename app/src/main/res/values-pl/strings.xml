@@ -2516,4 +2516,8 @@
     <string name="exit_app_confirm_title">Zamknąć ReChord?</string>
     <string name="exit_app_confirm_message">Odtwarzanie oraz aktywne pobierania zostaną zatrzymane, a aplikacja zostanie zamknięta.</string>
     <string name="exit_app_action">Zamknij</string>
+    <string name="poster_word_zoom">Powiększanie słów</string>
+    <string name="poster_word_zoom_subtitle">Wyróżniaj krótkie słowa i powiększaj śpiewane litery</string>
+    <string name="local_apply_sort_to_all">Zastosuj sortowanie wszędzie</string>
+    <string name="local_sort_applied_all">Sortowanie zastosowano do wszystkich folderów</string>
 </resources>

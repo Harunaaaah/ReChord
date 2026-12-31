@@ -4,6 +4,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -344,3 +346,95 @@ private val CardShape = RoundedCornerShape(20.dp)
 
 /** 85.6mm × 54mm, which is what makes the shape read as a card. */
 private const val CARD_RATIO = 1.586f
+
+/**
+ * Compact artwork-gradient stat tile for Local-only mode's 2-column Replay grid.
+ * Omits the wide credit-card header/footer so text stays crisp at half-screen width.
+ */
+@Composable
+fun ReplayStatGridTile(
+    label: String,
+    value: String,
+    detail: String?,
+    artworkUrl: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = rememberArtworkColors(artworkUrl)
+    val interactionSource = remember { MutableInteractionSource() }
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    Box(
+        modifier = modifier
+            .heightIn(min = 124.dp)
+            .tactileCardPress(interactionSource, reduceAnimation)
+            .shadow(10.dp, CardShape, clip = false)
+            .clip(CardShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick,
+            ),
+        propagateMinConstraints = true,
+    ) {
+        Box(Modifier.matchParentSize()) {
+            MeshGradientBackground(
+                palette = palette,
+                trackKey = artworkUrl ?: label,
+                blurRadius = 28.dp,
+                animated = false,
+            )
+        }
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to Color.Black.copy(alpha = 0.20f),
+                        0.55f to Color.Black.copy(alpha = 0.34f),
+                        1.0f to Color.Black.copy(alpha = 0.58f),
+                    ),
+                ),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 124.dp)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = label.uppercase(Locale.getDefault()),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.W700,
+                letterSpacing = 1.1.sp,
+                color = Color.White.copy(alpha = 0.78f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Column(Modifier.padding(top = 12.dp)) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 19.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.W800,
+                        brush = PolishedInk,
+                        shadow = EmbossShadow,
+                    ),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!detail.isNullOrBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.78f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}

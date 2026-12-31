@@ -2458,4 +2458,8 @@
     <string name="exit_app_confirm_title">ReChord beenden?</string>
     <string name="exit_app_confirm_message">Die Wiedergabe und alle aktiven Downloads werden gestoppt und die App wird geschlossen.</string>
     <string name="exit_app_action">Beenden</string>
+    <string name="poster_word_zoom">Wort-Zoom</string>
+    <string name="poster_word_zoom_subtitle">Kurze Wörter hervorheben und Buchstaben beim Singen vergrößern</string>
+    <string name="local_apply_sort_to_all">Sortierung auf alle anwenden</string>
+    <string name="local_sort_applied_all">Sortierung auf alle Ordner angewendet</string>
 </resources>

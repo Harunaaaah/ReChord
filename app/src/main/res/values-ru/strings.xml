@@ -2510,4 +2510,8 @@
     <string name="exit_app_confirm_title">Выйти из ReChord?</string>
     <string name="exit_app_confirm_message">Воспроизведение и активные загрузки будут остановлены, а приложение закроется.</string>
     <string name="exit_app_action">Выйти</string>
+    <string name="poster_word_zoom">Увеличение слов</string>
+    <string name="poster_word_zoom_subtitle">Выделять короткие слова и увеличивать буквы при пении</string>
+    <string name="local_apply_sort_to_all">Применить сортировку ко всем</string>
+    <string name="local_sort_applied_all">Сортировка применена ко всем папкам</string>
 </resources>

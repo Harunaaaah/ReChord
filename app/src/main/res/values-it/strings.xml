@@ -2397,4 +2397,8 @@
     <string name="exit_app_confirm_title">Uscire da ReChord?</string>
     <string name="exit_app_confirm_message">La riproduzione e tutti i download attivi verranno interrotti e l\'app verrà chiusa.</string>
     <string name="exit_app_action">Esci</string>
+    <string name="poster_word_zoom">Zoom parole</string>
+    <string name="poster_word_zoom_subtitle">Enfatizza parole brevi e ingrandisci le lettere cantate</string>
+    <string name="local_apply_sort_to_all">Applica ordine a tutti</string>
+    <string name="local_sort_applied_all">Ordine applicato a tutte le cartelle</string>
 </resources>

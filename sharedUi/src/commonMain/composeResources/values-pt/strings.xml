@@ -313,4 +313,6 @@
     <string name="home_speed_dial">Acesso rápido</string>
     <string name="speed_dial_pin">Fixar no Acesso rápido</string>
     <string name="speed_dial_unpin">Remover do Acesso rápido</string>
+    <string name="queue_empty_title">Nada a seguir</string>
+    <string name="queue_empty_subtitle">Ative a reprodução automática para músicas do mix</string>
 </resources>

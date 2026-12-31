@@ -2459,4 +2459,8 @@
     <string name="exit_app_confirm_title">Quitter ReChord ?</string>
     <string name="exit_app_confirm_message">La lecture et les téléchargements en cours s\'arrêteront et l\'application se fermera.</string>
     <string name="exit_app_action">Quitter</string>
+    <string name="poster_word_zoom">Zoom sur les mots</string>
+    <string name="poster_word_zoom_subtitle">Mettre en avant les mots courts et agrandir les lettres chantées</string>
+    <string name="local_apply_sort_to_all">Appliquer le tri à tous</string>
+    <string name="local_sort_applied_all">Tri appliqué à tous les dossiers</string>
 </resources>

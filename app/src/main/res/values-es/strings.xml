@@ -2430,4 +2430,8 @@
     <string name="exit_app_confirm_title">¿Salir de ReChord?</string>
     <string name="exit_app_confirm_message">La reproducción y las descargas activas se detendrán y la aplicación se cerrará.</string>
     <string name="exit_app_action">Salir</string>
+    <string name="poster_word_zoom">Zoom de palabras</string>
+    <string name="poster_word_zoom_subtitle">Destacar palabras cortas y ampliar letras al cantar</string>
+    <string name="local_apply_sort_to_all">Aplicar orden a todos</string>
+    <string name="local_sort_applied_all">Orden aplicado a todas las carpetas</string>
 </resources>

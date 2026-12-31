@@ -43,6 +43,13 @@ class PosterExpressiveLyricsTest {
     }
 
     @Test
+    fun wordScalesDisablesEmphasisWhenWordZoomIsOff() {
+        val scales = posterWordScales(listOf("I", "feel", "the", "electricity", "now"), wordZoom = false)
+        // Random 1.55x emphasis is off, while long-word fit (0.74x for 11+ chars) stays intact.
+        assertArrayEquals(floatArrayOf(1f, 1f, 1f, 0.74f, 1f), scales, 0.0001f)
+    }
+
+    @Test
     fun splitsIntoLettersPreservesJoinedAndCjkScripts() {
         assertTrue(posterSplitsIntoLetters("Hello"))
         assertTrue(posterSplitsIntoLetters("안녕"))

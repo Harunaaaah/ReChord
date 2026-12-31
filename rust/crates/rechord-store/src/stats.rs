@@ -373,8 +373,8 @@ pub fn fold_albums_by_title(albums: Vec<NameEntry>) -> Vec<NameEntry> {
     sorted.sort_by(|a, b| {
         b.id.is_some()
             .cmp(&a.id.is_some())
-            .then_with(|| b.ms.cmp(&a.ms))
             .then_with(|| b.plays.cmp(&a.plays))
+            .then_with(|| b.ms.cmp(&a.ms))
             .then_with(|| a.name.cmp(&b.name))
             .then_with(|| a.sub.cmp(&b.sub))
             .then_with(|| a.id.cmp(&b.id))
@@ -635,8 +635,9 @@ impl MergedBucket {
                 .collect()
         };
         songs.sort_by(|a, b| {
-            b.ms.cmp(&a.ms)
-                .then_with(|| b.plays.cmp(&a.plays))
+            b.plays
+                .cmp(&a.plays)
+                .then_with(|| b.ms.cmp(&a.ms))
                 .then_with(|| a.id.cmp(&b.id))
         });
 
@@ -673,8 +674,9 @@ impl MergedBucket {
                 .collect()
         };
         artists.sort_by(|a, b| {
-            b.ms.cmp(&a.ms)
-                .then_with(|| b.plays.cmp(&a.plays))
+            b.plays
+                .cmp(&a.plays)
+                .then_with(|| b.ms.cmp(&a.ms))
                 .then_with(|| a.name.cmp(&b.name))
         });
 
@@ -716,8 +718,9 @@ impl MergedBucket {
                 .collect()
         };
         albums.sort_by(|a, b| {
-            b.ms.cmp(&a.ms)
-                .then_with(|| b.plays.cmp(&a.plays))
+            b.plays
+                .cmp(&a.plays)
+                .then_with(|| b.ms.cmp(&a.ms))
                 .then_with(|| a.name.cmp(&b.name))
                 .then_with(|| a.sub.cmp(&b.sub))
                 .then_with(|| a.id.cmp(&b.id))
@@ -1000,5 +1003,46 @@ mod tests {
             .songs
             .iter()
             .any(|s| s.id == "content://phone/a" && s.ms == 70_000));
+    }
+
+    #[test]
+    fn replay_ranks_songs_artists_and_albums_by_play_count_then_ms() {
+        let store = ReChordStore::open_in_memory().unwrap();
+        let bucket = r#"{
+            "version": 1,
+            "month": "2026-12",
+            "tracks": [
+                {"id": "long1", "title": "10 Min Epic", "artist": "Long Artist", "album": "Long Album", "ms": 600000, "plays": 1},
+                {"id": "short3", "title": "Short Hit", "artist": "Short Artist", "album": "Short Album", "ms": 450000, "plays": 3},
+                {"id": "tie3", "title": "Tie Hit", "artist": "Tie Artist", "album": "Tie Album", "ms": 500000, "plays": 3}
+            ],
+            "artists": [
+                {"name": "Long Artist", "ms": 600000, "plays": 1},
+                {"name": "Short Artist", "ms": 450000, "plays": 3},
+                {"name": "Tie Artist", "ms": 500000, "plays": 3}
+            ],
+            "albums": [
+                {"name": "Long Album", "sub": "Long Artist", "ms": 600000, "plays": 1},
+                {"name": "Short Album", "sub": "Short Artist", "ms": 450000, "plays": 3},
+                {"name": "Tie Album", "sub": "Tie Artist", "ms": 500000, "plays": 3}
+            ],
+            "days": {"1": 1550000}
+        }"#;
+        store.put_listening_bucket("2026-12", bucket, 1000).unwrap();
+
+        let summary = store
+            .compute_replay_summary(&["2026-12".to_string()], None, None)
+            .unwrap();
+        assert_eq!(summary.songs[0].id, "tie3");
+        assert_eq!(summary.songs[1].id, "short3");
+        assert_eq!(summary.songs[2].id, "long1");
+
+        assert_eq!(summary.artists[0].name, "Tie Artist");
+        assert_eq!(summary.artists[1].name, "Short Artist");
+        assert_eq!(summary.artists[2].name, "Long Artist");
+
+        assert_eq!(summary.albums[0].name, "Tie Album");
+        assert_eq!(summary.albums[1].name, "Short Album");
+        assert_eq!(summary.albums[2].name, "Long Album");
     }
 }

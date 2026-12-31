@@ -313,4 +313,6 @@
     <string name="home_speed_dial">快速存取</string>
     <string name="speed_dial_pin">釘選至快速存取</string>
     <string name="speed_dial_unpin">取消釘選</string>
+    <string name="queue_empty_title">接下來沒有歌曲</string>
+    <string name="queue_empty_subtitle">開啟自動播放以取得推薦混音歌曲</string>
 </resources>

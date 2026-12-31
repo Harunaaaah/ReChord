@@ -183,6 +183,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val vinylAppearance get() = AppSettings.vinylAppearance
         override val posterVisualizer get() = AppSettings.posterVisualizer
         override val posterInteractiveLyrics get() = AppSettings.posterInteractiveLyrics
+        override val posterWordZoom get() = AppSettings.posterWordZoom
         override val posterAnimatedArtwork get() = AppSettings.posterAnimatedArtwork
         override val vinylLandscapeFullDisc get() = AppSettings.vinylLandscapeFullDisc
         override val tapeDeckAppearance get() = AppSettings.tapeDeckAppearance

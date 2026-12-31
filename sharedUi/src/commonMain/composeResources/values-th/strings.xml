@@ -313,4 +313,6 @@
     <string name="home_speed_dial">เข้าถึงด่วน</string>
     <string name="speed_dial_pin">ปักหมุดในเข้าถึงด่วน</string>
     <string name="speed_dial_unpin">เลิกปักหมุดจากเข้าถึงด่วน</string>
+    <string name="queue_empty_title">ไม่มีเพลงถัดไป</string>
+    <string name="queue_empty_subtitle">เปิดเล่นอัตโนมัติเพื่อเล่นเพลงมิกซ์</string>
 </resources>

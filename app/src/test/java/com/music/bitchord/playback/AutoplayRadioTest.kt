@@ -76,4 +76,79 @@ class AutoplayRadioTest {
         assertEquals(listOf(result.videoId), radio.load(listOf(seed), listOf(seed), 3).map { it.videoId })
         assertEquals(listOf("radio", "related", "artist"), calls)
     }
+
+    @Test
+    fun transientFailureDoesNotBurnSeedForSubsequentRetry() = runBlocking {
+        val seed = song("ccccccccccc")
+        val next = song("ddddddddddd")
+        var attempt = 0
+        val radio = AutoplayRadio(
+            page = { _, _, _ ->
+                attempt++
+                if (attempt == 1) null else YtMusicRepository.SongPage(listOf(next), "page-2")
+            },
+            related = { emptyList() },
+            artistSongs = { _, _ -> emptyList() },
+        )
+        assertEquals(emptyList<String>(), radio.load(listOf(seed), listOf(seed), 3).map { it.videoId })
+        assertEquals(listOf(next.videoId), radio.load(listOf(seed), listOf(seed), 3).map { it.videoId })
+        assertEquals(2, attempt)
+    }
+
+    @Test
+    fun permanentlyEmptySeedRetiresAfterTwoFailuresAndFallsBackToEarlierSeed() = runBlocking {
+        val earlier = song("eeeeeeeeeee")
+        val dead = song("fffffffffff")
+        val fallbackTrack = song("ggggggggggg")
+        val radio = AutoplayRadio(
+            page = { id, _, _ ->
+                if (id == earlier.videoId) YtMusicRepository.SongPage(listOf(fallbackTrack), null) else null
+            },
+            related = { emptyList() },
+            artistSongs = { _, _ -> emptyList() },
+        )
+        val queue = listOf(earlier, dead)
+        assertEquals(emptyList<String>(), radio.load(queue, queue, 3).map { it.videoId })
+        assertEquals(emptyList<String>(), radio.load(queue, queue, 3).map { it.videoId })
+        // After 2 failed attempts, `dead` is retired so the 3rd load advances to `earlier`.
+        assertEquals(listOf(fallbackTrack.videoId), radio.load(queue, queue, 3).map { it.videoId })
+    }
+
+    @Test
+    fun fallbackForNewSeedClearsPreviousSeedContinuation() = runBlocking {
+        val seedA = song("aaaaaaaaaa1")
+        val seedB = song("bbbbbbbbbb2")
+        val aFirst = song("aaaaaaaaaa3")
+        val aPage2 = song("aaaaaaaaaa4")
+        val bRelated = song("bbbbbbbbbb5")
+        val calls = mutableListOf<Pair<String, String?>>()
+        val radio = AutoplayRadio(
+            page = { id, cont, _ ->
+                calls += id to cont
+                when {
+                    id == seedA.videoId && cont == null -> YtMusicRepository.SongPage(listOf(aFirst), "a-page-2")
+                    id == seedA.videoId && cont == "a-page-2" -> YtMusicRepository.SongPage(listOf(aPage2), null)
+                    else -> null
+                }
+            },
+            related = { id -> if (id == seedB.videoId) listOf(bRelated) else emptyList() },
+            artistSongs = { _, _ -> emptyList() },
+        )
+        assertEquals(listOf(aFirst.videoId), radio.load(listOf(seedA), listOf(seedA), 1).map { it.videoId })
+        // Exhaust seedA's continuation with already-queued aPage2, then switch to seedB whose page() fails
+        // but related() succeeds; seedB must clear seedA's old continuation/pending.
+        val existingWithAExhausted = listOf(seedA, aFirst, aPage2, seedB)
+        assertEquals(listOf(bRelated.videoId), radio.load(existingWithAExhausted, listOf(seedB), 1).map { it.videoId })
+        // Subsequent load on seedB must never re-use seedA's continuation.
+        radio.load(existingWithAExhausted + bRelated, listOf(seedB, bRelated), 1)
+        assertEquals(
+            listOf(
+                seedA.videoId to null,
+                seedA.videoId to "a-page-2",
+                seedB.videoId to null,
+                bRelated.videoId to null,
+            ),
+            calls,
+        )
+    }
 }

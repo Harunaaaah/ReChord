@@ -313,4 +313,6 @@
     <string name="home_speed_dial">Быстрый доступ</string>
     <string name="speed_dial_pin">Закрепить в быстром доступе</string>
     <string name="speed_dial_unpin">Открепить из быстрого доступа</string>
+    <string name="queue_empty_title">Далее ничего нет</string>
+    <string name="queue_empty_subtitle">Включите автовоспроизведение для треков микса</string>
 </resources>

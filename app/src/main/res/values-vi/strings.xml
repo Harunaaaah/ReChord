@@ -2365,4 +2365,8 @@
     <string name="exit_app_confirm_title">Thoát ReChord?</string>
     <string name="exit_app_confirm_message">Quá trình phát nhạc và các lượt tải xuống đang hoạt động sẽ dừng lại và ứng dụng sẽ đóng.</string>
     <string name="exit_app_action">Thoát</string>
+    <string name="poster_word_zoom">Thu phóng từ</string>
+    <string name="poster_word_zoom_subtitle">Làm nổi bật từ ngắn và phóng to chữ khi phát</string>
+    <string name="local_apply_sort_to_all">Áp dụng sắp xếp cho tất cả</string>
+    <string name="local_sort_applied_all">Đã áp dụng sắp xếp cho mọi thư mục</string>
 </resources>

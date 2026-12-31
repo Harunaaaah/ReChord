@@ -2420,4 +2420,8 @@
     <string name="exit_app_confirm_title">結束 ReChord？</string>
     <string name="exit_app_confirm_message">播放與所有進行中的下載將會停止，應用程式將會關閉。</string>
     <string name="exit_app_action">結束</string>
+    <string name="poster_word_zoom">Word zoom</string>
+    <string name="poster_word_zoom_subtitle">Emphasize short words and swell letters as they play</string>
+    <string name="local_apply_sort_to_all">Apply sort to all</string>
+    <string name="local_sort_applied_all">Sort applied to all folders</string>
 </resources>

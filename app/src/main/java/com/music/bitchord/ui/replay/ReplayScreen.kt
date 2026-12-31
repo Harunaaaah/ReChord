@@ -8,11 +8,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -330,6 +332,61 @@ internal fun ReplayCardRow(
                         .width(cardWidth)
                         .carouselLeadLift(rowState, index, reduceAnimation),
                 )
+            }
+        }
+    }
+}
+
+/**
+ * 2-column vertical grid of Replay stat tiles for Local-only mode so users can
+ * see all stats at a glance without swiping horizontally. When [cards] has an
+ * odd count, the first card spans full width on top.
+ */
+@Composable
+internal fun ReplayCardGrid(
+    cards: List<ReplayHeroCard>,
+    onCardClick: (ReplayStoryPage) -> Unit,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = PAGE_GUTTER),
+) {
+    if (cards.isEmpty()) return
+    val leadCard = if (cards.size % 2 == 1) cards.first() else null
+    val pairedCards = if (leadCard != null) cards.drop(1) else cards
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(contentPadding),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (leadCard != null) {
+            ReplayStatGridTile(
+                label = leadCard.label,
+                value = leadCard.value,
+                detail = leadCard.detail,
+                artworkUrl = leadCard.artworkUrl,
+                onClick = { onCardClick(leadCard.page) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        pairedCards.chunked(2).forEach { pair ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                pair.forEach { card ->
+                    ReplayStatGridTile(
+                        label = card.label,
+                        value = card.value,
+                        detail = card.detail,
+                        artworkUrl = card.artworkUrl,
+                        onClick = { onCardClick(card.page) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                    )
+                }
             }
         }
     }

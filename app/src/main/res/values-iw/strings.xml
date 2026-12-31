@@ -2463,4 +2463,8 @@
     <string name="exit_app_confirm_title">לצאת מ-ReChord?</string>
     <string name="exit_app_confirm_message">ההשמעה וכל ההורדות הפעילות ייעצרו והאפליקציה תיסגר.</string>
     <string name="exit_app_action">יציאה</string>
+    <string name="poster_word_zoom">זום מילים</string>
+    <string name="poster_word_zoom_subtitle">הדגשת מילים קצרות והגדלת אותיות בזמן השירה</string>
+    <string name="local_apply_sort_to_all">החל מיון על הכל</string>
+    <string name="local_sort_applied_all">המיון הוחל על כל התיקיות</string>
 </resources>

@@ -2425,4 +2425,8 @@
     <string name="exit_app_confirm_title">Keluar dari ReChord?</string>
     <string name="exit_app_confirm_message">Pemutaran dan unduhan yang sedang berjalan akan dihentikan dan aplikasi akan ditutup.</string>
     <string name="exit_app_action">Keluar</string>
+    <string name="poster_word_zoom">Zoom kata</string>
+    <string name="poster_word_zoom_subtitle">Perbesar kata pendek dan huruf saat dinyanyikan</string>
+    <string name="local_apply_sort_to_all">Terapkan urutan ke semua</string>
+    <string name="local_sort_applied_all">Urutan diterapkan ke semua folder</string>
 </resources>

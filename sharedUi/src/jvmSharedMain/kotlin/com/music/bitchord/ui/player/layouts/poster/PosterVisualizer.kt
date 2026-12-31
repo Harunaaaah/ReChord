@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.music.bitchord.ui.effects.rememberFramePacer
 import com.music.bitchord.ui.player.PlayerPlatform
 import kotlin.math.exp
+import kotlin.math.pow
 
 /**
  * Pre-computed `(x, y, nx, ny)` anchors for every curved rim visualizer bar,
@@ -73,9 +74,10 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCurvedRimVisua
         val ny = data[base + 3]
         val sx = px + nx * push
         val sy = py + ny * push
-        val len = minLen + level * maxBarPx
+        val shaped = level.pow(0.75f).coerceIn(0f, 1f)
+        val len = minLen + shaped * maxBarPx
         drawLine(
-            color = color.copy(alpha = (0.28f + level * 0.44f).coerceIn(0f, 0.78f)),
+            color = color.copy(alpha = (0.30f + shaped * 0.62f).coerceIn(0f, 0.92f)),
             start = Offset(sx, sy),
             end = Offset(sx + nx * len, sy + ny * len),
             strokeWidth = barStrokePx,
@@ -108,8 +110,8 @@ internal class PosterVisualizerLevels {
     /** Moves the bars on by [seconds]; returns the tallest. */
     fun step(now: Long, seconds: Float, listening: Boolean): Float {
         val hasSound = listening && PlayerPlatform.host.readVisualizerSpectrum(heard)
-        val attack = 1f - exp(-seconds * 28f)
-        val decay = 1f - exp(-seconds * 11f)
+        val attack = 1f - exp(-seconds * 44f)
+        val decay = 1f - exp(-seconds * 15f)
         var tallest = 0f
         for (i in bands.indices) {
             val target = if (hasSound) heard[i] else 0f

@@ -542,6 +542,12 @@ internal fun AppSettings.setPosterInteractiveLyricsImpl(enabled: Boolean) {
     prefs.edit().putBoolean(KEY_POSTER_INTERACTIVE_LYRICS, enabled).apply()
 }
 
+internal fun AppSettings.setPosterWordZoomImpl(enabled: Boolean) {
+    if (posterWordZoom.value == enabled) return
+    posterWordZoom.value = enabled
+    prefs.edit().putBoolean(KEY_POSTER_WORD_ZOOM, enabled).apply()
+}
+
 internal fun AppSettings.setPosterAnimatedArtworkImpl(enabled: Boolean) {
     if (posterAnimatedArtwork.value == enabled) return
     posterAnimatedArtwork.value = enabled

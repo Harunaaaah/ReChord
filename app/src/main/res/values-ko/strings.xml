@@ -2305,4 +2305,8 @@
     <string name="exit_app_confirm_title">ReChord를 종료할까요?</string>
     <string name="exit_app_confirm_message">재생과 진행 중인 다운로드가 중지되고 앱이 종료됩니다.</string>
     <string name="exit_app_action">종료</string>
+    <string name="poster_word_zoom">단어 확대</string>
+    <string name="poster_word_zoom_subtitle">짧은 단어를 강조하고 재생 시 글자를 확대합니다</string>
+    <string name="local_apply_sort_to_all">모든 폴더에 정렬 적용</string>
+    <string name="local_sort_applied_all">모든 폴더에 정렬이 적용되었습니다</string>
 </resources>

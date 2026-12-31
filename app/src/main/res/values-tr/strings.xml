@@ -2415,4 +2415,8 @@
     <string name="exit_app_confirm_title">ReChord\'dan çıkılsın mı?</string>
     <string name="exit_app_confirm_message">Oynatma ve etkin indirmeler durdurulacak ve uygulama kapanacaktır.</string>
     <string name="exit_app_action">Çık</string>
+    <string name="poster_word_zoom">Kelime yakınlaştırma</string>
+    <string name="poster_word_zoom_subtitle">Kısa kelimeleri vurgula ve söylenirken harfleri büyüt</string>
+    <string name="local_apply_sort_to_all">Sıralamayı tümüne uygula</string>
+    <string name="local_sort_applied_all">Sıralama tüm klasörlere uygulandı</string>
 </resources>

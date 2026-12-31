@@ -313,4 +313,6 @@
     <string name="home_speed_dial">גישה מהירה</string>
     <string name="speed_dial_pin">הצמד לגישה מהירה</string>
     <string name="speed_dial_unpin">בטל הצמדה מגישה מהירה</string>
+    <string name="queue_empty_title">אין שירים בהמשך</string>
+    <string name="queue_empty_subtitle">הפעל ניגון אוטומטי לשירי מיקס</string>
 </resources>
