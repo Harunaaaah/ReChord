@@ -649,7 +649,7 @@ fun rememberLocalFolderGroups(
 
     val tabAlphabet = alphabetFor(tab)
     val cachedForTab = LocalGroups.peekCachedSortedTabGroups(songs, cacheKey(tab, input), sortFor(tab), tabAlphabet.cacheKey)
-        ?: if ((!scanActive && songs.size <= 600) ||
+        ?: if ((!scanActive && songs.size <= 120) ||
                 LocalGroups.peekCachedTabGroups(songs, cacheKey(tab, input)) != null) {
             // Changing the sort of a visible view only reorders its existing
             // groups; it does not regroup or rescan the library.

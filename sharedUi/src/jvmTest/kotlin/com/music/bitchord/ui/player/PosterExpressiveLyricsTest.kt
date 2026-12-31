@@ -224,4 +224,17 @@ class PosterExpressiveLyricsTest {
         val syncedWords = posterTimedWords(synced, nextStartMs = 3_000L)
         assertEquals(listOf("First", "Second"), syncedWords.map { it.text })
     }
+
+    @Test
+    fun posterChainOverlapsKeepsLongHeldCounterpointInOneStackingChain() {
+        val entries = listOf(
+            PosterLineEntry(LyricLine(timeMs = 1_000L, text = "Held lead", sungUntilMs = 10_000L, alignment = LyricAlignment.Start)),
+            PosterLineEntry(LyricLine(timeMs = 2_000L, text = "Counter 1", sungUntilMs = 4_000L, alignment = LyricAlignment.End)),
+            PosterLineEntry(LyricLine(timeMs = 4_500L, text = "Counter 2", sungUntilMs = 7_000L, alignment = LyricAlignment.End)),
+            PosterLineEntry(LyricLine(timeMs = 11_000L, text = "Next verse", sungUntilMs = 13_000L, alignment = LyricAlignment.Start)),
+        )
+        val ends = longArrayOf(10_000L, 4_000L, 7_000L, 13_000L)
+        val chain = com.music.bitchord.ui.player.lyrics.posterChainOverlapsOf(entries, ends)
+        assertEquals(listOf(true, true, false, false), chain.toList())
+    }
 }

@@ -323,6 +323,7 @@ object OutputNegotiator {
         // Check Float32 advertised:
         val btCodecBitDepth = bluetoothTelemetry?.takeIf { it.isConnected && it.isAuthoritative }?.bitDepth
         val advertisesHiRes = advertisesFloat ||
+            (requestedMode == OutputPcmMode.FLOAT_32 && routeKind == AudioRouting.Kind.BLUETOOTH) ||
             (!delegateSupportsPcm24 && requestedMode == OutputPcmMode.FLOAT_32 && routeKind != AudioRouting.Kind.PHONE &&
                 (AudioFormat.ENCODING_PCM_24BIT_PACKED in advertisedEncodings ||
                     AudioFormat.ENCODING_PCM_32BIT in advertisedEncodings ||

@@ -93,7 +93,7 @@ internal data class ResolvedGroupArtwork(
     val singleCover: String?,
 )
 
-private const val SYNC_COLLAGE_LIMIT = 400
+private const val SYNC_COLLAGE_LIMIT = 60
 
 /**
  * Single canonical collage & cover resolution shared by Local Music rows,

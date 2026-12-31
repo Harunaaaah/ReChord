@@ -447,4 +447,58 @@ class AudioEndpointRegistryTest {
         )
         assertFalse(tracker.isMarkedUnrouted(lateReal.first))
     }
+
+    @Test
+    fun manualFloat32OverrideEnablesFloatOnBluetoothWhenCodecTelemetryIsRestricted() {
+        assertTrue(
+            AudioPathPlanner.shouldEnableFloatOutput(
+                requestedMode = OutputPcmMode.FLOAT_32,
+                routeKind = AudioRouting.Kind.BLUETOOTH,
+                advertisedEncodings = intArrayOf(AudioFormat.ENCODING_PCM_16BIT),
+                directFloatSupported = false,
+                directPcm24Or32Supported = false,
+                bluetoothCodecBitDepth = null,
+            ),
+        )
+        assertFalse(
+            AudioPathPlanner.shouldEnableFloatOutput(
+                requestedMode = OutputPcmMode.AUTO,
+                routeKind = AudioRouting.Kind.BLUETOOTH,
+                advertisedEncodings = intArrayOf(AudioFormat.ENCODING_PCM_16BIT),
+                directFloatSupported = false,
+                directPcm24Or32Supported = false,
+                bluetoothCodecBitDepth = null,
+            ),
+        )
+        assertFalse(
+            AudioPathPlanner.shouldEnableFloatOutput(
+                requestedMode = OutputPcmMode.AUTO,
+                routeKind = AudioRouting.Kind.BLUETOOTH,
+                advertisedEncodings = intArrayOf(AudioFormat.ENCODING_PCM_16BIT),
+                directFloatSupported = false,
+                directPcm24Or32Supported = false,
+                bluetoothCodecBitDepth = 16,
+            ),
+        )
+        assertTrue(
+            AudioPathPlanner.shouldEnableFloatOutput(
+                requestedMode = OutputPcmMode.FLOAT_32,
+                routeKind = AudioRouting.Kind.BLUETOOTH,
+                advertisedEncodings = intArrayOf(AudioFormat.ENCODING_PCM_16BIT),
+                directFloatSupported = false,
+                directPcm24Or32Supported = false,
+                bluetoothCodecBitDepth = 16,
+            ),
+        )
+        assertFalse(
+            AudioPathPlanner.shouldEnableFloatOutput(
+                requestedMode = OutputPcmMode.FLOAT_32,
+                routeKind = AudioRouting.Kind.PHONE,
+                advertisedEncodings = intArrayOf(AudioFormat.ENCODING_PCM_16BIT),
+                directFloatSupported = false,
+                directPcm24Or32Supported = false,
+                bluetoothCodecBitDepth = null,
+            ),
+        )
+    }
 }

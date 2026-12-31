@@ -136,7 +136,8 @@ internal object AudioPathPlanner {
                 (AudioFormat.ENCODING_PCM_24BIT_PACKED in advertisedEncodings ||
                     AudioFormat.ENCODING_PCM_32BIT in advertisedEncodings)) ||
             (isDedicatedDap && routeKind == AudioRouting.Kind.WIRED) ||
-            (requestedMode == OutputPcmMode.FLOAT_32 && routeKind == AudioRouting.Kind.WIRED)
+            (requestedMode == OutputPcmMode.FLOAT_32 &&
+                (routeKind == AudioRouting.Kind.WIRED || routeKind == AudioRouting.Kind.BLUETOOTH))
         val directHiResSupported = directFloatSupported ||
             (isExternalWiredOrUsb && directPcm24Or32Supported)
         return AudioOutputPolicy.shouldUseFloatOutput(

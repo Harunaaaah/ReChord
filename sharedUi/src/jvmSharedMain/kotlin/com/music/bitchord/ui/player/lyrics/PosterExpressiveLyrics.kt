@@ -636,6 +636,36 @@ internal fun posterOverlapsOf(
 }
 
 /**
+ * Chain-continuity overlap check for Poster stacking. Tracks the running latest
+ * vocal end so a long held voice keeps subsequent sequential countermelody lines
+ * grouped in one stacking chain rather than splitting and colliding on screen.
+ */
+internal fun posterChainOverlapsOf(
+    entries: List<PosterLineEntry>,
+    ends: LongArray,
+): BooleanArray {
+    val result = BooleanArray(entries.size)
+    var maxEndMs = Long.MIN_VALUE
+    var maxEndIsBackground = false
+    var maxEndAlignment: LyricAlignment? = null
+    for (i in 0 until entries.lastIndex) {
+        val cur = entries[i]
+        if (ends[i] >= maxEndMs) {
+            maxEndMs = ends[i]
+            maxEndIsBackground = cur.isBackground
+            maxEndAlignment = cur.line.alignment
+        }
+        val next = entries[i + 1]
+        val crossVoice = next.isBackground || cur.isBackground || maxEndIsBackground ||
+            next.line.alignment != cur.line.alignment ||
+            (maxEndAlignment != null && next.line.alignment != maxEndAlignment)
+        val toleranceMs = if (crossVoice) 100L else 250L
+        result[i] = maxEndMs - toleranceMs > next.line.timeMs
+    }
+    return result
+}
+
+/**
  * Optimal balanced multi-line wrapper for Poster lyrics.
  * Minimizes row width raggedness and penalizes single-word orphans so portrait
  * and landscape sentences divide evenly across vertical rows instead of cramping
@@ -1200,6 +1230,9 @@ internal fun PosterExpressiveLyrics(
     val overlaps = remember(entries, ends, enterAts) {
         posterOverlapsOf(entries, ends, enterAts)
     }
+    val chainOverlaps = remember(entries, ends) {
+        posterChainOverlapsOf(entries, ends)
+    }
     val exitAts = remember(entries, ends, enterAts, interludes, overlaps) {
         posterExitTimes(entries, ends, enterAts, interludes, overlaps)
     }
@@ -1317,7 +1350,7 @@ internal fun PosterExpressiveLyrics(
                         cells = cells,
                         enterAt = enterAts[index],
                         exitAt = exitAts[index],
-                        overlapsNext = overlaps[index],
+                        overlapsNext = chainOverlaps[index],
                     )
                 }
             }

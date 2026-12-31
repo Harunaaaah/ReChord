@@ -262,9 +262,13 @@ internal fun LyricsPanel(
             if (!isSynced) emptyList() else activeLyricRows(lines, clock.longValue)
         }
     }
-    // The uppermost unfinished vocal owns the scroll anchor until its end,
-    // even as later rows begin their own independent highlight animations.
-    val scrollLine = activeRows.firstOrNull() ?: -1
+    // Keep the uppermost unfinished row for brief two-voice overlaps, but
+    // advance to the newest vocal during sustained counterpoint passages.
+    val scrollLine by remember(lines, isSynced, clock) {
+        derivedStateOf {
+            if (!isSynced) -1 else scrollAnchorRow(activeRows, lines, clock.longValue)
+        }
+    }
     // Where the panel is heading, which is a beat ahead of where the singing
     // is. Movement that starts on the downbeat arrives after it — the line is
     // already being sung by the time it settles, and you read it late. Started
@@ -278,7 +282,8 @@ internal fun LyricsPanel(
                 -1
             } else {
                 val now = clock.longValue
-                activeLyricRows(lines, now + scrollLead(lines, now)).firstOrNull() ?: -1
+                val leadPos = now + scrollLead(lines, now)
+                scrollAnchorRow(activeLyricRows(lines, leadPos), lines, leadPos)
             }
         }
     }
