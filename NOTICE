@@ -167,6 +167,22 @@ See native/third_party/README.md and app/src/main/cpp/dsd/dst/NOTICE.md:
     https://github.com/wichers/dsd-nexus (app/src/main/cpp/dsd/dst/COPYING.LGPL-2.1)
 
 ================================================================================
+Extension Hooks (`librechord_hook.so`)
+================================================================================
+Fetched at build time; see extension-hook/src/main/cpp/CMakeLists.txt. LSPlant is
+linked into this library alone, so it can be rebuilt and replaced on its own.
+  - LSPlant — LGPL-3.0, with changes
+    https://github.com/jomzxc/LSPlant, from https://github.com/LSPosed/LSPlant
+  - DexBuilder — LGPL-3.0
+    https://github.com/LSPosed/DexBuilder
+  - Dobby (v1.2) — Apache-2.0
+    https://github.com/jmpews/Dobby
+  - xDL — MIT
+    https://github.com/hexhacking/xDL
+  - parallel-hashmap — Apache-2.0
+    https://github.com/greg7mdp/parallel-hashmap
+
+================================================================================
 Fonts, Lyrics Animation & Community Providers
 ================================================================================
   - Vazirmatn Font — SIL Open Font License 1.1

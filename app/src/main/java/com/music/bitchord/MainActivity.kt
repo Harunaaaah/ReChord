@@ -113,6 +113,8 @@ import com.music.bitchord.ui.screens.local.rememberLocalPlaylistExportLauncher
 import com.music.bitchord.ui.screens.local.rememberLocalPlaylistImportLauncher
 import com.music.bitchord.ui.theme.ReChordThemeHost
 import com.music.bitchord.ui.utils.rememberIosOverscrollFactory
+import com.music.bitchord.ui.extension.ExtensionSlot
+import com.rechord.extension.UiSlot
 
 internal fun shouldSkipAfterDislike(
     previousStatus: LikeStatus,
@@ -202,12 +204,14 @@ class MainActivity : AppCompatActivity() {
                             .background(windowBackground),
                     ) {
                         BoxWithConstraints(Modifier.fillMaxSize()) {
-                            BitChordApp(
-                                darkTheme = darkTheme,
-                                windowWidth = maxWidth,
-                                windowHeight = maxHeight,
-                                appBackdrop = appBackdrop,
-                            )
+                            ExtensionSlot(UiSlot.APP) {
+                                BitChordApp(
+                                    darkTheme = darkTheme,
+                                    windowWidth = maxWidth,
+                                    windowHeight = maxHeight,
+                                    appBackdrop = appBackdrop,
+                                )
+                            }
                         }
                     }
                 }

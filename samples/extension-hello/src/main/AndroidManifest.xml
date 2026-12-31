@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application
+        android:hasCode="true"
+        android:label="@string/name">
+        <!-- The class to start, and the version of ReChord's extension API it is written for. -->
+        <meta-data
+            android:name="rechord.extension.entry"
+            android:value=".HelloExtension" />
+        <meta-data
+            android:name="rechord.extension.api"
+            android:value="1" />
+    </application>
+</manifest>

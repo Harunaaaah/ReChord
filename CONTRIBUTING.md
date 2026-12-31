@@ -24,7 +24,7 @@ The project requires the following tools:
 - **JDK**: Java Development Kit 17 (Eclipse Temurin 17 recommended).
 - **Android SDK**: `compileSdk = 37`, `targetSdk = 36`, `minSdk = 26`.
 - **Rust Toolchain & `cargo-ndk`**: Stable Rust (`rustup`, pinned by `rust/rust-toolchain.toml`), `cargo-ndk` (`cargo install cargo-ndk --version 4.1.2 --locked`), and Android targets (`rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`) for the native Rust core (`rust/` + `:rustCore`).
-- **C/C++ NDK & CMake**: CMake 3.22.1+ and Android NDK 27 (for `bitchord_exclusive`, `bitchord_dst`, and `bitchord_loopmix` under `app/src/main/cpp` and `native/`).
+- **C/C++ NDK & CMake**: CMake 3.22.1+ and Android NDK 27 (for `bitchord_exclusive`, `bitchord_dst`, and `bitchord_loopmix` under `app/src/main/cpp` and `native/`), plus CMake 3.31.6 from the SDK manager for the extension hooks in `extension-hook/`.
 - **Listen Together Backend (Optional)**: Go 1.27.0 or later if developing or testing the party server (`backend/`).
 
 ## Build and Test Commands

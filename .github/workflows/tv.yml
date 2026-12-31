@@ -15,6 +15,7 @@ on:
       - 'native/**'
       - 'rust/**'
       - 'rustCore/**'
+      - 'extension-hook/**'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
       - 'gradle.properties'
@@ -102,6 +103,26 @@ jobs:
             if [ "$attempt" -lt 3 ]; then sleep 10; fi
           done
           echo "::error::Unable to install Android NDK $NDK_VERSION after three attempts"
+          exit 1
+
+      - name: Install the CMake extension hooks are built with
+        shell: bash
+        run: |
+          set -euo pipefail
+          CMAKE_VERSION="3.31.6"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [ -x "$SDK_ROOT/cmake/$CMAKE_VERSION/bin/cmake" ]; then exit 0; fi
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
+          for attempt in 1 2 3; do
+            if "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "cmake;$CMAKE_VERSION" &&
+               [ -x "$SDK_ROOT/cmake/$CMAKE_VERSION/bin/cmake" ]; then
+              exit 0
+            fi
+            rm -rf "$SDK_ROOT/cmake/$CMAKE_VERSION"
+            if [ "$attempt" -lt 3 ]; then sleep 10; fi
+          done
+          echo "::error::CMake installation failed after three attempts"
           exit 1
 
       - name: Write local.properties

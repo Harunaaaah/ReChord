@@ -203,7 +203,8 @@ android {
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
+                "proguard-extensions.pro",
             )
             // Null without a keystore to sign with: the build then produces
             // app-release-unsigned.apk instead of failing outright.
@@ -419,6 +420,7 @@ dependencies {
     implementation(project(":shared"))
     implementation(project(":sharedUi"))
     implementation(project(":rustCore"))
+    implementation(project(":extensionHook"))
     // Direct USB DAC core (Rust usbdac-core + Kotlin SDK; GPL-3.0-only).
     implementation(files(usbdacAar))
 
@@ -612,6 +614,8 @@ dependencies {
     // a hand-rolled fake of the client would be a test of the fake. Pinned to
     // the OkHttp version already on the runtime classpath.
     testImplementation("com.squareup.okhttp3:mockwebserver:5.3.2")
+    // Signs the HTTPS certificate PackageDownloaderTest serves from.
+    testImplementation("org.bouncycastle:bcpkix-jdk18on:1.85")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
@@ -706,4 +710,21 @@ if (bundleWear) {
         }
         variant.sources.assets?.addGeneratedSourceDirectory(bundle, BundleWearApk::outputDir)
     }
+}
+
+/** ReChord's own classes in one jar, for extensions to be compiled against. See docs/EXTENSIONS.md. */
+tasks.register<Jar>("extensionSdkJar") {
+    group = "build"
+    description = "Builds the jar extensions are compiled against."
+    val modules = configurations.named("devReleaseCompileClasspath").get().incoming.artifactView {
+        componentFilter { it is org.gradle.api.artifacts.component.ProjectComponentIdentifier }
+        attributes.attribute(Attribute.of("artifactType", String::class.java), "android-classes-jar")
+    }.files
+    dependsOn("compileDevReleaseKotlin", modules)
+    from(layout.buildDirectory.dir("tmp/kotlin-classes/devRelease"))
+    from({ modules.map(::zipTree) })
+    exclude("META-INF/MANIFEST.MF")
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    archiveFileName = "rechord-extension-sdk.jar"
+    destinationDirectory = layout.buildDirectory.dir("outputs/extension-sdk")
 }

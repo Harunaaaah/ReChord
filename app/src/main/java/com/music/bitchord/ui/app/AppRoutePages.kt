@@ -136,6 +136,8 @@ import com.music.bitchord.ui.screens.settings.SettingsChoicePage
 import com.music.bitchord.ui.screens.settings.SettingsChoiceKind
 import com.music.bitchord.ui.screens.integrations.SourcesScreen
 import com.music.bitchord.ui.screens.integrations.SpotifyLibraryScreen
+import com.music.bitchord.ui.screens.ExtensionPageHost
+import com.music.bitchord.ui.screens.ExtensionsScreen
 import com.music.bitchord.ui.screens.settings.WearOsScreen
 import com.music.bitchord.ui.screens.libraryDeviceItems
 import com.music.bitchord.ui.screens.libraryFavoriteLocalArtistItems
@@ -417,6 +419,8 @@ internal fun isSettingsOrIntegrationRoute(route: AppRoute?): Boolean = when (rou
     AppRoute.ListenTogether,
     AppRoute.Equalizer,
     AppRoute.EqualizerPresets,
+    AppRoute.Extensions,
+    is AppRoute.ExtensionPage,
     AppRoute.Settings,
     is AppRoute.SettingsChoice,
     is AppRoute.SettingsSection,
@@ -546,6 +550,17 @@ internal fun SettingsAndIntegrationRoute(
                 onChosen = { navigator.pop() },
                 contentPadding = contentPadding,
             )
+            AppRoute.Extensions -> ExtensionsScreen(
+                alerts = extensionAlerts,
+                onOpenPage = { extension, page -> navigator.push(AppRoute.ExtensionPage(extension, page)) },
+                contentPadding = contentPadding,
+            )
+            is AppRoute.ExtensionPage -> ExtensionPageHost(
+                extensionId = pageRoute.extensionId,
+                pageId = pageRoute.pageId,
+                contentPadding = contentPadding,
+                onGone = { if (navigator.visibleRoute() == pageRoute) navigator.pop() },
+            )
             is AppRoute.SettingsChoice -> SettingsChoicePage(
                 choice = pageRoute.choice,
                 windowWidth = windowWidth,
@@ -574,6 +589,7 @@ internal fun SettingsAndIntegrationRoute(
                 onSources = { navigator.push(AppRoute.Sources) },
                 onListenTogether = { navigator.push(AppRoute.ListenTogether) },
                 onWearOs = { navigator.push(AppRoute.WearOs) },
+                onExtensions = { navigator.push(AppRoute.Extensions) },
                 onSpotifyCanvasAuth = { showSpotifyCanvasAuth = true },
                 onAppLanguage = { navigator.push(AppRoute.SettingsChoice(SettingsChoiceKind.APP_LANGUAGE)) },
                 onEditSignatureApi = { editingSignatureApi = true },

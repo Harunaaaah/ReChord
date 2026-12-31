@@ -16,6 +16,7 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.output.AudioOutputStatus
 import com.music.bitchord.playback.crossfade.CrossfadeController
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
+import com.music.bitchord.extension.PlaybackEvents
 import com.music.bitchord.playback.toSong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -90,10 +91,12 @@ internal class ScrobblePresence(
     fun observe() {
         observeListenBrainz()
         observeDiscord()
+        PlaybackEvents.playerSource = player
     }
 
     /** Play and pause, resume included: a track started from idle is reported too. */
     fun onPlayingChanged(isPlaying: Boolean, exoPlayer: ExoPlayer) {
+        PlaybackEvents.playingChanged(isPlaying)
         val song = exoPlayer.currentMediaItem?.toSong()
         val durationMs = exoPlayer.duration.takeIf { it > 0 }
         if (isPlaying && song != null) {
@@ -156,6 +159,8 @@ internal class ScrobblePresence(
         listenBrainzStartMs = 0L
         listenBrainzDurationMs = null
         clearDiscordPresence()
+        lastSong?.let { PlaybackEvents.listened(it, exoPlayer.currentPosition, finished = true) }
+        PlaybackEvents.queueEnded()
     }
 
     /**
@@ -185,6 +190,8 @@ internal class ScrobblePresence(
         if (song != null && isPlaying) {
             submitListenBrainzPlayingNow(song, 0L, durationMs)
         }
+        prevSong?.let { PlaybackEvents.listened(it, prevPlayedMs, finished = ended) }
+        PlaybackEvents.songChanged(song)
     }
 
     /**
@@ -192,6 +199,7 @@ internal class ScrobblePresence(
      * the service's is cancelled right after, and they should still arrive.
      */
     fun close() {
+        PlaybackEvents.playerSource = null
         // A swipe-away or stop never fires STATE_ENDED, so this is the last
         // chance to close out the track that was playing if it met the listen threshold.
         val lastSong = listenBrainzSong

@@ -35,6 +35,8 @@ val androidSdk: String? = file("local.properties")
 
 if (androidSdk != null && file(androidSdk).isDirectory) {
     include(":rustCore")
+    include(":extensionHook")
+    project(":extensionHook").projectDir = file("extension-hook")
     include(":app")
     include(":tv")
     include(":wearos")
