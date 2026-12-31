@@ -22,6 +22,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -70,6 +73,8 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import com.music.bitchord.ui.components.glass.ReChordTwoPaneLayout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -247,13 +252,13 @@ fun EqualizerScreen(
     val activePresetLabel = matchingCustomPreset?.name ?: preset.localizedLabel()
 
     val haptics = rememberHaptics()
+    val settingsAlpha by animateFloatAsState(
+        targetValue = if (enabled) 1f else 0.38f,
+        animationSpec = tween(220),
+        label = "equalizerEnabled",
+    )
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
-    ) {
+    val masterSection: @Composable () -> Unit = {
         SettingsPageTitle(stringResource(R.string.equalizer))
         SettingsGroup(
             footer = stringResource(R.string.equalizer_footer),
@@ -277,396 +282,353 @@ fun EqualizerScreen(
                 },
             )
         }
+    }
 
-        // Off, the whole apparatus below reads as unavailable rather than
-        // merely idle. Each control is told so itself rather than having its
-        // touches swallowed by a layer above: the pad and the faders all claim
-        // the gesture with `awaitFirstDown(requireUnconsumed = false)` — they
-        // have to, or the scrolling page would steal every vertical drag — so
-        // an ancestor's consumption never reaches them. Consuming on the
-        // Initial pass to force it took the page's own scrolling down too.
-        val settingsAlpha by animateFloatAsState(
-            targetValue = if (enabled) 1f else 0.38f,
-            animationSpec = tween(220),
-            label = "equalizerEnabled",
+    val modeSelectorSection: @Composable () -> Unit = {
+        Spacer(Modifier.height(18.dp))
+        SegmentedControl(
+            options = EqualizerMode.entries.map { it.localizedLabel() },
+            selectedIndex = EqualizerMode.entries.indexOf(mode),
+            onSelect = { AppSettings.setEqualizerMode(EqualizerMode.entries[it]) },
+            enabled = enabled,
+            modifier = Modifier.padding(horizontal = GROUP_INSET),
         )
-        Column(modifier = Modifier.graphicsLayer { alpha = settingsAlpha }) {
-            Spacer(Modifier.height(18.dp))
-            SegmentedControl(
-                options = EqualizerMode.entries.map { it.localizedLabel() },
-                selectedIndex = EqualizerMode.entries.indexOf(mode),
-                onSelect = { AppSettings.setEqualizerMode(EqualizerMode.entries[it]) },
-                enabled = enabled,
-                modifier = Modifier.padding(horizontal = GROUP_INSET),
-            )
 
-            if (effectivePeqResolution.overridesNonParametricMode && effectivePeqResolution.profile != null && activeDevice != null) {
-                val deviceName = deviceDisplayLabel(activeDevice)
-                SettingsGroup {
-                    SettingsRow(
-                        icon = deviceRouteIcon(activeDevice.routeKind),
-                        title = stringResource(R.string.autoeq_device_override_title, deviceName),
-                        subtitle = stringResource(
-                            R.string.autoeq_device_override_subtitle,
-                            effectivePeqResolution.profile.name,
-                        ),
-                        enabled = enabled,
-                        onClick = { AppSettings.setEqualizerMode(EqualizerMode.PARAMETRIC) },
-                    )
-                }
-            }
-
-            when (mode) {
-                EqualizerMode.DYNAMIC -> {
-                    SettingsGroup(
-                        header = stringResource(R.string.equalizer_tone),
-                        footer = stringResource(
-                            if (focused) R.string.equalizer_focused_footer else R.string.equalizer_broad_footer,
-                        ),
-                    ) {
-                        TonePad(
-                            x = toneX,
-                            y = toneY,
-                            onChange = { newX, newY -> AppSettings.setEqualizerTone(newX, newY) },
-                            enabled = enabled,
-                        )
-                        ToneReadout(x = toneX, y = toneY)
-                        RowDivider()
-                        ChoiceRow(
-                            label = stringResource(R.string.equalizer_broad),
-                            selected = !focused,
-                            onClick = { AppSettings.setEqualizerFocused(false) },
-                            enabled = enabled,
-                        )
-                        RowDivider()
-                        ChoiceRow(
-                            label = stringResource(R.string.equalizer_focused),
-                            selected = focused,
-                            onClick = { AppSettings.setEqualizerFocused(true) },
-                            enabled = enabled,
-                        )
-                    }
-                }
-
-                EqualizerMode.MANUAL -> {
-                    SettingsGroup {
-                        SettingsRow(
-                            icon = SfIcons.GraphicEq,
-                            title = stringResource(R.string.equalizer_preset),
-                            value = activePresetLabel,
-                            onClick = onOpenPresets,
-                            enabled = enabled,
-                        )
-                    }
-                    SettingsGroup(
-                        header = stringResource(R.string.equalizer_bands),
-                        footer = stringResource(R.string.equalizer_bands_footer),
-                    ) {
-                        BandSliders(
-                            preampDb = preampDb,
-                            onPreampChange = { AppSettings.setEqualizerPreampDb(it) },
-                            bands = bands,
-                            onChange = { AppSettings.setEqualizerBands(it) },
-                            enabled = enabled,
-                        )
-                        RowDivider()
-                        SettingsRow(
-                            icon = Icons.Rounded.BookmarkAdd,
-                            title = stringResource(R.string.equalizer_save_preset),
-                            onClick = { showSavePresetDialog = true },
-                            enabled = enabled,
-                        )
-                        RowDivider()
-                        DestructiveRow(
-                            label = stringResource(R.string.equalizer_reset),
-                            enabled = enabled,
-                        ) {
-                            haptics.play(Haptic.Select)
-                            AppSettings.setEqualizerPreset(EqualizerPreset.FLAT)
-                        }
-                    }
-                    SettingsGroup {
-                        SettingsRow(
-                            icon = SfIcons.Tune,
-                            title = stringResource(R.string.equalizer_auto_preamp),
-                            subtitle = stringResource(R.string.equalizer_auto_preamp_subtitle),
-                            enabled = enabled,
-                            trailing = {
-                                IosSwitch(
-                                    checked = autoPreamp,
-                                    onCheckedChange = AppSettings::setEqualizerAutoPreamp,
-                                    enabled = enabled,
-                                )
-                            },
-                            onClick = { AppSettings.setEqualizerAutoPreamp(!autoPreamp) },
-                        )
-                        RowDivider()
-                        SettingsRow(
-                            icon = SfIcons.Waves,
-                            title = stringResource(R.string.equalizer_limiter),
-                            subtitle = stringResource(R.string.equalizer_limiter_subtitle),
-                            enabled = enabled,
-                            trailing = {
-                                IosSwitch(
-                                    checked = limiterEnabled,
-                                    onCheckedChange = AppSettings::setEqualizerLimiter,
-                                    enabled = enabled,
-                                )
-                            },
-                            onClick = { AppSettings.setEqualizerLimiter(!limiterEnabled) },
-                        )
-                    }
-                }
-
-                EqualizerMode.PARAMETRIC -> {
-                    SettingsGroup(
-                        header = stringResource(R.string.autoeq_per_device_header),
-                        footer = stringResource(R.string.autoeq_per_device_footer),
-                    ) {
-                        if (activeDevice != null) {
-                            val activeLabel = deviceDisplayLabel(activeDevice)
-                            val boundProfile = activeDeviceBinding?.let { b ->
-                                peqProfiles.firstOrNull { it.id == b.peqProfileId }
-                            }
-                            SettingsRow(
-                                icon = deviceRouteIcon(activeDevice.routeKind),
-                                title = activeLabel,
-                                subtitle = when {
-                                    boundProfile != null && autoSwitchByDevice ->
-                                        stringResource(R.string.autoeq_device_bound_active, boundProfile.name)
-                                    boundProfile != null ->
-                                        stringResource(R.string.autoeq_device_bound_paused, boundProfile.name)
-                                    activePeq != null ->
-                                        stringResource(R.string.autoeq_device_using_default, activePeq.name)
-                                    else ->
-                                        stringResource(R.string.autoeq_device_no_profile)
-                                },
-                                enabled = enabled,
-                                onClick = {
-                                    haptics.play(Haptic.Select)
-                                    showAutoEqPicker = true
-                                },
-                            )
-                            RowDivider()
-                        }
-                        SettingsRow(
-                            icon = SfIcons.AutoAwesome,
-                            title = stringResource(R.string.autoeq_auto_switch_title),
-                            subtitle = stringResource(R.string.autoeq_auto_switch_subtitle),
-                            enabled = enabled,
-                            trailing = {
-                                IosSwitch(
-                                    checked = autoSwitchByDevice,
-                                    onCheckedChange = {
-                                        haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
-                                        AppSettings.setEqualizerAutoSwitchByDevice(it)
-                                    },
-                                    enabled = enabled,
-                                )
-                            },
-                            onClick = {
-                                haptics.play(if (!autoSwitchByDevice) Haptic.ToggleOn else Haptic.ToggleOff)
-                                AppSettings.setEqualizerAutoSwitchByDevice(!autoSwitchByDevice)
-                            },
-                        )
-                        deviceBindings.forEach { binding ->
-                            val boundName = peqProfiles.firstOrNull { it.id == binding.peqProfileId }?.name
-                                ?: return@forEach
-                            val bindingKind = runCatching { AudioRouting.Kind.valueOf(binding.routeKind) }
-                                .getOrDefault(AudioRouting.Kind.OTHER)
-                            RowDivider()
-                            SettingsRow(
-                                icon = deviceRouteIcon(bindingKind),
-                                title = bindingDisplayLabel(binding),
-                                subtitle = boundName,
-                                enabled = enabled,
-                                trailing = {
-                                    IconButton(
-                                        onClick = {
-                                            haptics.play(Haptic.Select)
-                                            AppSettings.unbindDevicePeqProfile(binding.deviceKey)
-                                        },
-                                        enabled = enabled,
-                                    ) {
-                                        Icon(
-                                            imageVector = SfIcons.Close,
-                                            contentDescription = stringResource(R.string.autoeq_unbind_device),
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-                                },
-                            )
-                        }
-                    }
-
-                    SettingsGroup(
-                        header = stringResource(R.string.equalizer_peq_profiles),
-                        footer = stringResource(R.string.equalizer_peq_import_footer),
-                    ) {
-                        SettingsRow(
-                            icon = SfIcons.Bluetooth,
-                            title = stringResource(R.string.autoeq_browse_catalog),
-                            subtitle = stringResource(R.string.autoeq_browse_catalog_subtitle),
-                            enabled = enabled,
-                            onClick = {
-                                haptics.play(Haptic.Select)
-                                showAutoEqPicker = true
-                            },
-                        )
-                        RowDivider()
-                        SettingsRow(
-                            icon = Icons.Rounded.FileUpload,
-                            title = stringResource(R.string.equalizer_peq_import),
-                            subtitle = stringResource(R.string.equalizer_peq_import_subtitle),
-                            enabled = enabled,
-                            onClick = {
-                                peqImportLauncher.launch(
-                                    arrayOf("text/plain", "application/json", "application/octet-stream", "*/*"),
-                                )
-                            },
-                        )
-                        if (peqProfiles.isEmpty()) {
-                            RowDivider()
-                            SettingsRow(
-                                icon = SfIcons.GraphicEq,
-                                title = stringResource(R.string.equalizer_peq_empty_title),
-                                subtitle = stringResource(R.string.equalizer_peq_empty_subtitle),
-                                enabled = false,
-                            )
-                        } else {
-                            peqProfiles.forEach { profile ->
-                                RowDivider()
-                                val isSelected = profile.id == activePeq?.id
-                                val boundHere = activeDevice != null && activeDeviceBinding?.peqProfileId == profile.id
-                                val boundDevicesLabel = deviceBindings
-                                    .filter { it.peqProfileId == profile.id }
-                                    .map { bindingDisplayLabel(it) }
-                                    .takeIf { it.isNotEmpty() }
-                                    ?.joinToString(", ")
-                                PeqProfileRow(
-                                    profile = profile,
-                                    selected = isSelected,
-                                    enabled = enabled,
-                                    boundDevicesLabel = boundDevicesLabel,
-                                    canBindToActiveDevice = activeDevice != null && !boundHere,
-                                    onSelect = {
-                                        haptics.play(Haptic.Select)
-                                        val boundElsewhere = deviceBindings.any {
-                                            it.peqProfileId == profile.id && it.deviceKey != activeDevice?.key
-                                        }
-                                        if (autoSwitchByDevice && activeDevice != null && (activeDeviceBinding != null || boundElsewhere)) {
-                                            AppSettings.bindPeqProfileToDevice(activeDevice, profile.id)
-                                        } else {
-                                            AppSettings.setActivePeqProfile(profile.id)
-                                        }
-                                    },
-                                    onBindToActiveDevice = if (activeDevice != null && !boundHere) {
-                                        {
-                                            haptics.play(Haptic.Select)
-                                            AppSettings.bindPeqProfileToDevice(activeDevice, profile.id)
-                                        }
-                                    } else {
-                                        null
-                                    },
-                                    onRename = { renamePeqTarget = profile },
-                                    onDelete = {
-                                        haptics.play(Haptic.Select)
-                                        AppSettings.deletePeqProfile(profile.id)
-                                    },
-                                )
-                            }
-                        }
-                    }
-
-                    activePeq?.let { profile ->
-                        SettingsGroup(
-                            header = stringResource(R.string.equalizer_peq_bands_header, profile.bands.size),
-                        ) {
-                            PeqBandSummary(profile = profile)
-                        }
-                    }
-
-                    SettingsGroup {
-                        SettingsRow(
-                            icon = SfIcons.Tune,
-                            title = stringResource(R.string.equalizer_auto_preamp),
-                            subtitle = stringResource(R.string.equalizer_auto_preamp_subtitle),
-                            enabled = enabled,
-                            trailing = {
-                                IosSwitch(
-                                    checked = autoPreamp,
-                                    onCheckedChange = AppSettings::setEqualizerAutoPreamp,
-                                    enabled = enabled,
-                                )
-                            },
-                            onClick = { AppSettings.setEqualizerAutoPreamp(!autoPreamp) },
-                        )
-                        RowDivider()
-                        SettingsRow(
-                            icon = SfIcons.Waves,
-                            title = stringResource(R.string.equalizer_limiter),
-                            subtitle = stringResource(R.string.equalizer_limiter_subtitle),
-                            enabled = enabled,
-                            trailing = {
-                                IosSwitch(
-                                    checked = limiterEnabled,
-                                    onCheckedChange = AppSettings::setEqualizerLimiter,
-                                    enabled = enabled,
-                                )
-                            },
-                            onClick = { AppSettings.setEqualizerLimiter(!limiterEnabled) },
-                        )
-                    }
-                }
-            }
-
-            SettingsGroup(
-                header = stringResource(R.string.equalizer_balance),
-                footer = stringResource(R.string.equalizer_balance_footer),
-            ) {
-                BalanceControl(
-                    balance = balance,
-                    onChange = { AppSettings.setEqualizerBalance(it) },
+        if (effectivePeqResolution.overridesNonParametricMode && effectivePeqResolution.profile != null && activeDevice != null) {
+            val deviceName = deviceDisplayLabel(activeDevice)
+            SettingsGroup {
+                SettingsRow(
+                    icon = deviceRouteIcon(activeDevice.routeKind),
+                    title = stringResource(R.string.autoeq_device_override_title, deviceName),
+                    subtitle = stringResource(
+                        R.string.autoeq_device_override_subtitle,
+                        effectivePeqResolution.profile.name,
+                    ),
                     enabled = enabled,
+                    onClick = { AppSettings.setEqualizerMode(EqualizerMode.PARAMETRIC) },
                 )
             }
+        }
+    }
 
-            // A stream that never gets decoded to linear PCM — a passthrough or
-            // offload bitstream — reaches the output as the bytes it arrived
-            // as, and there is no sample for a filter to touch. Said plainly
-            // here rather than left as a dead control, because the alternative
-            // is a screen that responds to every touch and changes no sound.
-            //
-            // This tested `actualEncoding == ENCODING_PCM_FLOAT` for a long
-            // while, which was true of the old pipeline and has been wrong
-            // since the DSP chain moved upstream into [PrecisionAudioSink].
-            // Float output does not affect the equaliser at all; it only drops
-            // Media3's *own* processors, which is a claim about silence
-            // skipping and belongs on that setting, not this screen.
-            if (bitPerfectStatus.active) {
-                SettingsGroup(footer = stringResource(R.string.equalizer_bitperfect_bypass_footer)) {
-                    SettingsRow(
-                        icon = SfIcons.Usb,
-                        title = stringResource(R.string.equalizer_bitperfect_bypass_title),
-                        subtitle = bitPerfectStatus.deviceName?.takeIf { it.isNotBlank() }
-                            ?.let { stringResource(R.string.equalizer_bitperfect_bypass_subtitle_device, it) }
-                            ?: stringResource(R.string.equalizer_bitperfect_bypass_subtitle),
+    val preampAndLimiterSection: @Composable () -> Unit = {
+        SettingsGroup {
+            SettingsRow(
+                icon = SfIcons.Tune,
+                title = stringResource(R.string.equalizer_auto_preamp),
+                subtitle = stringResource(R.string.equalizer_auto_preamp_subtitle),
+                enabled = enabled,
+                trailing = {
+                    IosSwitch(
+                        checked = autoPreamp,
+                        onCheckedChange = AppSettings::setEqualizerAutoPreamp,
+                        enabled = enabled,
+                    )
+                },
+                onClick = { AppSettings.setEqualizerAutoPreamp(!autoPreamp) },
+            )
+            RowDivider()
+            SettingsRow(
+                icon = SfIcons.Waves,
+                title = stringResource(R.string.equalizer_limiter),
+                subtitle = stringResource(R.string.equalizer_limiter_subtitle),
+                enabled = enabled,
+                trailing = {
+                    IosSwitch(
+                        checked = limiterEnabled,
+                        onCheckedChange = AppSettings::setEqualizerLimiter,
+                        enabled = enabled,
+                    )
+                },
+                onClick = { AppSettings.setEqualizerLimiter(!limiterEnabled) },
+            )
+        }
+    }
+
+    val perDeviceAutoEqSection: @Composable () -> Unit = {
+        SettingsGroup(
+            header = stringResource(R.string.autoeq_per_device_header),
+            footer = stringResource(R.string.autoeq_per_device_footer),
+        ) {
+            if (activeDevice != null) {
+                val activeLabel = deviceDisplayLabel(activeDevice)
+                val boundProfile = activeDeviceBinding?.let { b ->
+                    peqProfiles.firstOrNull { it.id == b.peqProfileId }
+                }
+                SettingsRow(
+                    icon = deviceRouteIcon(activeDevice.routeKind),
+                    title = activeLabel,
+                    subtitle = when {
+                        boundProfile != null && autoSwitchByDevice ->
+                            stringResource(R.string.autoeq_device_bound_active, boundProfile.name)
+                        boundProfile != null ->
+                            stringResource(R.string.autoeq_device_bound_paused, boundProfile.name)
+                        activePeq != null ->
+                            stringResource(R.string.autoeq_device_using_default, activePeq.name)
+                        else ->
+                            stringResource(R.string.autoeq_device_no_profile)
+                    },
+                    enabled = enabled,
+                    onClick = {
+                        haptics.play(Haptic.Select)
+                        showAutoEqPicker = true
+                    },
+                )
+                RowDivider()
+            }
+            SettingsRow(
+                icon = SfIcons.AutoAwesome,
+                title = stringResource(R.string.autoeq_auto_switch_title),
+                subtitle = stringResource(R.string.autoeq_auto_switch_subtitle),
+                enabled = enabled,
+                trailing = {
+                    IosSwitch(
+                        checked = autoSwitchByDevice,
+                        onCheckedChange = {
+                            haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
+                            AppSettings.setEqualizerAutoSwitchByDevice(it)
+                        },
+                        enabled = enabled,
+                    )
+                },
+                onClick = {
+                    haptics.play(if (!autoSwitchByDevice) Haptic.ToggleOn else Haptic.ToggleOff)
+                    AppSettings.setEqualizerAutoSwitchByDevice(!autoSwitchByDevice)
+                },
+            )
+            deviceBindings.forEach { binding ->
+                val boundName = peqProfiles.firstOrNull { it.id == binding.peqProfileId }?.name
+                    ?: return@forEach
+                val bindingKind = runCatching { AudioRouting.Kind.valueOf(binding.routeKind) }
+                    .getOrDefault(AudioRouting.Kind.OTHER)
+                RowDivider()
+                SettingsRow(
+                    icon = deviceRouteIcon(bindingKind),
+                    title = bindingDisplayLabel(binding),
+                    subtitle = boundName,
+                    enabled = enabled,
+                    trailing = {
+                        IconButton(
+                            onClick = {
+                                haptics.play(Haptic.Select)
+                                AppSettings.unbindDevicePeqProfile(binding.deviceKey)
+                            },
+                            enabled = enabled,
+                        ) {
+                            Icon(
+                                imageVector = SfIcons.Close,
+                                contentDescription = stringResource(R.string.autoeq_unbind_device),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    val manualPresetSection: @Composable () -> Unit = {
+        SettingsGroup {
+            SettingsRow(
+                icon = SfIcons.GraphicEq,
+                title = stringResource(R.string.equalizer_preset),
+                value = activePresetLabel,
+                onClick = onOpenPresets,
+                enabled = enabled,
+            )
+        }
+    }
+
+    val interactiveStageSection: @Composable () -> Unit = {
+        when (mode) {
+            EqualizerMode.DYNAMIC -> {
+                SettingsGroup(
+                    header = stringResource(R.string.equalizer_tone),
+                    footer = stringResource(
+                        if (focused) R.string.equalizer_focused_footer else R.string.equalizer_broad_footer,
+                    ),
+                ) {
+                    TonePad(
+                        x = toneX,
+                        y = toneY,
+                        onChange = { newX, newY -> AppSettings.setEqualizerTone(newX, newY) },
+                        enabled = enabled,
+                    )
+                    ToneReadout(x = toneX, y = toneY)
+                    RowDivider()
+                    ChoiceRow(
+                        label = stringResource(R.string.equalizer_broad),
+                        selected = !focused,
+                        onClick = { AppSettings.setEqualizerFocused(false) },
+                        enabled = enabled,
+                    )
+                    RowDivider()
+                    ChoiceRow(
+                        label = stringResource(R.string.equalizer_focused),
+                        selected = focused,
+                        onClick = { AppSettings.setEqualizerFocused(true) },
+                        enabled = enabled,
                     )
                 }
             }
 
-            if (!outputStatus.dspAvailable) {
-                SettingsGroup(footer = stringResource(R.string.equalizer_bitstream_footer)) {
-                    SettingsRow(
-                        icon = SfIcons.Warning,
-                        title = stringResource(R.string.equalizer_bitstream_title),
-                        subtitle = stringResource(R.string.equalizer_bitstream_subtitle),
+            EqualizerMode.MANUAL -> {
+                SettingsGroup(
+                    header = stringResource(R.string.equalizer_bands),
+                    footer = stringResource(R.string.equalizer_bands_footer),
+                ) {
+                    BandSliders(
+                        preampDb = preampDb,
+                        onPreampChange = { AppSettings.setEqualizerPreampDb(it) },
+                        bands = bands,
+                        onChange = { AppSettings.setEqualizerBands(it) },
+                        enabled = enabled,
                     )
+                    RowDivider()
+                    SettingsRow(
+                        icon = Icons.Rounded.BookmarkAdd,
+                        title = stringResource(R.string.equalizer_save_preset),
+                        onClick = { showSavePresetDialog = true },
+                        enabled = enabled,
+                    )
+                    RowDivider()
+                    DestructiveRow(
+                        label = stringResource(R.string.equalizer_reset),
+                        enabled = enabled,
+                    ) {
+                        haptics.play(Haptic.Select)
+                        AppSettings.setEqualizerPreset(EqualizerPreset.FLAT)
+                    }
                 }
             }
 
+            EqualizerMode.PARAMETRIC -> {
+                SettingsGroup(
+                    header = stringResource(R.string.equalizer_peq_profiles),
+                    footer = stringResource(R.string.equalizer_peq_import_footer),
+                ) {
+                    SettingsRow(
+                        icon = SfIcons.Bluetooth,
+                        title = stringResource(R.string.autoeq_browse_catalog),
+                        subtitle = stringResource(R.string.autoeq_browse_catalog_subtitle),
+                        enabled = enabled,
+                        onClick = {
+                            haptics.play(Haptic.Select)
+                            showAutoEqPicker = true
+                        },
+                    )
+                    RowDivider()
+                    SettingsRow(
+                        icon = Icons.Rounded.FileUpload,
+                        title = stringResource(R.string.equalizer_peq_import),
+                        subtitle = stringResource(R.string.equalizer_peq_import_subtitle),
+                        enabled = enabled,
+                        onClick = {
+                            peqImportLauncher.launch(
+                                arrayOf("text/plain", "application/json", "application/octet-stream", "*/*"),
+                            )
+                        },
+                    )
+                    if (peqProfiles.isEmpty()) {
+                        RowDivider()
+                        SettingsRow(
+                            icon = SfIcons.GraphicEq,
+                            title = stringResource(R.string.equalizer_peq_empty_title),
+                            subtitle = stringResource(R.string.equalizer_peq_empty_subtitle),
+                            enabled = false,
+                        )
+                    } else {
+                        peqProfiles.forEach { profile ->
+                            RowDivider()
+                            val isSelected = profile.id == activePeq?.id
+                            val boundHere = activeDevice != null && activeDeviceBinding?.peqProfileId == profile.id
+                            val boundDevicesLabel = deviceBindings
+                                .filter { it.peqProfileId == profile.id }
+                                .map { bindingDisplayLabel(it) }
+                                .takeIf { it.isNotEmpty() }
+                                ?.joinToString(", ")
+                            PeqProfileRow(
+                                profile = profile,
+                                selected = isSelected,
+                                enabled = enabled,
+                                boundDevicesLabel = boundDevicesLabel,
+                                canBindToActiveDevice = activeDevice != null && !boundHere,
+                                onSelect = {
+                                    haptics.play(Haptic.Select)
+                                    val boundElsewhere = deviceBindings.any {
+                                        it.peqProfileId == profile.id && it.deviceKey != activeDevice?.key
+                                    }
+                                    if (autoSwitchByDevice && activeDevice != null && (activeDeviceBinding != null || boundElsewhere)) {
+                                        AppSettings.bindPeqProfileToDevice(activeDevice, profile.id)
+                                    } else {
+                                        AppSettings.setActivePeqProfile(profile.id)
+                                    }
+                                },
+                                onBindToActiveDevice = if (activeDevice != null && !boundHere) {
+                                    {
+                                        haptics.play(Haptic.Select)
+                                        AppSettings.bindPeqProfileToDevice(activeDevice, profile.id)
+                                    }
+                                } else {
+                                    null
+                                },
+                                onRename = { renamePeqTarget = profile },
+                                onDelete = {
+                                    haptics.play(Haptic.Select)
+                                    AppSettings.deletePeqProfile(profile.id)
+                                },
+                            )
+                        }
+                    }
+                }
+
+                activePeq?.let { profile ->
+                    SettingsGroup(
+                        header = stringResource(R.string.equalizer_peq_bands_header, profile.bands.size),
+                    ) {
+                        PeqBandSummary(profile = profile)
+                    }
+                }
+            }
+        }
+    }
+
+    val balanceAndNoticesSection: @Composable () -> Unit = {
+        SettingsGroup(
+            header = stringResource(R.string.equalizer_balance),
+            footer = stringResource(R.string.equalizer_balance_footer),
+        ) {
+            BalanceControl(
+                balance = balance,
+                onChange = { AppSettings.setEqualizerBalance(it) },
+                enabled = enabled,
+            )
         }
 
+        if (bitPerfectStatus.active) {
+            SettingsGroup(footer = stringResource(R.string.equalizer_bitperfect_bypass_footer)) {
+                SettingsRow(
+                    icon = SfIcons.Usb,
+                    title = stringResource(R.string.equalizer_bitperfect_bypass_title),
+                    subtitle = bitPerfectStatus.deviceName?.takeIf { it.isNotBlank() }
+                        ?.let { stringResource(R.string.equalizer_bitperfect_bypass_subtitle_device, it) }
+                        ?: stringResource(R.string.equalizer_bitperfect_bypass_subtitle),
+                )
+            }
+        }
+
+        if (!outputStatus.dspAvailable) {
+            SettingsGroup(footer = stringResource(R.string.equalizer_bitstream_footer)) {
+                SettingsRow(
+                    icon = SfIcons.Warning,
+                    title = stringResource(R.string.equalizer_bitstream_title),
+                    subtitle = stringResource(R.string.equalizer_bitstream_subtitle),
+                )
+            }
+        }
+    }
+
+    val systemEqualizerSection: @Composable () -> Unit = {
         // Outside the dimmed block on purpose: the device's own panel works
         // whether or not ours is switched on, and greying out a route to
         // somebody else's equaliser would be claiming ground we do not hold.
@@ -678,9 +640,96 @@ fun EqualizerScreen(
                 onClick = { openEqualizer(context, sessionId) },
             )
         }
-
-        Spacer(Modifier.height(32.dp))
     }
+
+    val layoutDir = LocalLayoutDirection.current
+    val startPadding = PaddingValues(
+        start = contentPadding.calculateStartPadding(layoutDir),
+        top = contentPadding.calculateTopPadding(),
+        end = 0.dp,
+        bottom = contentPadding.calculateBottomPadding(),
+    )
+    val endPadding = PaddingValues(
+        start = 0.dp,
+        top = contentPadding.calculateTopPadding(),
+        end = contentPadding.calculateEndPadding(layoutDir),
+        bottom = contentPadding.calculateBottomPadding(),
+    )
+
+    ReChordTwoPaneLayout(
+        modifier = modifier.fillMaxSize(),
+        startFraction = 0.38f,
+        minStartDp = 240.dp,
+        maxStartDp = 360.dp,
+        singlePane = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(contentPadding),
+            ) {
+                masterSection()
+                Column(modifier = Modifier.graphicsLayer { alpha = settingsAlpha }) {
+                    modeSelectorSection()
+                    when (mode) {
+                        EqualizerMode.DYNAMIC -> interactiveStageSection()
+                        EqualizerMode.MANUAL -> {
+                            manualPresetSection()
+                            interactiveStageSection()
+                            preampAndLimiterSection()
+                        }
+                        EqualizerMode.PARAMETRIC -> {
+                            perDeviceAutoEqSection()
+                            interactiveStageSection()
+                            preampAndLimiterSection()
+                        }
+                    }
+                    balanceAndNoticesSection()
+                }
+                systemEqualizerSection()
+                Spacer(Modifier.height(32.dp))
+            }
+        },
+        startPane = {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(startPadding),
+            ) {
+                masterSection()
+                Column(modifier = Modifier.graphicsLayer { alpha = settingsAlpha }) {
+                    modeSelectorSection()
+                    when (mode) {
+                        EqualizerMode.DYNAMIC -> Unit
+                        EqualizerMode.MANUAL -> {
+                            manualPresetSection()
+                            preampAndLimiterSection()
+                        }
+                        EqualizerMode.PARAMETRIC -> {
+                            perDeviceAutoEqSection()
+                            preampAndLimiterSection()
+                        }
+                    }
+                    balanceAndNoticesSection()
+                }
+                systemEqualizerSection()
+                Spacer(Modifier.height(32.dp))
+            }
+        },
+        endPane = {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(endPadding)
+                    .graphicsLayer { alpha = settingsAlpha },
+            ) {
+                interactiveStageSection()
+                Spacer(Modifier.height(32.dp))
+            }
+        },
+    )
 
     if (showSavePresetDialog) {
         SaveEqualizerPresetDialog(

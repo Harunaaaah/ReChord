@@ -131,9 +131,9 @@ import com.music.bitchord.ui.screens.ReplayYearBadge
 import com.music.bitchord.ui.screens.SearchElsewhere
 import com.music.bitchord.ui.screens.SearchScreen
 import com.music.bitchord.ui.screens.settings.SegmentedControl
+import com.music.bitchord.ui.screens.settings.SettingsAdaptiveHost
 import com.music.bitchord.ui.screens.settings.SettingsChoicePage
 import com.music.bitchord.ui.screens.settings.SettingsChoiceKind
-import com.music.bitchord.ui.screens.settings.SettingsScreen
 import com.music.bitchord.ui.screens.integrations.SourcesScreen
 import com.music.bitchord.ui.screens.integrations.SpotifyLibraryScreen
 import com.music.bitchord.ui.screens.settings.WearOsScreen
@@ -524,7 +524,7 @@ internal fun SettingsAndIntegrationRoute(
                 onOpenChoice = { navigator.push(AppRoute.SettingsChoice(it)) },
                 onSpotifyCanvasAuth = { showSpotifyCanvasAuth = true },
             )
-            AppRoute.Settings, is AppRoute.SettingsSection -> SettingsScreen(
+            AppRoute.Settings, is AppRoute.SettingsSection -> SettingsAdaptiveHost(
                 section = (pageRoute as? AppRoute.SettingsSection)?.category,
                 onOpenSection = { navigator.push(AppRoute.SettingsSection(it)) },
                 onOpenChoice = { navigator.push(AppRoute.SettingsChoice(it)) },

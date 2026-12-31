@@ -44,6 +44,8 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.selected as semanticsSelected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -742,12 +744,15 @@ internal fun SettingsRow(
     iconContent: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     titleMaxLines: Int = 1,
+    selected: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val hasLeadingIcon = iconContent != null || iconPainter != null || icon != null
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (selected) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)) else Modifier)
+            .then(if (selected) Modifier.semantics { semanticsSelected = true } else Modifier)
             .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
             .alpha(if (enabled) 1f else 0.45f)
             .heightIn(min = 52.dp)

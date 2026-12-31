@@ -5,6 +5,8 @@
  */
 package com.music.bitchord.ui.player
 
+import com.music.bitchord.ui.components.glass.LANDSCAPE_ASPECT_TOLERANCE
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -318,7 +320,7 @@ fun VinylAppearanceEditor(
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
         val bounded = maxHeight != androidx.compose.ui.unit.Dp.Infinity
         val height = if (bounded) maxHeight else availableHeight ?: 520.dp
-        val useWideLandscape = maxWidth >= 520.dp && maxWidth > height
+        val useWideLandscape = maxWidth >= 520.dp && height > 0.dp && (maxWidth.value / height.value) >= LANDSCAPE_ASPECT_TOLERANCE
         // The preview stays put; only the options scroll.
         if (useWideLandscape) {
             val rightCols = ((maxWidth * 0.56f) / 98.dp).toInt().coerceIn(3, 5)

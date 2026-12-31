@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.player
 
+import com.music.bitchord.ui.components.glass.LANDSCAPE_ASPECT_TOLERANCE
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -214,7 +216,11 @@ fun NowPlayingLayoutPicker(
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val viewportHeight = availableHeight ?: if (maxHeight != androidx.compose.ui.unit.Dp.Infinity) maxHeight else null
         val minWideWidth = if (options == null) 460.dp else 520.dp
-        val useWideLandscape = maxWidth >= minWideWidth && (viewportHeight == null || maxWidth > viewportHeight || viewportHeight < 520.dp)
+        val useWideLandscape = maxWidth >= minWideWidth && (
+            viewportHeight == null ||
+                (viewportHeight > 0.dp && maxWidth.value / viewportHeight.value >= LANDSCAPE_ASPECT_TOLERANCE) ||
+                viewportHeight < 520.dp
+            )
 
         if (useWideLandscape && options == null) {
             // In-player landscape picker (no per-layout options): full-width centered
