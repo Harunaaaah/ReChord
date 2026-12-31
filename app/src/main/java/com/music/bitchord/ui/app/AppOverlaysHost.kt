@@ -24,7 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -224,87 +224,67 @@ private fun YtMusicWebSessionOverlay(
     var captureFailed by remember(mode) { mutableStateOf(false) }
     var pageReady by remember(mode) { mutableStateOf(false) }
     var confirmingProfile by remember(mode) { mutableStateOf(false) }
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize()) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = { shell.webSession = null }) {
-                    Icon(
-                        Icons.Rounded.Close,
-                        contentDescription = stringResource(R.string.close),
-                        tint = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = when (mode) {
-                            WebSessionMode.SIGN_IN -> stringResource(R.string.sign_in_youtube_music)
-                            WebSessionMode.SWITCH_CHANNEL -> stringResource(R.string.choose_profile)
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    if (pageReady) {
-                        Text(
-                            text = if (captureFailed) {
-                                stringResource(R.string.profile_unavailable)
-                            } else {
-                                stringResource(R.string.switch_profile_hint)
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                        )
-                    }
-                }
-                if (pageReady) {
-                    TextButton(
-                        onClick = {
-                            captureFailed = false
-                            confirmingProfile = true
-                            captureRequest++
-                        },
-                        enabled = !confirmingProfile,
-                    ) {
-                        Text(
-                            if (confirmingProfile) stringResource(R.string.checking)
-                            else stringResource(R.string.use_this_profile),
-                        )
-                    }
-                }
+    WebAuthOverlayScaffold(
+        title = when (mode) {
+            WebSessionMode.SIGN_IN -> stringResource(R.string.sign_in_youtube_music)
+            WebSessionMode.SWITCH_CHANNEL -> stringResource(R.string.choose_profile)
+        },
+        subtitle = if (pageReady) {
+            if (captureFailed) {
+                stringResource(R.string.profile_unavailable)
+            } else {
+                stringResource(R.string.switch_profile_hint)
             }
-            YtMusicLoginScreen(
-                mode = mode,
-                initialCookie = if (mode == WebSessionMode.SWITCH_CHANNEL) {
-                    googleAccounts.firstOrNull { it.accountId == activeAccountId }?.cookie
-                } else null,
-                captureRequest = captureRequest,
-                onPageReady = { pageReady = it },
-                onCaptureUnavailable = {
+        } else {
+            null
+        },
+        onClose = { shell.webSession = null },
+        trailingAction = if (pageReady) {
+            {
+                ReChordTextButton(
+                    text = if (confirmingProfile) {
+                        stringResource(R.string.checking)
+                    } else {
+                        stringResource(R.string.use_this_profile)
+                    },
+                    onClick = {
+                        captureFailed = false
+                        confirmingProfile = true
+                        captureRequest++
+                    },
+                    enabled = !confirmingProfile,
+                )
+            }
+        } else {
+            null
+        },
+    ) {
+        YtMusicLoginScreen(
+            mode = mode,
+            initialCookie = if (mode == WebSessionMode.SWITCH_CHANNEL) {
+                googleAccounts.firstOrNull { it.accountId == activeAccountId }?.cookie
+            } else null,
+            captureRequest = captureRequest,
+            onPageReady = { pageReady = it },
+            onCaptureUnavailable = {
+                confirmingProfile = false
+                captureFailed = true
+            },
+            onCaptured = { session ->
+                viewModel.onWebSession(session, mode) { accepted ->
                     confirmingProfile = false
-                    captureFailed = true
-                },
-                onCaptured = { session ->
-                    viewModel.onWebSession(session, mode) { accepted ->
-                        confirmingProfile = false
-                        if (accepted) {
-                            shell.webSession = null
-                            if (mode == WebSessionMode.SIGN_IN) {
-                                shell.selectedTab =
-                                    viewModel.navigator.switchTab(shell.selectedTab, TAB_LIBRARY, fresh = true)
-                            }
-                        } else {
-                            captureFailed = true
+                    if (accepted) {
+                        shell.webSession = null
+                        if (mode == WebSessionMode.SIGN_IN) {
+                            shell.selectedTab =
+                                viewModel.navigator.switchTab(shell.selectedTab, TAB_LIBRARY, fresh = true)
                         }
+                    } else {
+                        captureFailed = true
                     }
-                },
-            )
-        }
+                }
+            },
+        )
     }
 }
 
@@ -816,72 +796,31 @@ private fun AppThirdPartyWebAuthOverlays(shell: AppShellState) {
     val modals = shell.chromeModals
     val qobuzScope = rememberCoroutineScope()
     if (modals.showDiscordLogin) {
-        BackHandler { modals.showDiscordLogin = false }
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize()) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = { modals.showDiscordLogin = false }) {
-                        Icon(
-                            Icons.Rounded.Close,
-                            contentDescription = stringResource(R.string.close),
-                            tint = MaterialTheme.colorScheme.onBackground,
-                        )
-                    }
-                    Text(
-                        "Sign in to Discord",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
-                DiscordLoginScreen(
-                    onTokenCaptured = { token ->
-                        AppSettings.setDiscordToken(token)
-                        AppSettings.setDiscordRpcEnabled(true)
-                        modals.showDiscordLogin = false
-                    },
-                )
-            }
+        WebAuthOverlayScaffold(
+            title = "Sign in to Discord",
+            onClose = { modals.showDiscordLogin = false },
+        ) {
+            DiscordLoginScreen(
+                onTokenCaptured = { token ->
+                    AppSettings.setDiscordToken(token)
+                    AppSettings.setDiscordRpcEnabled(true)
+                    modals.showDiscordLogin = false
+                },
+            )
         }
     }
 
     if (modals.showSpotifyLogin) {
-        BackHandler { modals.showSpotifyLogin = false }
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize()) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = { modals.showSpotifyLogin = false }) {
-                        Icon(
-                            Icons.Rounded.Close,
-                            contentDescription = stringResource(R.string.close),
-                            tint = MaterialTheme.colorScheme.onBackground,
-                        )
-                    }
-                    Text(
-                        stringResource(R.string.spotify_sign_in),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
-                SpotifyLoginScreen(
-                    modifier = Modifier.navigationBarsPadding(),
-                    onConnected = { token ->
-                        AppSettings.setSpotifySpdcToken(token)
-                        modals.showSpotifyLogin = false
-                    },
-                )
-            }
+        WebAuthOverlayScaffold(
+            title = stringResource(R.string.spotify_sign_in),
+            onClose = { modals.showSpotifyLogin = false },
+        ) {
+            SpotifyLoginScreen(
+                onConnected = { token ->
+                    AppSettings.setSpotifySpdcToken(token)
+                    modals.showSpotifyLogin = false
+                },
+            )
         }
     }
 
@@ -891,53 +830,32 @@ private fun AppThirdPartyWebAuthOverlays(shell: AppShellState) {
     }
 
     if (modals.showQobuzLogin) {
-        BackHandler { modals.showQobuzLogin = false }
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize()) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = { modals.showQobuzLogin = false }) {
-                        Icon(
-                            Icons.Rounded.Close,
-                            contentDescription = stringResource(R.string.close),
-                            tint = MaterialTheme.colorScheme.onBackground,
-                        )
-                    }
-                    Text(
-                        stringResource(R.string.qobuz_sign_in_web),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
-                QobuzLoginScreen(
-                    modifier = Modifier
-                        .weight(1f)
-                        .navigationBarsPadding(),
-                    onConnected = { rawToken, capturedAppId ->
-                        modals.showQobuzLogin = false
-                        val token = QobuzClient.normalizeAuthToken(rawToken) ?: return@QobuzLoginScreen
-                        qobuzScope.launch {
-                            val client = QobuzClient()
-                            try {
-                                val user = client.verifySession(
-                                    userAuthToken = token,
-                                    customAppId = capturedAppId,
-                                )
-                                QobuzAuth.saveSession(
-                                    userAuthToken = token,
-                                    userId = user.id.takeIf { it > 0L }?.toString(),
-                                    displayName = user.bestName,
-                                    subscriptionLabel = user.subscriptionLabel,
-                                    canStream = user.canStreamFullTracks,
-                                    appId = capturedAppId,
-                                )
-                                SourceRegistry.onQobuzAuthChanged(signedIn = true)
-                            } catch (e: kotlinx.coroutines.CancellationException) {
+        WebAuthOverlayScaffold(
+            title = stringResource(R.string.qobuz_sign_in_web),
+            onClose = { modals.showQobuzLogin = false },
+        ) {
+            QobuzLoginScreen(
+                modifier = Modifier.weight(1f),
+                onConnected = { rawToken, capturedAppId ->
+                    modals.showQobuzLogin = false
+                    val token = QobuzClient.normalizeAuthToken(rawToken) ?: return@QobuzLoginScreen
+                    qobuzScope.launch {
+                        val client = QobuzClient()
+                        try {
+                            val user = client.verifySession(
+                                userAuthToken = token,
+                                customAppId = capturedAppId,
+                            )
+                            QobuzAuth.saveSession(
+                                userAuthToken = token,
+                                userId = user.id.takeIf { it > 0L }?.toString(),
+                                displayName = user.bestName,
+                                subscriptionLabel = user.subscriptionLabel,
+                                canStream = user.canStreamFullTracks,
+                                appId = capturedAppId,
+                            )
+                            SourceRegistry.onQobuzAuthChanged(signedIn = true)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
                                 throw e
                             } catch (e: com.music.bitchord.data.sources.qobuz.QobuzAuthException) {
                                 com.music.bitchord.data.TrackLog.w("BitChord", "Qobuz web login token rejected: ${e.message}")
@@ -952,13 +870,12 @@ private fun AppThirdPartyWebAuthOverlays(shell: AppShellState) {
                                     appId = capturedAppId,
                                 )
                                 SourceRegistry.onQobuzAuthChanged(signedIn = true)
-                            } finally {
-                                client.release()
-                            }
+                        } finally {
+                            client.release()
                         }
-                    },
-                )
-            }
+                    }
+                },
+            )
         }
     }
 }

@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AccentStyle
 import com.music.bitchord.ui.components.glass.LocalGlassBlurAllowed
@@ -165,11 +166,52 @@ fun PillSegmentedControl(
     ) {
         val inset = with(density) { TRACK_PADDING.toPx() }
         val labelPadding = with(density) { LABEL_PADDING.toPx() }
+        val compactLabelPadding = with(density) { COMPACT_LABEL_PADDING.toPx() }
+        val tightLabelPadding = with(density) { TIGHT_LABEL_PADDING.toPx() }
         val viewport = constraints.maxWidth.toFloat()
         val room = viewport - inset * 2f
-        val natural = remember(options, style, measurer, density) {
+        val textWidths = remember(options, style, measurer, density) {
             options.map { label ->
-                measurer.measure(label, style, maxLines = 1, softWrap = false).size.width + labelPadding * 2f
+                measurer.measure(label, style, maxLines = 1, softWrap = false).size.width.toFloat()
+            }
+        }
+        val standardNatural = textWidths.map { it + labelPadding * 2f }
+        // In narrow 2-pane columns, tighten horizontal label air (and slightly scale font for
+        // 2-3 option pills if still just shy) before falling back to horizontal scrolling so
+        // short labels like "Online & Local" / "Local only" stay completely visible side-by-side.
+        val compactNatural = textWidths.map { it + compactLabelPadding * 2f }
+        val tightStyle = remember(style) {
+            style.copy(fontSize = (style.fontSize.value - 1.5f).coerceAtLeast(10.5f).sp)
+        }
+        val useTightStyle = standardNatural.sum() > room && options.size <= 3 && compactNatural.sum() > room
+        val tightWidths = remember(options, tightStyle, measurer, density, useTightStyle) {
+            if (useTightStyle) {
+                options.map { label ->
+                    measurer.measure(label, tightStyle, maxLines = 1, softWrap = false).size.width.toFloat()
+                }
+            } else {
+                emptyList()
+            }
+        }
+        val tightNatural = if (useTightStyle) tightWidths.map { it + tightLabelPadding * 2f } else emptyList()
+        val effectiveStyle: androidx.compose.ui.text.TextStyle
+        val natural: List<Float>
+        when {
+            standardNatural.sum() <= room -> {
+                effectiveStyle = style
+                natural = standardNatural
+            }
+            options.size <= 3 && compactNatural.sum() <= room -> {
+                effectiveStyle = style
+                natural = compactNatural
+            }
+            useTightStyle && tightNatural.sum() <= room -> {
+                effectiveStyle = tightStyle
+                natural = tightNatural
+            }
+            else -> {
+                effectiveStyle = style
+                natural = standardNatural
             }
         }
         val needed = natural.sum()
@@ -281,7 +323,7 @@ fun PillSegmentedControl(
                         }
                         Text(
                             text = label,
-                            style = style,
+                            style = effectiveStyle,
                             color = segmentLabelColor,
                             maxLines = 1,
                             softWrap = false,
@@ -313,6 +355,8 @@ private val DARK_PILL = Color(0xFF636366)
 private val TRACK_PADDING = 4.dp
 /** Air either side of a label: past this a segment reads as a word, not a cramped tab. */
 private val LABEL_PADDING = 18.dp
+private val COMPACT_LABEL_PADDING = 8.dp
+private val TIGHT_LABEL_PADDING = 6.dp
 private val LABEL_VERTICAL_PADDING = 9.dp
 private val EDGE_FADE = 28.dp
 private const val PILL_DAMPING = 0.8f

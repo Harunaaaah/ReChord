@@ -28,15 +28,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import com.music.bitchord.ui.icons.rounded.DragHandle
 import com.music.bitchord.ui.icons.rounded.VerticalAlignTop
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -250,44 +249,25 @@ fun ReorderPlaylistPage(
                 }
             }
             if (onResetOrder != null) {
-                TextButton(
+                ReChordTextButton(
+                    text = stringResource(R.string.reset_order),
                     onClick = onResetOrder,
                     enabled = !saving,
+                    contentColor = palette.onBackgroundVariant,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.reset_order),
-                        color = palette.onBackgroundVariant,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
+                )
             }
             // The page's filled pill — white with dark text, as its Play is.
-            Button(
+            ReChordPrimaryButton(
+                text = stringResource(R.string.save_order),
                 onClick = { onSave(baseline.map { it.song }, order.map { it.song }) },
                 enabled = changed && !saving,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White,
-                    contentColor = Color.Black,
-                    disabledContainerColor = Color.White.copy(alpha = 0.16f),
-                    disabledContentColor = palette.onBackgroundVariant,
-                ),
-            ) {
-                if (saving) {
-                    CircularProgressIndicator(
-                        strokeWidth = 2.dp,
-                        color = palette.onBackground,
-                        modifier = Modifier.size(16.dp),
-                    )
-                } else {
-                    Text(
-                        text = stringResource(R.string.save_order),
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
-            }
+                loading = saving,
+                containerColor = Color.White,
+                contentColor = Color.Black,
+                disabledContainerColor = Color.White.copy(alpha = 0.16f),
+                disabledContentColor = palette.onBackgroundVariant,
+            )
         }
         HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
 

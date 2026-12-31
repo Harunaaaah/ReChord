@@ -36,19 +36,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import com.music.bitchord.ui.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
 import com.music.bitchord.ui.components.glass.ReChordGlassDialogContainer
+import com.music.bitchord.ui.components.glass.ReChordGlassTextField
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -247,16 +244,6 @@ internal fun LocalTagEditorDialog(
         }
     }
 
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = scheme.primary,
-        unfocusedBorderColor = scheme.outline,
-        focusedLabelColor = scheme.onSurface,
-        unfocusedLabelColor = scheme.onSurfaceVariant,
-        focusedTextColor = scheme.onSurface,
-        unfocusedTextColor = scheme.onSurface,
-        cursorColor = scheme.primary,
-    )
-
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.screenWidthDp >= 560 && configuration.screenWidthDp > configuration.screenHeightDp
 
@@ -433,20 +420,20 @@ internal fun LocalTagEditorDialog(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                OutlinedTextField(
+                                ReChordGlassTextField(
                                     value = title,
                                     onValueChange = { title = it },
-                                    label = { Text(stringResource(R.string.local_edit_tags_field_title)) },
+                                    placeholder = "",
+                                    label = stringResource(R.string.local_edit_tags_field_title),
                                     singleLine = true,
-                                    colors = fieldColors,
                                     modifier = Modifier.weight(1f),
                                 )
-                                OutlinedTextField(
+                                ReChordGlassTextField(
                                     value = artist,
                                     onValueChange = { artist = it },
-                                    label = { Text(stringResource(R.string.local_edit_tags_field_artist)) },
+                                    placeholder = "",
+                                    label = stringResource(R.string.local_edit_tags_field_artist),
                                     singleLine = true,
-                                    colors = fieldColors,
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -454,54 +441,54 @@ internal fun LocalTagEditorDialog(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                OutlinedTextField(
+                                ReChordGlassTextField(
                                     value = album,
                                     onValueChange = { album = it },
-                                    label = { Text(stringResource(R.string.local_edit_tags_field_album)) },
+                                    placeholder = "",
+                                    label = stringResource(R.string.local_edit_tags_field_album),
                                     singleLine = true,
-                                    colors = fieldColors,
                                     modifier = Modifier.weight(1f),
                                 )
-                                OutlinedTextField(
+                                ReChordGlassTextField(
                                     value = albumArtist,
                                     onValueChange = { albumArtist = it },
-                                    label = { Text(stringResource(R.string.local_edit_tags_field_album_artist)) },
+                                    placeholder = "",
+                                    label = stringResource(R.string.local_edit_tags_field_album_artist),
                                     singleLine = true,
-                                    colors = fieldColors,
                                     modifier = Modifier.weight(1f),
                                 )
                             }
                         } else {
-                            OutlinedTextField(
+                            ReChordGlassTextField(
                                 value = title,
                                 onValueChange = { title = it },
-                                label = { Text(stringResource(R.string.local_edit_tags_field_title)) },
+                                placeholder = "",
+                                label = stringResource(R.string.local_edit_tags_field_title),
                                 singleLine = true,
-                                colors = fieldColors,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            OutlinedTextField(
+                            ReChordGlassTextField(
                                 value = artist,
                                 onValueChange = { artist = it },
-                                label = { Text(stringResource(R.string.local_edit_tags_field_artist)) },
+                                placeholder = "",
+                                label = stringResource(R.string.local_edit_tags_field_artist),
                                 singleLine = true,
-                                colors = fieldColors,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            OutlinedTextField(
+                            ReChordGlassTextField(
                                 value = album,
                                 onValueChange = { album = it },
-                                label = { Text(stringResource(R.string.local_edit_tags_field_album)) },
+                                placeholder = "",
+                                label = stringResource(R.string.local_edit_tags_field_album),
                                 singleLine = true,
-                                colors = fieldColors,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            OutlinedTextField(
+                            ReChordGlassTextField(
                                 value = albumArtist,
                                 onValueChange = { albumArtist = it },
-                                label = { Text(stringResource(R.string.local_edit_tags_field_album_artist)) },
+                                placeholder = "",
+                                label = stringResource(R.string.local_edit_tags_field_album_artist),
                                 singleLine = true,
-                                colors = fieldColors,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -509,22 +496,22 @@ internal fun LocalTagEditorDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            OutlinedTextField(
+                            ReChordGlassTextField(
                                 value = trackText,
                                 onValueChange = { trackText = it.filter(Char::isDigit).take(4) },
-                                label = { Text(stringResource(R.string.local_edit_tags_field_track)) },
+                                placeholder = "",
+                                label = stringResource(R.string.local_edit_tags_field_track),
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                colors = fieldColors,
                                 modifier = Modifier.weight(1f),
                             )
-                            OutlinedTextField(
+                            ReChordGlassTextField(
                                 value = discText,
                                 onValueChange = { discText = it.filter(Char::isDigit).take(3) },
-                                label = { Text(stringResource(R.string.local_edit_tags_field_disc)) },
+                                placeholder = "",
+                                label = stringResource(R.string.local_edit_tags_field_disc),
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                colors = fieldColors,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -532,27 +519,27 @@ internal fun LocalTagEditorDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            OutlinedTextField(
+                            ReChordGlassTextField(
                                 value = genre,
                                 onValueChange = {
                                     userEditedGenre = true
                                     genre = it
                                 },
-                                label = { Text(stringResource(R.string.local_edit_tags_field_genre)) },
+                                placeholder = "",
+                                label = stringResource(R.string.local_edit_tags_field_genre),
                                 singleLine = true,
-                                colors = fieldColors,
                                 modifier = Modifier.weight(1.4f),
                             )
-                            OutlinedTextField(
+                            ReChordGlassTextField(
                                 value = year,
                                 onValueChange = {
                                     userEditedYear = true
                                     year = it.filter(Char::isDigit).take(4)
                                 },
-                                label = { Text(stringResource(R.string.local_edit_tags_field_year)) },
+                                placeholder = "",
+                                label = stringResource(R.string.local_edit_tags_field_year),
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                colors = fieldColors,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -578,37 +565,23 @@ internal fun LocalTagEditorDialog(
                                         verticalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
                                         if (canOfferAllFiles) {
-                                            TextButton(
+                                            ReChordTextButton(
+                                                text = stringResource(R.string.local_edit_tags_grant_all_files_action),
                                                 onClick = {
                                                     LocalFileOps.allFilesSettingsIntent(context)?.let {
                                                         runCatching { context.startActivity(it) }
                                                     }
                                                 },
                                                 enabled = !saving,
-                                                colors = ButtonDefaults.textButtonColors(contentColor = scheme.onSurface),
-                                            ) {
-                                                Text(
-                                                    text = stringResource(R.string.local_edit_tags_grant_all_files_action),
-                                                    maxLines = 1,
-                                                    softWrap = false,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                            }
+                                                contentColor = scheme.onSurface,
+                                            )
                                         }
                                         if (canOfferAppOnly) {
-                                            TextButton(
+                                            ReChordTextButton(
+                                                text = stringResource(R.string.local_edit_tags_save_app_only_action),
                                                 onClick = { saveAppOnlyFallback() },
                                                 enabled = !saving && title.isNotBlank(),
-                                                colors = ButtonDefaults.textButtonColors(contentColor = scheme.primary),
-                                            ) {
-                                                Text(
-                                                    text = stringResource(R.string.local_edit_tags_save_app_only_action),
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    maxLines = 1,
-                                                    softWrap = false,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                            }
+                                            )
                                         }
                                     }
                                 }
@@ -622,50 +595,23 @@ internal fun LocalTagEditorDialog(
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        TextButton(
+                        ReChordTextButton(
+                            text = stringResource(R.string.cancel),
                             onClick = onDismiss,
                             enabled = !saving,
-                            colors = ButtonDefaults.textButtonColors(contentColor = scheme.onSurface),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.cancel),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                            contentColor = scheme.onSurface,
+                        )
                         Spacer(Modifier.width(8.dp))
-                        Button(
+                        ReChordPrimaryButton(
+                            text = stringResource(R.string.done),
                             onClick = {
                                 executeSave(currentTags(), afterGrant = false) {
                                     writePermissionLauncher.launch(it)
                                 }
                             },
                             enabled = !saving && !hydrating && title.isNotBlank(),
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = scheme.primary,
-                                contentColor = scheme.onPrimary,
-                            ),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            if (saving) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                    color = scheme.onPrimary,
-                                )
-                            } else {
-                                Text(
-                                    text = stringResource(R.string.done),
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
+                            loading = saving,
+                        )
                     }
         }
     }
@@ -765,7 +711,8 @@ internal fun LocalDeleteFromDeviceDialog(
             Text(text = message)
         },
         confirmButton = {
-            TextButton(
+            ReChordTextButton(
+                text = stringResource(R.string.local_delete_from_device),
                 onClick = {
                     if (!LocalFileOps.hasAllFilesAccess() &&
                         !AppSettings.localAllFilesPromptShown.value &&
@@ -777,30 +724,17 @@ internal fun LocalDeleteFromDeviceDialog(
                     }
                 },
                 enabled = !deleting,
-                colors = ButtonDefaults.textButtonColors(contentColor = AccentRed),
-            ) {
-                Text(
-                    text = stringResource(R.string.local_delete_from_device),
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+                destructive = true,
+                contentColor = AccentRed,
+            )
         },
         dismissButton = {
-            TextButton(
+            ReChordTextButton(
+                text = stringResource(R.string.cancel),
                 onClick = onDismiss,
                 enabled = !deleting,
-                colors = ButtonDefaults.textButtonColors(contentColor = scheme.onSurface),
-            ) {
-                Text(
-                    text = stringResource(R.string.cancel),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+                contentColor = scheme.onSurface,
+            )
         },
     )
 }
@@ -828,31 +762,17 @@ internal fun LocalAllFilesAccessPromptDialog(
             Text(text = stringResource(R.string.local_all_files_prompt_message))
         },
         confirmButton = {
-            TextButton(
+            ReChordTextButton(
+                text = stringResource(R.string.local_all_files_open_settings),
                 onClick = onOpenSettings,
-                colors = ButtonDefaults.textButtonColors(contentColor = scheme.primary),
-            ) {
-                Text(
-                    text = stringResource(R.string.local_all_files_open_settings),
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            )
         },
         dismissButton = {
-            TextButton(
+            ReChordTextButton(
+                text = stringResource(R.string.local_all_files_continue_prompt),
                 onClick = onContinueWithPrompt,
-                colors = ButtonDefaults.textButtonColors(contentColor = scheme.onSurfaceVariant),
-            ) {
-                Text(
-                    text = stringResource(R.string.local_all_files_continue_prompt),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+                contentColor = scheme.onSurfaceVariant,
+            )
         },
     )
 }

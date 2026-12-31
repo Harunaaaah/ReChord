@@ -8,10 +8,13 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -367,25 +371,31 @@ internal fun ReplayCardRow(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(horizontal = PAGE_GUTTER + 4.dp),
 ) {
-    val rowState = rememberLazyListState()
-    LazyRow(
-        modifier = modifier,
-        state = rowState,
-        contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        flingBehavior = rememberSnapFlingBehavior(lazyListState = rowState),
-    ) {
-        items(cards, key = { it.label }) { card ->
-            ReplayCreditCard(
-                label = card.label,
-                value = card.value,
-                detail = card.detail,
-                artworkUrl = card.artworkUrl,
-                holder = holder,
-                memberSince = memberSince,
-                onClick = { onCardClick(card.page) },
-                modifier = Modifier.width(300.dp),
-            )
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val layoutDir = LocalLayoutDirection.current
+        val horizontalPad = contentPadding.calculateStartPadding(layoutDir) +
+            contentPadding.calculateEndPadding(layoutDir)
+        val cardWidth = minOf(300.dp, (maxWidth - horizontalPad).coerceAtLeast(180.dp))
+        val rowState = rememberLazyListState()
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            state = rowState,
+            contentPadding = contentPadding,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            flingBehavior = rememberSnapFlingBehavior(lazyListState = rowState),
+        ) {
+            items(cards, key = { it.label }) { card ->
+                ReplayCreditCard(
+                    label = card.label,
+                    value = card.value,
+                    detail = card.detail,
+                    artworkUrl = card.artworkUrl,
+                    holder = holder,
+                    memberSince = memberSince,
+                    onClick = { onCardClick(card.page) },
+                    modifier = Modifier.width(cardWidth),
+                )
+            }
         }
     }
 }

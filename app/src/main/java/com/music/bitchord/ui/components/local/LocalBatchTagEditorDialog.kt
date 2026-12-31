@@ -15,15 +15,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
 import com.music.bitchord.ui.components.glass.ReChordGlassTextField
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -313,46 +311,33 @@ internal fun LocalBatchTagEditorDialog(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (offerAppOnlyFallback && !saving) {
-                    TextButton(
+                    ReChordTextButton(
+                        text = stringResource(R.string.local_edit_tags_save_app_only_action),
                         onClick = {
                             val patch = buildPatch()
                             if (!patch.isEmpty()) runSave(patch, false, true)
                         },
-                    ) {
-                        Text(stringResource(R.string.local_edit_tags_save_app_only_action), color = scheme.onSurface)
-                    }
+                        contentColor = scheme.onSurface,
+                    )
                 }
-                Button(
+                ReChordPrimaryButton(
+                    text = stringResource(R.string.done),
                     onClick = {
                         val patch = buildPatch()
                         if (!patch.isEmpty()) runSave(patch, false, false)
                     },
                     enabled = !saving && hasChanges,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AccentRed,
-                        contentColor = Color.White,
-                    ),
-                ) {
-                    if (saving) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = Color.White,
-                        )
-                    } else {
-                        Text(stringResource(R.string.done))
-                    }
-                }
+                    loading = saving,
+                )
             }
         },
         dismissButton = {
-            TextButton(
+            ReChordTextButton(
+                text = stringResource(R.string.cancel),
                 onClick = onDismiss,
                 enabled = !saving,
-                colors = ButtonDefaults.textButtonColors(contentColor = scheme.onSurface),
-            ) {
-                Text(stringResource(R.string.cancel))
-            }
+                contentColor = scheme.onSurface,
+            )
         },
     )
 }

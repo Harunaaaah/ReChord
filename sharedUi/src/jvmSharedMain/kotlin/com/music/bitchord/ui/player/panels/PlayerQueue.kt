@@ -52,10 +52,11 @@ import com.music.bitchord.ui.icons.rounded.StopCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.glass.ReChordGlassCheckbox
+import com.music.bitchord.ui.components.glass.ReChordTextButton
+import com.music.bitchord.ui.components.glass.resolveGlassDarkOverlayPillTokens
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.TooltipBox
@@ -626,12 +627,12 @@ internal fun InlineQueue(
                 Spacer(Modifier.weight(1f))
             }
             if (selectionState.active) {
-                TextButton(
+                ReChordTextButton(
+                    text = stringResource(Res.string.queue_select_all),
                     onClick = { selectionState.selectAll(allTracks) },
                     enabled = !selectionState.busy && allTracks.isNotEmpty(),
-                ) {
-                    Text(stringResource(Res.string.queue_select_all), color = Color.White)
-                }
+                    contentColor = Color.White,
+                )
                 IconButton(onClick = selectionState::clear) {
                     Icon(Icons.Rounded.Close, contentDescription = stringResource(Res.string.queue_close_selection), tint = Color.White)
                 }
@@ -1036,12 +1037,13 @@ private fun AutoplayModeHeaderPill(
     val familiarLabel = stringResource(Res.string.autoplay_mode_familiar)
     val discoveryLabel = stringResource(Res.string.autoplay_mode_discovery)
     val shape = RoundedCornerShape(percent = 50)
-    val trackColor = if (reduceDynamicBlur) Color(0xFF242426) else Color.White.copy(alpha = 0.10f)
-    val activeColor = if (reduceDynamicBlur) Color(0xFF3A3A3E) else Color.White.copy(alpha = 0.22f)
-    val borderMod = if (reduceDynamicBlur) {
+    val pillTokens = resolveGlassDarkOverlayPillTokens(reduceDynamicBlur)
+    val trackColor = pillTokens.trackColor
+    val activeColor = pillTokens.activeColor
+    val borderMod = if (pillTokens.borderWidthDp <= 0f) {
         Modifier
     } else {
-        Modifier.border(0.5.dp, Color.White.copy(alpha = 0.16f), shape)
+        Modifier.border(pillTokens.borderWidthDp.dp, pillTokens.borderColor, shape)
     }
 
     if (compact) {
@@ -1516,10 +1518,11 @@ private fun InlineQueueRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (selectionChecked != null) {
-            Checkbox(
+            ReChordGlassCheckbox(
                 checked = selectionChecked,
                 onCheckedChange = { onClick() },
                 enabled = !locked,
+                onDarkOverlay = true,
                 modifier = Modifier.size(32.dp),
             )
         }

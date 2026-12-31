@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -32,15 +33,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import com.music.bitchord.ui.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.glass.GlassBadgeTone
+import com.music.bitchord.ui.components.glass.ReChordBadge
+import com.music.bitchord.ui.components.glass.ReChordGlassButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -302,38 +303,16 @@ internal fun LocalSongInfoDialog(
                                 modifier = Modifier.size(20.dp),
                             )
                         }
-                        OutlinedButton(
+                        ReChordGlassButton(
+                            text = stringResource(R.string.local_edit_tags),
                             onClick = { editingTags = true },
-                            shape = CircleShape,
-                            border = BorderStroke(1.dp, scheme.outline),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = scheme.onSurface.copy(alpha = 0.06f),
-                                contentColor = scheme.onSurface,
-                            ),
-                            modifier = Modifier
-                                .weight(1f, fill = false)
-                                .heightIn(min = 48.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.local_edit_tags),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        TextButton(
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        ReChordTextButton(
+                            text = stringResource(R.string.close),
                             onClick = onDismiss,
-                            colors = ButtonDefaults.textButtonColors(contentColor = scheme.onSurface),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.close),
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                            contentColor = scheme.onSurface,
+                        )
                     }
         }
     }
@@ -384,21 +363,13 @@ private fun GenreChipsRow(label: String, genres: List<String>) {
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             genres.forEach { genre ->
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = scheme.onSurface.copy(alpha = 0.08f),
-                    border = BorderStroke(1.dp, scheme.outline.copy(alpha = 0.45f)),
-                    tonalElevation = 0.dp,
-                ) {
-                    Text(
-                        text = genre,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = scheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
-                }
+                ReChordBadge(
+                    text = genre,
+                    tone = GlassBadgeTone.NEUTRAL,
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    textStyle = MaterialTheme.typography.labelMedium,
+                )
             }
         }
     }

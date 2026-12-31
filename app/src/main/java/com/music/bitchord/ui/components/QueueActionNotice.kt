@@ -15,7 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -106,9 +106,11 @@ fun QueueActionNoticeHost(
                         modifier = Modifier.weight(1f).padding(vertical = 16.dp),
                     )
                     if (actionLabel != null && onAction != null) {
-                        TextButton(onClick = onAction) {
-                            Text(actionLabel, color = if (hazeState != null) Color.White else accent)
-                        }
+                        ReChordTextButton(
+                            text = actionLabel,
+                            onClick = onAction,
+                            contentColor = if (hazeState != null) Color.White else accent,
+                        )
                     }
                 }
             }

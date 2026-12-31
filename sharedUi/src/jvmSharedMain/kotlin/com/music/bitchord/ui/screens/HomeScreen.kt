@@ -17,7 +17,9 @@ import com.music.bitchord.ui.components.uniqueKeys
 
 import com.music.bitchord.ui.components.trackArtSize
 import com.music.bitchord.ui.components.contextClick
+import com.music.bitchord.ui.components.glass.ReChordWindowClass
 import com.music.bitchord.ui.components.glass.rechordGlassCard
+import com.music.bitchord.ui.components.glass.resolveReChordWindowClass
 import com.music.bitchord.ui.AppUi
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.painterResource
@@ -210,6 +212,7 @@ fun HomeScreen(
     val imageContext = LocalPlatformContext.current
     var revealed by remember(signedIn) { mutableStateOf(false) }
     var optionalWaitExpired by remember(signedIn) { mutableStateOf(false) }
+    var selectedFlowMood by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(FlowMood.FOR_YOU) }
     LaunchedEffect(signedIn) { delay(2500); optionalWaitExpired = true }
     val carouselVisible = onTopPickClick != null &&
         HomeSections.visible(HomeSections.CAROUSEL, homeSections) &&
@@ -355,43 +358,85 @@ fun HomeScreen(
                     }
                 }
             }
+            val homeWindowClass = resolveReChordWindowClass(maxWidth.value, maxHeight.value)
+            val showFlow = onFlowPlay != null && HomeSections.visible(HomeSections.FLOW, homeSections)
             val heroPick = featured.firstOrNull()
             val remainingFeatured = if (featured.size > 1) featured.drop(1) else emptyList()
             val showHeroReady = carouselVisible && onTopPickClick != null &&
                 feedReady && heroPick != null && (!carouselLoading || topPicks != null)
             val showHeroSkeleton = carouselVisible && onTopPickClick != null && (!feedReady || carouselLoading)
 
-            // 1. Hero Spotlight (promotes featured.firstOrNull(); hidden when offline/empty).
-            if (showHeroReady && heroPick != null) {
-                item(key = "home-hero-spotlight") {
+            // 1 & 2. Hero Spotlight + FLOW: side by side in 2-pane landscape/Fold inner, stacked on phones/Flip.
+            if (homeWindowClass.isTwoPane && showHeroReady && heroPick != null && showFlow && onFlowPlay != null) {
+                item(key = "home-hero-flow-row") {
                     val matchesCurrentContinue = currentSong != null &&
                         heroPick.kind == TopPickKind.CONTINUE_LISTENING &&
                         heroPick.title == currentSong.title &&
                         heroPick.subtitle == currentSong.artist
-                    HomeHeroSpotlightCard(
-                        pick = heroPick,
-                        isPlaying = isPlaying && matchesCurrentContinue,
-                        listenerName = listenerName,
-                        onClick = onTopPickClick,
-                        onLongPress = onTopPickLongPress,
-                        onContinuePlayPause = if (matchesCurrentContinue) onContinuePlayPause else null,
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = PAGE_GUTTER)
+                            .padding(bottom = 18.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        HomeHeroSpotlightCard(
+                            pick = heroPick,
+                            isPlaying = isPlaying && matchesCurrentContinue,
+                            listenerName = listenerName,
+                            onClick = onTopPickClick,
+                            onLongPress = onTopPickLongPress,
+                            onContinuePlayPause = if (matchesCurrentContinue) onContinuePlayPause else null,
+                            embeddedInRow = true,
+                            modifier = Modifier.weight(0.55f),
+                        )
+                        HomeFlowCard(
+                            onPlayMood = onFlowPlay,
+                            loadingMood = flowLoadingMood,
+                            selectedMood = selectedFlowMood,
+                            onSelectMood = { selectedFlowMood = it },
+                            embeddedInRow = true,
+                            modifier = Modifier.weight(0.45f),
+                        )
+                    }
                 }
-            } else if (showHeroSkeleton) {
-                heroSpotlightSkeleton()
+            } else {
+                // 1. Hero Spotlight (promotes featured.firstOrNull(); hidden when offline/empty).
+                if (showHeroReady && heroPick != null) {
+                    item(key = "home-hero-spotlight") {
+                        val matchesCurrentContinue = currentSong != null &&
+                            heroPick.kind == TopPickKind.CONTINUE_LISTENING &&
+                            heroPick.title == currentSong.title &&
+                            heroPick.subtitle == currentSong.artist
+                        HomeHeroSpotlightCard(
+                            pick = heroPick,
+                            isPlaying = isPlaying && matchesCurrentContinue,
+                            listenerName = listenerName,
+                            onClick = onTopPickClick,
+                            onLongPress = onTopPickLongPress,
+                            onContinuePlayPause = if (matchesCurrentContinue) onContinuePlayPause else null,
+                            compact = homeWindowClass == ReChordWindowClass.COMPACT_SHORT,
+                        )
+                    }
+                } else if (showHeroSkeleton) {
+                    heroSpotlightSkeleton()
+                }
+
+                // 2. FLOW one-tap mood mix card.
+                if (showFlow && onFlowPlay != null) {
+                    item(key = "home-flow") {
+                        HomeFlowCard(
+                            onPlayMood = onFlowPlay,
+                            loadingMood = flowLoadingMood,
+                            selectedMood = selectedFlowMood,
+                            onSelectMood = { selectedFlowMood = it },
+                        )
+                    }
+                }
             }
 
-            // 2. FLOW one-tap mood mix card.
-            if (onFlowPlay != null && HomeSections.visible(HomeSections.FLOW, homeSections)) {
-                item(key = "home-flow") {
-                    HomeFlowCard(
-                        onPlayMood = onFlowPlay,
-                        loadingMood = flowLoadingMood,
-                    )
-                }
-            }
-
-            // 3. Speed Dial (3x3 Portrait grid / Landscape horizontal strip; hidden when empty).
+            // 3. Speed Dial (3x3 Portrait grid / Landscape & Flip horizontal strip; hidden when empty).
             if (onSpeedDialClick != null &&
                 HomeSections.visible(HomeSections.SPEED_DIAL, homeSections) &&
                 speedDialSongs.isNotEmpty()
@@ -402,7 +447,7 @@ fun HomeScreen(
                         pinnedIds = pinnedSpeedDialIds,
                         currentSong = currentSong,
                         isPlaying = isPlaying,
-                        isLandscape = isLandscape || maxWidth > maxHeight,
+                        isLandscape = isLandscape || homeWindowClass.useLandscapeDensity,
                         onSongClick = onSpeedDialClick,
                         onTogglePin = { song -> onSpeedDialPinToggle?.invoke(song) },
                         onPlayNext = { song -> onSpeedDialPlayNext?.invoke(song) },

@@ -29,12 +29,12 @@ import com.music.bitchord.ui.icons.rounded.GraphicEq
 import com.music.bitchord.ui.icons.rounded.PlayCircle
 import com.music.bitchord.ui.icons.rounded.Tune
 import androidx.compose.material3.Icon
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import com.music.bitchord.ui.components.chrome.IosSwitch
 import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
 import com.music.bitchord.ui.components.glass.ReChordGlassTextField
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -89,6 +89,7 @@ import com.music.bitchord.ui.screens.settings.ICON_SIZE
 import com.music.bitchord.ui.screens.settings.ROW_INSET
 import com.music.bitchord.ui.screens.settings.RowDivider
 import com.music.bitchord.ui.screens.settings.SettingsGroup
+import com.music.bitchord.ui.components.glass.ReChordSubpageScaffold
 import com.music.bitchord.ui.screens.settings.SettingsPageTitle
 import com.music.bitchord.ui.screens.settings.SettingsRow
 import com.music.bitchord.ui.screens.settings.SliderRow
@@ -219,11 +220,9 @@ fun SourcesScreen(
     // invisible to it.
     val anyLosslessSource = configs.any { it.enabled && it.isComplete && it.kind.canServeLossless }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
+    ReChordSubpageScaffold(
+        modifier = modifier,
+        contentPadding = contentPadding,
     ) {
         SettingsPageTitle(stringResource(R.string.source))
 
@@ -1178,7 +1177,8 @@ internal fun BulkSourceImportDialog(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(
+            ReChordTextButton(
+                text = "Import",
                 enabled = !busy && entries.isNotEmpty(),
                 onClick = {
                     if (entries.size > 50) {
@@ -1221,12 +1221,14 @@ internal fun BulkSourceImportDialog(onDismiss: () -> Unit) {
                         }
                     }
                 },
-            ) { Text("Import") }
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) {
-                Text(if (summary.isBlank()) "Cancel" else "Done")
-            }
+            ReChordTextButton(
+                text = if (summary.isBlank()) "Cancel" else "Done",
+                onClick = onDismiss,
+                enabled = !busy,
+            )
         },
     )
 }

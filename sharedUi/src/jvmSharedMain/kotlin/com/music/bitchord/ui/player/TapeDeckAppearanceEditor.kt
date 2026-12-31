@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.player
 
+import com.music.bitchord.ui.components.glass.LANDSCAPE_ASPECT_TOLERANCE
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -199,7 +201,7 @@ fun TapeDeckAppearanceEditor(
         val bounded = maxHeight != Dp.Infinity
         val height = if (bounded) maxHeight else availableHeight ?: 520.dp
         val width = maxWidth
-        if (width >= 440.dp && width > height) {
+        if (width >= 440.dp && height > 0.dp && (width.value / height.value) >= LANDSCAPE_ASPECT_TOLERANCE) {
             // Wide landscape: the preview stays put on the left; only the options scroll.
             Row(Modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 showcase(Modifier.weight(0.44f).fillMaxHeight())

@@ -114,14 +114,13 @@ class PlayerDock {
         val mini = miniArtOnScreen() ?: return null
         val offset = offset()?.toInt()?.toFloat() ?: return null
         if (sheetTravel <= 0f) return null
-        // [landsAt] is how far open the player is when the cover has fully landed.
-        val f = (openFraction() / landsAt).coerceAtMost(1f)
-        // Ease-out toward the live rising sheet position so the flying cover catches up
-        // quickly and locks dead-center onto the vinyl label / poster frame before handoff.
-        val inv = 1f - f
-        val t = 1f - inv * inv * inv
-        val liveTarget = expandedOnScreen.translate(0f, offset)
-        return androidx.compose.ui.geometry.lerp(mini, liveTarget, t)
+        return resolveArtworkFlightRect(
+            mini = mini,
+            expandedOnScreen = expandedOnScreen,
+            offset = offset,
+            openFraction = openFraction(),
+            landsAt = landsAt,
+        )
     }
 
     internal fun miniArtCorner(): Dp = miniArtCorner
@@ -157,6 +156,35 @@ class PlayerDock {
     // player: a full redraw, liquid glass and all, for a cover that hadn't
     // changed.
     private val coversMiniArtState = derivedStateOf { attached && openFraction() > 0f }
+}
+
+/**
+ * Pure screen-space interpolation for artwork flying between the mini player cover ([mini])
+ * and the expanded Now Playing cover ([expandedOnScreen]).
+ *
+ * - Top-docked MiniPlayer ([mini] sits above [expandedOnScreen]): interpolates directly along
+ *   the sheet's spring fraction so minimizing flies straight up into the top pill instead of
+ *   dipping downward with the sliding sheet and whipping back up.
+ * - Bottom-docked MiniPlayer (portrait / unfolded Fold): translates [expandedOnScreen] with the
+ *   live sheet [offset] and eases out with `1 - (1 - f)^3` so the cover rides smoothly down into
+ *   the bottom bar.
+ */
+internal fun resolveArtworkFlightRect(
+    mini: Rect,
+    expandedOnScreen: Rect,
+    offset: Float,
+    openFraction: Float,
+    landsAt: Float = 1f,
+): Rect {
+    val safeLandsAt = landsAt.coerceAtLeast(0.01f)
+    val f = (openFraction / safeLandsAt).coerceIn(0f, 1f)
+    if (mini.center.y < expandedOnScreen.center.y) {
+        return androidx.compose.ui.geometry.lerp(mini, expandedOnScreen, f)
+    }
+    val inv = 1f - f
+    val t = 1f - inv * inv * inv
+    val liveTarget = expandedOnScreen.translate(0f, offset)
+    return androidx.compose.ui.geometry.lerp(mini, liveTarget, t)
 }
 
 /** The [PlayerDock] around the player, if its host has a mini player to dock into. */

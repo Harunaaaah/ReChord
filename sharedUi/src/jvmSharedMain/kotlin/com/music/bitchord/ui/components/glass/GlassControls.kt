@@ -33,8 +33,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -64,6 +66,9 @@ fun ReChordGlassTextField(
     isPassword: Boolean = false,
     isError: Boolean = false,
     errorText: String? = null,
+    supportingText: (@Composable () -> Unit)? = null,
+    prefix: String? = null,
+    textStyle: TextStyle? = null,
     shape: CornerBasedShape = RoundedCornerShape(14.dp),
     minHeight: Dp = 48.dp,
     leadingIcon: (@Composable () -> Unit)? = null,
@@ -89,6 +94,9 @@ fun ReChordGlassTextField(
     } else {
         baseInputSpec
     }
+    val resolvedTextStyle = (textStyle ?: MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp)).copy(
+        color = if (enabled) scheme.onSurface else scheme.onSurface.copy(alpha = 0.5f),
+    )
 
     BasicTextField(
         value = value,
@@ -105,86 +113,233 @@ fun ReChordGlassTextField(
         minLines = safeMinLines,
         maxLines = safeMaxLines,
         interactionSource = interactionSource,
-        textStyle = MaterialTheme.typography.bodyMedium.copy(
-            fontSize = 15.sp,
-            color = if (enabled) scheme.onSurface else scheme.onSurface.copy(alpha = 0.5f),
-        ),
+        textStyle = resolvedTextStyle,
         cursorBrush = SolidColor(if (isError) scheme.error else accent),
         visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
         decorationBox = { innerTextField ->
-            // Place label, glass frame, icons, and placeholder inside decorationBox so the
-            // entire visible field focuses on tap and TalkBack associates them with the input.
-            Column(modifier = Modifier.fillMaxWidth()) {
-                if (!label.isNullOrBlank()) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = when {
-                            isError -> scheme.error
-                            focused -> accent
-                            else -> scheme.onSurfaceVariant
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = minHeight)
-                        .applyGlassSurfaceSpec(shape = shape, spec = inputSpec, includeLiquidRim = false)
-                        .padding(
-                            start = if (leadingIcon != null) 12.dp else 14.dp,
-                            end = if (trailingIcon != null) 4.dp else 14.dp,
-                        ),
-                    verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
-                ) {
-                    if (leadingIcon != null) {
-                        CompositionLocalProvider(LocalContentColor provides scheme.onSurfaceVariant) {
-                            leadingIcon()
-                        }
-                        Spacer(Modifier.width(10.dp))
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(vertical = 10.dp),
-                        contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
-                    ) {
-                        if (value.isEmpty()) {
-                            Text(
-                                text = placeholder,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
-                                color = scheme.onSurfaceVariant,
-                                maxLines = if (singleLine) 1 else safeMaxLines,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        innerTextField()
-                    }
-                    if (trailingIcon != null) {
-                        Spacer(Modifier.width(4.dp))
-                        CompositionLocalProvider(LocalContentColor provides scheme.onSurfaceVariant) {
-                            trailingIcon()
-                        }
-                    }
-                }
-                if (isError && !errorText.isNullOrBlank()) {
-                    Text(
-                        text = errorText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.error,
-                        modifier = Modifier
-                            .padding(start = 4.dp, top = 6.dp)
-                            .semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                }
-            }
+            GlassTextFieldFrame(
+                isEmpty = value.isEmpty(),
+                placeholder = placeholder,
+                label = label,
+                focused = focused,
+                singleLine = singleLine,
+                safeMaxLines = safeMaxLines,
+                isError = isError,
+                errorText = errorText,
+                supportingText = supportingText,
+                prefix = prefix,
+                shape = shape,
+                minHeight = minHeight,
+                inputSpec = inputSpec,
+                accent = accent,
+                leadingIcon = leadingIcon,
+                trailingIcon = trailingIcon,
+                innerTextField = innerTextField,
+            )
         },
     )
+}
+
+/**
+ * [TextFieldValue] overload of [ReChordGlassTextField] preserving cursor selection and
+ * custom typography (such as monospace path templates with tap-to-insert tags).
+ */
+@Composable
+fun ReChordGlassTextField(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    enabled: Boolean = true,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    isPassword: Boolean = false,
+    isError: Boolean = false,
+    errorText: String? = null,
+    supportingText: (@Composable () -> Unit)? = null,
+    prefix: String? = null,
+    textStyle: TextStyle? = null,
+    shape: CornerBasedShape = RoundedCornerShape(14.dp),
+    minHeight: Dp = 48.dp,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    val scheme = MaterialTheme.colorScheme
+    val accent = reChordAccentOr(scheme.primary)
+    val safeMinLines = if (singleLine) 1 else minLines.coerceAtLeast(1)
+    val safeMaxLines = if (singleLine) 1 else maxLines.coerceAtLeast(safeMinLines)
+    val baseInputSpec = rememberGlassSurfaceSpec(
+        role = GlassSurfaceRole.INPUT,
+        focused = focused,
+    )
+    val inputSpec = if (isError) {
+        baseInputSpec.copy(
+            borderColor = scheme.error,
+            borderWidthDp = 1.25f,
+        )
+    } else {
+        baseInputSpec
+    }
+    val resolvedTextStyle = (textStyle ?: MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp)).copy(
+        color = if (enabled) scheme.onSurface else scheme.onSurface.copy(alpha = 0.5f),
+    )
+
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics {
+                if (isError) {
+                    error(errorText.orEmpty())
+                }
+            },
+        enabled = enabled,
+        singleLine = singleLine,
+        minLines = safeMinLines,
+        maxLines = safeMaxLines,
+        interactionSource = interactionSource,
+        textStyle = resolvedTextStyle,
+        cursorBrush = SolidColor(if (isError) scheme.error else accent),
+        visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        decorationBox = { innerTextField ->
+            GlassTextFieldFrame(
+                isEmpty = value.text.isEmpty(),
+                placeholder = placeholder,
+                label = label,
+                focused = focused,
+                singleLine = singleLine,
+                safeMaxLines = safeMaxLines,
+                isError = isError,
+                errorText = errorText,
+                supportingText = supportingText,
+                prefix = prefix,
+                shape = shape,
+                minHeight = minHeight,
+                inputSpec = inputSpec,
+                accent = accent,
+                leadingIcon = leadingIcon,
+                trailingIcon = trailingIcon,
+                innerTextField = innerTextField,
+            )
+        },
+    )
+}
+
+@Composable
+private fun GlassTextFieldFrame(
+    isEmpty: Boolean,
+    placeholder: String,
+    label: String?,
+    focused: Boolean,
+    singleLine: Boolean,
+    safeMaxLines: Int,
+    isError: Boolean,
+    errorText: String?,
+    supportingText: (@Composable () -> Unit)?,
+    prefix: String?,
+    shape: CornerBasedShape,
+    minHeight: Dp,
+    inputSpec: GlassSurfaceSpec,
+    accent: Color,
+    leadingIcon: (@Composable () -> Unit)?,
+    trailingIcon: (@Composable () -> Unit)?,
+    innerTextField: @Composable () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    // Place label, glass frame, icons, and placeholder inside decorationBox so the
+    // entire visible field focuses on tap and TalkBack associates them with the input.
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (!label.isNullOrBlank()) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = when {
+                    isError -> scheme.error
+                    focused -> accent
+                    else -> scheme.onSurfaceVariant
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = minHeight)
+                .applyGlassSurfaceSpec(shape = shape, spec = inputSpec, includeLiquidRim = false)
+                .padding(
+                    start = if (leadingIcon != null) 12.dp else 14.dp,
+                    end = if (trailingIcon != null) 4.dp else 14.dp,
+                ),
+            verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
+        ) {
+            if (leadingIcon != null) {
+                CompositionLocalProvider(LocalContentColor provides scheme.onSurfaceVariant) {
+                    leadingIcon()
+                }
+                Spacer(Modifier.width(10.dp))
+            }
+            if (!prefix.isNullOrEmpty()) {
+                Text(
+                    text = prefix,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = if (singleLine) 0.dp else 10.dp, end = 2.dp),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(vertical = 10.dp),
+                contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
+            ) {
+                if (isEmpty && placeholder.isNotEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                        color = scheme.onSurfaceVariant,
+                        maxLines = if (singleLine) 1 else safeMaxLines,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                innerTextField()
+            }
+            if (trailingIcon != null) {
+                Spacer(Modifier.width(4.dp))
+                CompositionLocalProvider(LocalContentColor provides scheme.onSurfaceVariant) {
+                    trailingIcon()
+                }
+            }
+        }
+        if (isError && !errorText.isNullOrBlank()) {
+            Text(
+                text = errorText,
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.error,
+                modifier = Modifier
+                    .padding(start = 4.dp, top = 6.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        } else if (supportingText != null) {
+            Box(modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 6.dp)) {
+                CompositionLocalProvider(LocalContentColor provides scheme.onSurfaceVariant) {
+                    supportingText()
+                }
+            }
+        }
+    }
 }
 
 /**

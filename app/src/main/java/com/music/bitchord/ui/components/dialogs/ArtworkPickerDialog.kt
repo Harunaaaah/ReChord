@@ -45,18 +45,17 @@ import androidx.compose.material.icons.rounded.Close
 import com.music.bitchord.ui.icons.rounded.Image
 import com.music.bitchord.ui.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.glass.ReChordGlassChip
+import com.music.bitchord.ui.components.glass.ReChordGlassTextField
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -452,14 +451,14 @@ internal fun ArtworkPickerDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                         ) {
-                            TextButton(
+                            ReChordTextButton(
+                                text = stringResource(R.string.back),
                                 onClick = { preview = null },
                                 enabled = !saving,
-                                colors = ButtonDefaults.textButtonColors(contentColor = scheme.onSurface),
-                            ) {
-                                Text(stringResource(R.string.back), maxLines = 1, softWrap = false)
-                            }
-                            Button(
+                                contentColor = scheme.onSurface,
+                            )
+                            ReChordPrimaryButton(
+                                text = stringResource(R.string.artwork_apply),
                                 onClick = {
                                     saving = true
                                     val crop = if (request.centerCropSquare) cropSpec else null
@@ -497,27 +496,14 @@ internal fun ArtworkPickerDialog(
                                     }
                                 },
                                 enabled = !saving,
-                                shape = CircleShape,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = scheme.primary,
-                                    contentColor = scheme.onPrimary,
-                                ),
-                            ) {
-                                Text(stringResource(R.string.artwork_apply), maxLines = 1, softWrap = false)
-                            }
+                            )
                         }
                     } else {
                         // Search bar
-                        OutlinedTextField(
+                        ReChordGlassTextField(
                             value = query,
                             onValueChange = { query = it },
-                            placeholder = {
-                                Text(
-                                    stringResource(R.string.search_artwork_hint),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
+                            placeholder = stringResource(R.string.search_artwork_hint),
                             singleLine = true,
                             enabled = !saving,
                             trailingIcon = {
@@ -527,14 +513,6 @@ internal fun ArtworkPickerDialog(
                             },
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { runSearch(query) }),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = scheme.primary,
-                                unfocusedBorderColor = if (useGlass) GLASS_EDGE_COLOR else scheme.outline,
-                                focusedTextColor = scheme.onSurface,
-                                unfocusedTextColor = scheme.onSurface,
-                                cursorColor = scheme.primary,
-                            ),
-                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth(),
                         )
 
@@ -619,15 +597,15 @@ internal fun ArtworkPickerDialog(
                                 )
                             }
                             if (hasCustomOverride) {
-                                TextButton(
+                                ReChordTextButton(
+                                    text = stringResource(R.string.reset_cover),
                                     onClick = ::executeResetAppOnly,
                                     enabled = !saving,
-                                    colors = ButtonDefaults.textButtonColors(contentColor = scheme.onSurface),
-                                ) {
-                                    Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(stringResource(R.string.reset_cover), maxLines = 1, softWrap = false)
-                                }
+                                    contentColor = scheme.onSurface,
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    },
+                                )
                             }
                         }
 
@@ -691,41 +669,17 @@ internal fun ArtworkPickerDialog(
 private fun ArtworkSourcePill(
     label: String,
     selected: Boolean,
-    useGlass: Boolean,
+    @Suppress("UNUSED_PARAMETER") useGlass: Boolean,
     onClick: () -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val bg = when {
-        selected -> scheme.primary
-        useGlass -> glassIndicatorColor()
-        else -> scheme.onSurface.copy(alpha = 0.08f)
-    }
-    val fg = if (selected) scheme.onPrimary else scheme.onSurfaceVariant
-    val borderColor = when {
-        selected -> scheme.primary
-        useGlass -> GLASS_EDGE_COLOR
-        else -> scheme.outline
-    }
-    Box(
-        modifier = Modifier
-            .heightIn(min = 36.dp)
-            .clip(CircleShape)
-            .background(bg)
-            .then(if (!selected && useGlass) Modifier.liquidGlassRim(CircleShape) else Modifier)
-            .border(if (useGlass && !selected) GLASS_EDGE_WIDTH else 1.dp, borderColor, CircleShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = fg,
-            maxLines = 1,
-            softWrap = false,
-        )
-    }
+    ReChordGlassChip(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+        minHeight = 36.dp,
+        horizontalPadding = 14.dp,
+        verticalPadding = 7.dp,
+    )
 }
 
 @Composable

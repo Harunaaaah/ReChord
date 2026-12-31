@@ -105,19 +105,17 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
 import com.music.bitchord.data.lyrics.translationLanguageName
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
+import com.music.bitchord.ui.components.glass.ReChordGlassCheckbox
 import com.music.bitchord.ui.components.glass.ReChordGlassTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import com.music.bitchord.ui.components.chrome.IosSwitch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import com.music.bitchord.data.model.HomeSections
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -284,29 +282,24 @@ internal fun SettingsDialogsHost(
                 title = { Text(stringResource(R.string.local_clear_library_confirm_title)) },
                 text = { Text(stringResource(R.string.local_clear_library_confirm_message)) },
                 confirmButton = {
-                    TextButton(
+                    ReChordTextButton(
+                        text = stringResource(R.string.local_clear_library),
                         onClick = {
                             onDismissClearLocalLibrary()
                             backupScope.launch {
                                 com.music.bitchord.data.local.LocalLibraryIndex.clearLibrary(context)
                             }
                         },
-                        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                            contentColor = com.music.bitchord.ui.theme.AccentRed,
-                        ),
-                    ) {
-                        Text(stringResource(R.string.local_clear_library))
-                    }
+                        destructive = true,
+                        contentColor = com.music.bitchord.ui.theme.AccentRed,
+                    )
                 },
                 dismissButton = {
-                    TextButton(
+                    ReChordTextButton(
+                        text = stringResource(R.string.cancel),
                         onClick = { onDismissClearLocalLibrary() },
-                        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                            contentColor = scheme.onSurface,
-                        ),
-                    ) {
-                        Text(stringResource(R.string.cancel))
-                    }
+                        contentColor = scheme.onSurface,
+                    )
                 },
             )
         }
@@ -318,19 +311,21 @@ internal fun SettingsDialogsHost(
             title = { Text(stringResource(R.string.clear_song_cache_title)) },
             text = { Text(stringResource(R.string.clear_song_cache_warning)) },
             confirmButton = {
-                TextButton(onClick = {
-                    onDismissClearSongCache()
-                    AudioCache.clear {
-                        Toast.makeText(context, context.getString(R.string.song_cache_cleared), Toast.LENGTH_SHORT).show()
-                    }
-                }) {
-                    Text(stringResource(R.string.clear))
-                }
+                ReChordTextButton(
+                    text = stringResource(R.string.clear),
+                    onClick = {
+                        onDismissClearSongCache()
+                        AudioCache.clear {
+                            Toast.makeText(context, context.getString(R.string.song_cache_cleared), Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                )
             },
             dismissButton = {
-                TextButton(onClick = { onDismissClearSongCache() }) {
-                    Text(stringResource(R.string.cancel))
-                }
+                ReChordTextButton(
+                    text = stringResource(R.string.cancel),
+                    onClick = { onDismissClearSongCache() },
+                )
             },
         )
     }
@@ -341,17 +336,19 @@ internal fun SettingsDialogsHost(
             title = { Text(stringResource(R.string.reset_dac_settings)) },
             text = { Text(stringResource(R.string.reset_dac_settings_warning)) },
             confirmButton = {
-                TextButton(onClick = {
-                    onDismissResetDacSettings()
-                    BitPerfectOutput.resetSavedDacSettings(context)
-                }) {
-                    Text(stringResource(R.string.reset_dac_settings_confirm))
-                }
+                ReChordTextButton(
+                    text = stringResource(R.string.reset_dac_settings_confirm),
+                    onClick = {
+                        onDismissResetDacSettings()
+                        BitPerfectOutput.resetSavedDacSettings(context)
+                    },
+                )
             },
             dismissButton = {
-                TextButton(onClick = { onDismissResetDacSettings() }) {
-                    Text(stringResource(R.string.cancel))
-                }
+                ReChordTextButton(
+                    text = stringResource(R.string.cancel),
+                    onClick = { onDismissResetDacSettings() },
+                )
             },
         )
     }
@@ -369,17 +366,19 @@ internal fun SettingsDialogsHost(
                 Text(stringResource(R.string.import_backup_warning))
             },
             confirmButton = {
-                TextButton(onClick = {
-                    onDismissImport()
-                    onLaunchImportPicker()
-                }) {
-                    Text(stringResource(R.string.choose_file))
-                }
+                ReChordTextButton(
+                    text = stringResource(R.string.choose_file),
+                    onClick = {
+                        onDismissImport()
+                        onLaunchImportPicker()
+                    },
+                )
             },
             dismissButton = {
-                TextButton(onClick = { onDismissImport() }) {
-                    Text(stringResource(R.string.cancel))
-                }
+                ReChordTextButton(
+                    text = stringResource(R.string.cancel),
+                    onClick = { onDismissImport() },
+                )
             },
         )
     }
@@ -402,7 +401,7 @@ internal fun SettingsDialogsHost(
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Checkbox(
+                        ReChordGlassCheckbox(
                             checked = resetLocalHistoryChecked,
                             onCheckedChange = { onResetLocalHistoryCheckedChange(it) },
                         )
@@ -415,32 +414,32 @@ internal fun SettingsDialogsHost(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val includeLocal = resetLocalHistoryChecked
-                    onDismissResetStats()
-                    backupScope.launch {
-                        com.music.bitchord.data.stats.ListeningRecorder.resetSession()
-                        com.music.bitchord.data.stats.ListeningStats.clearAll()
-                        withContext(Dispatchers.IO) {
-                            com.music.bitchord.data.backup.ReplaySync.clearSynced(context)
-                            com.music.bitchord.data.stats.TimeOfDayTasteStore.clear(context)
+                ReChordTextButton(
+                    text = stringResource(R.string.reset_listening_stats_confirm),
+                    onClick = {
+                        val includeLocal = resetLocalHistoryChecked
+                        onDismissResetStats()
+                        backupScope.launch {
+                            com.music.bitchord.data.stats.ListeningRecorder.resetSession()
+                            com.music.bitchord.data.stats.ListeningStats.clearAll()
+                            withContext(Dispatchers.IO) {
+                                com.music.bitchord.data.backup.ReplaySync.clearSynced(context)
+                                com.music.bitchord.data.stats.TimeOfDayTasteStore.clear(context)
+                            }
+                            if (includeLocal) {
+                                com.music.bitchord.data.local.LocalPlayHistory.clear()
+                            }
+                            onResetStatsDone(resetDoneMessage)
                         }
-                        if (includeLocal) {
-                            com.music.bitchord.data.local.LocalPlayHistory.clear()
-                        }
-                        onResetStatsDone(resetDoneMessage)
-                    }
-                }) {
-                    Text(
-                        text = stringResource(R.string.reset_listening_stats_confirm),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+                    },
+                    destructive = true,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { onDismissResetStats() }) {
-                    Text(stringResource(R.string.cancel))
-                }
+                ReChordTextButton(
+                    text = stringResource(R.string.cancel),
+                    onClick = { onDismissResetStats() },
+                )
             },
         )
     }
@@ -451,7 +450,9 @@ internal fun SettingsDialogsHost(
             title = { Text(stringResource(R.string.high_performance_before_enabling)) },
             text = { Text(stringResource(R.string.high_performance_battery_warning)) },
             confirmButton = {
-                TextButton(
+                ReChordTextButton(
+                    text = stringResource(R.string.open_battery_settings),
+                    maxLines = 2,
                     onClick = {
                         onDismissPerformanceWarning()
                         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
@@ -462,14 +463,13 @@ internal fun SettingsDialogsHost(
                         } ?: Intent(Settings.ACTION_SETTINGS)
                         onLaunchBatterySettings(settingsIntent)
                     },
-                ) {
-                    Text(stringResource(R.string.open_battery_settings))
-                }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { onDismissPerformanceWarning() }) {
-                    Text(stringResource(R.string.cancel))
-                }
+                ReChordTextButton(
+                    text = stringResource(R.string.cancel),
+                    onClick = { onDismissPerformanceWarning() },
+                )
             },
         )
     }
@@ -480,19 +480,19 @@ internal fun SettingsDialogsHost(
             title = { Text(stringResource(R.string.enable_high_performance_title)) },
             text = { Text(stringResource(R.string.enable_high_performance_confirmation)) },
             confirmButton = {
-                TextButton(
+                ReChordTextButton(
+                    text = stringResource(R.string.enable),
                     onClick = {
                         onDismissPerformanceConfirmation()
                         AppSettings.setHighPerformanceMode(true)
                     },
-                ) {
-                    Text(stringResource(R.string.enable))
-                }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { onDismissPerformanceConfirmation() }) {
-                    Text(stringResource(R.string.not_yet))
-                }
+                ReChordTextButton(
+                    text = stringResource(R.string.not_yet),
+                    onClick = { onDismissPerformanceConfirmation() },
+                )
             },
         )
     }
@@ -513,17 +513,19 @@ internal fun SettingsDialogsHost(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    AppSettings.setListenBrainzToken(tokenInput.trim())
-                    onDismissListenBrainzTokenDialog()
-                }) {
-                    Text(stringResource(R.string.save))
-                }
+                ReChordTextButton(
+                    text = stringResource(R.string.save),
+                    onClick = {
+                        AppSettings.setListenBrainzToken(tokenInput.trim())
+                        onDismissListenBrainzTokenDialog()
+                    },
+                )
             },
             dismissButton = {
-                TextButton(onClick = { onDismissListenBrainzTokenDialog() }) {
-                    Text(stringResource(R.string.cancel))
-                }
+                ReChordTextButton(
+                    text = stringResource(R.string.cancel),
+                    onClick = { onDismissListenBrainzTokenDialog() },
+                )
             },
         )
     }

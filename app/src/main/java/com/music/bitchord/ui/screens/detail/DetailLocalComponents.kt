@@ -107,6 +107,7 @@ internal data class DetailListLayoutSpec(
 
 internal fun computeDetailListLayoutSpec(
     searching: Boolean,
+    hasHeader: Boolean = true,
     hasAlbumAbout: Boolean,
     hasTabsOrNote: Boolean,
     hasScanBanner: Boolean,
@@ -116,7 +117,7 @@ internal fun computeDetailListLayoutSpec(
     hasBreadcrumbsRow: Boolean,
     childFolderCount: Int,
 ): DetailListLayoutSpec {
-    val tabsRowIndex = 1 + (if (searching) 1 else 0) + (if (hasAlbumAbout) 1 else 0)
+    val tabsRowIndex = (if (hasHeader) 1 else 0) + (if (searching) 1 else 0) + (if (hasAlbumAbout) 1 else 0)
     val contentStartIndex = tabsRowIndex +
         (if (hasTabsOrNote) 1 else 0) +
         (if (hasScanBanner) 1 else 0) +

@@ -5,6 +5,8 @@
  */
 package com.music.bitchord.ui.player
 
+import com.music.bitchord.ui.components.glass.LANDSCAPE_ASPECT_TOLERANCE
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,9 +31,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.glass.ReChordGlassTextField
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -194,12 +196,13 @@ fun VinylAppearanceEditor(
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                TextButton(onClick = {
-                                    accentInput = ""
-                                    onChange(value.copy(secondaryColor = null))
-                                }) {
-                                    Text(stringResource(Res.string.vinyl_automatic))
-                                }
+                                ReChordTextButton(
+                                    text = stringResource(Res.string.vinyl_automatic),
+                                    onClick = {
+                                        accentInput = ""
+                                        onChange(value.copy(secondaryColor = null))
+                                    },
+                                )
                             }
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -219,12 +222,11 @@ fun VinylAppearanceEditor(
                             }
                         }
 
-                        TextButton(
+                        ReChordTextButton(
+                            text = stringResource(Res.string.vinyl_hex_codes),
                             onClick = { showHex = !showHex },
                             modifier = Modifier.align(Alignment.Start),
-                        ) {
-                            Text(stringResource(Res.string.vinyl_hex_codes))
-                        }
+                        )
                         if (showHex) {
                             VinylHexField(colorInput, stringResource(Res.string.vinyl_custom_hex)) { input, color ->
                                 colorInput = input
@@ -318,7 +320,7 @@ fun VinylAppearanceEditor(
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
         val bounded = maxHeight != androidx.compose.ui.unit.Dp.Infinity
         val height = if (bounded) maxHeight else availableHeight ?: 520.dp
-        val useWideLandscape = maxWidth >= 520.dp && maxWidth > height
+        val useWideLandscape = maxWidth >= 520.dp && height > 0.dp && (maxWidth.value / height.value) >= LANDSCAPE_ASPECT_TOLERANCE
         // The preview stays put; only the options scroll.
         if (useWideLandscape) {
             val rightCols = ((maxWidth * 0.56f) / 98.dp).toInt().coerceIn(3, 5)
@@ -435,17 +437,18 @@ internal fun VinylColorDot(
 @Composable
 private fun VinylHexField(input: String, label: String, onColor: (String, Int?) -> Unit) {
     val error = input.isNotEmpty() && input.length != 6
-    OutlinedTextField(
+    ReChordGlassTextField(
         value = input,
         onValueChange = { typed ->
             val hex = typed.uppercase().filter { it in "0123456789ABCDEF" }.take(6)
             val rgb = if (hex.length == 6) hex.toIntOrNull(16)?.or(0xFF000000.toInt()) else null
             onColor(hex, rgb)
         },
-        label = { Text(label) },
-        prefix = { Text("#") },
-        supportingText = if (error) { { Text(stringResource(Res.string.vinyl_hex_error)) } } else null,
+        placeholder = "FFFFFF",
+        label = label,
+        prefix = "#",
         isError = error,
+        errorText = if (error) stringResource(Res.string.vinyl_hex_error) else null,
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
         modifier = Modifier.fillMaxWidth(),

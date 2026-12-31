@@ -40,6 +40,8 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
+import com.music.bitchord.ui.components.chrome.LocalStartRailClearance
+import com.music.bitchord.ui.components.glass.resolveSideBySideChrome
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -105,14 +107,10 @@ import androidx.core.os.LocaleListCompat
 import com.music.bitchord.data.LocaleTags
 import com.music.bitchord.data.lyrics.translationLanguageName
 import com.music.bitchord.ui.components.SUPPORTED_LANGUAGES
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Button
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
@@ -329,6 +327,7 @@ internal fun SettingsCategoryList(
             SettingsRow(
                 icon = category.icon,
                 title = stringResource(category.title),
+                selected = LocalSelectedSettingsCategory.current == category,
                 onClick = { onOpen(category) },
             )
         }
@@ -515,7 +514,8 @@ fun SettingsChoicePage(
     // screen and scroll their own options, so the page around them must not.
     val appMode by AppSettings.appMode.collectAsStateWithLifecycle()
     val localOnly = appMode == com.music.bitchord.data.settings.AppMode.LOCAL_ONLY
-    val landscapeWindow = windowWidth > windowHeight && windowWidth >= 560.dp
+    val railActive = LocalStartRailClearance.current > 0.dp
+    val landscapeWindow = railActive || resolveSideBySideChrome(windowWidth.value, windowHeight.value)
     val editorPage = choice == SettingsChoiceKind.VINYL_APPEARANCE || choice == SettingsChoiceKind.TAPE_DECK_APPEARANCE ||
         choice == SettingsChoiceKind.SPEAKER_APPEARANCE
     val fixedPage = editorPage || (
@@ -539,7 +539,7 @@ fun SettingsChoicePage(
             end = contentPadding.calculateEndPadding(direction),
             bottom = 0.dp,
         )
-    } else if (fixedPage && landscapeWindow) {
+    } else if (fixedPage && landscapeWindow && !railActive) {
         val direction = LocalLayoutDirection.current
         val oneRow = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp
         PaddingValues(
@@ -863,9 +863,10 @@ private fun SecureDnsChoiceSection(onChosen: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    Button(onClick = saveCustom) {
-                        Text(stringResource(R.string.save))
-                    }
+                    ReChordPrimaryButton(
+                        text = stringResource(R.string.save),
+                        onClick = saveCustom,
+                    )
                 }
             }
         }

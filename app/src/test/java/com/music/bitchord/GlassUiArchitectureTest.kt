@@ -88,6 +88,39 @@ class GlassUiArchitectureTest {
         )
     }
 
+    @Test
+    fun allButtonsUseUnifiedGlassButtons() {
+        val allowed = setOf(
+            "sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/components/glass/GlassButtons.kt",
+        )
+        val violations = findDisallowedCalls(
+            pattern = Regex("""(?<![A-Za-z0-9_])(Button|OutlinedButton|TextButton|FilledTonalButton|ElevatedButton)\s*\("""),
+            allowedRelativePaths = allowed,
+        )
+        assertTrue(
+            "Raw Material button calls found outside GlassButtons.kt:\n${violations.joinToString("\n")}\n" +
+                "Use ReChordPrimaryButton, ReChordGlassButton, or ReChordTextButton from com.music.bitchord.ui.components.glass instead.",
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun allInputsTogglesAndSlidersUseUnifiedGlassControls() {
+        val allowed = setOf(
+            "sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/components/glass/GlassControls.kt",
+            "sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/components/glass/GlassToggles.kt",
+        )
+        val violations = findDisallowedCalls(
+            pattern = Regex("""(?<![A-Za-z0-9_])(OutlinedTextField|TextField|Slider|Switch|Checkbox|RadioButton)\s*\("""),
+            allowedRelativePaths = allowed,
+        )
+        assertTrue(
+            "Raw Material input/toggle/slider calls found outside sharedUi/.../glass/:\n${violations.joinToString("\n")}\n" +
+                "Use ReChordGlassTextField, IosSwitch, ReChordGlassCheckbox, or ReChordGlassSlider instead.",
+            violations.isEmpty(),
+        )
+    }
+
     private fun findDisallowedCalls(
         pattern: Regex,
         allowedRelativePaths: Set<String>,

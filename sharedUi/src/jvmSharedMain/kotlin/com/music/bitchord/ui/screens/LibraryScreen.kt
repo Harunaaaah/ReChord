@@ -32,9 +32,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.music.bitchord.ui.components.SearchField
+import com.music.bitchord.ui.components.glass.ReChordTwoPaneLayout
 import com.music.bitchord.ui.components.glass.rechordGlassStickyBar
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import com.music.bitchord.ui.components.ShelfRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -53,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -141,56 +146,30 @@ fun LibraryScreen(
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val onDevice = stringResource(Res.string.on_device)
     val localArtistsTitle = stringResource(Res.string.local_artists)
-    com.music.bitchord.ui.components.ProvideShimmerClock(active = !localOnly && signedIn && state is UiState.Loading) {
-    PullToRefresh(
-        refreshing = refreshing,
-        onRefresh = onRefresh,
-        state = pullState,
-        modifier = modifier,
-    ) {
-        Box(Modifier.fillMaxSize()) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = contentPadding,
-        ) {
-            if (showTitle) {
-                item {
-                    Text(
-                        text = stringResource(Res.string.library),
-                        style = MaterialTheme.typography.displayLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
-                    )
-                }
+    val shelvesContent: LazyListScope.() -> Unit = {
+        if (deviceItems.isNotEmpty()) {
+            item(key = "shelf:$onDevice") {
+                val onDeviceShelf = HomeShelf(title = onDevice, items = deviceItems)
+                LibraryGridShelf(
+                    shelf = onDeviceShelf,
+                    onItemClick = onShelfItemClick,
+                    onItemLongPress = onShelfItemLongPress,
+                    onShowAll = { onShowAll(onDeviceShelf) },
+                )
             }
-            item(key = "replay") { replay() }
-            if (links.isNotEmpty()) {
-                item(key = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick) }
+        }
+        if (favoriteLocalArtists.isNotEmpty()) {
+            item(key = "shelf:local_artists") {
+                val localArtistsShelf = HomeShelf(title = localArtistsTitle, items = favoriteLocalArtists)
+                LibraryGridShelf(
+                    shelf = localArtistsShelf,
+                    onItemClick = onShelfItemClick,
+                    onItemLongPress = onShelfItemLongPress,
+                    onShowAll = { onShowAll(localArtistsShelf) },
+                )
             }
-            if (deviceItems.isNotEmpty()) {
-                item(key = "shelf:$onDevice") {
-                    val onDeviceShelf = HomeShelf(title = onDevice, items = deviceItems)
-                    LibraryGridShelf(
-                        shelf = onDeviceShelf,
-                        onItemClick = onShelfItemClick,
-                        onItemLongPress = onShelfItemLongPress,
-                        onShowAll = { onShowAll(onDeviceShelf) },
-                    )
-                }
-            }
-            if (favoriteLocalArtists.isNotEmpty()) {
-                item(key = "shelf:local_artists") {
-                    val localArtistsShelf = HomeShelf(title = localArtistsTitle, items = favoriteLocalArtists)
-                    LibraryGridShelf(
-                        shelf = localArtistsShelf,
-                        onItemClick = onShelfItemClick,
-                        onItemLongPress = onShelfItemLongPress,
-                        onShowAll = { onShowAll(localArtistsShelf) },
-                    )
-                }
-            }
-            if (localOnly) return@LazyColumn
+        }
+        if (!localOnly) {
             if (!signedIn) {
                 item(key = "shelf:$PLAYLISTS") {
                     val emptyPlaylists = HomeShelf(PLAYLISTS, emptyList())
@@ -210,59 +189,144 @@ fun LibraryScreen(
                         onAction = onSignIn,
                     )
                 }
-                return@LazyColumn
-            }
-            when (state) {
-                is UiState.Loading -> librarySkeleton()
-                is UiState.Error -> item {
-                    MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
-                }
-                is UiState.Success -> {
-                    // A fresh account has no Playlists shelf at all, and that
-                    // is exactly the account most in need of the button that
-                    // makes one — so the row is drawn either way, empty but
-                    // for the tile that creates the first playlist.
-                    val shelves = state.data.shelves
-                    if (shelves.none { it.title == PLAYLISTS }) {
-                        item(key = "shelf:$PLAYLISTS") {
-                            val emptyPlaylists = HomeShelf(PLAYLISTS, emptyList())
-                            PlaylistShelf(
-                                shelf = emptyPlaylists,
-                                onItemClick = onShelfItemClick,
-                                onItemLongPress = onShelfItemLongPress,
-                                onNewPlaylist = onNewPlaylist,
-                                onImportSpotifyPlaylist = onImportSpotifyPlaylist,
-                                onShowAll = { onShowAll(emptyPlaylists) },
-                            )
-                        }
+            } else {
+                when (state) {
+                    is UiState.Loading -> librarySkeleton()
+                    is UiState.Error -> item {
+                        MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                     }
-                    shelves.forEach { shelf ->
-                        item(key = "shelf:${shelf.title}", contentType = if (shelf.title == PLAYLISTS) "library:playlists" else "library:shelf") {
-                            if (shelf.title == PLAYLISTS) {
-                                val pinnedFirst = shelf.pinnedFirst(pinnedPlaylists)
+                    is UiState.Success -> {
+                        val shelves = state.data.shelves
+                        if (shelves.none { it.title == PLAYLISTS }) {
+                            item(key = "shelf:$PLAYLISTS") {
+                                val emptyPlaylists = HomeShelf(PLAYLISTS, emptyList())
                                 PlaylistShelf(
-                                    shelf = pinnedFirst,
+                                    shelf = emptyPlaylists,
                                     onItemClick = onShelfItemClick,
                                     onItemLongPress = onShelfItemLongPress,
                                     onNewPlaylist = onNewPlaylist,
                                     onImportSpotifyPlaylist = onImportSpotifyPlaylist,
-                                    onShowAll = { onShowAll(pinnedFirst) },
-                                    pinnedPlaylists = pinnedPlaylists,
+                                    onShowAll = { onShowAll(emptyPlaylists) },
                                 )
-                            } else {
-                                LibraryGridShelf(
-                                    shelf = shelf,
-                                    onItemClick = onShelfItemClick,
-                                    onItemLongPress = onShelfItemLongPress,
-                                    onShowAll = { onShowAll(shelf) },
-                                )
+                            }
+                        }
+                        shelves.forEach { shelf ->
+                            item(key = "shelf:${shelf.title}", contentType = if (shelf.title == PLAYLISTS) "library:playlists" else "library:shelf") {
+                                if (shelf.title == PLAYLISTS) {
+                                    val pinnedFirst = shelf.pinnedFirst(pinnedPlaylists)
+                                    PlaylistShelf(
+                                        shelf = pinnedFirst,
+                                        onItemClick = onShelfItemClick,
+                                        onItemLongPress = onShelfItemLongPress,
+                                        onNewPlaylist = onNewPlaylist,
+                                        onImportSpotifyPlaylist = onImportSpotifyPlaylist,
+                                        onShowAll = { onShowAll(pinnedFirst) },
+                                        pinnedPlaylists = pinnedPlaylists,
+                                    )
+                                } else {
+                                    LibraryGridShelf(
+                                        shelf = shelf,
+                                        onItemClick = onShelfItemClick,
+                                        onItemLongPress = onShelfItemLongPress,
+                                        onShowAll = { onShowAll(shelf) },
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
         }
-        }
+    }
+    com.music.bitchord.ui.components.ProvideShimmerClock(active = !localOnly && signedIn && state is UiState.Loading) {
+    PullToRefresh(
+        refreshing = refreshing,
+        onRefresh = onRefresh,
+        state = pullState,
+        modifier = modifier,
+    ) {
+        val headerItemCount = (if (showTitle) 1 else 0) + 1 + (if (links.isNotEmpty()) 1 else 0)
+        var lastTwoPane by remember { mutableStateOf<Boolean?>(null) }
+        var wasOnSingleHeader by remember { mutableStateOf(true) }
+        var wasAtEndPaneTop by remember { mutableStateOf(true) }
+        ReChordTwoPaneLayout(
+            modifier = Modifier.fillMaxSize(),
+            startFraction = 0.38f,
+            minStartDp = 256.dp,
+            maxStartDp = 340.dp,
+            singlePane = {
+                LaunchedEffect(Unit) {
+                    if (lastTwoPane == true && wasAtEndPaneTop) {
+                        listState.scrollToItem(0, 0)
+                    }
+                    lastTwoPane = false
+                }
+                LaunchedEffect(listState, headerItemCount) {
+                    snapshotFlow { listState.firstVisibleItemIndex < headerItemCount }
+                        .collect { wasOnSingleHeader = it }
+                }
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = contentPadding,
+                ) {
+                    if (showTitle) {
+                        item(key = "title") {
+                            Text(
+                                text = stringResource(Res.string.library),
+                                style = MaterialTheme.typography.displayLarge,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+                            )
+                        }
+                    }
+                    item(key = "replay") { replay() }
+                    if (links.isNotEmpty()) {
+                        item(key = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick) }
+                    }
+                    shelvesContent()
+                }
+            },
+            startPane = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(contentPadding),
+                ) {
+                    if (showTitle) {
+                        Text(
+                            text = stringResource(Res.string.library),
+                            style = MaterialTheme.typography.displayLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+                        )
+                    }
+                    replay()
+                    if (links.isNotEmpty()) {
+                        LibraryLinkList(links = links, onClick = onShelfItemClick)
+                    }
+                }
+            },
+            endPane = {
+                LaunchedEffect(Unit) {
+                    if (lastTwoPane == false && wasOnSingleHeader) {
+                        listState.scrollToItem(0, 0)
+                    }
+                    lastTwoPane = true
+                }
+                LaunchedEffect(listState) {
+                    snapshotFlow { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
+                        .collect { wasAtEndPaneTop = it }
+                }
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = contentPadding,
+                    content = shelvesContent,
+                )
+            },
+        )
     }
     }
 }

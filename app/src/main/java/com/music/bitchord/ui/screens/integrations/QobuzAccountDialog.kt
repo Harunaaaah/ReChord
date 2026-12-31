@@ -8,18 +8,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import com.music.bitchord.ui.icons.rounded.Visibility
 import com.music.bitchord.ui.icons.rounded.VisibilityOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
+import com.music.bitchord.ui.components.glass.ReChordGlassButton
 import com.music.bitchord.ui.components.glass.ReChordGlassTextField
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -110,21 +109,15 @@ internal fun QobuzAccountDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    OutlinedButton(
+                    ReChordGlassButton(
+                        text = stringResource(R.string.qobuz_sign_in_again),
                         onClick = {
                             onDismiss()
                             onOpenWebLogin()
                         },
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.qobuz_sign_in_again),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    )
                 } else {
                     Text(
                         text = stringResource(R.string.qobuz_vpn_regional_note),
@@ -132,25 +125,15 @@ internal fun QobuzAccountDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
-                    Button(
+                    ReChordPrimaryButton(
+                        text = stringResource(R.string.qobuz_sign_in_web),
                         onClick = {
                             onDismiss()
                             onOpenWebLogin()
                         },
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.qobuz_sign_in_web),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    )
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
@@ -251,21 +234,19 @@ internal fun QobuzAccountDialog(
         },
         confirmButton = {
             if (account.isSignedIn) {
-                TextButton(
+                ReChordTextButton(
+                    text = stringResource(R.string.sign_out),
                     onClick = {
                         QobuzAuth.signOut()
                         SourceRegistry.onQobuzAuthChanged(signedIn = false)
                         onDismiss()
                     },
-                ) {
-                    Text(
-                        text = stringResource(R.string.sign_out),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+                    destructive = true,
+                )
             } else {
                 val canSubmit = !busy && authToken.isNotBlank()
-                TextButton(
+                ReChordTextButton(
+                    text = stringResource(R.string.sign_in),
                     enabled = canSubmit,
                     onClick = {
                         busy = true
@@ -305,18 +286,15 @@ internal fun QobuzAccountDialog(
                             }
                         }
                     },
-                ) {
-                    Text(stringResource(R.string.sign_in))
-                }
+                )
             }
         },
         dismissButton = {
-            TextButton(
+            ReChordTextButton(
+                text = stringResource(R.string.close),
                 enabled = !busy,
                 onClick = onDismiss,
-            ) {
-                Text(stringResource(R.string.close))
-            }
+            )
         },
     )
 }

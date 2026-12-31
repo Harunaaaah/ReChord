@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -51,9 +54,9 @@ import com.music.bitchord.ui.components.DacVolumeKeys
 import com.music.bitchord.ui.components.chrome.IosSwitch
 import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
 import com.music.bitchord.ui.components.glass.ReChordGlassModalBottomSheet
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import com.music.bitchord.ui.components.glass.rechordGlassInput
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -74,6 +77,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import com.music.bitchord.ui.components.glass.ReChordTwoPaneLayout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
@@ -320,7 +325,8 @@ fun ListenTogetherScreen(
                 )
             },
             confirmButton = {
-                TextButton(
+                ReChordTextButton(
+                    text = stringResource(R.string.listen_together_custom_server_switch_and_join),
                     onClick = {
                         val toJoin = codeToJoin
                         val toSet = serverToSet
@@ -331,23 +337,17 @@ fun ListenTogetherScreen(
                         openPartyPreview(toJoin, toSet.ifBlank { null })
                         onInviteHandled()
                     },
-                ) {
-                    Text(
-                        stringResource(R.string.listen_together_custom_server_switch_and_join),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+                    textStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                )
             },
             dismissButton = {
-                TextButton(
+                ReChordTextButton(
+                    text = stringResource(R.string.cancel),
                     onClick = {
                         pendingServerSwitchInvite = null
                         onInviteHandled()
                     },
-                ) {
-                    Text(stringResource(R.string.cancel))
-                }
+                )
             },
         )
     }
@@ -480,12 +480,7 @@ fun ListenTogetherScreen(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
-    ) {
+    val partySessionControls: @Composable () -> Unit = {
         SettingsPageTitle(stringResource(R.string.listen_together))
 
         if (!signedIn) {
@@ -514,23 +509,15 @@ fun ListenTogetherScreen(
                 },
             )
         } else {
-            InAParty(
+            InAPartyControls(
                 state = state,
                 onCopy = { clipboard.setText(AnnotatedString(state.code.orEmpty())) },
                 onShare = { sheet = PartySheet.Invite },
-                onShareLink = shareInvite,
-                onLeave = { scope.launch { ListenTogether.leaveParty() } },
-                onSetCapacity = ListenTogether::setMaxMembers,
-                onSetHostOnlyControl = ListenTogether::setHostOnlyControl,
-                onKick = ListenTogether::kick,
             )
-            // Inside the party branch on purpose. A log of who skipped what is
-            // a thing to look back over while a party is running; on the page
-            // that offers to start one it is a list of somebody else's evening,
-            // under a button that has not been pressed yet.
-            PartyActivityList(activity)
         }
+    }
 
+    val errorMessageSection: @Composable () -> Unit = {
         // Only when nothing is covering it. A sheet is a drawer over the bottom
         // of this page, and every failure it can produce is already shown
         // inside it — printing the same line down here as well means printing
@@ -545,18 +532,39 @@ fun ListenTogetherScreen(
                 )
             }
         }
+    }
 
-        // Last, and empty by default. Nobody setting up a party needs to think
-        // about an address — there is one built in — so this is where somebody
-        // running their own server comes looking, rather than the first thing
-        // everybody else has to read past.
-        //
-        // A row and a dialog rather than a box sitting open on the page. An
-        // address is typed once and then never again, and a field left on
-        // screen has to explain itself continuously: what the Save beside it
-        // applies to, why it greys out, what becomes of a half-typed address
-        // when the page is scrolled away from. Behind a row there is nothing
-        // half-typed to explain — the same shape as the ListenBrainz token.
+    val leavePartySection: @Composable () -> Unit = {
+        if (state.inParty) {
+            SettingsGroup {
+                SettingsRow(
+                    icon = SfIcons.Logout,
+                    title = stringResource(R.string.listen_together_leave),
+                    subtitle = stringResource(R.string.listen_together_leave_subtitle),
+                    onClick = { scope.launch { ListenTogether.leaveParty() } },
+                )
+            }
+        }
+    }
+
+    val partyMembersSection: @Composable () -> Unit = {
+        if (state.inParty) {
+            InAPartyMembers(
+                state = state,
+                onSetCapacity = ListenTogether::setMaxMembers,
+                onSetHostOnlyControl = ListenTogether::setHostOnlyControl,
+                onKick = ListenTogether::kick,
+            )
+        }
+    }
+
+    val partyActivitySection: @Composable () -> Unit = {
+        if (state.inParty) {
+            PartyActivityList(activity)
+        }
+    }
+
+    val customServerSection: @Composable () -> Unit = {
         SettingsGroup(
             header = stringResource(R.string.listen_together_custom_server),
             footer = stringResource(R.string.listen_together_custom_server_footer),
@@ -588,9 +596,70 @@ fun ListenTogetherScreen(
                 trailing = if (busy) ({ Spinner() }) else null,
             )
         }
-
-        Spacer(Modifier.height(32.dp))
     }
+
+    val layoutDir = LocalLayoutDirection.current
+    val startPadding = PaddingValues(
+        start = contentPadding.calculateStartPadding(layoutDir),
+        top = contentPadding.calculateTopPadding(),
+        end = 0.dp,
+        bottom = contentPadding.calculateBottomPadding(),
+    )
+    val endPadding = PaddingValues(
+        start = 0.dp,
+        top = contentPadding.calculateTopPadding(),
+        end = contentPadding.calculateEndPadding(layoutDir),
+        bottom = contentPadding.calculateBottomPadding(),
+    )
+
+    ReChordTwoPaneLayout(
+        modifier = modifier.fillMaxSize(),
+        startFraction = 0.42f,
+        minStartDp = 260.dp,
+        maxStartDp = 380.dp,
+        singlePane = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(contentPadding),
+            ) {
+                partySessionControls()
+                partyMembersSection()
+                leavePartySection()
+                partyActivitySection()
+                errorMessageSection()
+                customServerSection()
+                Spacer(Modifier.height(32.dp))
+            }
+        },
+        startPane = {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(startPadding),
+            ) {
+                partySessionControls()
+                leavePartySection()
+                errorMessageSection()
+                Spacer(Modifier.height(32.dp))
+            }
+        },
+        endPane = {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(endPadding),
+            ) {
+                partyMembersSection()
+                partyActivitySection()
+                customServerSection()
+                Spacer(Modifier.height(32.dp))
+            }
+        },
+    )
 }
 
 /**
@@ -838,15 +907,10 @@ private fun CodeCell(
 }
 
 @Composable
-private fun InAParty(
+private fun InAPartyControls(
     state: ListenTogether.State,
     onCopy: () -> Unit,
     onShare: () -> Unit,
-    onShareLink: () -> Unit,
-    onLeave: () -> Unit,
-    onSetCapacity: (Int) -> Unit,
-    onSetHostOnlyControl: (Boolean) -> Unit,
-    onKick: (String) -> Unit,
 ) {
     SettingsGroup(
         header = stringResource(R.string.listen_together_code),
@@ -879,7 +943,15 @@ private fun InAParty(
     }
 
     NowPlayingInTheParty(state)
+}
 
+@Composable
+private fun InAPartyMembers(
+    state: ListenTogether.State,
+    onSetCapacity: (Int) -> Unit,
+    onSetHostOnlyControl: (Boolean) -> Unit,
+    onKick: (String) -> Unit,
+) {
     SettingsGroup(
         header = stringResource(
             R.string.listen_together_listening,
@@ -901,9 +973,19 @@ private fun InAParty(
                     )
                     Text(stringResource(R.string.listen_together_host_controls), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = { onSetCapacity(state.maxMembers - 1) }, enabled = state.maxMembers > maxOf(2, state.members.size)) { Text("−", color = MaterialTheme.colorScheme.onSurface) }
+                ReChordTextButton(
+                    text = "−",
+                    onClick = { onSetCapacity(state.maxMembers - 1) },
+                    enabled = state.maxMembers > maxOf(2, state.members.size),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                )
                 Text("${state.maxMembers}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(28.dp), textAlign = TextAlign.Center)
-                TextButton(onClick = { onSetCapacity(state.maxMembers + 1) }, enabled = state.maxMembers < 10) { Text("+", color = MaterialTheme.colorScheme.onSurface) }
+                ReChordTextButton(
+                    text = "+",
+                    onClick = { onSetCapacity(state.maxMembers + 1) },
+                    enabled = state.maxMembers < 10,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                )
             }
             RowDivider()
             SettingsRow(
@@ -924,15 +1006,6 @@ private fun InAParty(
             if (index > 0) RowDivider()
             MemberRow(member = member, isYou = member.memberId == state.you?.memberId, canKick = state.you?.isHost == true && !member.isHost, onKick = { onKick(member.memberId) })
         }
-    }
-
-    SettingsGroup {
-        SettingsRow(
-            icon = SfIcons.Logout,
-            title = stringResource(R.string.listen_together_leave),
-            subtitle = stringResource(R.string.listen_together_leave_subtitle),
-            onClick = onLeave,
-        )
     }
 }
 
@@ -1084,7 +1157,11 @@ private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = fa
             Spacer(Modifier.width(8.dp))
             Badge(stringResource(R.string.listen_together_host))
         } else if (canKick) {
-            TextButton(onClick = onKick) { Text(stringResource(R.string.listen_together_remove)) }
+            ReChordTextButton(
+                text = stringResource(R.string.listen_together_remove),
+                onClick = onKick,
+                destructive = true,
+            )
         }
     }
 }

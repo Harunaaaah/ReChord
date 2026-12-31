@@ -236,7 +236,7 @@ internal fun rememberLayoutTransport(
 
 private val LocalPlaybackPillWidth = compositionLocalOf { 52.dp }
 
-private fun playbackPillHeight(width: Dp): Dp = (width * 0.92f).coerceIn(38.dp, 48.dp)
+private fun playbackPillHeight(width: Dp): Dp = (width * 0.92f).coerceIn(32.dp, 48.dp)
 
 @Composable
 private fun AdaptivePlaybackPillRow(
@@ -247,7 +247,7 @@ private fun AdaptivePlaybackPillRow(
     BoxWithConstraints(modifier) {
         val count = buttonCount.coerceAtLeast(1)
         val gap = if (maxWidth < 290.dp) 2.dp else 4.dp
-        val pillWidth = ((maxWidth - gap * (count - 1)) / count).coerceIn(36.dp, 52.dp)
+        val pillWidth = ((maxWidth - gap * (count - 1)) / count).coerceIn(28.dp, 52.dp)
         CompositionLocalProvider(LocalPlaybackPillWidth provides pillWidth) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -271,7 +271,12 @@ private fun PlaybackPill(
     extraOffsetX: Dp = 0.dp,
     onClick: () -> Unit,
 ) {
-    val iconSize = if (LocalPlaybackPillWidth.current < 44.dp) 20.dp else 23.dp
+    val pillW = LocalPlaybackPillWidth.current
+    val iconSize = when {
+        pillW < 36.dp -> 16.dp
+        pillW < 44.dp -> 20.dp
+        else -> 23.dp
+    }
     PlaybackPillFrame(onClick, enabled, modifier, reduced = reduced, extraScale = extraScale, extraOffsetX = extraOffsetX) {
         Icon(
             icon,
@@ -292,7 +297,12 @@ private fun PlaybackPill(
     extraOffsetX: Dp = 0.dp,
     onClick: () -> Unit,
 ) {
-    val iconSize = if (LocalPlaybackPillWidth.current < 44.dp) 19.dp else 22.dp
+    val pillW = LocalPlaybackPillWidth.current
+    val iconSize = when {
+        pillW < 36.dp -> 15.dp
+        pillW < 44.dp -> 19.dp
+        else -> 22.dp
+    }
     PlaybackPillFrame(onClick, enabled, reduced = reduced, extraScale = extraScale, extraOffsetX = extraOffsetX) {
         Icon(
             painterResource(icon), description, modifier = Modifier.size(iconSize),
@@ -313,8 +323,8 @@ private fun PlaybackPillFrame(
 ) {
     val pillW = LocalPlaybackPillWidth.current
     val pillH = playbackPillHeight(pillW)
-    val capsuleW = (pillW - 6.dp).coerceAtLeast(32.dp)
-    val capsuleH = (pillH - 9.dp).coerceAtLeast(31.dp)
+    val capsuleW = if (pillW < 36.dp) (pillW - 3.dp).coerceAtLeast(25.dp) else (pillW - 6.dp).coerceAtLeast(32.dp)
+    val capsuleH = if (pillW < 36.dp) (pillH - 4.dp).coerceAtLeast(25.dp) else (pillH - 9.dp).coerceAtLeast(31.dp)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(

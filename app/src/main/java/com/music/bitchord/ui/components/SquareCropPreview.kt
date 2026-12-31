@@ -20,11 +20,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import com.music.bitchord.ui.icons.rounded.RestartAlt
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -213,23 +212,19 @@ internal fun SquareCropPreview(
                 color = scheme.onSurfaceVariant,
             )
             if (isModified) {
-                TextButton(
+                ReChordTextButton(
+                    text = stringResource(R.string.artwork_reset_crop),
                     onClick = { currentOnCropChange(SquareCropSpec()) },
                     enabled = enabled,
-                    colors = ButtonDefaults.textButtonColors(contentColor = scheme.onSurface),
-                ) {
-                    Icon(
-                        Icons.Rounded.RestartAlt,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = stringResource(R.string.artwork_reset_crop),
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
+                    contentColor = scheme.onSurface,
+                    leadingIcon = {
+                        Icon(
+                            Icons.Rounded.RestartAlt,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                )
             }
         }
     }

@@ -332,8 +332,13 @@ internal fun LandscapePlayerLayout(
 
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val safeHeight = (maxHeight - safeTop - safeBottom).coerceAtLeast(0.dp)
-                val compact = safeHeight < LANDSCAPE_COMPACT_HEIGHT
-                val gutter = if (compact) LANDSCAPE_GUTTER_COMPACT else PLAYER_GUTTER
+                val compactCover = maxWidth < 460.dp
+                val compact = safeHeight < LANDSCAPE_COMPACT_HEIGHT || compactCover
+                val gutter = when {
+                    compactCover -> 8.dp
+                    compact -> LANDSCAPE_GUTTER_COMPACT
+                    else -> PLAYER_GUTTER
+                }
                 val footerBottom = landscapeFooterBottomPadding(safeHeight)
                 val halfWidth = maxWidth / 2
                 val (footerStart, footerEnd) = landscapeFullBleedFooterHorizontalPadding(
@@ -445,13 +450,33 @@ internal fun LandscapePlayerLayout(
             ) {
                 val safeHeight = (maxHeight - visibleTop - safeBottom).coerceAtLeast(0.dp)
                 val compact = safeHeight < LANDSCAPE_COMPACT_HEIGHT
-                val gutter = if (compact) LANDSCAPE_GUTTER_COMPACT else PLAYER_GUTTER
+                val compactCover = maxWidth < 460.dp
+                val gutter = when {
+                    compactCover -> 10.dp
+                    compact -> LANDSCAPE_GUTTER_COMPACT
+                    else -> PLAYER_GUTTER
+                }
                 val footerBottom = landscapeFooterBottomPadding(safeHeight)
                 val rowWidth = minOf(maxWidth, LANDSCAPE_PLAYER_MAX_WIDTH)
-                val leftWeight = if (compact && rowWidth > safeHeight * 1.9f) 0.45f else 0.5f
+                val leftWeight = when {
+                    compactCover -> 0.42f
+                    compact && rowWidth > safeHeight * 1.9f -> 0.45f
+                    else -> 0.5f
+                }
                 val rightWeight = 1f - leftWeight
-                val leftStartPad = maxOf(safeStart, if (compact) 10.dp else 18.dp)
-                val leftEndPad = if (compact) 8.dp else 14.dp
+                val leftStartPad = maxOf(
+                    safeStart,
+                    when {
+                        compactCover -> 8.dp
+                        compact -> 10.dp
+                        else -> 18.dp
+                    },
+                )
+                val leftEndPad = when {
+                    compactCover -> 6.dp
+                    compact -> 8.dp
+                    else -> 14.dp
+                }
                 val narrowLeftFooter = (rowWidth * leftWeight - leftStartPad - leftEndPad) < 290.dp
 
                 Row(

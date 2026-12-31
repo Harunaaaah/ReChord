@@ -28,6 +28,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import com.music.bitchord.ui.components.chrome.LocalStartRailClearance
 import com.music.bitchord.ui.components.chrome.horizontalSafeInsets
 import com.music.bitchord.ui.components.chrome.liquidGlassRim
 import com.music.bitchord.ui.components.chrome.continuous
@@ -987,7 +988,8 @@ internal fun BoxScope.DetailFastScrollAndPinnedOverlays(
                                         .background(pageColor)
                                 },
                             )
-                            .windowInsetsPadding(horizontalSafeInsets),
+                            .windowInsetsPadding(horizontalSafeInsets)
+                            .padding(start = LocalStartRailClearance.current),
                     ) {
                         // The local search's filter field stays on screen with the tabs: a
                         // long result list should not need a scroll back up to change the
@@ -1057,7 +1059,12 @@ internal fun BoxScope.DetailFastScrollAndPinnedOverlays(
                                 else Modifier.background(pageColor),
                             )
                             .windowInsetsPadding(horizontalSafeInsets)
-                            .padding(top = topBarContentPadding(), start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 6.dp),
+                            .padding(
+                                top = topBarContentPadding(),
+                                start = PAGE_GUTTER + LocalStartRailClearance.current,
+                                end = PAGE_GUTTER,
+                                bottom = 6.dp,
+                            ),
                     ) {
                         LocalFolderSelectionBar(
                             folder = folder,

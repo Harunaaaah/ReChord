@@ -1,28 +1,33 @@
 package com.music.bitchord.ui.screens.integrations
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.windowInsetsPadding
 import com.music.bitchord.ui.icons.SfIcons
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import com.music.bitchord.ui.components.AppAmbientBackdrop
+import com.music.bitchord.ui.components.rememberAppAmbientBackdropState
 import com.music.bitchord.ui.components.chrome.IosSwitch
+import com.music.bitchord.ui.components.chrome.horizontalSafeInsets
+import com.music.bitchord.ui.components.glass.ReChordGlassTextField
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
+import com.music.bitchord.ui.components.glass.ReChordSubpageScaffold
+import com.music.bitchord.ui.components.glass.rechordGlassStickyBar
 import com.music.bitchord.ui.theme.stableStatusBarInsets
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +44,6 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.R
 import com.music.bitchord.ui.screens.local.label
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SpotifyCanvasAuthScreen(
     onNavigateUp: () -> Unit
@@ -49,75 +53,95 @@ fun SpotifyCanvasAuthScreen(
     val prioritizeSpotify by AppSettings.prioritizeSpotifyCanvas.collectAsStateWithLifecycle()
     var tokenInput by remember(currentToken) { mutableStateOf(currentToken) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.spotify_canvas_setup)) },
-                navigationIcon = {
+    val backdropState = rememberAppAmbientBackdropState(artworkUrl = null)
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            AppAmbientBackdrop(state = backdropState, modifier = Modifier.fillMaxSize())
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .rechordGlassStickyBar()
+                        // Kept clear of the status bar even while the player has it hidden.
+                        .windowInsetsPadding(stableStatusBarInsets())
+                        .windowInsetsPadding(horizontalSafeInsets)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     IconButton(onClick = onNavigateUp) {
                         Icon(
                             SfIcons.ArrowBack,
                             contentDescription = stringResource(R.string.back),
+                            tint = MaterialTheme.colorScheme.onBackground,
                         )
                     }
-                },
-                // Kept clear of the status bar even while the player has it hidden.
-                windowInsets = stableStatusBarInsets(),
-            )
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            Text(
-                text = stringResource(R.string.spotify_canvas_setup_description),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
+                    Text(
+                        text = stringResource(R.string.spotify_canvas_setup),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+                ReChordSubpageScaffold(
+                    modifier = Modifier
+                        .weight(1f)
+                        .navigationBarsPadding()
+                        .imePadding(),
+                    horizontalPadding = 16.dp,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 16.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.spotify_canvas_setup_description),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(bottom = 16.dp),
+                    )
 
-            SpotifyCanvasSettingToggle(
-                icon = SfIcons.MotionPhotosOff,
-                title = stringResource(R.string.disable_spotify_canvas),
-                subtitle = stringResource(R.string.disable_spotify_canvas_subtitle),
-                checked = disableSpotify,
-                onCheckedChange = AppSettings::setDisableSpotifyCanvas,
-            )
+                    SpotifyCanvasSettingToggle(
+                        icon = SfIcons.MotionPhotosOff,
+                        title = stringResource(R.string.disable_spotify_canvas),
+                        subtitle = stringResource(R.string.disable_spotify_canvas_subtitle),
+                        checked = disableSpotify,
+                        onCheckedChange = AppSettings::setDisableSpotifyCanvas,
+                    )
 
-            SpotifyCanvasSettingToggle(
-                icon = SfIcons.StarFill,
-                title = stringResource(R.string.prioritize_spotify_canvas),
-                subtitle = stringResource(R.string.prioritize_spotify_canvas_subtitle),
-                checked = prioritizeSpotify,
-                onCheckedChange = AppSettings::setPrioritizeSpotifyCanvas,
-                enabled = !disableSpotify,
-            )
-            
-            Text(
-                text = stringResource(R.string.spotify_canvas_setup_steps),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 16.dp, bottom = 24.dp)
-            )
+                    SpotifyCanvasSettingToggle(
+                        icon = SfIcons.StarFill,
+                        title = stringResource(R.string.prioritize_spotify_canvas),
+                        subtitle = stringResource(R.string.prioritize_spotify_canvas_subtitle),
+                        checked = prioritizeSpotify,
+                        onCheckedChange = AppSettings::setPrioritizeSpotifyCanvas,
+                        enabled = !disableSpotify,
+                    )
 
-            OutlinedTextField(
-                value = tokenInput,
-                onValueChange = { tokenInput = it },
-                label = { Text(stringResource(R.string.spdc_token)) },
-                modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
-                singleLine = true
-            )
+                    Text(
+                        text = stringResource(R.string.spotify_canvas_setup_steps),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 16.dp, bottom = 24.dp),
+                    )
 
-            Button(
-                onClick = { 
-                    AppSettings.setSpotifySpdcToken(tokenInput.trim())
-                    onNavigateUp()
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.save))
+                    ReChordGlassTextField(
+                        value = tokenInput,
+                        onValueChange = { tokenInput = it },
+                        placeholder = "",
+                        label = stringResource(R.string.spdc_token),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
+                    )
+
+                    ReChordPrimaryButton(
+                        text = stringResource(R.string.save),
+                        onClick = {
+                            AppSettings.setSpotifySpdcToken(tokenInput.trim())
+                            onNavigateUp()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
     }

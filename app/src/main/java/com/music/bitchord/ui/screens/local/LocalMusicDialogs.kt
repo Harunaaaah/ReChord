@@ -4,10 +4,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
-import androidx.compose.material3.ButtonDefaults
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -362,24 +361,23 @@ internal fun LocalMusicEffectsAndDialogs(
             title = { Text(stringResource(R.string.local_clear_library_confirm_title)) },
             text = { Text(stringResource(R.string.local_clear_library_confirm_message)) },
             confirmButton = {
-                TextButton(
+                ReChordTextButton(
+                    text = stringResource(R.string.local_clear_library),
                     onClick = {
                         onDismissClearConfirm()
                         LocalMusicDialogRequests.dismissDuplicateDialog()
                         viewModel.clearLocalLibrary()
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = AccentRed),
-                ) {
-                    Text(stringResource(R.string.local_clear_library), fontWeight = FontWeight.SemiBold)
-                }
+                    destructive = true,
+                    contentColor = AccentRed,
+                )
             },
             dismissButton = {
-                TextButton(
+                ReChordTextButton(
+                    text = stringResource(R.string.cancel),
                     onClick = onDismissClearConfirm,
-                    colors = ButtonDefaults.textButtonColors(contentColor = scheme.onSurface),
-                ) {
-                    Text(stringResource(R.string.cancel))
-                }
+                    contentColor = scheme.onSurface,
+                )
             },
         )
     }

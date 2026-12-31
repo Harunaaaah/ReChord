@@ -25,12 +25,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -358,12 +358,11 @@ fun QobuzLoginScreen(
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = retryLoad) {
-                    Text(
-                        text = stringResource(R.string.retry),
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                    )
-                }
+                ReChordTextButton(
+                    text = stringResource(R.string.retry),
+                    onClick = retryLoad,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                )
             }
         } else if (slowLoadHint && loadError == null && !webViewUnavailable) {
             Row(
@@ -379,12 +378,11 @@ fun QobuzLoginScreen(
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = retryLoad) {
-                    Text(
-                        text = stringResource(R.string.retry),
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                }
+                ReChordTextButton(
+                    text = stringResource(R.string.retry),
+                    onClick = retryLoad,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
             }
         }
 
@@ -606,9 +604,10 @@ fun QobuzLoginScreen(
                             textAlign = TextAlign.Center,
                         )
                         Spacer(Modifier.height(16.dp))
-                        Button(onClick = retryLoad) {
-                            Text(stringResource(R.string.retry))
-                        }
+                        ReChordPrimaryButton(
+                            text = stringResource(R.string.retry),
+                            onClick = retryLoad,
+                        )
                     }
                 }
                 !pageContentReady && !geoBlocked -> {

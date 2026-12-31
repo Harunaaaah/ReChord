@@ -34,13 +34,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import com.music.bitchord.ui.components.glass.ReChordGlassButton
+import com.music.bitchord.ui.components.glass.ReChordGlassTextField
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
+import com.music.bitchord.ui.components.glass.ReChordSubpageScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -142,11 +143,10 @@ internal fun DownloadSaveToChoicePage(
         add(DownloadSaveMode.PRIVATE)
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = ROW_INSET),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ReChordSubpageScaffold(
+        horizontalPadding = ROW_INSET,
+        verticalSpacing = 12.dp,
+        scrollable = false,
     ) {
         Box(
             modifier = Modifier
@@ -269,30 +269,23 @@ internal fun DownloadTemplateEditorPage(
         DownloadPathTemplate.DEFAULT_TEMPLATE
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = ROW_INSET),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ReChordSubpageScaffold(
+        horizontalPadding = ROW_INSET,
+        verticalSpacing = 12.dp,
+        scrollable = false,
     ) {
-        OutlinedTextField(
+        ReChordGlassTextField(
             value = draft,
             onValueChange = { draft = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.download_template_input_label)) },
+            placeholder = "",
+            label = stringResource(R.string.download_template_input_label),
             isError = !validation.isValid,
+            errorText = validation.error?.let { localizedValidationError(it) },
             singleLine = false,
             maxLines = 3,
             textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+            modifier = Modifier.fillMaxWidth(),
         )
-
-        validation.error?.let { err ->
-            Text(
-                text = localizedValidationError(err),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
 
         if (validation.warning == DownloadPathTemplate.ValidationWarning.PlaylistTagInSongTemplate) {
             Text(
@@ -421,15 +414,16 @@ internal fun DownloadTemplateEditorPage(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            OutlinedButton(
+            ReChordGlassButton(
+                text = stringResource(R.string.download_template_reset),
                 onClick = {
                     draft = TextFieldValue(text = defaultTemplate, selection = TextRange(defaultTemplate.length))
                 },
+                maxLines = 2,
                 modifier = Modifier.weight(1f),
-            ) {
-                Text(stringResource(R.string.download_template_reset))
-            }
-            Button(
+            )
+            ReChordPrimaryButton(
+                text = stringResource(R.string.download_template_save),
                 onClick = {
                     if (isPlaylist) {
                         AppSettings.setDownloadPlaylistTemplate(draft.text.trim())
@@ -439,10 +433,9 @@ internal fun DownloadTemplateEditorPage(
                     onSaved()
                 },
                 enabled = validation.isValid,
+                maxLines = 2,
                 modifier = Modifier.weight(1f),
-            ) {
-                Text(stringResource(R.string.download_template_save))
-            }
+            )
         }
     }
 }

@@ -90,10 +90,14 @@ internal fun FlowMood.labelRes(): StringResource = when (this) {
 internal fun HomeFlowCard(
     onPlayMood: (FlowMood, String) -> Unit,
     loadingMood: FlowMood? = null,
+    selectedMood: FlowMood? = null,
+    onSelectMood: ((FlowMood) -> Unit)? = null,
+    embeddedInRow: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    var selectedMood by rememberSaveable { mutableStateOf(FlowMood.FOR_YOU) }
-    val selectedLabel = stringResource(selectedMood.labelRes())
+    var localSelectedMood by rememberSaveable { mutableStateOf(FlowMood.FOR_YOU) }
+    val activeMood = selectedMood ?: localSelectedMood
+    val selectedLabel = stringResource(activeMood.labelRes())
 
     val colorScheme = MaterialTheme.colorScheme
     val background = colorScheme.background
@@ -118,14 +122,17 @@ internal fun HomeFlowCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER)
-            .padding(bottom = 22.dp),
+            .then(
+                if (embeddedInRow) Modifier
+                else Modifier.padding(horizontal = PAGE_GUTTER).padding(bottom = 22.dp),
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 640.dp)
+                .then(if (embeddedInRow) Modifier else Modifier.widthIn(max = 640.dp))
                 .fillMaxWidth()
+                .then(if (embeddedInRow) Modifier.heightIn(min = 196.dp) else Modifier)
                 .clip(FlowCardShape)
                 .background(cardSpec.fillColor, FlowCardShape)
                 .drawBehind {
@@ -188,7 +195,7 @@ internal fun HomeFlowCard(
                         .clip(CircleShape)
                         .background(resolvedAccent)
                         .clickable(enabled = loadingMood == null) {
-                            onPlayMood(selectedMood, selectedLabel)
+                            onPlayMood(activeMood, selectedLabel)
                         },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -221,7 +228,7 @@ internal fun HomeFlowCard(
             ) {
                 FlowMood.entries.forEach { mood ->
                     val label = stringResource(mood.labelRes())
-                    val selected = mood == selectedMood
+                    val selected = mood == activeMood
                     val chipSpec = rememberGlassSurfaceSpec(
                         role = GlassSurfaceRole.CHIP,
                         selected = selected,
@@ -243,7 +250,8 @@ internal fun HomeFlowCard(
                                 enabled = loadingMood == null,
                                 role = Role.RadioButton,
                             ) {
-                                selectedMood = mood
+                                localSelectedMood = mood
+                                onSelectMood?.invoke(mood)
                                 onPlayMood(mood, label)
                             },
                         contentAlignment = Alignment.Center,

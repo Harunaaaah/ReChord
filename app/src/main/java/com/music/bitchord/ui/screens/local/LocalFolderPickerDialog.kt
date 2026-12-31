@@ -44,20 +44,18 @@ import com.music.bitchord.ui.icons.rounded.FolderOpen
 import com.music.bitchord.ui.icons.rounded.SdStorage
 import com.music.bitchord.ui.icons.rounded.Smartphone
 import com.music.bitchord.ui.icons.rounded.WarningAmber
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import com.music.bitchord.ui.components.chrome.IosSwitch
+import com.music.bitchord.ui.components.glass.ReChordGlassButton
+import com.music.bitchord.ui.components.glass.ReChordGlassCheckbox
+import com.music.bitchord.ui.components.glass.ReChordGlassChip
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -396,16 +394,19 @@ internal fun LocalFolderPickerDialog(
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        TextButton(
+                        ReChordTextButton(
+                            text = stringResource(R.string.cancel),
                             onClick = onDismiss,
-                            colors = ButtonDefaults.textButtonColors(contentColor = scheme.onSurface),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Text(stringResource(R.string.cancel))
-                        }
+                            contentColor = scheme.onSurface,
+                        )
                         Spacer(Modifier.width(8.dp))
                         val canConfirm = mode == LocalMusicScanMode.ALL_FOLDERS || selectedFolders.isNotEmpty()
-                        Button(
+                        ReChordPrimaryButton(
+                            text = if (mode == LocalMusicScanMode.ALL_FOLDERS) {
+                                stringResource(R.string.local_search_all_folders)
+                            } else {
+                                stringResource(R.string.local_start_scan_folders, selectedFolders.size)
+                            },
                             onClick = {
                                 val toRelease = removedSafUris
                                 if (toRelease.isNotEmpty()) {
@@ -417,26 +418,7 @@ internal fun LocalFolderPickerDialog(
                                 onConfirm(mode, selectedFolders, excludedFolders)
                             },
                             enabled = canConfirm,
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = scheme.primary,
-                                contentColor = scheme.onPrimary,
-                                disabledContainerColor = scheme.onSurface.copy(alpha = 0.12f),
-                                disabledContentColor = scheme.onSurface.copy(alpha = 0.38f),
-                            ),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Text(
-                                text = if (mode == LocalMusicScanMode.ALL_FOLDERS) {
-                                    stringResource(R.string.local_search_all_folders)
-                                } else {
-                                    stringResource(R.string.local_start_scan_folders, selectedFolders.size)
-                                },
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        )
                     }
         }
     }
@@ -449,35 +431,22 @@ private fun ModeChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val bg = if (selected) scheme.primary else scheme.onSurface.copy(alpha = 0.07f)
-    val fg = if (selected) scheme.onPrimary else scheme.onSurfaceVariant
-    val borderColor = if (selected) scheme.primary else scheme.outline
-    Row(
-        modifier = modifier
-            .heightIn(min = 44.dp)
-            .clip(CircleShape)
-            .background(bg)
-            .then(if (!selected) Modifier.liquidGlassRim(CircleShape) else Modifier)
-            .border(1.dp, borderColor, CircleShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        if (selected) {
-            Icon(Icons.Rounded.Check, contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = fg,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    ReChordGlassChip(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier,
+        minHeight = 44.dp,
+        horizontalPadding = 12.dp,
+        verticalPadding = 8.dp,
+        leadingIcon = if (selected) {
+            {
+                Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+            }
+        } else {
+            null
+        },
+    )
 }
 
 @Composable
@@ -673,32 +642,18 @@ private fun FolderBrowserPane(
     val scheme = MaterialTheme.colorScheme
     Column(modifier = modifier) {
         if (safAvailable) {
-            OutlinedButton(
+            ReChordGlassButton(
+                text = stringResource(R.string.local_add_folder_system_picker),
                 onClick = onLaunchSaf,
-                shape = CircleShape,
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = scheme.onSurface.copy(alpha = 0.06f),
-                    contentColor = scheme.onSurface,
-                ),
-                border = BorderStroke(1.dp, scheme.outline),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
-            ) {
-                Icon(
-                    Icons.Rounded.CreateNewFolder,
-                    contentDescription = null,
-                    tint = scheme.onSurface,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.local_add_folder_system_picker),
-                    color = scheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+                leadingIcon = {
+                    Icon(
+                        Icons.Rounded.CreateNewFolder,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
             Spacer(Modifier.height(8.dp))
         }
 
@@ -847,14 +802,9 @@ private fun FolderBrowserPane(
                             .padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Checkbox(
+                        ReChordGlassCheckbox(
                             checked = checked,
                             onCheckedChange = { onToggleDir(entry.file, entry.canonicalPath) },
-                            colors = CheckboxDefaults.colors(
-                                checkedColor = scheme.primary,
-                                checkmarkColor = scheme.onPrimary,
-                                uncheckedColor = scheme.onSurfaceVariant,
-                            ),
                         )
                         Icon(
                             imageVector = if (checked) Icons.Rounded.FolderOpen else Icons.Rounded.Folder,
@@ -875,12 +825,11 @@ private fun FolderBrowserPane(
                   }
                 }
                 if (subdirs.size > visibleLimit) {
-                    TextButton(onClick = { visibleLimit += 200 }) {
-                        Text(
-                            text = "+${subdirs.size - visibleLimit}",
-                            color = scheme.onSurface,
-                        )
-                    }
+                    ReChordTextButton(
+                        text = "+${subdirs.size - visibleLimit}",
+                        onClick = { visibleLimit += 200 },
+                        contentColor = scheme.onSurface,
+                    )
                 }
             }
         }

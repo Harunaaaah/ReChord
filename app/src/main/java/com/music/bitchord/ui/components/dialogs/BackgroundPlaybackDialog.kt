@@ -4,8 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,30 +69,32 @@ internal fun BackgroundPlaybackDialog(onDismiss: () -> Unit) {
                 if (offerPhonePage) {
                     Text(stringResource(R.string.background_playback_phone_hint))
                     // Here, not below: three stacked buttons leave no room for the text on a small screen.
-                    TextButton(
+                    ReChordTextButton(
+                        text = stringResource(R.string.open_battery_settings),
                         onClick = { BackgroundAccess.openPhonePage(context) },
                         contentPadding = PaddingValues(vertical = 8.dp),
-                    ) {
-                        Text(stringResource(R.string.open_battery_settings))
-                    }
+                    )
                 }
             }
         },
         confirmButton = {
             when (step) {
-                Step.APP_SETTINGS -> TextButton(onClick = { BackgroundAccess.openAppSettings(context) }) {
-                    Text(stringResource(R.string.background_playback_open_app_settings))
-                }
-                Step.ALLOW -> TextButton(onClick = { BackgroundAccess.ask(context) }) {
-                    Text(stringResource(R.string.background_playback_allow))
-                }
+                Step.APP_SETTINGS -> ReChordTextButton(
+                    text = stringResource(R.string.background_playback_open_app_settings),
+                    onClick = { BackgroundAccess.openAppSettings(context) },
+                )
+                Step.ALLOW -> ReChordTextButton(
+                    text = stringResource(R.string.background_playback_allow),
+                    onClick = { BackgroundAccess.ask(context) },
+                )
                 Step.NONE -> Unit
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(if (step == Step.NONE) R.string.close else R.string.not_yet))
-            }
+            ReChordTextButton(
+                text = stringResource(if (step == Step.NONE) R.string.close else R.string.not_yet),
+                onClick = onDismiss,
+            )
         },
     )
 }

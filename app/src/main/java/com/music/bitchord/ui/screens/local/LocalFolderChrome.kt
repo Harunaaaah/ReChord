@@ -31,18 +31,18 @@ import com.music.bitchord.ui.icons.rounded.FileUpload
 import com.music.bitchord.ui.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
+import com.music.bitchord.ui.components.glass.ReChordGlassButton
 import com.music.bitchord.ui.components.glass.ReChordGlassDropdownMenu
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -143,61 +143,37 @@ internal fun LocalMusicSetupView(
             Spacer(Modifier.height(if (compactLandscape) 16.dp else 24.dp))
 
             if (onSearchAll != null) {
-                Button(
+                ReChordPrimaryButton(
+                    text = stringResource(R.string.local_search_all_folders),
                     onClick = onSearchAll,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = scheme.primary,
-                        contentColor = scheme.onPrimary,
-                    ),
-                    shape = CircleShape,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 50.dp),
-                ) {
-                    Icon(
-                        Icons.Rounded.Search,
-                        contentDescription = null,
-                        tint = scheme.onPrimary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.local_search_all_folders),
-                        color = scheme.onPrimary,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                    minHeight = 50.dp,
+                    leadingIcon = {
+                        Icon(
+                            Icons.Rounded.Search,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
 
             if (onSearchSpecific != null) {
                 Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 50.dp)
-                        .rechordGlassCard(CircleShape)
-                        .clickable(role = Role.Button, onClick = onSearchSpecific)
-                        .padding(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        Icons.Rounded.FolderOpen,
-                        contentDescription = null,
-                        tint = palette.onBackground,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.local_search_specific_folders),
-                        color = palette.onBackground,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                ReChordGlassButton(
+                    text = stringResource(R.string.local_search_specific_folders),
+                    onClick = onSearchSpecific,
+                    minHeight = 50.dp,
+                    contentColor = palette.onBackground,
+                    leadingIcon = {
+                        Icon(
+                            Icons.Rounded.FolderOpen,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
@@ -307,17 +283,11 @@ internal fun LocalScanProgressBanner(
                             modifier = Modifier.weight(1f),
                         )
                         if (onRetry != null) {
-                            TextButton(
+                            ReChordTextButton(
+                                text = stringResource(R.string.retry),
                                 onClick = onRetry,
-                                colors = ButtonDefaults.textButtonColors(contentColor = palette.onBackground),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.retry),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                                contentColor = palette.onBackground,
+                            )
                         }
                     }
                     LocalLibraryIndex.ScanPhase.IDLE -> {
@@ -339,34 +309,22 @@ internal fun LocalScanProgressBanner(
                                 modifier = Modifier.weight(1f),
                             )
                             if (onManageFolders != null) {
-                                TextButton(
+                                ReChordTextButton(
+                                    text = stringResource(R.string.local_manage_folders),
                                     onClick = onManageFolders,
-                                    colors = ButtonDefaults.textButtonColors(contentColor = palette.onBackground),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.local_manage_folders),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
+                                    contentColor = palette.onBackground,
+                                )
                             }
                         }
                     }
                 }
 
                 if (progress.isActive && onCancel != null) {
-                    TextButton(
+                    ReChordTextButton(
+                        text = stringResource(R.string.local_scan_cancel),
                         onClick = onCancel,
-                        colors = ButtonDefaults.textButtonColors(contentColor = palette.onBackgroundVariant),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.local_scan_cancel),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                        contentColor = palette.onBackgroundVariant,
+                    )
                 }
             }
 
@@ -791,17 +749,11 @@ internal fun LocalFolderSelectionBar(
                     )
                 }
             } else {
-                TextButton(
+                ReChordTextButton(
+                    text = stringResource(R.string.cancel),
                     onClick = state::clear,
-                    colors = ButtonDefaults.textButtonColors(contentColor = scheme.onSurfaceVariant),
-                ) {
-                    Text(
-                        text = stringResource(R.string.cancel),
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                    contentColor = scheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -826,17 +778,15 @@ private fun SelectionAction(
             )
         }
     } else {
-        TextButton(onClick = onClick, enabled = enabled) {
-            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = label,
-                color = color,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        ReChordTextButton(
+            text = label,
+            onClick = onClick,
+            enabled = enabled,
+            contentColor = color,
+            leadingIcon = {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            },
+        )
     }
 }
 

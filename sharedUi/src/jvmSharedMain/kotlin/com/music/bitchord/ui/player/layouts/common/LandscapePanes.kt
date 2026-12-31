@@ -36,10 +36,15 @@ import com.music.bitchord.ui.theme.stableStatusBarInsets
 
 /** Sizes that depend on the shape of the landscape player. */
 internal class LandscapeSizes(val width: Dp, height: Dp) {
+    val compactCover: Boolean = width < 460.dp
     val narrow: Boolean = width < 680.dp
     val short: Boolean = height < 420.dp
-    val spacing: Dp = if (short) 2.dp else 4.dp
-    val stageWidth: Dp = width * if (narrow) 0.45f else 0.50f
+    val spacing: Dp = if (short || compactCover) 2.dp else 4.dp
+    val stageWidth: Dp = width * when {
+        compactCover -> 0.42f
+        narrow -> 0.45f
+        else -> 0.50f
+    }
 }
 
 /**
@@ -72,7 +77,18 @@ internal fun LandscapeSplit(
                     if (args.preview) Modifier
                     else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.union(stableStatusBarInsets())),
                 )
-                .padding(start = if (sizes.narrow) 8.dp else 14.dp, end = if (sizes.narrow) 10.dp else 18.dp),
+                .padding(
+                    start = when {
+                        sizes.compactCover -> 6.dp
+                        sizes.narrow -> 8.dp
+                        else -> 14.dp
+                    },
+                    end = when {
+                        sizes.compactCover -> 8.dp
+                        sizes.narrow -> 10.dp
+                        else -> 18.dp
+                    },
+                ),
         ) {
             Column(
                 Modifier.fillMaxSize().padding(top = controlsTop, bottom = landscapeFooterBottomPadding(maxHeight)),

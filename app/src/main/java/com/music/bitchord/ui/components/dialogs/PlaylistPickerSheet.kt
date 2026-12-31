@@ -41,8 +41,11 @@ import androidx.compose.material.icons.rounded.Lock
 import com.music.bitchord.ui.icons.rounded.PlaylistAddCheck
 import com.music.bitchord.ui.icons.rounded.Public
 import com.music.bitchord.ui.icons.rounded.RadioButtonUnchecked
+import com.music.bitchord.ui.components.SearchField
 import com.music.bitchord.ui.components.glass.ReChordGlassAlertDialog
-import androidx.compose.material3.Button
+import com.music.bitchord.ui.components.glass.ReChordGlassChip
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -51,7 +54,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -334,7 +336,8 @@ fun PlaylistPickerSheet(
                 )
             },
             confirmButton = {
-                TextButton(
+                ReChordTextButton(
+                    text = stringResource(R.string.add_anyway),
                     onClick = {
                         pendingDuplicateConfirm = null
                         if (!submitting) {
@@ -344,20 +347,14 @@ fun PlaylistPickerSheet(
                             }
                         }
                     },
-                ) {
-                    Text(
-                        text = stringResource(R.string.add_anyway),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { pendingDuplicateConfirm = null }) {
-                    Text(
-                        text = stringResource(R.string.cancel),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                ReChordTextButton(
+                    text = stringResource(R.string.cancel),
+                    onClick = { pendingDuplicateConfirm = null },
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             },
         )
     }
@@ -366,50 +363,12 @@ fun PlaylistPickerSheet(
 /** Find a playlist: the search box over the picker's list. */
 @Composable
 private fun PlaylistSearchField(query: String, onQueryChange: (String) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 22.dp, vertical = 8.dp)
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(11.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.Search,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.find_a_playlist),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onBackground),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (query.isNotEmpty()) {
-            IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(24.dp)) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = stringResource(R.string.clear),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
-    }
+    SearchField(
+        query = query,
+        onQueryChange = onQueryChange,
+        placeholder = stringResource(R.string.find_a_playlist),
+        modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp),
+    )
 }
 
 /**
@@ -737,15 +696,14 @@ internal fun RenamePlaylistForm(
                     .focusRequester(focusRequester),
             )
         }
-        Button(
+        ReChordPrimaryButton(
+            text = stringResource(R.string.save_name),
             onClick = submit,
             enabled = name.isNotBlank() && name.trim() != playlist.title.trim(),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 22.dp),
-        ) {
-            Text(stringResource(R.string.save_name))
-        }
+        )
         Spacer(Modifier.height(28.dp))
     }
 }
@@ -770,36 +728,19 @@ private fun PrivacyPill(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val content = if (selected) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(percent = 50))
-            .background(
-                if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant
-                },
+    ReChordGlassChip(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+        minHeight = 36.dp,
+        horizontalPadding = 12.dp,
+        verticalPadding = 7.dp,
+        leadingIcon = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
             )
-            .clickable(onClick = onClick)
-            .padding(start = 11.dp, end = 14.dp, top = 7.dp, bottom = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = content,
-            modifier = Modifier.size(16.dp),
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleMedium,
-            color = content,
-        )
-    }
+        },
+    )
 }

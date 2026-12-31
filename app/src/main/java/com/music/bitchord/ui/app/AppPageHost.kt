@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -99,7 +100,10 @@ import com.music.bitchord.ui.components.LocalPlayingBarsMotion
 import com.music.bitchord.ui.components.ReorderPlaylistPage
 import com.music.bitchord.ui.components.backdrop.backdrops.LayerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.layerBackdrop
+import com.music.bitchord.ui.components.chrome.LocalStartRailClearance
+import com.music.bitchord.ui.components.chrome.endSafeInsets
 import com.music.bitchord.ui.components.chrome.horizontalSafeInsets
+import com.music.bitchord.ui.components.chrome.startSafeInsets
 import com.music.bitchord.ui.components.rememberRemoteArtworkUrl
 import com.music.bitchord.ui.components.chrome.topBarHeight
 import com.music.bitchord.ui.navigation.AppDestination
@@ -167,6 +171,7 @@ internal data class AppPageChromeHost(
     val controller: MediaController?,
     val windowWidth: Dp,
     val windowHeight: Dp,
+    val startRailClearance: Dp = 0.dp,
     val appBackdrop: LayerBackdrop,
     val reduceDynamicBlur: Boolean,
     val glassActive: Boolean,
@@ -304,6 +309,7 @@ internal fun AppPageHost(
             destination = destination,
             pageRoute = pageRoute,
             key = key,
+            startRailClearance = chrome.startRailClearance,
             backdropState = backdropState,
             pageKeysSeen = shell.pageKeysSeen,
             pageStates = shell.pageStates,
@@ -433,6 +439,7 @@ internal fun PageDestinationSlot(
     destination: AppDestination,
     pageRoute: AppRoute?,
     key: String,
+    startRailClearance: Dp = 0.dp,
     backdropState: AppAmbientBackdropState,
     pageKeysSeen: MutableSet<String>,
     pageStates: SaveableStateHolder,
@@ -442,11 +449,18 @@ internal fun PageDestinationSlot(
         (destination as? AppDestination.Tab)?.index == TAB_LOCAL
     val insetMod = if (managesOwnHorizontalInsets && pageRoute !is AppRoute.LibraryShowAll) {
         Modifier.fillMaxSize()
+    } else if (startRailClearance > 0.dp) {
+        Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(startSafeInsets)
+            .padding(start = startRailClearance)
+            .windowInsetsPadding(endSafeInsets)
     } else {
         Modifier.fillMaxSize().windowInsetsPadding(horizontalSafeInsets)
     }
     CompositionLocalProvider(
         LocalPlayingBarsMotion provides barsMotion,
+        LocalStartRailClearance provides startRailClearance,
         LocalReleaseAmbientBackdrop provides if (destination is AppDestination.Release) backdropState else null,
     ) {
         Box(

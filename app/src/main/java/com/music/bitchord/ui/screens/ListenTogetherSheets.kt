@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,12 +26,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import com.music.bitchord.ui.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -226,30 +226,22 @@ internal fun PartyLanding(
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(28.dp))
-        Button(
+        ReChordPrimaryButton(
+            text = stringResource(R.string.listen_together_create_action),
             onClick = onCreate,
             enabled = enabled,
-            shape = RoundedCornerShape(percent = 50),
+            textStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
             modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.listen_together_create_action),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+        )
         Spacer(Modifier.height(6.dp))
-        TextButton(
+        ReChordTextButton(
+            text = stringResource(R.string.listen_together_join_existing),
             onClick = onJoin,
             enabled = enabled,
+            textStyle = MaterialTheme.typography.titleMedium,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().height(48.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.listen_together_join_existing),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        )
     }
 }
 
@@ -368,20 +360,16 @@ internal fun CreatePartySheet(
             }
         }
         Spacer(Modifier.height(24.dp))
-        Button(
+        ReChordPrimaryButton(
+            text = stringResource(
+                if (busy) R.string.listen_together_creating else R.string.listen_together_create_action,
+            ),
             onClick = onCreate,
             enabled = enabled && !busy,
-            shape = RoundedCornerShape(percent = 50),
+            loading = busy,
+            textStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
             modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) {
-            Text(
-                text = stringResource(
-                    if (busy) R.string.listen_together_creating else R.string.listen_together_create_action,
-                ),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+        )
         SheetError(error)
         Spacer(Modifier.height(12.dp))
     }
@@ -389,9 +377,13 @@ internal fun CreatePartySheet(
 
 @Composable
 private fun StepperButton(label: String, enabled: Boolean, onClick: () -> Unit) {
-    TextButton(onClick = onClick, enabled = enabled) {
-        Text(label, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-    }
+    ReChordTextButton(
+        text = label,
+        onClick = onClick,
+        enabled = enabled,
+        textStyle = MaterialTheme.typography.titleLarge,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    )
 }
 
 /** The avatar as the sheets draw it — larger than a settings row's glyph. */
@@ -452,20 +444,16 @@ internal fun JoinPartySheet(
             onSubmit = onSubmit,
         )
         Spacer(Modifier.height(20.dp))
-        Button(
+        ReChordPrimaryButton(
+            text = stringResource(
+                if (busy) R.string.listen_together_joining else R.string.listen_together_join_action,
+            ),
             onClick = onSubmit,
             enabled = enabled && !busy && code.length == ListenTogether.CODE_LENGTH,
-            shape = RoundedCornerShape(percent = 50),
+            loading = busy,
+            textStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
             modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) {
-            Text(
-                text = stringResource(
-                    if (busy) R.string.listen_together_joining else R.string.listen_together_join_action,
-                ),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+        )
         SheetError(error)
         Spacer(Modifier.height(16.dp))
     }
@@ -609,36 +597,29 @@ internal fun JoinConfirmSheet(
             )
         }
         Spacer(Modifier.height(20.dp))
-        Button(
+        ReChordPrimaryButton(
+            text = stringResource(
+                when {
+                    preview.isFull -> R.string.listen_together_full
+                    busy -> R.string.listen_together_joining
+                    else -> R.string.listen_together_join_action
+                },
+            ),
             onClick = onJoin,
             enabled = !busy && !preview.isFull,
-            shape = RoundedCornerShape(percent = 50),
+            loading = busy,
+            textStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
             modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) {
-            Text(
-                text = stringResource(
-                    when {
-                        preview.isFull -> R.string.listen_together_full
-                        busy -> R.string.listen_together_joining
-                        else -> R.string.listen_together_join_action
-                    },
-                ),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+        )
         SheetError(error)
         Spacer(Modifier.height(4.dp))
-        TextButton(
+        ReChordTextButton(
+            text = stringResource(R.string.listen_together_not_now),
             onClick = onDismiss,
+            textStyle = MaterialTheme.typography.titleMedium,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().height(48.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.listen_together_not_now),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        )
         Spacer(Modifier.height(4.dp))
         Text(
             text = stringResource(R.string.listen_together_preview_footer),
@@ -671,19 +652,15 @@ internal fun InviteSheet(
     ) {
         SheetHeader(title = stringResource(R.string.listen_together_invite_title))
         Spacer(Modifier.height(20.dp))
-        Button(
+        ReChordPrimaryButton(
+            text = stringResource(R.string.listen_together_share_link),
             onClick = onShareLink,
-            shape = RoundedCornerShape(percent = 50),
+            textStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            leadingIcon = {
+                Icon(Icons.Rounded.Link, contentDescription = null, modifier = Modifier.size(20.dp))
+            },
             modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) {
-            Icon(Icons.Rounded.Link, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = stringResource(R.string.listen_together_share_link),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+        )
         Spacer(Modifier.height(24.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -706,20 +683,16 @@ internal fun InviteSheet(
                 // somebody on the phone the party was made on — reading six
                 // characters out is still the fastest way into a party in the
                 // same room.
-                TextButton(
+                ReChordTextButton(
+                    text = code,
                     onClick = onCopyCode,
-                    contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    textStyle = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 3.sp,
+                    ),
                     modifier = Modifier.offset(x = (-12).dp),
-                ) {
-                    Text(
-                        text = code,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 3.sp,
-                        ),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
+                )
             }
             QrCode(content = link, size = 132.dp)
         }
