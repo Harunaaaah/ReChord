@@ -68,6 +68,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
+import com.music.bitchord.data.stats.ListeningStats
+import com.music.bitchord.data.stats.ReplaySummary
 import com.music.bitchord.playback.output.AudioOutputStatus
 import com.music.bitchord.playback.output.AudioRouting
 import com.music.bitchord.ui.components.glass.ReChordGlassChip
@@ -131,6 +133,34 @@ fun ReceiptSheet(
     var customDac by remember { mutableStateOf("") }
     var editingDac by remember { mutableStateOf(false) }
 
+    var selectedPeriod by remember(source) {
+        mutableStateOf(
+            (source as? ReceiptSource.Replay)?.summary?.period?.let(ReceiptReplayPeriod::from)
+                ?: ReceiptReplayPeriod.THIS_MONTH,
+        )
+    }
+    var periodSummaries by remember(source) {
+        mutableStateOf<Map<ReceiptReplayPeriod, ReplaySummary>>(
+            if (source is ReceiptSource.Replay) {
+                mapOf(ReceiptReplayPeriod.from(source.summary.period) to source.summary)
+            } else {
+                emptyMap()
+            },
+        )
+    }
+    val activeSummary = periodSummaries[selectedPeriod]
+    val loadingPeriod = source is ReceiptSource.Replay && activeSummary == null
+
+    LaunchedEffect(source, selectedPeriod) {
+        if (source !is ReceiptSource.Replay) return@LaunchedEffect
+        if (selectedPeriod in periodSummaries) return@LaunchedEffect
+        val fetched = when (val rp = selectedPeriod.replayPeriod) {
+            null -> ListeningStats.summaryForDay()
+            else -> ListeningStats.summary(rp)
+        }
+        periodSummaries = periodSummaries + (selectedPeriod to fetched)
+    }
+
     val resolvedDac = remember(outputSnapshot, connectedOutputs, customDac, showDac) {
         resolveCurrentDacLabel(
             snapshot = outputSnapshot,
@@ -140,21 +170,25 @@ fun ReceiptSheet(
         )
     }
 
-    val receiptData = remember(source, format, replayKind, replayMetric, resolvedDac) {
+    val receiptData = remember(source, activeSummary, format, replayKind, replayMetric, resolvedDac) {
         val replayLimit = if (format == ReceiptFormat.STORY_9_16) {
             PLAYLIST_RECEIPT_LIMIT
         } else {
             REPLAY_RECEIPT_LIMIT
         }
         when (source) {
-            is ReceiptSource.Replay -> buildReplayReceipt(
-                summary = source.summary,
-                holder = source.holder,
-                kind = replayKind,
-                metric = replayMetric,
-                dacLabel = resolvedDac,
-                limit = replayLimit,
-            )
+            is ReceiptSource.Replay -> {
+                val summary = activeSummary ?: return@remember null
+                if (summary.isEmpty) return@remember null
+                buildReplayReceipt(
+                    summary = summary,
+                    holder = source.holder,
+                    kind = replayKind,
+                    metric = replayMetric,
+                    dacLabel = resolvedDac,
+                    limit = replayLimit,
+                )
+            }
             is ReceiptSource.Playlist -> buildPlaylistReceipt(
                 title = source.title,
                 subtitle = source.subtitle,
@@ -165,16 +199,24 @@ fun ReceiptSheet(
         }
     }
 
-    val renderKey = remember(receiptData, theme, format) { Triple(receiptData, theme, format) }
+    val renderKey = remember(receiptData, theme, format) {
+        receiptData?.let { Triple(it, theme, format) }
+    }
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var renderedKey by remember { mutableStateOf<Triple<ReceiptData, ReceiptTheme, ReceiptFormat>?>(null) }
     var savedKey by remember { mutableStateOf<Triple<ReceiptData, ReceiptTheme, ReceiptFormat>?>(null) }
-    val saved = savedKey == renderKey
+    val saved = renderKey != null && savedKey == renderKey
     var sharing by remember { mutableStateOf(false) }
 
     LaunchedEffect(renderKey) {
+        val data = receiptData
+        if (data == null || renderKey == null) {
+            bitmap = null
+            renderedKey = null
+            return@LaunchedEffect
+        }
         val rendered = withContext(Dispatchers.Default) {
-            runCatching { renderReceiptBitmap(context, receiptData, theme, format) }.getOrNull()
+            runCatching { renderReceiptBitmap(context, data, theme, format) }.getOrNull()
         }
         bitmap = rendered
         renderedKey = if (rendered != null) renderKey else null
@@ -271,6 +313,7 @@ fun ReceiptSheet(
 
         // Live preview
         val currentBitmap = bitmap
+        val isEmptyReplay = source is ReceiptSource.Replay && activeSummary != null && activeSummary.isEmpty
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -279,22 +322,32 @@ fun ReceiptSheet(
                 .padding(12.dp),
             contentAlignment = Alignment.Center,
         ) {
-            if (currentBitmap == null) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(28.dp),
-                    strokeWidth = 2.5.dp,
-                )
-            } else {
-                val aspect = currentBitmap.width.toFloat() / currentBitmap.height.toFloat().coerceAtLeast(1f)
-                Image(
-                    bitmap = currentBitmap.asImageBitmap(),
-                    contentDescription = stringResource(R.string.receipt_title),
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .heightIn(max = 356.dp)
-                        .aspectRatio(aspect, matchHeightConstraintsFirst = true)
-                        .clip(RoundedCornerShape(8.dp)),
-                )
+            when {
+                isEmptyReplay -> {
+                    Text(
+                        text = stringResource(R.string.receipt_empty_period),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                loadingPeriod || currentBitmap == null -> {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(28.dp),
+                        strokeWidth = 2.5.dp,
+                    )
+                }
+                else -> {
+                    val aspect = currentBitmap.width.toFloat() / currentBitmap.height.toFloat().coerceAtLeast(1f)
+                    Image(
+                        bitmap = currentBitmap.asImageBitmap(),
+                        contentDescription = stringResource(R.string.receipt_title),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .heightIn(max = 356.dp)
+                            .aspectRatio(aspect, matchHeightConstraintsFirst = true)
+                            .clip(RoundedCornerShape(8.dp)),
+                    )
+                }
             }
         }
 
@@ -330,7 +383,44 @@ fun ReceiptSheet(
             )
         }
 
-        // Row 2 (Replay only): Kind + Metric chips
+        // Row 2 (Replay only): Period chips
+        if (source is ReceiptSource.Replay) {
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ReceiptChip(
+                    label = stringResource(R.string.receipt_period_today),
+                    selected = selectedPeriod == ReceiptReplayPeriod.TODAY,
+                    onClick = { selectedPeriod = ReceiptReplayPeriod.TODAY },
+                )
+                ReceiptChip(
+                    label = stringResource(R.string.replay_period_weekly),
+                    selected = selectedPeriod == ReceiptReplayPeriod.THIS_WEEK,
+                    onClick = { selectedPeriod = ReceiptReplayPeriod.THIS_WEEK },
+                )
+                ReceiptChip(
+                    label = stringResource(R.string.replay_period_monthly),
+                    selected = selectedPeriod == ReceiptReplayPeriod.THIS_MONTH,
+                    onClick = { selectedPeriod = ReceiptReplayPeriod.THIS_MONTH },
+                )
+                ReceiptChip(
+                    label = stringResource(R.string.replay_period_yearly),
+                    selected = selectedPeriod == ReceiptReplayPeriod.THIS_YEAR,
+                    onClick = { selectedPeriod = ReceiptReplayPeriod.THIS_YEAR },
+                )
+                ReceiptChip(
+                    label = stringResource(R.string.replay_period_lifetime),
+                    selected = selectedPeriod == ReceiptReplayPeriod.ALL_TIME,
+                    onClick = { selectedPeriod = ReceiptReplayPeriod.ALL_TIME },
+                )
+            }
+        }
+
+        // Row 3 (Replay only): Kind + Metric chips
         if (source is ReceiptSource.Replay) {
             Spacer(Modifier.height(8.dp))
             Row(
@@ -371,7 +461,11 @@ fun ReceiptSheet(
         Spacer(Modifier.height(16.dp))
 
         // Primary 1-press Save & Share bar
-        val canExport = currentBitmap != null && renderedKey == renderKey && receiptData.rows.isNotEmpty()
+        val canExport = currentBitmap != null &&
+            renderKey != null &&
+            renderedKey == renderKey &&
+            receiptData != null &&
+            receiptData.rows.isNotEmpty()
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -386,12 +480,13 @@ fun ReceiptSheet(
                 modifier = Modifier.weight(1f),
                 onClick = {
                     val bmp = bitmap ?: return@ReceiptActionButton
-                    val key = renderKey
+                    val data = receiptData ?: return@ReceiptActionButton
+                    val key = renderKey ?: return@ReceiptActionButton
                     scope.launch {
                         val ok = saveToGallery(
                             context = context,
                             bitmap = bmp,
-                            label = receiptData.fileSlug,
+                            label = data.fileSlug,
                             prefix = "rechord-receipt",
                         )
                         if (ok) savedKey = key

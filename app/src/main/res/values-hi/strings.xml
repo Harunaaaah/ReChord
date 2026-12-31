@@ -2368,6 +2368,8 @@
     <string name="receipt_metric_time">समय</string>
     <string name="receipt_metric_plays">प्ले</string>
     <string name="receipt_save">सहेजें</string>
+    <string name="receipt_period_today">आज</string>
+    <string name="receipt_empty_period">इस अवधि के लिए अभी तक कोई सुनने के आँकड़े नहीं हैं।</string>
     <string name="graphics_aurora_backdrop">ऑरोरा बैकड्रॉप</string>
     <string name="graphics_aurora_backdrop_subtitle">प्लेयर के पीछे धीरे-धीरे बहता रंगीन मेश</string>
     <string name="graphics_ambient_chrome">एम्बिएंट ग्लो</string>

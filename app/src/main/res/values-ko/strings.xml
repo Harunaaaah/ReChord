@@ -2215,6 +2215,8 @@
     <string name="receipt_metric_time">시간</string>
     <string name="receipt_metric_plays">재생 수</string>
     <string name="receipt_save">저장</string>
+    <string name="receipt_period_today">오늘</string>
+    <string name="receipt_empty_period">이 기간의 청취 통계가 아직 없습니다.</string>
     <string name="graphics_aurora_backdrop">오로라 배경</string>
     <string name="graphics_aurora_backdrop_subtitle">재생 화면 뒤에서 천천히 흐르는 컬러 메시</string>
     <string name="graphics_ambient_chrome">앰비언트 글로우</string>

@@ -2307,6 +2307,8 @@
     <string name="receipt_metric_time">Tempo</string>
     <string name="receipt_metric_plays">Riproduzioni</string>
     <string name="receipt_save">Salva</string>
+    <string name="receipt_period_today">Oggi</string>
+    <string name="receipt_empty_period">Nessuna statistica di ascolto per questo periodo al momento.</string>
     <string name="graphics_aurora_backdrop">Sfondo aurora</string>
     <string name="graphics_aurora_backdrop_subtitle">Trama di colori a movimento lento dietro il lettore</string>
     <string name="graphics_ambient_chrome">Bagliore ambientale</string>

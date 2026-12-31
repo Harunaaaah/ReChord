@@ -2275,6 +2275,8 @@
     <string name="receipt_metric_time">Thời gian</string>
     <string name="receipt_metric_plays">Lượt phát</string>
     <string name="receipt_save">Lưu</string>
+    <string name="receipt_period_today">Hôm nay</string>
+    <string name="receipt_empty_period">Chưa có thống kê nghe nhạc cho khoảng thời gian này.</string>
     <string name="graphics_aurora_backdrop">Nền cực quang</string>
     <string name="graphics_aurora_backdrop_subtitle">Lưới màu chuyển động chậm phía sau trình phát</string>
     <string name="graphics_ambient_chrome">Ánh sáng nền</string>

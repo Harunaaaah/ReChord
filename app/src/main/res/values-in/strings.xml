@@ -2335,6 +2335,8 @@
     <string name="receipt_metric_time">Time</string>
     <string name="receipt_metric_plays">Plays</string>
     <string name="receipt_save">Save</string>
+    <string name="receipt_period_today">Hari ini</string>
+    <string name="receipt_empty_period">Belum ada statistik mendengarkan untuk periode ini.</string>
     <string name="graphics_aurora_backdrop">Latar aurora</string>
     <string name="graphics_aurora_backdrop_subtitle">Gradien warna bergerak halus di belakang pemutar</string>
     <string name="graphics_ambient_chrome">Pendar ambien</string>

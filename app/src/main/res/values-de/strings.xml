@@ -2368,6 +2368,8 @@
     <string name="receipt_metric_time">Zeit</string>
     <string name="receipt_metric_plays">Wiedergaben</string>
     <string name="receipt_save">Speichern</string>
+    <string name="receipt_period_today">Heute</string>
+    <string name="receipt_empty_period">Noch keine Hörstatistiken für diesen Zeitraum.</string>
     <string name="graphics_aurora_backdrop">Aurora-Hintergrund</string>
     <string name="graphics_aurora_backdrop_subtitle">Langsam fließendes Farbnetz im Player</string>
     <string name="graphics_ambient_chrome">Umgebungsleuchten</string>
