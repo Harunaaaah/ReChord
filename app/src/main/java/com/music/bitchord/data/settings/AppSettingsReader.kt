@@ -241,6 +241,7 @@ internal fun AppSettings.readAll() {
         prefs.getInt(KEY_PERFORMANCE_REFRESH_RATE, DEFAULT_PERFORMANCE_REFRESH_RATE),
     )
     stopOnTaskRemoved.value = prefs.getBoolean(KEY_STOP_ON_TASK_REMOVED, true)
+    playAlongsideOtherApps.value = prefs.getBoolean(KEY_PLAY_ALONGSIDE_OTHER_APPS, false)
     hideVolumeBar.value = prefs.getBoolean(KEY_HIDE_VOLUME_BAR, false)
     hideVinylVolumeBar.value = prefs.getBoolean(KEY_HIDE_VINYL_VOLUME_BAR, false)
     hidePosterVolumeBar.value = prefs.getBoolean(KEY_HIDE_POSTER_VOLUME_BAR, false)

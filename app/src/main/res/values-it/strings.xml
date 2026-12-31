@@ -320,6 +320,8 @@
     <string name="dont_repeat_songs">Non ripetere i brani nella sessione corrente</string>
     <string name="stop_music_on_close">Interrompi la musica chiudendo dai recenti</string>
     <string name="stop_music_on_close_subtitle">Interrompe la riproduzione quando l\'app viene rimossa dalle app recenti</string>
+    <string name="play_alongside_other_apps">Riproduci insieme ad altre app</string>
+    <string name="play_alongside_other_apps_subtitle">Continua a riprodurre quando notifiche o altre app emettono suoni</string>
     <string name="hide_volume_bar">Nascondi barra volume</string>
     <string name="hide_volume_bar_subtitle">Rimuove il cursore del volume dal player principale</string>
     <string name="hide_status_bar_in_player">Nascondi barra di stato nel player</string>

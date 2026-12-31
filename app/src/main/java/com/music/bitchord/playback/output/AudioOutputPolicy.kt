@@ -104,4 +104,20 @@ internal object AudioOutputPolicy {
         desired: AudioAttributes,
         current: AudioAttributes,
     ): Boolean = isSettled && current != desired
+
+    /**
+     * Whether a player should participate in Android audio-focus management.
+     * Only the session-owning player may hold focus, and never while the
+     * listener has enabled playing alongside other apps.
+     */
+    fun shouldHandleAudioFocus(
+        ownsSession: Boolean,
+        playAlongsideOtherApps: Boolean,
+    ): Boolean = ownsSession && !playAlongsideOtherApps
+
+    /** Skip acquiring the temporary rebuild focus bridge when playing alongside other apps. */
+    fun shouldAcquireRebuildFocusBridge(
+        resumes: Boolean,
+        playAlongsideOtherApps: Boolean,
+    ): Boolean = resumes && !playAlongsideOtherApps
 }

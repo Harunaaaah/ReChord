@@ -257,6 +257,8 @@
     <string name="dont_repeat_songs">Ne pas répéter les chansons dans la session actuelle</string>
     <string name="stop_music_on_close">Arrêter la musique en fermant depuis les récents</string>
     <string name="stop_music_on_close_subtitle">Arrête la lecture lorsque l\'application est retirée des récents</string>
+    <string name="play_alongside_other_apps">Lire en même temps que d\'autres applis</string>
+    <string name="play_alongside_other_apps_subtitle">Continuer la lecture lors de notifications ou de sons d\'autres applis</string>
     <string name="hide_volume_bar">Masquer la barre de volume</string>
     <string name="hide_volume_bar_subtitle">Retire le curseur de volume du lecteur principal</string>
     <string name="hide_status_bar_in_player">Masquer la barre d\'état dans le lecteur</string>

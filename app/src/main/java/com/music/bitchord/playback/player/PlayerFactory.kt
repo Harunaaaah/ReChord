@@ -83,7 +83,10 @@ internal class PlayerFactory(host: PlayerFactoryHost) : PlayerFactoryHost by hos
                     inAppSpatialEnabled = AppSettings.spatialAudio.value,
                     dolbyAtmosEnabled = AppSettings.dolbyAtmos.value,
                 ),
-                /* handleAudioFocus = */ ownsSession,
+                /* handleAudioFocus = */ AudioOutputPolicy.shouldHandleAudioFocus(
+                    ownsSession = ownsSession,
+                    playAlongsideOtherApps = AppSettings.playAlongsideOtherApps.value,
+                ),
             )
             // Keep both CPU and Wi-Fi awake while playing so screen-off OEM
             // sleep policies do not throttle network streams or wired audio.

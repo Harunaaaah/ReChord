@@ -290,6 +290,8 @@
     <string name="dont_repeat_songs">No repetir canciones en esta sesión</string>
     <string name="stop_music_on_close">Detener música al cerrar desde recientes</string>
     <string name="stop_music_on_close_subtitle">Detiene la reproducción al quitar la app de recientes</string>
+    <string name="play_alongside_other_apps">Reproducir junto con otras apps</string>
+    <string name="play_alongside_other_apps_subtitle">Seguir reproduciendo cuando haya notificaciones u otras apps con sonido</string>
     <string name="hide_volume_bar">Ocultar barra de volumen</string>
     <string name="hide_volume_bar_subtitle">Quita el control de volumen del reproductor principal</string>
     <string name="hide_status_bar_in_player">Ocultar barra de estado en el reproductor</string>

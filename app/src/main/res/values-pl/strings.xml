@@ -262,6 +262,8 @@
     <string name="dont_repeat_songs">Nie powtarzaj utworów w bieżącej sesji</string>
     <string name="stop_music_on_close">Zatrzymaj muzykę po wyjściu z ostatnich</string>
     <string name="stop_music_on_close_subtitle">Zatrzymuje odtwarzanie po usunięciu z listy ostatnich aplikacji</string>
+    <string name="play_alongside_other_apps">Odtwarzaj razem z innymi aplikacjami</string>
+    <string name="play_alongside_other_apps_subtitle">Nie przerywaj odtwarzania, gdy powiadomienia lub inne aplikacje odtwarzają dźwięk</string>
     <string name="hide_volume_bar">Ukryj pasek głośności</string>
     <string name="hide_volume_bar_subtitle">Usuwa suwak głośności z głównego odtwarzacza</string>
     <string name="hide_status_bar_in_player">Ukryj pasek stanu w odtwarzaczu</string>

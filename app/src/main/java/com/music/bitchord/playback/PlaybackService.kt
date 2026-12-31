@@ -52,6 +52,7 @@ import com.music.bitchord.playback.output.BackgroundFocusGate
 import com.music.bitchord.playback.output.BluetoothLossGuard
 import com.music.bitchord.playback.output.OutputTriggers
 import com.music.bitchord.playback.output.PlayerRebuilder
+import com.music.bitchord.playback.output.AudioOutputPolicy
 import com.music.bitchord.playback.output.RebuildAudioFocusBridge
 import com.music.bitchord.playback.recovery.checkDirectManifestReopen
 import com.music.bitchord.playback.audio.bitperfect.DacVolume
@@ -1422,7 +1423,9 @@ class PlaybackService : MediaLibraryService() {
 
         override fun detach(player: ExoPlayer) {
             val resumes = player.playWhenReady
-            if (resumes) rebuildFocusBridge.acquire(audioManager)
+            if (AudioOutputPolicy.shouldAcquireRebuildFocusBridge(resumes, AppSettings.playAlongsideOtherApps.value)) {
+                rebuildFocusBridge.acquire(audioManager)
+            }
             player.playWhenReady = false
             crossfade?.release()
             player.removeListener(playbackListener)

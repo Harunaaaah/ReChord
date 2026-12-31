@@ -247,6 +247,8 @@
     <string name="dont_repeat_songs">Jangan ulangi lagu dalam sesi ini</string>
     <string name="stop_music_on_close">Hentikan musik saat ditutup dari aplikasi terbaru</string>
     <string name="stop_music_on_close_subtitle">Menghentikan pemutaran saat aplikasi digeser keluar dari aplikasi terbaru</string>
+    <string name="play_alongside_other_apps">Putar bersamaan dengan aplikasi lain</string>
+    <string name="play_alongside_other_apps_subtitle">Tetap putar saat notifikasi atau aplikasi lain mengeluarkan suara</string>
     <string name="hide_volume_bar">Sembunyikan bilah volume</string>
     <string name="hide_volume_bar_subtitle">Menghapus penggeser volume dari pemutar utama</string>
     <string name="hide_status_bar_in_player">Sembunyikan bilah status di pemutar</string>

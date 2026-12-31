@@ -256,6 +256,8 @@
     <string name="dont_repeat_songs">मौजूदा सेशन में गाने न दोहराएं</string>
     <string name="stop_music_on_close">हाल के ऐप्स से बंद करने पर संगीत रोकें</string>
     <string name="stop_music_on_close_subtitle">ऐप को हाल के ऐप्स से हटाने पर प्लेबैक रोक देता है</string>
+    <string name="play_alongside_other_apps">अन्य ऐप्स के साथ चलाएं</string>
+    <string name="play_alongside_other_apps_subtitle">नोटिफ़िकेशन या अन्य ऐप्स से आवाज़ आने पर भी संगीत चलता रहे</string>
     <string name="hide_volume_bar">वॉल्यूम बार छिपाएं</string>
     <string name="hide_volume_bar_subtitle">मुख्य प्लेयर से वॉल्यूम स्लाइडर हटा देता है</string>
     <string name="hide_status_bar_in_player">प्लेयर में स्टेटस बार छिपाएं</string>

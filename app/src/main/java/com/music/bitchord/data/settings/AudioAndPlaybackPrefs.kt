@@ -44,6 +44,11 @@ internal fun AppSettings.setContinueNextAlbumImpl(value: Boolean) {
     prefs.edit().putBoolean(KEY_CONTINUE_NEXT_ALBUM, value).apply()
 }
 
+internal fun AppSettings.setPlayAlongsideOtherAppsImpl(value: Boolean) {
+    playAlongsideOtherApps.value = value
+    if (isPrefsInitialized()) prefs.edit().putBoolean(KEY_PLAY_ALONGSIDE_OTHER_APPS, value).apply()
+}
+
 internal fun AppSettings.setRepeatModeImpl(value: Int) {
     repeatMode.value = value
     prefs.edit().putInt(KEY_REPEAT_MODE, value).apply()

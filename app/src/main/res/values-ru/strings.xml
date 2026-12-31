@@ -274,6 +274,8 @@
     <string name="dont_repeat_songs">Не повторять песни в текущей сессии</string>
     <string name="stop_music_on_close">Останавливать музыку при закрытии из недавних</string>
     <string name="stop_music_on_close_subtitle">Останавливает воспроизведение при удалении приложения из недавних</string>
+    <string name="play_alongside_other_apps">Воспроизводить вместе с другими приложениями</string>
+    <string name="play_alongside_other_apps_subtitle">Не приостанавливать музыку при уведомлениях и звуках других приложений</string>
     <string name="hide_volume_bar">Скрыть полосу громкости</string>
     <string name="hide_volume_bar_subtitle">Убирает ползунок громкости с главного плеера</string>
     <string name="hide_status_bar_in_player">Скрывать строку состояния в плеере</string>

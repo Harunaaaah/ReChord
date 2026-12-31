@@ -274,6 +274,8 @@ private class PlaybackSectionPrefs(
     val loudnessOffOnSpeaker: Boolean,
     val playResetsShuffle: Boolean,
     val continueNextAlbum: Boolean,
+    val stopOnTaskRemoved: Boolean,
+    val playAlongsideOtherApps: Boolean,
     val outputStatusState: androidx.compose.runtime.State<AudioOutputStatus.Snapshot>,
 ) {
     val bitPerfectStatus by bitPerfectStatusState
@@ -302,6 +304,8 @@ private fun rememberPlaybackSectionPrefs(): PlaybackSectionPrefs {
     val loudnessOffOnSpeaker by AppSettings.loudnessOffOnSpeaker.collectAsStateWithLifecycle()
     val playResetsShuffle by AppSettings.playResetsShuffle.collectAsStateWithLifecycle()
     val continueNextAlbum by AppSettings.continueNextAlbum.collectAsStateWithLifecycle()
+    val stopOnTaskRemoved by AppSettings.stopOnTaskRemoved.collectAsStateWithLifecycle()
+    val playAlongsideOtherApps by AppSettings.playAlongsideOtherApps.collectAsStateWithLifecycle()
     val outputStatusState = AudioOutputStatus.current.collectAsStateWithLifecycle()
     return PlaybackSectionPrefs(
         crossfade = crossfade,
@@ -324,6 +328,8 @@ private fun rememberPlaybackSectionPrefs(): PlaybackSectionPrefs {
         loudnessOffOnSpeaker = loudnessOffOnSpeaker,
         playResetsShuffle = playResetsShuffle,
         continueNextAlbum = continueNextAlbum,
+        stopOnTaskRemoved = stopOnTaskRemoved,
+        playAlongsideOtherApps = playAlongsideOtherApps,
         outputStatusState = outputStatusState,
     )
 }
@@ -788,6 +794,38 @@ internal fun SettingsPlaybackSection(
                         )
                     },
                     onClick = { AppSettings.setSleepTimerFadeOut(!sleepTimerFadeOut) },
+                )
+            }
+            val stopMusicOnCloseTitle = stringResource(R.string.stop_music_on_close)
+            row(stopMusicOnCloseTitle, "notification", "background", "close", "recents", "swipe") {
+                SettingsRow(
+                    icon = SfIcons.MusicOff,
+                    title = stopMusicOnCloseTitle,
+                    subtitle = stringResource(R.string.stop_music_on_close_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = stopOnTaskRemoved,
+                            onCheckedChange = AppSettings::setStopOnTaskRemoved,
+                        )
+                    },
+                    onClick = { AppSettings.setStopOnTaskRemoved(!stopOnTaskRemoved) },
+                    titleMaxLines = 2,
+                )
+            }
+            val playAlongsideTitle = stringResource(R.string.play_alongside_other_apps)
+            row(playAlongsideTitle, "audio focus", "focus", "notifications", "other apps", "mix", "pause", "duck", "alongside") {
+                SettingsRow(
+                    icon = SfIcons.VolumeUp,
+                    title = playAlongsideTitle,
+                    subtitle = stringResource(R.string.play_alongside_other_apps_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = playAlongsideOtherApps,
+                            onCheckedChange = AppSettings::setPlayAlongsideOtherApps,
+                        )
+                    },
+                    onClick = { AppSettings.setPlayAlongsideOtherApps(!playAlongsideOtherApps) },
+                    titleMaxLines = 2,
                 )
             }
         }

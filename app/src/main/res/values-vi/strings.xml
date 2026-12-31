@@ -311,6 +311,8 @@
     <string name="dont_repeat_songs">Không lặp lại bài hát trong phiên hiện tại</string>
     <string name="stop_music_on_close">Dừng nhạc khi đóng khỏi ứng dụng gần đây</string>
     <string name="stop_music_on_close_subtitle">Dừng phát nhạc khi vuốt đóng khỏi danh sách ứng dụng gần đây</string>
+    <string name="play_alongside_other_apps">Phát cùng với ứng dụng khác</string>
+    <string name="play_alongside_other_apps_subtitle">Tiếp tục phát khi có thông báo hoặc ứng dụng khác phát âm thanh</string>
     <string name="hide_volume_bar">Ẩn thanh âm lượng</string>
     <string name="hide_volume_bar_subtitle">Bỏ thanh trượt âm lượng khỏi trình phát chính</string>
     <string name="hide_status_bar_in_player">Ẩn thanh trạng thái trong trình phát</string>

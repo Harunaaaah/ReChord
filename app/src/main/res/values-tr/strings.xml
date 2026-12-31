@@ -302,6 +302,8 @@
     <string name="dont_repeat_songs">Mevcut oturumda şarkıları tekrar etme</string>
     <string name="stop_music_on_close">Son kullanılanlardan kapatınca müziği durdur</string>
     <string name="stop_music_on_close_subtitle">Uygulama son kullanılanlardan kaydırılarak kapatıldığında çalmayı durdurur</string>
+    <string name="play_alongside_other_apps">Diğer uygulamalarla birlikte çal</string>
+    <string name="play_alongside_other_apps_subtitle">Bildirimler veya diğer uygulamalar ses çaldığında çalmaya devam et</string>
     <string name="hide_volume_bar">Ses çubuğunu gizle</string>
     <string name="hide_volume_bar_subtitle">Ses kaydırıcısını ana oynatıcıdan kaldırır</string>
     <string name="hide_status_bar_in_player">Oynatıcıda durum çubuğunu gizle</string>

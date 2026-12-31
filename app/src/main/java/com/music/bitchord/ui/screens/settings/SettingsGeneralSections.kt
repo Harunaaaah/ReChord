@@ -229,7 +229,6 @@ private class MiscSectionPrefs(
     val secureDnsMode: com.music.bitchord.data.SecureDnsMode,
     val showQueueHistory: Boolean,
     val smartVersionAlignment: Boolean,
-    val stopOnTaskRemoved: Boolean,
     val swipeToPlayNext: Boolean,
 )
 
@@ -244,7 +243,6 @@ private fun rememberMiscSectionPrefs(): MiscSectionPrefs {
     val secureDnsMode by AppSettings.secureDnsMode.collectAsStateWithLifecycle()
     val showQueueHistory by AppSettings.showQueueHistory.collectAsStateWithLifecycle()
     val smartVersionAlignment by AppSettings.smartVersionAlignment.collectAsStateWithLifecycle()
-    val stopOnTaskRemoved by AppSettings.stopOnTaskRemoved.collectAsStateWithLifecycle()
     val swipeToPlayNext by AppSettings.swipeToPlayNext.collectAsStateWithLifecycle()
     return MiscSectionPrefs(
         bestPart = bestPart,
@@ -256,7 +254,6 @@ private fun rememberMiscSectionPrefs(): MiscSectionPrefs {
         secureDnsMode = secureDnsMode,
         showQueueHistory = showQueueHistory,
         smartVersionAlignment = smartVersionAlignment,
-        stopOnTaskRemoved = stopOnTaskRemoved,
         swipeToPlayNext = swipeToPlayNext,
     )
 }
@@ -466,21 +463,6 @@ internal fun SettingsMiscSection(
                         onClick = { AppSettings.setDontRepeatSuggestions(!dontRepeatSuggestions) },
                     )
                 }
-            }
-            val stopMusicOnCloseTitle = stringResource(R.string.stop_music_on_close)
-            row(stopMusicOnCloseTitle, "notification", "background") {
-                SettingsRow(
-                    icon = SfIcons.MusicOff,
-                    title = stopMusicOnCloseTitle,
-                    subtitle = stringResource(R.string.stop_music_on_close_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = stopOnTaskRemoved,
-                            onCheckedChange = AppSettings::setStopOnTaskRemoved,
-                        )
-                    },
-                    onClick = { AppSettings.setStopOnTaskRemoved(!stopOnTaskRemoved) },
-                )
             }
             val hideStatusBarTitle = stringResource(R.string.hide_status_bar_in_player)
             row(hideStatusBarTitle, "status bar", "immersive", "fullscreen", "player") {
