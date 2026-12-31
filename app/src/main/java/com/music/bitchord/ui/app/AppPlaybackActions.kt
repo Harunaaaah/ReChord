@@ -87,6 +87,7 @@ import com.music.bitchord.ui.player.MusicVideoEngine
 import com.music.bitchord.ui.player.panels.QueueBulkAction
 import com.music.bitchord.ui.screens.SPOTIFY_BROWSE_ID
 import com.music.bitchord.ui.screens.detail.DetailTrackSelectionHost
+import com.music.bitchord.ui.screens.detail.withDeviceFiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -953,15 +954,15 @@ internal class AppPlaybackActions(
     )
 
     private fun addSelectedToPlaylist(songs: List<Song>) =
-        openBulkPlaylistPicker(songs) { shell.trackSelection.finish(songs) }
+        openBulkPlaylistPicker(songs.withDeviceFiles(LocalLibraryIndex.songs.value)) { shell.trackSelection.finish(songs) }
 
     private fun addSelectedToQueue(songs: List<Song>) {
-        addSongsToQueue(songs)
+        addSongsToQueue(songs.withDeviceFiles(LocalLibraryIndex.songs.value))
         shell.trackSelection.finish(songs)
     }
 
     private fun downloadSelected(songs: List<Song>) {
-        downloadSongs(songs)
+        downloadSongs(songs.withDeviceFiles(LocalLibraryIndex.songs.value))
         shell.trackSelection.finish(songs)
     }
 

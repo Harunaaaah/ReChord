@@ -154,4 +154,19 @@ class DetailTrackSelectionStateTest {
         assertFalse(state.active)
         assertTrue(state.selectedIds.isEmpty())
     }
+
+    @Test
+    fun deviceSongsSelectedWithoutTheirFileGetItFromTheLibrary() {
+        val library = listOf(
+            song("local:1").copy(localUri = "content://media/1"),
+            song("dQw4w9WgXcQ").copy(localUri = "content://media/2"),
+        )
+        val selected = listOf(song("local:1"), song("dQw4w9WgXcQ"), song("local:gone"))
+
+        val resolved = selected.withDeviceFiles(library)
+
+        assertEquals(selected.map { it.videoId }, resolved.map { it.videoId })
+        // An online song stays online even with a copy on the device.
+        assertEquals(listOf("content://media/1", null, null), resolved.map { it.localUri })
+    }
 }

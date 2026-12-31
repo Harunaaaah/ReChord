@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.isNonYouTubeTrack
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.SongPicking
 import com.music.bitchord.ui.components.chrome.lightweightLiquidGlass
@@ -130,6 +131,18 @@ class DetailTrackSelectionState : SongPicking {
     private fun add(songs: List<Song>) {
         selected = selected + songs.filter { it.videoId !in selected }.distinctBy { it.videoId }.associateBy { it.videoId }
     }
+}
+
+/**
+ * Device songs as [library] knows them. One selected from Speed Dial comes from
+ * the listening history, which doesn't keep where its file is, and without that
+ * it can't go in a device playlist and looks like something still to download.
+ */
+internal fun List<Song>.withDeviceFiles(library: List<Song>): List<Song> {
+    val missing = filter { it.localUri == null && it.isNonYouTubeTrack() }.mapTo(HashSet()) { it.videoId }
+    if (missing.isEmpty()) return this
+    val found = library.filter { it.videoId in missing }.associateBy { it.videoId }
+    return map { song -> if (song.localUri == null) found[song.videoId] ?: song else song }
 }
 
 /** The shared selection on an online page, or null in a device folder, which has its own, or while reordering. */
