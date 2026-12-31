@@ -196,10 +196,7 @@ internal fun AppRoutePage(
                 pullState = pullStates.history,
                 contentPadding = listPadding,
                 floatingBarsHeightPx = { railBarsPx(windowWidth, windowHeight, shell.floatingBarsHeight.intValue) },
-                trackSelectionHost = com.music.bitchord.ui.screens.detail.DetailTrackSelectionHost(
-                    onAddToPlaylist = actions::openBulkPlaylistPicker,
-                    onAddToQueue = actions::addSongsToQueue,
-                ),
+                trackSelectionHost = actions.trackSelectionHost(),
             )
         }
         pageRoute is AppRoute.LibraryShowAll -> {

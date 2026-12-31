@@ -350,6 +350,8 @@ internal class DetailHeaderBundle(
     val heroUrl: String? = null,
     val compactLandscape: Boolean,
     val inTwoPane: Boolean = false,
+    /** Kept clear above a framed sleeve while the selection bar floats there. */
+    val selectionBarSpace: Dp = 0.dp,
     val isSyncing: Boolean,
     val manualRefreshing: Boolean,
     val collageCovers: List<String>,
@@ -390,6 +392,7 @@ internal fun DetailHeaderSlot(bundle: DetailHeaderBundle) {
             allowFallbackBestCover = bundle.allowFallbackBestCover,
             compactLandscape = bundle.compactLandscape,
             inTwoPane = bundle.inTwoPane,
+            selectionBarSpace = bundle.selectionBarSpace,
             isSyncing = bundle.isSyncing,
             manualRefreshing = bundle.manualRefreshing,
             localArtistPhoto = null,

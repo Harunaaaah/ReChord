@@ -93,6 +93,7 @@ import com.music.bitchord.ui.player.controls.PlayerDock
 import com.music.bitchord.ui.player.PlayerSheetMotion
 import com.music.bitchord.ui.replay.ReplayStoryPage
 import com.music.bitchord.ui.screens.CACHE_FOLDER_BROWSE_ID
+import com.music.bitchord.ui.screens.detail.DetailTrackSelectionState
 import com.music.bitchord.ui.screens.integrations.DiscordDialog
 import com.music.bitchord.ui.screens.integrations.DriveBackupAlerts
 import com.music.bitchord.ui.screens.local.LocalFolderState
@@ -298,8 +299,12 @@ internal class AppShellState(
     var playlistTarget by mutableStateOf<Song?>(null)
     var albumPlaylistTarget by mutableStateOf<BrowseTarget?>(null)
     val bulkPlaylistPicker = BulkPlaylistPickerState()
+    /** Songs selected on any online page, kept while moving between them. */
+    val trackSelection = DetailTrackSelectionState()
     var creatingPlaylist by mutableStateOf(false)
     var offlinePlaylistTarget by mutableStateOf<List<Song>>(emptyList())
+    /** Called once [offlinePlaylistTarget] is in a playlist; not when the picker is dismissed. */
+    var onOfflinePlaylistAdded: (() -> Unit)? = null
     var creatingOfflinePlaylist by mutableStateOf(false)
     var showSpotifyImportDialog by mutableStateOf(false)
     var pendingImportLink by mutableStateOf<String?>(null)

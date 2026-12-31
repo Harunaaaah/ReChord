@@ -211,6 +211,7 @@ private fun DetailHeaderBundle.withTwoPaneHeader(
     heroUrl = heroUrl,
     compactLandscape = compactLandscape,
     inTwoPane = true,
+    selectionBarSpace = selectionBarSpace,
     isSyncing = isSyncing,
     manualRefreshing = manualRefreshing,
     collageCovers = collageCovers,

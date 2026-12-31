@@ -95,8 +95,8 @@ internal data class LocalFolderHostCallbacks(
     val onOpenFolderPicker: () -> Unit,
     val playSongsNext: (List<Song>) -> Unit,
     val addSongsToQueue: (List<Song>) -> Unit,
-    val onOpenDownloadsPlaylistPicker: (List<Song>) -> Unit,
-    val onOpenOfflinePlaylistPicker: (List<Song>) -> Unit,
+    val onOpenDownloadsPlaylistPicker: (songs: List<Song>, onAdded: () -> Unit) -> Unit,
+    val onOpenOfflinePlaylistPicker: (songs: List<Song>, onAdded: () -> Unit) -> Unit,
     val playFrom: (List<Song>, Int, QueueSource) -> Unit,
     val showQueueNotice: (String) -> Unit,
 )

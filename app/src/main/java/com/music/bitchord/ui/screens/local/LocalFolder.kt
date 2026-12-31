@@ -211,7 +211,8 @@ class LocalFolder(
     val onManageFolders: (() -> Unit)? = null,
     val onPlayNext: ((List<Song>) -> Unit)? = null,
     val onAddToQueue: ((List<Song>) -> Unit)? = null,
-    val onAddToPlaylist: ((List<Song>) -> Unit)? = null,
+    /** Calls onAdded once the songs are in, which a dismissed picker never does. */
+    val onAddToPlaylist: ((songs: List<Song>, onAdded: () -> Unit) -> Unit)? = null,
     val onFavoriteSelected: ((List<Song>) -> Unit)? = null,
     val onShuffleSelected: ((List<Song>) -> Unit)? = null,
     val onShareSelected: ((List<Song>) -> Unit)? = null,
