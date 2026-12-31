@@ -2351,4 +2351,12 @@
     <string name="autoeq_assign_current_device_cd">Gán cho thiết bị đầu ra hiện tại</string>
     <string name="select_tracks">Chọn bài hát</string>
     <string name="deselect_all">Bỏ chọn tất cả</string>
+    <string name="app_backdrop">Nền ứng dụng</string>
+    <string name="app_backdrop_ambient">Môi trường</string>
+    <string name="app_backdrop_gradient">Chuyển sắc</string>
+    <string name="app_backdrop_none">Không</string>
+    <string name="app_backdrop_subtitle_ambient">Lưới màu phát sáng dịu nhẹ sau các trang ứng dụng</string>
+    <string name="app_backdrop_subtitle_gradient">Lớp chuyển sắc mượt theo màu Động hoặc Chủ đề màu</string>
+    <string name="app_backdrop_subtitle_none">Nền đơn sắc gọn gàng không phủ màu</string>
+    <string name="app_backdrop_suppressed_note">Tạm dừng khi bật AMOLED, Đơn sắc hoặc tắt ánh sáng môi trường</string>
 </resources>

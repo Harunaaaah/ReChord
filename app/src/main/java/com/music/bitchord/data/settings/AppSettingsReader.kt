@@ -210,6 +210,7 @@ internal fun AppSettings.readAll() {
         ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
     }.getOrDefault(ThemeMode.DARK)
     accentStyle.value = AccentStyle.fromStored(prefs.getString(KEY_ACCENT_STYLE, null))
+    appBackdropStyle.value = AppBackdropStyle.fromStored(prefs.getString(KEY_APP_BACKDROP_STYLE, null))
     appFont.value = runCatching {
         AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.DEFAULT.name)
     }.getOrDefault(AppFont.DEFAULT)

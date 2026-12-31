@@ -2417,4 +2417,12 @@
     <string name="autoeq_assign_current_device_cd">กำหนดให้อุปกรณ์เอาต์พุตปัจจุบัน</string>
     <string name="select_tracks">เลือกแทร็ก</string>
     <string name="deselect_all">ยกเลิกการเลือกทั้งหมด</string>
+    <string name="app_backdrop">พื้นหลังแอป</string>
+    <string name="app_backdrop_ambient">แอมเบียนต์</string>
+    <string name="app_backdrop_gradient">ไล่ระดับสี</string>
+    <string name="app_backdrop_none">ไม่มี</string>
+    <string name="app_backdrop_subtitle_ambient">แสงสีนุ่มนวลด้านหลังหน้าต่างแอป</string>
+    <string name="app_backdrop_subtitle_gradient">ไล่ระดับสีจากบนลงล่างตามธีมไดนามิกหรือสีที่เลือก</string>
+    <string name="app_backdrop_subtitle_none">พื้นหลังสีเรียบสะอาดตาโดยไม่มีแสงสี</string>
+    <string name="app_backdrop_suppressed_note">หยุดชั่วคราวเมื่อใช้ AMOLED โมโนโครม หรือปิดแสงแอมเบียนต์</string>
 </resources>

@@ -199,7 +199,9 @@ import com.music.bitchord.data.sources.DeviceCodecs
 import com.music.bitchord.data.settings.AudioQuality
 import com.music.bitchord.data.settings.DownloadQuality
 import com.music.bitchord.data.settings.AccentStyle
+import com.music.bitchord.data.settings.AppBackdropStyle
 import com.music.bitchord.data.settings.ThemeMode
+import com.music.bitchord.ui.effects.LocalGraphicsEffects
 import com.music.bitchord.data.settings.AppFont
 import com.music.bitchord.data.settings.LyricsStyle
 import com.music.bitchord.data.settings.NowPlayingLayout
@@ -225,6 +227,7 @@ import com.music.bitchord.ui.screens.localizedLabel
 private class AppearanceSectionPrefs(
     val theme: ThemeMode,
     val accentStyle: AccentStyle,
+    val appBackdropStyle: AppBackdropStyle,
     val appFont: AppFont,
     val reduceAnimation: Boolean,
     val lyricsBlur: Boolean,
@@ -251,6 +254,7 @@ private class AppearanceSectionPrefs(
 private fun rememberAppearanceSectionPrefs(): AppearanceSectionPrefs {
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     val accentStyle by AppSettings.accentStyle.collectAsStateWithLifecycle()
+    val appBackdropStyle by AppSettings.appBackdropStyle.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
@@ -272,6 +276,7 @@ private fun rememberAppearanceSectionPrefs(): AppearanceSectionPrefs {
     return AppearanceSectionPrefs(
         theme = theme,
         accentStyle = accentStyle,
+        appBackdropStyle = appBackdropStyle,
         appFont = appFont,
         reduceAnimation = reduceAnimation,
         lyricsBlur = lyricsBlur,
@@ -322,6 +327,28 @@ internal fun SettingsAppearanceSection(
                     AccentStylePickerRow(
                         selected = accentStyle,
                         onSelect = AppSettings::setAccentStyle,
+                    )
+                }
+                val backdropTitle = stringResource(R.string.app_backdrop)
+                row(backdropTitle, "backdrop", "background", "gradient", "ambient", "mesh", "wash") {
+                    val ambientEnabled = LocalGraphicsEffects.current.ambientChrome
+                    val backdropSuppressed = appBackdropStyle != AppBackdropStyle.NONE &&
+                        (theme == ThemeMode.AMOLED || accentStyle == AccentStyle.MONOCHROME || !ambientEnabled)
+                    val backdropSubtitle = if (backdropSuppressed) {
+                        stringResource(R.string.app_backdrop_suppressed_note)
+                    } else {
+                        appBackdropStyle.localizedSubtitle()
+                    }
+                    SettingsRow(
+                        icon = SfIcons.Gradient,
+                        title = backdropTitle,
+                        subtitle = backdropSubtitle,
+                    )
+                    SegmentedControl(
+                        options = AppBackdropStyle.entries.map { it.localizedLabel() },
+                        selectedIndex = AppBackdropStyle.entries.indexOf(appBackdropStyle),
+                        onSelect = { AppSettings.setAppBackdropStyle(AppBackdropStyle.entries[it]) },
+                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                     )
                 }
                 val keepScreenOnTitle = stringResource(R.string.keep_screen_on)
@@ -893,3 +920,21 @@ private fun SettingsGroupScope.TapeDeckSearchRows(onOpenChoice: (SettingsChoiceK
         }
     }
 }
+
+@Composable
+private fun AppBackdropStyle.localizedLabel(): String = stringResource(
+    when (this) {
+        AppBackdropStyle.AMBIENT_MESH -> R.string.app_backdrop_ambient
+        AppBackdropStyle.GRADIENT -> R.string.app_backdrop_gradient
+        AppBackdropStyle.NONE -> R.string.app_backdrop_none
+    },
+)
+
+@Composable
+private fun AppBackdropStyle.localizedSubtitle(): String = stringResource(
+    when (this) {
+        AppBackdropStyle.AMBIENT_MESH -> R.string.app_backdrop_subtitle_ambient
+        AppBackdropStyle.GRADIENT -> R.string.app_backdrop_subtitle_gradient
+        AppBackdropStyle.NONE -> R.string.app_backdrop_subtitle_none
+    },
+)

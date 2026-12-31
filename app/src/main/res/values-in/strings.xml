@@ -2411,4 +2411,12 @@
     <string name="autoeq_assign_current_device_cd">Tetapkan ke perangkat output saat ini</string>
     <string name="select_tracks">Pilih trek</string>
     <string name="deselect_all">Batalkan pilih semua</string>
+    <string name="app_backdrop">Latar aplikasi</string>
+    <string name="app_backdrop_ambient">Ambien</string>
+    <string name="app_backdrop_gradient">Gradien</string>
+    <string name="app_backdrop_none">Tidak ada</string>
+    <string name="app_backdrop_subtitle_ambient">Jaring warna lembut di balik halaman aplikasi</string>
+    <string name="app_backdrop_subtitle_gradient">Gradasi warna halus mengikuti Dinamis atau Tema warna</string>
+    <string name="app_backdrop_subtitle_none">Latar solid bersih tanpa sapuan warna</string>
+    <string name="app_backdrop_suppressed_note">Dijeda saat AMOLED, Monokrom, atau cahaya ambien nonaktif</string>
 </resources>

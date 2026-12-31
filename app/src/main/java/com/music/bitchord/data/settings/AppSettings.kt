@@ -359,6 +359,7 @@ object AppSettings {
     val concertTuning = MutableStateFlow(com.music.bitchord.playback.ConcertTuning.STANDARD_440)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
     val accentStyle = MutableStateFlow(AccentStyle.RECHORD)
+    val appBackdropStyle = MutableStateFlow(AppBackdropStyle.AMBIENT_MESH)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
 
     /** Keep playing similar music once the queue runs out. */
@@ -1288,6 +1289,7 @@ object AppSettings {
     var onVisualAppearanceChanged: (() -> Unit)? = null
 
     fun setAccentStyle(value: AccentStyle)= setAccentStyleImpl(value)
+    fun setAppBackdropStyle(value: AppBackdropStyle)= setAppBackdropStyleImpl(value)
     fun applyGraphicsEffects(effects: GraphicsEffects)= applyGraphicsEffectsImpl(effects)
     fun setLyricsOffsetMs(value: Int)= setLyricsOffsetMsImpl(value)
     fun effectiveLyricsOffsetFor(songId: String): Int = effectiveLyricsOffsetForImpl(songId)

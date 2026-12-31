@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.music.bitchord.data.settings.AccentStyle
+import com.music.bitchord.data.settings.AppBackdropStyle
 import com.music.bitchord.data.settings.ReChordBrandColors
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -42,6 +43,9 @@ val LocalReChordGradient = compositionLocalOf<List<Color>> { emptyList() }
 
 /** Currently selected [AccentStyle] preference. */
 val LocalAccentStyle = compositionLocalOf { AccentStyle.RECHORD }
+
+/** Currently selected [AppBackdropStyle] preference. */
+val LocalAppBackdropStyle = compositionLocalOf { AppBackdropStyle.AMBIENT_MESH }
 
 /**
  * Lightweight process-local bridge carrying the currently playing artwork URL

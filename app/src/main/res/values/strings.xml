@@ -2329,4 +2329,12 @@
     <string name="autoeq_assign_current_device_cd">Assign to current output device</string>
     <string name="select_tracks">Select tracks</string>
     <string name="deselect_all">Deselect all</string>
+    <string name="app_backdrop">App backdrop</string>
+    <string name="app_backdrop_ambient">Ambient</string>
+    <string name="app_backdrop_gradient">Gradient</string>
+    <string name="app_backdrop_none">None</string>
+    <string name="app_backdrop_subtitle_ambient">Soft glowing color mesh behind app pages</string>
+    <string name="app_backdrop_subtitle_gradient">Smooth top-down color wash matching Dynamic or Color theme</string>
+    <string name="app_backdrop_subtitle_none">Clean solid background with no color wash</string>
+    <string name="app_backdrop_suppressed_note">Paused while AMOLED, Monochrome, or Ambient glow off is active</string>
 </resources>

@@ -51,6 +51,12 @@ internal fun AppSettings.setAccentStyleImpl(value: AccentStyle) {
     onVisualAppearanceChanged?.invoke()
 }
 
+internal fun AppSettings.setAppBackdropStyleImpl(value: AppBackdropStyle) {
+    if (appBackdropStyle.value == value) return
+    appBackdropStyle.value = value
+    prefs.edit().putString(KEY_APP_BACKDROP_STYLE, value.name).apply()
+}
+
 internal fun AppSettings.setAppFontImpl(value: AppFont) {
     appFont.value = value
     prefs.edit().putString(KEY_APP_FONT, value.name).apply()

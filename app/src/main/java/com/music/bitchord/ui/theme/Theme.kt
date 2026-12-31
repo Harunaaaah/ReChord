@@ -375,6 +375,7 @@ fun ReChordThemeHost(
     content: @Composable () -> Unit,
 ) {
     val accentStyle by AppSettings.accentStyle.collectAsStateWithLifecycle()
+    val appBackdropStyle by AppSettings.appBackdropStyle.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val artworkUrl by ReChordAccentBus.currentArtworkUrl.collectAsStateWithLifecycle()
@@ -412,6 +413,7 @@ fun ReChordThemeHost(
     ) {
         CompositionLocalProvider(
             LocalAccentStyle provides accentStyle,
+            LocalAppBackdropStyle provides appBackdropStyle,
             LocalReChordAccent provides animatedAccent,
             LocalReChordOnAccent provides animatedOnAccent,
             LocalReChordGradient provides gradient,

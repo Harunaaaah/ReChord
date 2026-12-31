@@ -268,7 +268,12 @@ private fun Embossed(text: String, size: TextUnit) {
  * where every position shouts has no first place.
  */
 @Composable
-fun RankBadge(rank: Int, accent: Color, modifier: Modifier = Modifier) {
+fun RankBadge(
+    rank: Int,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    inactiveColor: Color = Color.White.copy(alpha = 0.45f),
+) {
     Text(
         text = rank.toString(),
         style = if (rank == 1) {
@@ -277,7 +282,7 @@ fun RankBadge(rank: Int, accent: Color, modifier: Modifier = Modifier) {
             MaterialTheme.typography.titleMedium
         },
         fontWeight = FontWeight.W800,
-        color = if (rank == 1) accent else Color.White.copy(alpha = 0.45f),
+        color = if (rank == 1) accent else inactiveColor,
         modifier = modifier.width(28.dp),
     )
 }

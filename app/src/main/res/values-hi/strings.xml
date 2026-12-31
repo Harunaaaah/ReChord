@@ -2444,4 +2444,12 @@
     <string name="autoeq_assign_current_device_cd">वर्तमान आउटपुट डिवाइस को असाइन करें</string>
     <string name="select_tracks">ट्रैक चुनें</string>
     <string name="deselect_all">सभी का चयन हटाएं</string>
+    <string name="app_backdrop">ऐप बैकड्रॉप</string>
+    <string name="app_backdrop_ambient">एम्बिएंट</string>
+    <string name="app_backdrop_gradient">ग्रेडिएंट</string>
+    <string name="app_backdrop_none">कोई नहीं</string>
+    <string name="app_backdrop_subtitle_ambient">ऐप पेजों के पीछे हल्का चमकता रंग मेश</string>
+    <string name="app_backdrop_subtitle_gradient">डायनामिक या रंग थीम के अनुरूप स्मूद ग्रेडिएंट वॉश</string>
+    <string name="app_backdrop_subtitle_none">बिना रंग वॉश के साफ सॉलिड बैकग्राउंड</string>
+    <string name="app_backdrop_suppressed_note">AMOLED, मोनोक्रोम या एम्बिएंट ग्लो बंद होने पर रुका हुआ</string>
 </resources>

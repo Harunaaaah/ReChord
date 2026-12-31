@@ -2401,4 +2401,12 @@
     <string name="autoeq_assign_current_device_cd">Geçerli çıkış cihazına ata</string>
     <string name="select_tracks">Parçaları seç</string>
     <string name="deselect_all">Tüm seçimi kaldır</string>
+    <string name="app_backdrop">Uygulama arka planı</string>
+    <string name="app_backdrop_ambient">Ortam</string>
+    <string name="app_backdrop_gradient">Gradyan</string>
+    <string name="app_backdrop_none">Yok</string>
+    <string name="app_backdrop_subtitle_ambient">Uygulama sayfalarının arkasında yumuşak renk ağı</string>
+    <string name="app_backdrop_subtitle_gradient">Dinamik veya seçili renk temasına uyumlu akıcı gradyan</string>
+    <string name="app_backdrop_subtitle_none">Renk geçişi olmadan sade düz arka plan</string>
+    <string name="app_backdrop_suppressed_note">AMOLED, Monokrom veya Ortam ışığı kapalıyken duraklatılır</string>
 </resources>

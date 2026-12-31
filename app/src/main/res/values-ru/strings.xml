@@ -2496,4 +2496,12 @@
     <string name="autoeq_assign_current_device_cd">Назначить текущему устройству вывода</string>
     <string name="select_tracks">Выбрать треки</string>
     <string name="deselect_all">Снять выделение</string>
+    <string name="app_backdrop">Фон приложения</string>
+    <string name="app_backdrop_ambient">Эмбиент</string>
+    <string name="app_backdrop_gradient">Градиент</string>
+    <string name="app_backdrop_none">Нет</string>
+    <string name="app_backdrop_subtitle_ambient">Мягкая светящаяся цветовая сетка за экранами</string>
+    <string name="app_backdrop_subtitle_gradient">Плавный градиент в тон динамической или выбранной темы</string>
+    <string name="app_backdrop_subtitle_none">Чистый однотонный фон без цветовой дымки</string>
+    <string name="app_backdrop_suppressed_note">Отключено при AMOLED, Монохроме или выключенном свечении</string>
 </resources>

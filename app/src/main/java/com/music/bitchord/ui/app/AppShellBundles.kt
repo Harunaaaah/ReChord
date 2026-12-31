@@ -504,7 +504,7 @@ internal fun AppShellLifecycleEffects(
         if (shell.reorderTarget?.effectiveBrowseId() != detail?.browseId) shell.reorderTarget = null
     }
     SystemBarIcons(
-        dark = !darkTheme && !shell.showNowPlaying && route != AppRoute.Replay &&
+        dark = !darkTheme && !shell.showNowPlaying &&
             shell.replayStory == null && !onboardingVisible,
     )
     AppHomeShelvesSyncEffect(viewModel)

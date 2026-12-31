@@ -2449,4 +2449,12 @@
     <string name="autoeq_assign_current_device_cd">שייך למכשיר היציאה הנוכחי</string>
     <string name="select_tracks">בחר רצועות</string>
     <string name="deselect_all">בטל בחירת הכל</string>
+    <string name="app_backdrop">רקע אפליקציה</string>
+    <string name="app_backdrop_ambient">אווירתי</string>
+    <string name="app_backdrop_gradient">הדרגתי</string>
+    <string name="app_backdrop_none">ללא</string>
+    <string name="app_backdrop_subtitle_ambient">רשת צבע רכה וזוהרת מאחורי דפי האפליקציה</string>
+    <string name="app_backdrop_subtitle_gradient">מעבר צבע חלק המותאם לדינמי או לערכת הצבע</string>
+    <string name="app_backdrop_subtitle_none">רקע אחיד ונקי ללא שטיפת צבע</string>
+    <string name="app_backdrop_suppressed_note">מושהה כאשר AMOLED, מונוכרום או זוהר אווירתי כבוי</string>
 </resources>

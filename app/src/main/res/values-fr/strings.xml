@@ -2445,4 +2445,12 @@
     <string name="autoeq_assign_current_device_cd">Associer à la sortie audio actuelle</string>
     <string name="select_tracks">Sélectionner des titres</string>
     <string name="deselect_all">Tout désélectionner</string>
+    <string name="app_backdrop">Arrière-plan de l\'app</string>
+    <string name="app_backdrop_ambient">Ambiant</string>
+    <string name="app_backdrop_gradient">Dégradé</string>
+    <string name="app_backdrop_none">Aucun</string>
+    <string name="app_backdrop_subtitle_ambient">Maillage lumineux doux derrière les pages de l\'app</string>
+    <string name="app_backdrop_subtitle_gradient">Dégradé fluide adapté au mode Dynamique ou au thème de couleur</string>
+    <string name="app_backdrop_subtitle_none">Fond uni épuré sans voile coloré</string>
+    <string name="app_backdrop_suppressed_note">En pause avec AMOLED, Monochrome ou lueur ambiante désactivée</string>
 </resources>

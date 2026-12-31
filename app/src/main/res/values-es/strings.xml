@@ -2416,4 +2416,12 @@
     <string name="autoeq_assign_current_device_cd">Asignar al dispositivo de salida actual</string>
     <string name="select_tracks">Seleccionar pistas</string>
     <string name="deselect_all">Deseleccionar todo</string>
+    <string name="app_backdrop">Fondo de la app</string>
+    <string name="app_backdrop_ambient">Ambiental</string>
+    <string name="app_backdrop_gradient">Degradado</string>
+    <string name="app_backdrop_none">Ninguno</string>
+    <string name="app_backdrop_subtitle_ambient">Malla de color suave detrás de las páginas</string>
+    <string name="app_backdrop_subtitle_gradient">Degradado superior adaptado a Dinámico o al tema de color</string>
+    <string name="app_backdrop_subtitle_none">Fondo sólido limpio sin velo de color</string>
+    <string name="app_backdrop_suppressed_note">En pausa con AMOLED, Monocromo o brillo ambiental desactivado</string>
 </resources>

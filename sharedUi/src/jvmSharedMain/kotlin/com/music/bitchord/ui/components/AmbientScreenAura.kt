@@ -26,12 +26,14 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AccentStyle
+import com.music.bitchord.data.settings.AppBackdropStyle
 import com.music.bitchord.ui.effects.LocalGraphicsEffects
 import com.music.bitchord.ui.graphics.ColorUtils
 import com.music.bitchord.ui.graphics.smootherStep
 import com.music.bitchord.ui.player.PlayerSettings
 import com.music.bitchord.ui.player.automix.rememberArtworkSeedArgb
 import com.music.bitchord.ui.theme.LocalAccentStyle
+import com.music.bitchord.ui.theme.LocalAppBackdropStyle
 import com.music.bitchord.ui.theme.LocalReChordAccent
 import com.music.bitchord.ui.theme.LocalReChordGradient
 import com.music.bitchord.ui.theme.isAmoledScheme
@@ -164,6 +166,26 @@ internal fun resolveAppBackdropPalette(
 }
 
 /**
+ * Computes the 4 vertical color stops for [AppBackdropStyle.GRADIENT] from the resolved
+ * [palette] so top headers glow richly in the active Dynamic or Color theme tone and
+ * melt seamlessly into the page surface without hurting list contrast.
+ */
+internal fun resolveBackdropGradientStops(
+    palette: AppBackdropPalette,
+    isDark: Boolean,
+): Array<Pair<Float, Color>> {
+    val topAlpha = (if (isDark) 0.42f else 0.24f) * palette.primary.alpha
+    val midAlpha = (if (isDark) 0.26f else 0.14f) * palette.secondary.alpha
+    val lowAlpha = (if (isDark) 0.10f else 0.05f) * palette.tertiary.alpha
+    return arrayOf(
+        0.00f to palette.primary.copy(alpha = topAlpha),
+        0.36f to palette.secondary.copy(alpha = midAlpha),
+        0.72f to palette.tertiary.copy(alpha = lowAlpha),
+        1.00f to Color.Transparent,
+    )
+}
+
+/**
  * Stable draw-phase state holder for [AppAmbientBackdrop].
  *
  * Exposes animated [State] handles instead of raw [Color] values so [AppPageHost] and
@@ -173,6 +195,7 @@ internal fun resolveAppBackdropPalette(
 @Stable
 class AppAmbientBackdropState internal constructor(
     val active: Boolean,
+    internal val style: AppBackdropStyle,
     internal val primary: State<Color>,
     internal val secondary: State<Color>,
     internal val tertiary: State<Color>,
@@ -200,7 +223,11 @@ fun rememberAppAmbientBackdropState(artworkUrl: String?): AppAmbientBackdropStat
     val isAmoled = colorScheme.isAmoledScheme()
     val isDark = background.luminance() < 0.5f
     val accentStyle = LocalAccentStyle.current
-    val active = effects.ambientChrome && !isAmoled && accentStyle != AccentStyle.MONOCHROME
+    val backdropStyle = LocalAppBackdropStyle.current
+    val active = effects.ambientChrome &&
+        !isAmoled &&
+        accentStyle != AccentStyle.MONOCHROME &&
+        backdropStyle != AppBackdropStyle.NONE
 
     // Use MaterialTheme's discrete (non-animated) primary target color rather than the per-frame
     // animated LocalReChordAccent so AppPageHost never recomposes during 360ms accent fades and
@@ -227,9 +254,10 @@ fun rememberAppAmbientBackdropState(artworkUrl: String?): AppAmbientBackdropStat
     val secondaryState = animateColorAsState(palette.secondary, spec, label = "appBackdropSecondary")
     val tertiaryState = animateColorAsState(palette.tertiary, spec, label = "appBackdropTertiary")
 
-    return remember(active, primaryState, secondaryState, tertiaryState) {
+    return remember(active, backdropStyle, primaryState, secondaryState, tertiaryState) {
         AppAmbientBackdropState(
             active = active,
+            style = backdropStyle,
             primary = primaryState,
             secondary = secondaryState,
             tertiary = tertiaryState,
@@ -259,6 +287,7 @@ fun AppAmbientBackdrop(
     val primaryAlpha = if (isDark) 0.25f else 0.14f
     val secondaryAlpha = if (isDark) 0.18f else 0.10f
     val tertiaryAlpha = if (isDark) 0.15f else 0.08f
+    val gradientBloomAlpha = if (isDark) 0.18f else 0.10f
 
     Box(
         modifier = modifier
@@ -272,50 +301,84 @@ fun AppAmbientBackdrop(
                 val secondaryColor = state.secondary.value
                 val tertiaryColor = state.tertiary.value
 
-                val pAlpha = primaryAlpha * primaryColor.alpha
-                if (pAlpha > 0.002f) {
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colorStops = arrayOf(
-                                0.00f to primaryColor.copy(alpha = pAlpha),
-                                0.38f to primaryColor.copy(alpha = pAlpha * 0.55f),
-                                0.72f to primaryColor.copy(alpha = pAlpha * 0.16f),
-                                1.00f to Color.Transparent,
-                            ),
-                            center = Offset(width * 0.18f, height * 0.08f),
-                            radius = maxDim * 0.68f,
-                        ),
-                    )
-                }
-                val sAlpha = secondaryAlpha * secondaryColor.alpha
-                if (sAlpha > 0.002f) {
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colorStops = arrayOf(
-                                0.00f to secondaryColor.copy(alpha = sAlpha),
-                                0.40f to secondaryColor.copy(alpha = sAlpha * 0.52f),
-                                0.76f to secondaryColor.copy(alpha = sAlpha * 0.14f),
-                                1.00f to Color.Transparent,
-                            ),
-                            center = Offset(width * 0.88f, height * 0.48f),
-                            radius = maxDim * 0.64f,
-                        ),
-                    )
-                }
-                val tAlpha = tertiaryAlpha * tertiaryColor.alpha
-                if (tAlpha > 0.002f) {
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colorStops = arrayOf(
-                                0.00f to tertiaryColor.copy(alpha = tAlpha),
-                                0.42f to tertiaryColor.copy(alpha = tAlpha * 0.48f),
-                                0.78f to tertiaryColor.copy(alpha = tAlpha * 0.12f),
-                                1.00f to Color.Transparent,
-                            ),
-                            center = Offset(width * 0.22f, height * 0.90f),
-                            radius = maxDim * 0.62f,
-                        ),
-                    )
+                when (state.style) {
+                    AppBackdropStyle.NONE -> return@drawBehind
+                    AppBackdropStyle.GRADIENT -> {
+                        val stops = resolveBackdropGradientStops(
+                            palette = AppBackdropPalette(primaryColor, secondaryColor, tertiaryColor),
+                            isDark = isDark,
+                        )
+                        if (stops[0].second.alpha > 0.002f || stops[1].second.alpha > 0.002f) {
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    colorStops = stops,
+                                    startY = 0f,
+                                    endY = height,
+                                ),
+                            )
+                        }
+                        val bloomAlpha = gradientBloomAlpha * primaryColor.alpha
+                        if (bloomAlpha > 0.002f) {
+                            drawRect(
+                                brush = Brush.radialGradient(
+                                    colorStops = arrayOf(
+                                        0.00f to primaryColor.copy(alpha = bloomAlpha),
+                                        0.45f to primaryColor.copy(alpha = bloomAlpha * 0.42f),
+                                        1.00f to Color.Transparent,
+                                    ),
+                                    center = Offset(width * 0.50f, height * 0.02f),
+                                    radius = maxDim * 0.72f,
+                                ),
+                            )
+                        }
+                    }
+                    AppBackdropStyle.AMBIENT_MESH -> {
+                        val pAlpha = primaryAlpha * primaryColor.alpha
+                        if (pAlpha > 0.002f) {
+                            drawRect(
+                                brush = Brush.radialGradient(
+                                    colorStops = arrayOf(
+                                        0.00f to primaryColor.copy(alpha = pAlpha),
+                                        0.38f to primaryColor.copy(alpha = pAlpha * 0.55f),
+                                        0.72f to primaryColor.copy(alpha = pAlpha * 0.16f),
+                                        1.00f to Color.Transparent,
+                                    ),
+                                    center = Offset(width * 0.18f, height * 0.08f),
+                                    radius = maxDim * 0.68f,
+                                ),
+                            )
+                        }
+                        val sAlpha = secondaryAlpha * secondaryColor.alpha
+                        if (sAlpha > 0.002f) {
+                            drawRect(
+                                brush = Brush.radialGradient(
+                                    colorStops = arrayOf(
+                                        0.00f to secondaryColor.copy(alpha = sAlpha),
+                                        0.40f to secondaryColor.copy(alpha = sAlpha * 0.52f),
+                                        0.76f to secondaryColor.copy(alpha = sAlpha * 0.14f),
+                                        1.00f to Color.Transparent,
+                                    ),
+                                    center = Offset(width * 0.88f, height * 0.48f),
+                                    radius = maxDim * 0.64f,
+                                ),
+                            )
+                        }
+                        val tAlpha = tertiaryAlpha * tertiaryColor.alpha
+                        if (tAlpha > 0.002f) {
+                            drawRect(
+                                brush = Brush.radialGradient(
+                                    colorStops = arrayOf(
+                                        0.00f to tertiaryColor.copy(alpha = tAlpha),
+                                        0.42f to tertiaryColor.copy(alpha = tAlpha * 0.48f),
+                                        0.78f to tertiaryColor.copy(alpha = tAlpha * 0.12f),
+                                        1.00f to Color.Transparent,
+                                    ),
+                                    center = Offset(width * 0.22f, height * 0.90f),
+                                    radius = maxDim * 0.62f,
+                                ),
+                            )
+                        }
+                    }
                 }
             },
     )

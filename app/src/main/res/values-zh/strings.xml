@@ -2411,4 +2411,12 @@
     <string name="autoeq_assign_current_device_cd">绑定到当前输出设备</string>
     <string name="select_tracks">选择曲目</string>
     <string name="deselect_all">取消全选</string>
+    <string name="app_backdrop">应用背景</string>
+    <string name="app_backdrop_ambient">氛围</string>
+    <string name="app_backdrop_gradient">渐变</string>
+    <string name="app_backdrop_none">无</string>
+    <string name="app_backdrop_subtitle_ambient">页面背后柔和发光的色彩网格</string>
+    <string name="app_backdrop_subtitle_gradient">随动态或所选配色主题自适应的平滑渐变</string>
+    <string name="app_backdrop_subtitle_none">干净的纯色背景，无色彩渲染</string>
+    <string name="app_backdrop_suppressed_note">开启 AMOLED、单色或关闭氛围光效时暂停</string>
 </resources>

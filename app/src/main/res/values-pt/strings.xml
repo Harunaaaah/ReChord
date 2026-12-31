@@ -2449,4 +2449,12 @@
     <string name="autoeq_assign_current_device_cd">Associar ao dispositivo de saída atual</string>
     <string name="select_tracks">Selecionar faixas</string>
     <string name="deselect_all">Desmarcar tudo</string>
+    <string name="app_backdrop">Fundo do app</string>
+    <string name="app_backdrop_ambient">Ambiente</string>
+    <string name="app_backdrop_gradient">Gradiente</string>
+    <string name="app_backdrop_none">Nenhum</string>
+    <string name="app_backdrop_subtitle_ambient">Malha luminosa suave atrás das páginas do app</string>
+    <string name="app_backdrop_subtitle_gradient">Degradê suave adaptado ao Dinâmico ou ao tema de cor</string>
+    <string name="app_backdrop_subtitle_none">Fundo sólido limpo sem névoa de cor</string>
+    <string name="app_backdrop_suppressed_note">Pausado com AMOLED, Monocromático ou brilho ambiente desativado</string>
 </resources>

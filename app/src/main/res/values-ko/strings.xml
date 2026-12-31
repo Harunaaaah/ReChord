@@ -2291,4 +2291,12 @@
     <string name="autoeq_assign_current_device_cd">현재 출력 기기에 지정</string>
     <string name="select_tracks">트랙 선택</string>
     <string name="deselect_all">모두 선택 해제</string>
+    <string name="app_backdrop">앱 배경</string>
+    <string name="app_backdrop_ambient">앰비언트</string>
+    <string name="app_backdrop_gradient">그라데이션</string>
+    <string name="app_backdrop_none">없음</string>
+    <string name="app_backdrop_subtitle_ambient">앱 페이지 뒤에 은은하게 빛나는 컬러 메시</string>
+    <string name="app_backdrop_subtitle_gradient">다이나믹 또는 색상 테마에 맞춘 부드러운 그라데이션</string>
+    <string name="app_backdrop_subtitle_none">색상 번짐 없는 깔끔한 단색 배경</string>
+    <string name="app_backdrop_suppressed_note">AMOLED, 모노크롬 또는 앰비언트 효과가 꺼진 동안 일시 중지됨</string>
 </resources>

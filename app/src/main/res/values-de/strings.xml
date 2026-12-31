@@ -2444,4 +2444,12 @@
     <string name="autoeq_assign_current_device_cd">Aktuellem Ausgabegerät zuweisen</string>
     <string name="select_tracks">Titel auswählen</string>
     <string name="deselect_all">Auswahl aufheben</string>
+    <string name="app_backdrop">App-Hintergrund</string>
+    <string name="app_backdrop_ambient">Ambiente</string>
+    <string name="app_backdrop_gradient">Verlauf</string>
+    <string name="app_backdrop_none">Keiner</string>
+    <string name="app_backdrop_subtitle_ambient">Sanft leuchtendes Farbnetz hinter App-Seiten</string>
+    <string name="app_backdrop_subtitle_gradient">Weicher Farbverlauf passend zu Dynamisch oder Farbthema</string>
+    <string name="app_backdrop_subtitle_none">Schlichter einfarbiger Hintergrund ohne Farbschleier</string>
+    <string name="app_backdrop_suppressed_note">Pausiert bei AMOLED, Monochrom oder deaktiviertem Umgebungslicht</string>
 </resources>

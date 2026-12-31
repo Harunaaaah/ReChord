@@ -2502,4 +2502,12 @@
     <string name="autoeq_assign_current_device_cd">Przypisz do bieżącego wyjścia audio</string>
     <string name="select_tracks">Wybierz utwory</string>
     <string name="deselect_all">Odznacz wszystko</string>
+    <string name="app_backdrop">Tło aplikacji</string>
+    <string name="app_backdrop_ambient">Ambient</string>
+    <string name="app_backdrop_gradient">Gradient</string>
+    <string name="app_backdrop_none">Brak</string>
+    <string name="app_backdrop_subtitle_ambient">Delikatna świetlista siatka kolorów za ekranami</string>
+    <string name="app_backdrop_subtitle_gradient">Płynny gradient dopasowany do motywu Dynamicznego lub koloru</string>
+    <string name="app_backdrop_subtitle_none">Czyste jednolite tło bez kolorowej poświaty</string>
+    <string name="app_backdrop_suppressed_note">Wstrzymane dla AMOLED, Monochromu lub wyłączonej poświaty</string>
 </resources>

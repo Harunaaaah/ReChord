@@ -151,6 +151,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -287,6 +288,7 @@ internal fun ReleaseHeader(
     /** The Cached songs folder's: saves every track on it to Downloads. Null hides it. */
     onDownloadAll: (() -> Unit)? = null,
     compactLandscape: Boolean = false,
+    inTwoPane: Boolean = false,
     isSyncing: Boolean = false,
     manualRefreshing: Boolean = false,
     /** Play and Shuffle fold away while a local page is being searched. */
@@ -359,7 +361,7 @@ internal fun ReleaseHeader(
     val hasBleedArt = isLikedOffline || collageCovers.size >= 4 || singleCoverUrl != null
     val bleed = showSleeve && fullBleed && hasBleedArt && !artFailed
 
-    if (compactLandscape && showSleeve && !bleed && page.browseId.startsWith("local:")) {
+    if (compactLandscape && !inTwoPane && showSleeve && !bleed && page.browseId.startsWith("local:")) {
         val sideSleeveSize = 96.dp
         val buttonSize = 42.dp
         Row(
@@ -518,36 +520,13 @@ internal fun ReleaseHeader(
                 ) {
                     if (songs.isNotEmpty()) Column {
                         Spacer(Modifier.height(10.dp))
-                        Row(
-                            modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(RELEASE_ACTION_GAP),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            ActionPill(
-                                icon = BitChordIcons.Play,
-                                label = stringResource(R.string.play),
-                                onClick = onPlay,
-                                filled = true,
-                                size = buttonSize,
-                                modifier = Modifier.weight(1f),
-                            )
-                            ActionPill(
-                                icon = BitChordIcons.Shuffle,
-                                label = stringResource(R.string.shuffle),
-                                onClick = onShuffle,
-                                filled = false,
-                                size = buttonSize,
-                                modifier = Modifier.weight(1f),
-                            )
-                            onDownloadAll?.let {
-                                CircleIconButton(
-                                    icon = Icons.Rounded.Download,
-                                    contentDescription = stringResource(R.string.download_all),
-                                    onClick = it,
-                                    size = buttonSize,
-                                )
-                            }
-                        }
+                        PlayShuffleActionPills(
+                            onPlay = onPlay,
+                            onShuffle = onShuffle,
+                            onDownloadAll = onDownloadAll,
+                            buttonSize = buttonSize,
+                            modifier = Modifier.widthIn(max = RELEASE_ACTIONS_MAX_WIDTH).fillMaxWidth(),
+                        )
                     }
                 }
             }
@@ -877,19 +856,38 @@ internal fun ReleaseHeader(
                 // is willing to take the write — see [onToggleLibrary].
                 val library = page.library?.takeIf { onToggleLibrary != null }
                 Spacer(Modifier.height(if (compactLandscape) 10.dp else 18.dp))
-                Row(
-                    modifier = Modifier
-                        .widthIn(max = RELEASE_ACTIONS_MAX_WIDTH)
-                        .fillMaxWidth()
-                        .padding(horizontal = HEADER_GUTTER),
-                    horizontalArrangement = Arrangement.spacedBy(RELEASE_ACTION_GAP),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (page.browseId.startsWith("local:") || (onToggleLibrary != null && page.library == null)) {
-                        // Either already on this device (folder, download, local playlist) or a
-                        // signed-in view that YouTube never offered to bookmark (own playlists,
-                        // Liked Music, auto-playlists, Spotify/WebDAV/SMB): show Play and Shuffle
-                        // cleanly side by side instead of a dead greyed-out plus button.
+                if (page.browseId.startsWith("local:") || (onToggleLibrary != null && page.library == null)) {
+                    // Either already on this device (folder, download, local playlist) or a
+                    // signed-in view that YouTube never offered to bookmark (own playlists,
+                    // Liked Music, auto-playlists, Spotify/WebDAV/SMB): show Play and Shuffle
+                    // side-by-side when wide enough, or stacked on two rows in narrow landscape
+                    // panes / large font scales so "Shuffle" never crops.
+                    PlayShuffleActionPills(
+                        onPlay = onPlay,
+                        onShuffle = onShuffle,
+                        onDownloadAll = onDownloadAll,
+                        buttonSize = actionButtonSize,
+                        modifier = Modifier
+                            .widthIn(max = RELEASE_ACTIONS_MAX_WIDTH)
+                            .fillMaxWidth()
+                            .padding(horizontal = HEADER_GUTTER),
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .widthIn(max = RELEASE_ACTIONS_MAX_WIDTH)
+                            .fillMaxWidth()
+                            .padding(horizontal = HEADER_GUTTER),
+                        horizontalArrangement = Arrangement.spacedBy(RELEASE_ACTION_GAP),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircleIconButton(
+                            icon = BitChordIcons.Shuffle,
+                            contentDescription = stringResource(R.string.shuffle),
+                            onClick = onShuffle,
+                            haptic = Haptic.Resume,
+                            size = actionButtonSize,
+                        )
                         ActionPill(
                             icon = BitChordIcons.Play,
                             label = stringResource(R.string.play),
@@ -898,66 +896,154 @@ internal fun ReleaseHeader(
                             size = actionButtonSize,
                             modifier = Modifier.weight(1f),
                         )
-                        ActionPill(
-                            icon = BitChordIcons.Shuffle,
-                            label = stringResource(R.string.shuffle),
-                            onClick = onShuffle,
-                            filled = false,
-                            size = actionButtonSize,
-                            modifier = Modifier.weight(1f),
-                        )
-                        // The song cache's copies, saved to Downloads in one go —
-                        // from disk, so it works offline. See [LocalFolder.onDownload].
-                        onDownloadAll?.let {
+                        if (library != null) {
                             CircleIconButton(
-                                icon = Icons.Rounded.Download,
-                                contentDescription = stringResource(R.string.download_all),
-                                onClick = it,
+                                // A tick, not a filled-in plus: the pair reads as
+                                // "not yet / done", which is what the state is.
+                                icon = if (library.saved) BitChordIcons.Check else BitChordIcons.Plus,
+                                contentDescription = if (library.saved) {
+                                    stringResource(R.string.remove_from_library)
+                                } else {
+                                    stringResource(R.string.add_to_library)
+                                },
+                                onClick = { onToggleLibrary?.invoke() },
+                                haptic = if (library.saved) Haptic.ToggleOff else Haptic.ToggleOn,
                                 size = actionButtonSize,
                             )
+                        } else {
+                            // Shown but greyed out for a guest, rather than leaving a
+                            // hole beside Play.
+                            CircleIconButton(
+                                icon = BitChordIcons.Plus,
+                                contentDescription = stringResource(R.string.add_to_library),
+                                onClick = {},
+                                size = actionButtonSize,
+                                enabled = false,
+                            )
                         }
-                        return@Row
                     }
-                    CircleIconButton(
-                        icon = BitChordIcons.Shuffle,
-                        contentDescription = stringResource(R.string.shuffle),
-                        onClick = onShuffle,
-                        haptic = Haptic.Resume,
-                        size = actionButtonSize,
-                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Pure measured-width decision for Play + Shuffle release action pills.
+ *
+ * Stacks Play on Row 1 and Shuffle on Row 2 whenever two equal-width side-by-side pills
+ * cannot fit the widest measured localized label ([maxLabelWidthDp]) plus pill chrome
+ * (horizontal padding, icon, and gap) — covering narrow landscape 2-pane columns,
+ * large system font scales, Download All buttons, and long non-English labels (e.g. German/Russian).
+ */
+internal fun shouldStackReleaseActionPills(
+    availableWidthDp: Float,
+    maxLabelWidthDp: Float,
+    hasDownloadAll: Boolean,
+    buttonSizeDp: Float = RELEASE_SIDE_BUTTON.value,
+    pillChromeDp: Float = 74f,
+    gapDp: Float = RELEASE_ACTION_GAP.value,
+): Boolean {
+    val downloadReserve = if (hasDownloadAll) buttonSizeDp + gapDp else 0f
+    val eachPillDp = (availableWidthDp - gapDp - downloadReserve) / 2f
+    val textSpaceDp = eachPillDp - pillChromeDp
+    return textSpaceDp < maxLabelWidthDp + 4f
+}
+
+@Composable
+private fun PlayShuffleActionPills(
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+    onDownloadAll: (() -> Unit)?,
+    buttonSize: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val playLabel = stringResource(R.string.play)
+    val shuffleLabel = stringResource(R.string.shuffle)
+    val labelStyle = MaterialTheme.typography.titleMedium
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val maxLabelWidthDp = remember(playLabel, shuffleLabel, labelStyle, density.density, density.fontScale) {
+        val playW = measurer.measure(playLabel, style = labelStyle, maxLines = 1, softWrap = false).size.width
+        val shuffleW = measurer.measure(shuffleLabel, style = labelStyle, maxLines = 1, softWrap = false).size.width
+        with(density) { maxOf(playW, shuffleW).toDp().value }
+    }
+    BoxWithConstraints(modifier = modifier) {
+        val stacked = shouldStackReleaseActionPills(
+            availableWidthDp = maxWidth.value,
+            maxLabelWidthDp = maxLabelWidthDp,
+            hasDownloadAll = onDownloadAll != null,
+            buttonSizeDp = buttonSize.value,
+        )
+        if (stacked) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ActionPill(
+                    icon = BitChordIcons.Play,
+                    label = playLabel,
+                    onClick = onPlay,
+                    filled = true,
+                    size = buttonSize,
+                    horizontalPadding = 16.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     ActionPill(
-                        icon = BitChordIcons.Play,
-                        label = stringResource(R.string.play),
-                        onClick = onPlay,
-                        filled = true,
-                        size = actionButtonSize,
+                        icon = BitChordIcons.Shuffle,
+                        label = shuffleLabel,
+                        onClick = onShuffle,
+                        filled = false,
+                        size = buttonSize,
+                        horizontalPadding = 16.dp,
                         modifier = Modifier.weight(1f),
                     )
-                    if (library != null) {
+                    // The song cache's copies, saved to Downloads in one go —
+                    // from disk, so it works offline. See [LocalFolder.onDownload].
+                    onDownloadAll?.let {
                         CircleIconButton(
-                            // A tick, not a filled-in plus: the pair reads as
-                            // "not yet / done", which is what the state is.
-                            icon = if (library.saved) BitChordIcons.Check else BitChordIcons.Plus,
-                            contentDescription = if (library.saved) {
-                                stringResource(R.string.remove_from_library)
-                            } else {
-                                stringResource(R.string.add_to_library)
-                            },
-                            onClick = { onToggleLibrary?.invoke() },
-                            haptic = if (library.saved) Haptic.ToggleOff else Haptic.ToggleOn,
-                            size = actionButtonSize,
-                        )
-                    } else {
-                        // Shown but greyed out for a guest, rather than leaving a
-                        // hole beside Play.
-                        CircleIconButton(
-                            icon = BitChordIcons.Plus,
-                            contentDescription = stringResource(R.string.add_to_library),
-                            onClick = {},
-                            size = actionButtonSize,
-                            enabled = false,
+                            icon = Icons.Rounded.Download,
+                            contentDescription = stringResource(R.string.download_all),
+                            onClick = it,
+                            size = buttonSize,
                         )
                     }
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(RELEASE_ACTION_GAP),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ActionPill(
+                    icon = BitChordIcons.Play,
+                    label = playLabel,
+                    onClick = onPlay,
+                    filled = true,
+                    size = buttonSize,
+                    modifier = Modifier.weight(1f),
+                )
+                ActionPill(
+                    icon = BitChordIcons.Shuffle,
+                    label = shuffleLabel,
+                    onClick = onShuffle,
+                    filled = false,
+                    size = buttonSize,
+                    modifier = Modifier.weight(1f),
+                )
+                onDownloadAll?.let {
+                    CircleIconButton(
+                        icon = Icons.Rounded.Download,
+                        contentDescription = stringResource(R.string.download_all),
+                        onClick = it,
+                        size = buttonSize,
+                    )
                 }
             }
         }

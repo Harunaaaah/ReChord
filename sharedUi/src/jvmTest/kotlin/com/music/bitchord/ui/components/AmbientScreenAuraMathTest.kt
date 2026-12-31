@@ -3,6 +3,7 @@ package com.music.bitchord.ui.components
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.Color
 import com.music.bitchord.data.settings.AccentStyle
+import com.music.bitchord.data.settings.AppBackdropStyle
 import com.music.bitchord.ui.theme.isAmoledScheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -109,5 +110,42 @@ class AmbientScreenAuraMathTest {
         )
         assertTrue(dynamicPlaying.primary != Color.Transparent)
         assertEquals(Color(0xFF10B981), dynamicPlaying.secondary)
+    }
+
+    @Test
+    fun appBackdropStyleFromStoredFallsBackToAmbientMesh() {
+        assertEquals(AppBackdropStyle.AMBIENT_MESH, AppBackdropStyle.fromStored(null))
+        assertEquals(AppBackdropStyle.AMBIENT_MESH, AppBackdropStyle.fromStored("UNKNOWN"))
+        assertEquals(AppBackdropStyle.AMBIENT_MESH, AppBackdropStyle.fromStored("AMBIENT_MESH"))
+        assertEquals(AppBackdropStyle.GRADIENT, AppBackdropStyle.fromStored("GRADIENT"))
+        assertEquals(AppBackdropStyle.NONE, AppBackdropStyle.fromStored("NONE"))
+    }
+
+    @Test
+    fun gradientStopsFadeSmoothlyToTransparentAndStayNeutralInMonochrome() {
+        val crimsonPalette = resolveAppBackdropPalette(
+            accentStyle = AccentStyle.CRIMSON,
+            accentColor = Color(0xFFF43F5E),
+            gradient = listOf(Color(0xFFF43F5E), Color(0xFFE11D48), Color(0xFF9F1239)),
+            seedArgb = null,
+            isDark = true,
+        )
+        val darkStops = resolveBackdropGradientStops(crimsonPalette, isDark = true)
+        val lightStops = resolveBackdropGradientStops(crimsonPalette, isDark = false)
+        assertEquals(4, darkStops.size)
+        assertTrue(darkStops[0].second.alpha > darkStops[1].second.alpha)
+        assertTrue(darkStops[1].second.alpha > darkStops[2].second.alpha)
+        assertEquals(0f, darkStops[3].second.alpha, 0.0001f)
+        assertTrue(darkStops[0].second.alpha > lightStops[0].second.alpha)
+
+        val monoPalette = resolveAppBackdropPalette(
+            accentStyle = AccentStyle.MONOCHROME,
+            accentColor = Color.White,
+            gradient = listOf(Color.White),
+            seedArgb = 0xFF1DB954.toInt(),
+            isDark = true,
+        )
+        val monoStops = resolveBackdropGradientStops(monoPalette, isDark = true)
+        assertTrue(monoStops.all { it.second.alpha == 0f })
     }
 }
