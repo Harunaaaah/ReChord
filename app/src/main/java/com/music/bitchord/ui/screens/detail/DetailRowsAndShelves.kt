@@ -1315,8 +1315,11 @@ internal fun ArtistAllSongsPage(
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
                     .then(
-                        if (usesAmbientBackdrop) Modifier.rechordGlassStickyBar()
-                        else Modifier.background(palette.background),
+                        when {
+                            !searching -> Modifier
+                            usesAmbientBackdrop -> Modifier.rechordGlassStickyBar()
+                            else -> Modifier.background(palette.background)
+                        },
                     )
                     .windowInsetsPadding(horizontalSafeInsets)
                     .padding(start = startRailClearance, top = topInset),

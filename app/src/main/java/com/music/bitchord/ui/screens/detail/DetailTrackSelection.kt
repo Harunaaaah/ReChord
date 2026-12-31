@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens.detail
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -17,7 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.music.bitchord.ui.components.glass.ReChordTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
@@ -38,9 +39,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.ui.components.chrome.lightweightLiquidGlass
+import com.music.bitchord.ui.components.chrome.GLASS_EDGE_COLOR
+import com.music.bitchord.ui.components.chrome.GLASS_EDGE_WIDTH
+import com.music.bitchord.ui.components.chrome.LocalLiquidGlassEnabled
+import com.music.bitchord.ui.components.chrome.isGlassSupported
+import com.music.bitchord.ui.components.chrome.liquidGlass
 import com.music.bitchord.ui.components.glass.rechordGlassBanner
-import com.music.bitchord.ui.effects.effectShadow
 import com.music.bitchord.ui.icons.automirrored.rounded.PlaylistAdd
 import com.music.bitchord.ui.icons.automirrored.rounded.QueueMusic
 import com.music.bitchord.ui.theme.isAmoledScheme
@@ -146,9 +150,11 @@ internal fun DetailTrackSelectionBar(
     val allSelected = state.isAllSelected(songs)
     fun consumeSelected(): List<Song> = selectedSongs.also { state.clear() }
 
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(26.dp)
     val scheme = MaterialTheme.colorScheme
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported() &&
+        !reduceDynamicBlur && !scheme.isAmoledScheme()
     val fontScale = LocalDensity.current.fontScale
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
@@ -159,12 +165,14 @@ internal fun DetailTrackSelectionBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 52.dp)
-                .effectShadow(10.dp, shape)
                 .then(
-                    if (reduceDynamicBlur || scheme.isAmoledScheme()) {
-                        Modifier.rechordGlassBanner(shape)
+                    if (useLiquidGlass) {
+                        Modifier
+                            .clip(shape)
+                            .liquidGlass(shape)
+                            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
                     } else {
-                        Modifier.lightweightLiquidGlass(shape, fallbackColor = scheme.surface)
+                        Modifier.rechordGlassBanner(shape)
                     },
                 )
                 .padding(horizontal = 4.dp),
@@ -226,13 +234,11 @@ internal fun DetailTrackSelectionBar(
                     )
                 }
             } else {
-                TextButton(onClick = { state.clear() }) {
-                    Text(
-                        text = stringResource(R.string.cancel),
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
+                ReChordTextButton(
+                    text = stringResource(R.string.cancel),
+                    onClick = state::clear,
+                    contentColor = scheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -258,28 +264,19 @@ private fun DetailSelectionAction(
             )
         }
     } else {
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-                .heightIn(min = 48.dp)
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = tint,
-                maxLines = 1,
-                softWrap = false,
-            )
-        }
+        ReChordTextButton(
+            text = label,
+            onClick = onClick,
+            enabled = enabled,
+            contentColor = color,
+            leadingIcon = {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(18.dp),
+                )
+            },
+        )
     }
 }

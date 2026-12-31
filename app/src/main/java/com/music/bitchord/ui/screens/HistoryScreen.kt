@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import com.music.bitchord.ui.components.chrome.LocalStartRailClearance
+import com.music.bitchord.ui.components.chrome.horizontalSafeInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -186,9 +189,10 @@ fun HistoryScreen(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
+                        .windowInsetsPadding(horizontalSafeInsets)
                         .padding(
                             top = topInset,
-                            start = com.music.bitchord.ui.components.PAGE_GUTTER,
+                            start = com.music.bitchord.ui.components.PAGE_GUTTER + LocalStartRailClearance.current,
                             end = com.music.bitchord.ui.components.PAGE_GUTTER,
                             bottom = 6.dp,
                         ),

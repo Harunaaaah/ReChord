@@ -70,8 +70,14 @@ import com.music.bitchord.data.playlists.OfflinePlaylists
 import com.music.bitchord.data.playlists.PlaylistFileParser
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
+import androidx.compose.foundation.border
 import com.music.bitchord.ui.components.PAGE_GUTTER
+import com.music.bitchord.ui.components.chrome.GLASS_EDGE_COLOR
+import com.music.bitchord.ui.components.chrome.GLASS_EDGE_WIDTH
+import com.music.bitchord.ui.components.chrome.LocalLiquidGlassEnabled
+import com.music.bitchord.ui.components.chrome.isGlassSupported
 import com.music.bitchord.ui.components.chrome.lightweightLiquidGlass
+import com.music.bitchord.ui.components.chrome.liquidGlass
 import com.music.bitchord.ui.components.glass.rechordGlassBanner
 import com.music.bitchord.ui.components.glass.rechordGlassCard
 import com.music.bitchord.ui.components.menuAnchor
@@ -566,7 +572,7 @@ internal fun LocalFolderSelectionBar(
     val count = state.selectedIds.size
     val allSelected = songs.isNotEmpty() && songs.all { it.videoId in state.selectedIds }
     fun chosen() = songs.filter { it.videoId in state.selectedIds }.also { state.clear() }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(26.dp)
     val scheme = MaterialTheme.colorScheme
     var overflowOpen by remember { mutableStateOf(false) }
     val canInvert = state.selectedGroups.isEmpty() && songs.isNotEmpty()
@@ -579,6 +585,8 @@ internal fun LocalFolderSelectionBar(
         folder.onDeleteFromDevice != null
 
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported() &&
+        !reduceDynamicBlur && !scheme.isAmoledScheme()
     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val effectiveWidthDp = maxWidth.value / fontScale.coerceAtLeast(1f)
@@ -588,12 +596,14 @@ internal fun LocalFolderSelectionBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 52.dp)
-                .effectShadow(10.dp, shape)
                 .then(
-                    if (reduceDynamicBlur || scheme.isAmoledScheme()) {
-                        Modifier.rechordGlassBanner(shape)
+                    if (useLiquidGlass) {
+                        Modifier
+                            .clip(shape)
+                            .liquidGlass(shape)
+                            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
                     } else {
-                        Modifier.lightweightLiquidGlass(shape, fallbackColor = scheme.surface)
+                        Modifier.rechordGlassBanner(shape)
                     },
                 )
                 .padding(horizontal = 4.dp),

@@ -1054,10 +1054,6 @@ internal fun BoxScope.DetailFastScrollAndPinnedOverlays(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
-                            .then(
-                                if (usesAmbientBackdrop) Modifier.rechordGlassStickyBar()
-                                else Modifier.background(pageColor),
-                            )
                             .windowInsetsPadding(horizontalSafeInsets)
                             .padding(
                                 top = topBarContentPadding(),
@@ -1077,12 +1073,13 @@ internal fun BoxScope.DetailFastScrollAndPinnedOverlays(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
-                            .then(
-                                if (usesAmbientBackdrop) Modifier.rechordGlassStickyBar()
-                                else Modifier.background(pageColor),
-                            )
                             .windowInsetsPadding(horizontalSafeInsets)
-                            .padding(top = topBarContentPadding(), start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 6.dp),
+                            .padding(
+                                top = topBarContentPadding(),
+                                start = PAGE_GUTTER + LocalStartRailClearance.current,
+                                end = PAGE_GUTTER,
+                                bottom = 6.dp,
+                            ),
                     ) {
                         DetailTrackSelectionBar(
                             state = trackSelection,
