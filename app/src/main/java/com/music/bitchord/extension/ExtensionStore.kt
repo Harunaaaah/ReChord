@@ -54,6 +54,7 @@ internal data class InstalledExtension(
  * extensions off costs one look for it and nothing else.
  */
 internal class ExtensionStore(private val root: File) {
+    private val lock = Any()
     private val switch = File(root, "on")
     private val list = File(root, "installed.json")
 
@@ -73,14 +74,14 @@ internal class ExtensionStore(private val root: File) {
     }.getOrDefault(emptyList())
 
     /** Through a second file, so being killed halfway leaves the old list and not half of a new one. */
-    fun write(items: List<InstalledExtension>) {
+    fun write(items: List<InstalledExtension>) = synchronized(lock) {
         root.mkdirs()
         val next = File(root, "installed.json.new")
         next.writeText(json.encodeToString(ListSerializer(InstalledExtension.serializer()), items))
         Files.move(next.toPath(), list.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
     }
 
-    fun update(id: String, change: (InstalledExtension) -> InstalledExtension) {
+    fun update(id: String, change: (InstalledExtension) -> InstalledExtension) = synchronized(lock) {
         write(read().map { if (it.id == id) change(it) else it })
     }
 

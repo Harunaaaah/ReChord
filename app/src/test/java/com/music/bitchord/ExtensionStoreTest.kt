@@ -105,6 +105,22 @@ class ExtensionStoreTest {
         assertEquals(listOf(false, true), store.read().map { it.enabled })
     }
 
+    @Test fun `concurrent updates do not lose entries or collide on temp file`() {
+        val ids = (1..8).map { "com.example.ext$it" }
+        ids.forEach { install(item(it)) }
+        val threads = ids.map { id ->
+            Thread {
+                repeat(20) {
+                    store.update(id) { it.copy(enabled = !it.enabled) }
+                }
+            }.apply { start() }
+        }
+        threads.forEach { it.join() }
+        val after = store.read().associateBy { it.id }
+        assertEquals(ids.toSet(), after.keys)
+        ids.forEach { assertTrue(it, after.getValue(it).enabled) }
+    }
+
     @Test fun `a name that could be a path is refused`() {
         listOf("..", "a", "a..b", "a/b.c", "a.b/../c", "a.b\\c", "new files", "1a.b", "").forEach {
             assertFalse(it, ExtensionStore.isUsableId(it))

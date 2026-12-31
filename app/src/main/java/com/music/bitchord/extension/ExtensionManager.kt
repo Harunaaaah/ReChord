@@ -117,12 +117,14 @@ internal object ExtensionManager {
     suspend fun setOn(on: Boolean) = change {
         store.isOn = on
         stoppedNote.delete()
-        withContext(Dispatchers.Main.immediate) { if (on) loadAll() else running.keys.toList().forEach(::unload) }
+        val verified = if (on) verifyWaiting() else emptySet()
+        withContext(Dispatchers.Main.immediate) { if (on) loadAll(verified) else running.keys.toList().forEach(::unload) }
     }
 
     suspend fun setEnabled(id: String, enabled: Boolean) = change {
         store.update(id) { it.copy(enabled = enabled, problem = null, problemDetail = null) }
-        withContext(Dispatchers.Main.immediate) { if (enabled) loadAll() else unload(id) }
+        val verified = if (enabled) verifyWaiting() else emptySet()
+        withContext(Dispatchers.Main.immediate) { if (enabled) loadAll(verified) else unload(id) }
     }
 
     suspend fun remove(id: String) = change {
@@ -168,7 +170,8 @@ internal object ExtensionManager {
             throw InstallException(InstallProblem.STORAGE, failure)
         } finally {
             // The new version, or the old one again if there was no room for it.
-            withContext(Dispatchers.Main.immediate) { loadAll() }
+            val verified = verifyWaiting()
+            withContext(Dispatchers.Main.immediate) { loadAll(verified) }
         }
     }
 
@@ -220,12 +223,28 @@ internal object ExtensionManager {
         store.update(id) { it.copy(enabled = false, problem = problem, problemDetail = failure?.toString()?.take(500)) }
     }
 
+    /** Verifies SHA-256 of waiting extensions off the main thread. */
+    private fun verifyWaiting(): Set<String> {
+        if (!store.isOn) return emptySet()
+        val verified = HashSet<String>()
+        for (item in store.read()) {
+            if (!item.enabled || item.id in running || !item.runsOn(BuildConfig.VERSION_CODE)) continue
+            val file = store.file(item)
+            if (file.exists() && file.sha256() == item.sha256) {
+                verified.add(item.id)
+            } else {
+                turnOff(item.id, ExtensionProblem.CHANGED, null)
+            }
+        }
+        return verified
+    }
+
     /** Starts every extension that should be running and isn't. Main thread. */
-    private fun loadAll() {
+    private fun loadAll(preVerified: Set<String>? = null) {
         if (!store.isOn) return
         watchApp()
         val waiting = store.read().filter { it.enabled && it.id !in running && it.runsOn(BuildConfig.VERSION_CODE) }
-        waiting.forEach(::load)
+        waiting.forEach { load(it, alreadyVerified = preVerified != null && it.id in preVerified) }
         // With no screen yet, the first one to come up starts this instead.
         if (waiting.isNotEmpty() && activity.get() != null) watchClosely()
     }
@@ -237,9 +256,9 @@ internal object ExtensionManager {
         main.postDelayed(settled, SETTLED_AFTER_MS)
     }
 
-    private fun load(item: InstalledExtension) {
+    private fun load(item: InstalledExtension, alreadyVerified: Boolean = false) {
         val file = store.file(item)
-        if (!file.exists() || file.sha256() != item.sha256) {
+        if (!alreadyVerified && (!file.exists() || file.sha256() != item.sha256)) {
             turnOff(item.id, ExtensionProblem.CHANGED, null)
             return
         }
