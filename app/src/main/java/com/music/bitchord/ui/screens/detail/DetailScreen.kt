@@ -1302,7 +1302,7 @@ fun DetailScreen(
                                 Modifier.layerBackdrop(backdrop = stickyTabsBackdrop, frozen = { !showStickyTabs })
                             } else Modifier,
                             bottomPadding = contentPadding.calculateBottomPadding(),
-                            topBarClearance = topBarContentPadding(),
+                            topBarClearance = topBarContentPadding() + if (trackSelection?.active == true) 60.dp else 0.dp,
                         ) {
 
             if (searching) {
