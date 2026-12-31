@@ -2426,4 +2426,8 @@
     <string name="app_backdrop_subtitle_gradient">Degradado superior adaptado a Dinámico o al tema de color</string>
     <string name="app_backdrop_subtitle_none">Fondo sólido limpio sin velo de color</string>
     <string name="app_backdrop_suppressed_note">En pausa con AMOLED, Monocromo o brillo ambiental desactivado</string>
+    <string name="exit_app">Salir de la aplicación</string>
+    <string name="exit_app_confirm_title">¿Salir de ReChord?</string>
+    <string name="exit_app_confirm_message">La reproducción y las descargas activas se detendrán y la aplicación se cerrará.</string>
+    <string name="exit_app_action">Salir</string>
 </resources>

@@ -2455,4 +2455,8 @@
     <string name="app_backdrop_subtitle_gradient">Dégradé fluide adapté au mode Dynamique ou au thème de couleur</string>
     <string name="app_backdrop_subtitle_none">Fond uni épuré sans voile coloré</string>
     <string name="app_backdrop_suppressed_note">En pause avec AMOLED, Monochrome ou lueur ambiante désactivée</string>
+    <string name="exit_app">Quitter l\'application</string>
+    <string name="exit_app_confirm_title">Quitter ReChord ?</string>
+    <string name="exit_app_confirm_message">La lecture et les téléchargements en cours s\'arrêteront et l\'application se fermera.</string>
+    <string name="exit_app_action">Quitter</string>
 </resources>

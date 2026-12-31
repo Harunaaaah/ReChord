@@ -2421,4 +2421,8 @@
     <string name="app_backdrop_subtitle_gradient">Gradasi warna halus mengikuti Dinamis atau Tema warna</string>
     <string name="app_backdrop_subtitle_none">Latar solid bersih tanpa sapuan warna</string>
     <string name="app_backdrop_suppressed_note">Dijeda saat AMOLED, Monokrom, atau cahaya ambien nonaktif</string>
+    <string name="exit_app">Keluar dari aplikasi</string>
+    <string name="exit_app_confirm_title">Keluar dari ReChord?</string>
+    <string name="exit_app_confirm_message">Pemutaran dan unduhan yang sedang berjalan akan dihentikan dan aplikasi akan ditutup.</string>
+    <string name="exit_app_action">Keluar</string>
 </resources>

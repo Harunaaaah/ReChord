@@ -2361,4 +2361,8 @@
     <string name="app_backdrop_subtitle_gradient">Lớp chuyển sắc mượt theo màu Động hoặc Chủ đề màu</string>
     <string name="app_backdrop_subtitle_none">Nền đơn sắc gọn gàng không phủ màu</string>
     <string name="app_backdrop_suppressed_note">Tạm dừng khi bật AMOLED, Đơn sắc hoặc tắt ánh sáng môi trường</string>
+    <string name="exit_app">Thoát ứng dụng</string>
+    <string name="exit_app_confirm_title">Thoát ReChord?</string>
+    <string name="exit_app_confirm_message">Quá trình phát nhạc và các lượt tải xuống đang hoạt động sẽ dừng lại và ứng dụng sẽ đóng.</string>
+    <string name="exit_app_action">Thoát</string>
 </resources>

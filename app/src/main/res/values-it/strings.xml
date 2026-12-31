@@ -2393,4 +2393,8 @@
     <string name="app_backdrop_subtitle_gradient">Sfumatura fluida adattata a Dinamico o al tema colore</string>
     <string name="app_backdrop_subtitle_none">Sfondo uniforme pulito senza velo di colore</string>
     <string name="app_backdrop_suppressed_note">In pausa con AMOLED, Monocromatico o bagliore ambientale disattivo</string>
+    <string name="exit_app">Esci dall\'app</string>
+    <string name="exit_app_confirm_title">Uscire da ReChord?</string>
+    <string name="exit_app_confirm_message">La riproduzione e tutti i download attivi verranno interrotti e l\'app verrà chiusa.</string>
+    <string name="exit_app_action">Esci</string>
 </resources>

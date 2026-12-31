@@ -2421,4 +2421,8 @@
     <string name="app_backdrop_subtitle_gradient">随动态或所选配色主题自适应的平滑渐变</string>
     <string name="app_backdrop_subtitle_none">干净的纯色背景，无色彩渲染</string>
     <string name="app_backdrop_suppressed_note">开启 AMOLED、单色或关闭氛围光效时暂停</string>
+    <string name="exit_app">退出应用</string>
+    <string name="exit_app_confirm_title">退出 ReChord？</string>
+    <string name="exit_app_confirm_message">播放和所有正在进行的下载都将停止，应用将会关闭。</string>
+    <string name="exit_app_action">退出</string>
 </resources>

@@ -2506,4 +2506,8 @@
     <string name="app_backdrop_subtitle_gradient">Плавный градиент в тон динамической или выбранной темы</string>
     <string name="app_backdrop_subtitle_none">Чистый однотонный фон без цветовой дымки</string>
     <string name="app_backdrop_suppressed_note">Отключено при AMOLED, Монохроме или выключенном свечении</string>
+    <string name="exit_app">Выйти из приложения</string>
+    <string name="exit_app_confirm_title">Выйти из ReChord?</string>
+    <string name="exit_app_confirm_message">Воспроизведение и активные загрузки будут остановлены, а приложение закроется.</string>
+    <string name="exit_app_action">Выйти</string>
 </resources>

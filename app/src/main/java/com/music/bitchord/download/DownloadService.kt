@@ -258,13 +258,25 @@ class DownloadService : Service() {
         )
     }
 
-    private companion object {
-        const val CHANNEL_ID = "downloads"
+    internal companion object {
+        private const val CHANNEL_ID = "downloads"
 
         /** Distinct from playback's, which Media3 owns. */
-        const val NOTIFICATION_ID = 0x8175
+        private const val NOTIFICATION_ID = 0x8175
 
-        const val ACTION_CANCEL_ALL = "com.music.bitchord.download.CANCEL_ALL"
+        private const val ACTION_CANCEL_ALL = "com.music.bitchord.download.CANCEL_ALL"
+
+        /** Cancels all queued/in-flight downloads and stops the foreground service if alive. */
+        internal fun cancelAllAndStop(context: android.content.Context) {
+            Downloads.active.value.keys.toList().forEach(Downloads::cancel)
+            if (Downloads.serviceAlive) {
+                val intent = Intent(context, DownloadService::class.java).setAction(ACTION_CANCEL_ALL)
+                runCatching { context.startService(intent) }
+                    .onFailure {
+                        runCatching { context.stopService(Intent(context, DownloadService::class.java)) }
+                    }
+            }
+        }
 
         /** Four updates a second is smooth; the shade coalesces anything faster anyway. */
         const val PROGRESS_REFRESH_MS = 250L

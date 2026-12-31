@@ -2454,4 +2454,8 @@
     <string name="app_backdrop_subtitle_gradient">Weicher Farbverlauf passend zu Dynamisch oder Farbthema</string>
     <string name="app_backdrop_subtitle_none">Schlichter einfarbiger Hintergrund ohne Farbschleier</string>
     <string name="app_backdrop_suppressed_note">Pausiert bei AMOLED, Monochrom oder deaktiviertem Umgebungslicht</string>
+    <string name="exit_app">App beenden</string>
+    <string name="exit_app_confirm_title">ReChord beenden?</string>
+    <string name="exit_app_confirm_message">Die Wiedergabe und alle aktiven Downloads werden gestoppt und die App wird geschlossen.</string>
+    <string name="exit_app_action">Beenden</string>
 </resources>

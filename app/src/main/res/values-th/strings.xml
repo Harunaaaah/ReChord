@@ -2427,4 +2427,8 @@
     <string name="app_backdrop_subtitle_gradient">ไล่ระดับสีจากบนลงล่างตามธีมไดนามิกหรือสีที่เลือก</string>
     <string name="app_backdrop_subtitle_none">พื้นหลังสีเรียบสะอาดตาโดยไม่มีแสงสี</string>
     <string name="app_backdrop_suppressed_note">หยุดชั่วคราวเมื่อใช้ AMOLED โมโนโครม หรือปิดแสงแอมเบียนต์</string>
+    <string name="exit_app">ออกจากแอป</string>
+    <string name="exit_app_confirm_title">ออกจาก ReChord หรือไม่?</string>
+    <string name="exit_app_confirm_message">การเล่นเพลงและการดาวน์โหลดที่กำลังทำงานอยู่จะหยุดลงและแอปจะปิดตัวลง</string>
+    <string name="exit_app_action">ออก</string>
 </resources>
