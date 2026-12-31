@@ -1507,9 +1507,11 @@
     <string name="font">גופן</string>
     <string name="font_default">ברירת מחדל</string>
     <string name="font_legacy">קלאסי</string>
+    <string name="font_siglo">Siglo</string>
     <string name="font_default_subtitle">SF Pro Display · משקלי Apple Music</string>
     <string name="font_legacy_subtitle">SF Pro Display · המשקלים העבים המקוריים</string>
-    <string name="font_footer">האפשרות קלאסי מחזירה את הגופן העבה והצפוף יותר שהאפליקציה השתמשה בו לפני שהותאמה ל-Apple Music.</string>
+    <string name="font_siglo_subtitle">Siglo · גופן ניאו-גרוטסקי ללא תגים</string>
+    <string name="font_footer">האפשרות קלאסי מחזירה את גופן SF Pro הקודם. Siglo משתמש בגופן משלו בכל האפליקציה; טקסט בכתבים שאינו מכסה מוצג בגופן המערכת.</string>
     <string name="extensions">תוספים</string>
     <string name="extensions_use">השתמש בתוספים</string>
     <string name="extensions_on">מופעל</string>

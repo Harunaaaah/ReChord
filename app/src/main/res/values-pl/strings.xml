@@ -1550,9 +1550,11 @@
     <string name="font">Czcionka</string>
     <string name="font_default">Domyślna</string>
     <string name="font_legacy">Klasyczna</string>
+    <string name="font_siglo">Siglo</string>
     <string name="font_default_subtitle">SF Pro Display · Grubości z Apple Music</string>
     <string name="font_legacy_subtitle">SF Pro Display · Oryginalne grube odmiany</string>
-    <string name="font_footer">Klasyczna przywraca grubszą i ciaśniejszą czcionkę, której aplikacja używała przed dopasowaniem do Apple Music.</string>
+    <string name="font_siglo_subtitle">Siglo · Neogroteskowa czcionka sans-serif</string>
+    <string name="font_footer">Klasyczna przywraca wcześniejszą czcionkę SF Pro. Siglo używa własnej czcionki w całej aplikacji; tekst w pismach, których nie obsługuje, jest wyświetlany czcionką systemową.</string>
     <string name="extensions">Rozszerzenia</string>
     <string name="extensions_use">Używaj rozszerzeń</string>
     <string name="extensions_on">Włączone</string>

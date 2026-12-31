@@ -1415,9 +1415,11 @@
     <string name="font">Phông chữ</string>
     <string name="font_default">Mặc định</string>
     <string name="font_legacy">Cổ điển</string>
+    <string name="font_siglo">Siglo</string>
     <string name="font_default_subtitle">SF Pro Display · Độ đậm của Apple Music</string>
     <string name="font_legacy_subtitle">SF Pro Display · Độ đậm dày ban đầu</string>
-    <string name="font_footer">Cổ điển mang lại kiểu chữ dày và khít hơn mà ứng dụng từng dùng trước khi được đồng bộ với Apple Music.</string>
+    <string name="font_siglo_subtitle">Siglo · Phông sans serif neogrotesk</string>
+    <string name="font_footer">Cổ điển mang lại kiểu chữ SF Pro trước đây. Siglo dùng phông chữ riêng trong toàn bộ ứng dụng; văn bản thuộc các hệ chữ mà phông không hỗ trợ sẽ hiển thị bằng phông của hệ thống.</string>
     <string name="extensions">Tiện ích</string>
     <string name="extensions_use">Dùng tiện ích</string>
     <string name="extensions_on">Bật</string>

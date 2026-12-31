@@ -221,11 +221,12 @@ enum class KeepScreenOnMode {
 }
 
 /**
- * How the app's SF Pro Display is set. [DEFAULT] draws each weight one cut
- * lighter and spaces it to Apple Music's own screens; [LEGACY] is the cut the
- * app shipped with before that, every weight its own and spaced tight.
+ * How the app's type is set. [DEFAULT] is SF Pro Display with Apple Music
+ * weights, each weight one cut lighter and spaced to Apple Music's own
+ * screens; [LEGACY] is the original heavier SF Pro Display cut, every weight
+ * its own and spaced tight; [SIGLO] is the separate Siglo typeface.
  */
-enum class AppFont { DEFAULT, LEGACY }
+enum class AppFont { DEFAULT, LEGACY, SIGLO }
 
 /**
  * Which of the equaliser's two tabs is driving the sound.

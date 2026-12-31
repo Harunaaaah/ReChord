@@ -1355,9 +1355,11 @@
     <string name="font">글꼴</string>
     <string name="font_default">기본</string>
     <string name="font_legacy">이전</string>
+    <string name="font_siglo">Siglo</string>
     <string name="font_default_subtitle">SF Pro Display · Apple Music 굵기</string>
     <string name="font_legacy_subtitle">SF Pro Display · 기존의 굵은 굵기</string>
-    <string name="font_footer">이전 글꼴은 앱이 Apple Music에 맞춰지기 전에 쓰던 더 굵고 촘촘한 글꼴을 되돌립니다.</string>
+    <string name="font_siglo_subtitle">Siglo · 네오그로테스크 산세리프</string>
+    <string name="font_footer">이전 글꼴 옵션은 이전 SF Pro 글꼴로 되돌립니다. Siglo는 앱 전체에서 자체 글꼴을 사용하며, 지원하지 않는 문자 체계의 텍스트는 시스템 글꼴로 표시됩니다.</string>
     <string name="extensions">확장 프로그램</string>
     <string name="extensions_use">확장 프로그램 사용</string>
     <string name="extensions_on">켬</string>

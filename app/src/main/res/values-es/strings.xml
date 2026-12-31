@@ -1474,9 +1474,11 @@
     <string name="font">Fuente</string>
     <string name="font_default">Predeterminada</string>
     <string name="font_legacy">Clásica</string>
+    <string name="font_siglo">Siglo</string>
     <string name="font_default_subtitle">SF Pro Display · Pesos de Apple Music</string>
     <string name="font_legacy_subtitle">SF Pro Display · Pesos gruesos originales</string>
-    <string name="font_footer">Clásica recupera la tipografía más gruesa y compacta que usaba la app antes de adaptarla a Apple Music.</string>
+    <string name="font_siglo_subtitle">Siglo · Tipografía sans serif neogrotesca</string>
+    <string name="font_footer">Clásica recupera la tipografía SF Pro anterior. Siglo usa su propia tipografía en toda la app; el texto de sistemas de escritura que no cubre se muestra con la fuente del sistema.</string>
     <string name="extensions">Extensiones</string>
     <string name="extensions_use">Usar extensiones</string>
     <string name="extensions_on">Activado</string>

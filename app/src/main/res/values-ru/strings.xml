@@ -1542,9 +1542,11 @@
     <string name="font">Шрифт</string>
     <string name="font_default">По умолчанию</string>
     <string name="font_legacy">Прежний</string>
+    <string name="font_siglo">Siglo</string>
     <string name="font_default_subtitle">SF Pro Display · Начертания Apple Music</string>
     <string name="font_legacy_subtitle">SF Pro Display · Исходные жирные начертания</string>
-    <string name="font_footer">«Прежний» возвращает более жирный и плотный шрифт, который приложение использовало до того, как его привели в соответствие с Apple Music.</string>
+    <string name="font_siglo_subtitle">Siglo · Неогротескный шрифт без засечек</string>
+    <string name="font_footer">«Прежний» возвращает предыдущий шрифт SF Pro. Siglo использует собственный шрифт во всём приложении; текст на письменностях, которые он не поддерживает, отображается системным шрифтом.</string>
     <string name="extensions">Расширения</string>
     <string name="extensions_use">Использовать расширения</string>
     <string name="extensions_on">Вкл</string>

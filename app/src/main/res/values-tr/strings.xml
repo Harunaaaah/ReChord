@@ -1459,9 +1459,11 @@
     <string name="font">Yazı tipi</string>
     <string name="font_default">Varsayılan</string>
     <string name="font_legacy">Eski</string>
+    <string name="font_siglo">Siglo</string>
     <string name="font_default_subtitle">SF Pro Display · Apple Music ağırlıkları</string>
     <string name="font_legacy_subtitle">SF Pro Display · Orijinal kalın ağırlıklar</string>
-    <string name="font_footer">Eski, uygulamanın Apple Music\'e uyarlanmadan önce kullandığı daha kalın ve sıkı yazı tipini geri getirir.</string>
+    <string name="font_siglo_subtitle">Siglo · Neo-grotesk sans serif yazı tipi</string>
+    <string name="font_footer">Eski, önceki SF Pro yazı tipini geri getirir. Siglo uygulamanın tamamında kendi yazı tipini kullanır; kapsamadığı yazı sistemlerindeki metinler sistem yazı tipiyle gösterilir.</string>
     <string name="extensions">Uzantılar</string>
     <string name="extensions_use">Uzantıları kullan</string>
     <string name="extensions_on">Açık</string>

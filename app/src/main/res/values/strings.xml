@@ -432,9 +432,11 @@
     <string name="font">Font</string>
     <string name="font_default">Default</string>
     <string name="font_legacy">Legacy</string>
+    <string name="font_siglo">Siglo</string>
     <string name="font_default_subtitle">SF Pro Display · Apple Music weights</string>
     <string name="font_legacy_subtitle">SF Pro Display · Original heavy weights</string>
-    <string name="font_footer">Legacy brings back the heavier, tighter type the app used before it was matched to Apple Music.</string>
+    <string name="font_siglo_subtitle">Siglo · Neogrotesk sans serif</string>
+    <string name="font_footer">Legacy brings back the earlier SF Pro type. Siglo uses its own typeface across the app; text in scripts it does not cover falls back to your system font.</string>
     <string name="extensions">Extensions</string>
     <string name="extensions_use">Use extensions</string>
     <string name="extensions_on">On</string>

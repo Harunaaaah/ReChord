@@ -1502,9 +1502,11 @@
     <string name="font">Schriftart</string>
     <string name="font_default">Standard</string>
     <string name="font_legacy">Klassisch</string>
+    <string name="font_siglo">Siglo</string>
     <string name="font_default_subtitle">SF Pro Display · Schriftschnitte wie bei Apple Music</string>
     <string name="font_legacy_subtitle">SF Pro Display · Ursprüngliche kräftige Schriftschnitte</string>
-    <string name="font_footer">„Klassisch“ bringt die kräftigere, engere Schrift zurück, die die App verwendete, bevor sie an Apple Music angepasst wurde.</string>
+    <string name="font_siglo_subtitle">Siglo · Serifenlose Neogrotesk-Schrift</string>
+    <string name="font_footer">„Klassisch“ bringt die frühere SF-Pro-Schrift zurück. Siglo verwendet in der gesamten App eine eigene Schriftart; Text in Schriftsystemen, die sie nicht abdeckt, wird in der Systemschrift dargestellt.</string>
     <string name="extensions">Erweiterungen</string>
     <string name="extensions_use">Erweiterungen verwenden</string>
     <string name="extensions_on">Ein</string>

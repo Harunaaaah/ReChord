@@ -1467,9 +1467,11 @@
     <string name="font">字型</string>
     <string name="font_default">預設</string>
     <string name="font_legacy">舊版</string>
+    <string name="font_siglo">Siglo</string>
     <string name="font_default_subtitle">SF Pro Display · Apple Music 字重</string>
     <string name="font_legacy_subtitle">SF Pro Display · 原始粗字重</string>
-    <string name="font_footer">舊版會恢復應用程式在配合 Apple Music 之前使用的較粗、較緊湊的字型。</string>
+    <string name="font_siglo_subtitle">Siglo · Neogrotesk 無襯線字型</string>
+    <string name="font_footer">「舊版」會恢復先前使用的 SF Pro 字型。Siglo 在應用程式中全程使用專屬字型；若文字使用它未涵蓋的文字系統，會改用系統字型顯示。</string>
     <string name="extensions">擴充功能</string>
     <string name="extensions_use">使用擴充功能</string>
     <string name="extensions_on">開啟</string>
