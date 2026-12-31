@@ -2335,6 +2335,8 @@
     <string name="receipt_metric_time">时长</string>
     <string name="receipt_metric_plays">播放次数</string>
     <string name="receipt_save">保存</string>
+    <string name="receipt_period_today">今天</string>
+    <string name="receipt_empty_period">此时间段暂无收听统计。</string>
     <string name="graphics_aurora_backdrop">极光背景</string>
     <string name="graphics_aurora_backdrop_subtitle">播放界面后方缓慢流动的色彩网格</string>
     <string name="graphics_ambient_chrome">环境光晕</string>

@@ -2369,6 +2369,8 @@
     <string name="receipt_metric_time">Durée</string>
     <string name="receipt_metric_plays">Écoutes</string>
     <string name="receipt_save">Enregistrer</string>
+    <string name="receipt_period_today">Aujourd\'hui</string>
+    <string name="receipt_empty_period">Aucune statistique d\'écoute pour cette période pour le moment.</string>
     <string name="graphics_aurora_backdrop">Arrière-plan aurore</string>
     <string name="graphics_aurora_backdrop_subtitle">Maillage coloré à dérive lente derrière le lecteur</string>
     <string name="graphics_ambient_chrome">Halo ambiant</string>

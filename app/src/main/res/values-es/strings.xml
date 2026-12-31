@@ -2340,6 +2340,8 @@
     <string name="receipt_metric_time">Tiempo</string>
     <string name="receipt_metric_plays">Reproducciones</string>
     <string name="receipt_save">Guardar</string>
+    <string name="receipt_period_today">Hoy</string>
+    <string name="receipt_empty_period">Aún no hay estadísticas de escucha para este período.</string>
     <string name="graphics_aurora_backdrop">Fondo aurora</string>
     <string name="graphics_aurora_backdrop_subtitle">Malla de color en movimiento lento detrás del reproductor</string>
     <string name="graphics_ambient_chrome">Resplandor ambiental</string>

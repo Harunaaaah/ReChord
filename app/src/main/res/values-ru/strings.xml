@@ -2420,6 +2420,8 @@
     <string name="receipt_metric_time">Время</string>
     <string name="receipt_metric_plays">Прослушивания</string>
     <string name="receipt_save">Сохранить</string>
+    <string name="receipt_period_today">Сегодня</string>
+    <string name="receipt_empty_period">Статистики прослушивания за этот период пока нет.</string>
     <string name="graphics_aurora_backdrop">Фон «Аврора»</string>
     <string name="graphics_aurora_backdrop_subtitle">Плавно переливающаяся цветовая сетка в плеере</string>
     <string name="graphics_ambient_chrome">Фоновое свечение</string>

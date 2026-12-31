@@ -2325,6 +2325,8 @@
     <string name="receipt_metric_time">Süre</string>
     <string name="receipt_metric_plays">Çalma</string>
     <string name="receipt_save">Kaydet</string>
+    <string name="receipt_period_today">Bugün</string>
+    <string name="receipt_empty_period">Bu dönem için henüz dinleme istatistiği yok.</string>
     <string name="graphics_aurora_backdrop">Aurora arka planı</string>
     <string name="graphics_aurora_backdrop_subtitle">Oynatıcının arkasında yavaşça akan renk ağı</string>
     <string name="graphics_ambient_chrome">Ortam parıltısı</string>

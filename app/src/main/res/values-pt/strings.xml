@@ -2373,6 +2373,8 @@
     <string name="receipt_metric_time">Tempo</string>
     <string name="receipt_metric_plays">Reproduções</string>
     <string name="receipt_save">Salvar</string>
+    <string name="receipt_period_today">Hoje</string>
+    <string name="receipt_empty_period">Ainda não há estatísticas de reprodução para este período.</string>
     <string name="graphics_aurora_backdrop">Fundo aurora</string>
     <string name="graphics_aurora_backdrop_subtitle">Malha de cores em movimento suave atrás do player</string>
     <string name="graphics_ambient_chrome">Brilho ambiente</string>

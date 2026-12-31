@@ -2373,6 +2373,8 @@
     <string name="receipt_metric_time">Time</string>
     <string name="receipt_metric_plays">Plays</string>
     <string name="receipt_save">Save</string>
+    <string name="receipt_period_today">היום</string>
+    <string name="receipt_empty_period">אין עדיין סטטיסטיקות האזנה לתקופה זו.</string>
     <string name="graphics_aurora_backdrop">רקע אורורה</string>
     <string name="graphics_aurora_backdrop_subtitle">רשת צבעים נעה לאט מאחורי הנגן</string>
     <string name="graphics_ambient_chrome">זוהר אווירה</string>

@@ -2426,6 +2426,8 @@
     <string name="receipt_metric_time">Czas</string>
     <string name="receipt_metric_plays">Odtworzenia</string>
     <string name="receipt_save">Zapisz</string>
+    <string name="receipt_period_today">Dzisiaj</string>
+    <string name="receipt_empty_period">Brak statystyk odsłuchań dla tego okresu.</string>
     <string name="graphics_aurora_backdrop">Tło zorzy</string>
     <string name="graphics_aurora_backdrop_subtitle">Powoli płynąca siatka kolorów za odtwarzaczem</string>
     <string name="graphics_ambient_chrome">Poświata otoczenia</string>

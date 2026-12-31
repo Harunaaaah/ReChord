@@ -191,4 +191,28 @@ class ReceiptModelsTest {
         assertEquals(20, storyReceipt.rows.size)
         assertEquals(20, storyReceipt.totalItems)
     }
+
+    @Test
+    fun `ReceiptReplayPeriod maps all ReplayPeriod values and daily receipt formats exact date`() {
+        assertEquals(ReceiptReplayPeriod.THIS_WEEK, ReceiptReplayPeriod.from(ReplayPeriod.THIS_WEEK))
+        assertEquals(ReceiptReplayPeriod.THIS_MONTH, ReceiptReplayPeriod.from(ReplayPeriod.THIS_MONTH))
+        assertEquals(ReceiptReplayPeriod.THIS_YEAR, ReceiptReplayPeriod.from(ReplayPeriod.THIS_YEAR))
+        assertEquals(ReceiptReplayPeriod.ALL_TIME, ReceiptReplayPeriod.from(ReplayPeriod.ALL_TIME))
+        assertNull(ReceiptReplayPeriod.TODAY.replayPeriod)
+
+        val dailySummary = sampleSummary().copy(
+            period = ReplayPeriod.THIS_WEEK,
+            label = "Dec 31, 2026",
+        )
+        val dailyReceipt = buildReplayReceipt(
+            summary = dailySummary,
+            holder = "Allan",
+            kind = ReplayReceiptKind.TRACKS,
+            metric = ReplayReceiptMetric.LISTEN_TIME,
+            dacLabel = null,
+            today = LocalDate.of(2026, 12, 31),
+        )
+        assertEquals("DEC 31, 2026 · TOP TRACKS", dailyReceipt.subtitle)
+        assertEquals("replay-dec-31-2026", dailyReceipt.fileSlug)
+    }
 }

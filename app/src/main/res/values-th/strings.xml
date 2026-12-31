@@ -2341,6 +2341,8 @@
     <string name="receipt_metric_time">เวลา</string>
     <string name="receipt_metric_plays">จำนวนครั้ง</string>
     <string name="receipt_save">บันทึก</string>
+    <string name="receipt_period_today">วันนี้</string>
+    <string name="receipt_empty_period">ยังไม่มีสถิติการฟังสำหรับช่วงเวลานี้</string>
     <string name="graphics_aurora_backdrop">พื้นหลังออโรรา</string>
     <string name="graphics_aurora_backdrop_subtitle">แถบสีเคลื่อนไหวช้าๆ ด้านหลังหน้าเครื่องเล่น</string>
     <string name="graphics_ambient_chrome">แสงบรรยากาศ</string>

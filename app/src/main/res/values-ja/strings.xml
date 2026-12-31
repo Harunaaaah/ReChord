@@ -2336,6 +2336,8 @@
     <string name="receipt_metric_time">時間</string>
     <string name="receipt_metric_plays">再生回数</string>
     <string name="receipt_save">保存</string>
+    <string name="receipt_period_today">今日</string>
+    <string name="receipt_empty_period">この期間の再生統計はまだありません。</string>
     <string name="graphics_aurora_backdrop">オーロラ背景</string>
     <string name="graphics_aurora_backdrop_subtitle">再生画面の背後でゆるやかに揺らぐカラーメッシュ</string>
     <string name="graphics_ambient_chrome">アンビエントグロー</string>
