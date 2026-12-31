@@ -422,6 +422,14 @@ private fun SearchTabContent(
         metered = AppSettings.meteredConnection.collectAsStateWithLifecycle().value,
         override = AppSettings.streamCeilingOverride.collectAsStateWithLifecycle().value,
     )
+    val searchSelection = remember { com.music.bitchord.ui.screens.detail.DetailTrackSelectionState() }
+    val searchSelectionHost = remember(actions) {
+        com.music.bitchord.ui.screens.detail.DetailTrackSelectionHost(
+            onAddToPlaylist = actions::openBulkPlaylistPicker,
+            onAddToQueue = actions::addSongsToQueue,
+        )
+    }
+    androidx.activity.compose.BackHandler(enabled = searchSelection.active) { searchSelection.clear() }
 
     SearchScreen(
         query = query,
@@ -612,6 +620,22 @@ private fun SearchTabContent(
                     ),
                 )
             }
+        },
+        selectingSongs = searchSelection.active,
+        selectedSongIds = searchSelection.selectedIds,
+        onStartSelectSong = searchSelection::start,
+        onToggleSelectSong = searchSelection::toggle,
+        selectionBar = { visibleSongs ->
+            com.music.bitchord.ui.screens.detail.DetailTrackSelectionBar(
+                state = searchSelection,
+                host = searchSelectionHost,
+                songs = visibleSongs,
+                modifier = Modifier.padding(
+                    start = com.music.bitchord.ui.components.PAGE_GUTTER,
+                    end = com.music.bitchord.ui.components.PAGE_GUTTER,
+                    bottom = 6.dp,
+                ),
+            )
         },
     )
 }

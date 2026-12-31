@@ -514,11 +514,25 @@ internal fun LazyListScope.detailSongsContent(
                                     items(top.chunked(SONGS_PER_COLUMN)) { column ->
                                         Column(Modifier.width(columnWidth)) {
                                             column.forEach { song ->
+                                                val selectingTop = trackSelection?.active == true
+                                                val isTopSelected = selectingTop && song.videoId in trackSelection.selectedIds
                                                 CompactSongRow(
                                                     song = song,
                                                     palette = palette,
-                                                    onClick = { onSongClick(top, top.indexOf(song)) },
-                                                    onLongPress = { onSongLongPress(song) },
+                                                    onClick = {
+                                                        if (selectingTop) trackSelection.toggle(song)
+                                                        else onSongClick(top, top.indexOf(song))
+                                                    },
+                                                    onLongPress = if (trackSelection != null) {
+                                                        {
+                                                            if (trackSelection.active) trackSelection.toggle(song)
+                                                            else trackSelection.start(song)
+                                                        }
+                                                    } else {
+                                                        { onSongLongPress(song) }
+                                                    },
+                                                    onMore = if (trackSelection != null) ({ onSongLongPress(song) }) else null,
+                                                    selected = isTopSelected,
                                                     downloadedTint = downloadedTint,
                                                     isCurrent = isCurrentRow(song),
                                                     isPlaying = isCurrentRow(song) && isPlaying,

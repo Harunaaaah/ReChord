@@ -5,6 +5,7 @@ import com.music.bitchord.ui.components.uniqueKeys
 import com.music.bitchord.ui.components.trackArtSize
 import android.os.Build
 import com.music.bitchord.R
+import androidx.compose.material.icons.rounded.CheckCircle
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
@@ -520,6 +521,8 @@ internal fun CompactSongRow(
     palette: ArtworkPalette,
     onClick: () -> Unit,
     onLongPress: () -> Unit,
+    onMore: (() -> Unit)? = null,
+    selected: Boolean = false,
     downloadedTint: Color? = null,
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
@@ -527,6 +530,10 @@ internal fun CompactSongRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(
+                if (selected) Modifier.background(palette.accent.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
+                else Modifier,
+            )
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -573,7 +580,16 @@ internal fun CompactSongRow(
         if (downloadedTint != null) {
             DownloadedBadge(song.videoId, downloadedTint)
         }
-        RowMoreButton(onClick = onLongPress, tint = palette.onBackgroundVariant)
+        if (selected) {
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.Rounded.CheckCircle,
+                contentDescription = stringResource(R.string.selected),
+                tint = palette.accent,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        RowMoreButton(onClick = onMore ?: onLongPress, tint = palette.onBackgroundVariant)
     }
 }
 
@@ -1229,6 +1245,7 @@ internal fun ArtistAllSongsPage(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
     providedListState: LazyListState? = null,
+    trackSelectionHost: DetailTrackSelectionHost? = null,
 ) {
     val localListState = rememberLazyListState()
     val listState = providedListState ?: localListState
@@ -1237,6 +1254,9 @@ internal fun ArtistAllSongsPage(
     }
     val songKeys = remember(filteredSongs) { uniqueKeys(filteredSongs) { it.videoId } }
     val isCurrentRow = playingRowMatcher(filteredSongs, currentSong)
+    val trackSelection = remember(title) { DetailTrackSelectionState() }
+    val selectionVisible = trackSelectionHost != null && trackSelection.active
+    androidx.activity.compose.BackHandler(enabled = selectionVisible) { trackSelection.clear() }
     var lastResetQuery by remember { mutableStateOf(query) }
     LaunchedEffect(query) {
         if (query == lastResetQuery) return@LaunchedEffect
@@ -1260,7 +1280,9 @@ internal fun ArtistAllSongsPage(
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(
-                top = topInset + if (searching) SEARCH_BAR_HEIGHT else 0.dp,
+                top = topInset +
+                    (if (searching) SEARCH_BAR_HEIGHT else 0.dp) +
+                    (if (selectionVisible) 60.dp else 0.dp),
                 bottom = contentPadding.calculateBottomPadding() + 16.dp,
             ),
             modifier = Modifier
@@ -1298,11 +1320,23 @@ internal fun ArtistAllSongsPage(
                 }
             } else {
                 itemsIndexed(filteredSongs, key = { i, _ -> songKeys[i] }, contentType = { _, _ -> "song" }) { index, song ->
+                    val isSelected = selectionVisible && song.videoId in trackSelection.selectedIds
                     SongRow(
                         song = song,
-                        onClick = { onSongClick(filteredSongs, index) },
-                        onLongPress = { onSongLongPress(song) },
-                        onSwipeToQueue = { onSongSwipe(song) },
+                        onClick = {
+                            if (selectionVisible) trackSelection.toggle(song)
+                            else onSongClick(filteredSongs, index)
+                        },
+                        onLongPress = if (trackSelectionHost != null) {
+                            {
+                                if (trackSelection.active) trackSelection.toggle(song)
+                                else trackSelection.start(song)
+                            }
+                        } else {
+                            { onSongLongPress(song) }
+                        },
+                        onMore = if (trackSelectionHost != null) ({ onSongLongPress(song) }) else null,
+                        onSwipeToQueue = if (selectionVisible) null else ({ onSongSwipe(song) }),
                         rowBackground = Color.Transparent,
                         isCurrent = isCurrentRow(song),
                         isPlaying = isCurrentRow(song) && isPlaying,
@@ -1311,6 +1345,7 @@ internal fun ArtistAllSongsPage(
                         activeTint = palette.accent,
                         searchPlayingStyle = true,
                         downloadedTint = downloadedTint,
+                        selected = isSelected,
                     )
                     if (index < filteredSongs.lastIndex) {
                         HorizontalDivider(
@@ -1322,8 +1357,8 @@ internal fun ArtistAllSongsPage(
                 }
             }
         }
-        if (searching) {
-            Box(
+        if (searching || selectionVisible) {
+            Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -1334,15 +1369,25 @@ internal fun ArtistAllSongsPage(
                     .windowInsetsPadding(horizontalSafeInsets)
                     .padding(top = topInset),
             ) {
-                DetailSearchField(
-                    query = query,
-                    onQueryChange = onQueryChange,
-                    onClose = onCloseSearch,
-                    autoFocus = autoFocusSearch,
-                    onFocused = onSearchFocused,
-                    palette = palette,
-                    type = type,
-                )
+                if (searching) {
+                    DetailSearchField(
+                        query = query,
+                        onQueryChange = onQueryChange,
+                        onClose = onCloseSearch,
+                        autoFocus = autoFocusSearch,
+                        onFocused = onSearchFocused,
+                        palette = palette,
+                        type = type,
+                    )
+                }
+                if (selectionVisible && trackSelectionHost != null) {
+                    DetailTrackSelectionBar(
+                        state = trackSelection,
+                        host = trackSelectionHost,
+                        songs = filteredSongs,
+                        modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 6.dp),
+                    )
+                }
             }
         }
     }

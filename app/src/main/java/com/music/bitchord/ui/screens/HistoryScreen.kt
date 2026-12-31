@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
@@ -71,11 +73,15 @@ fun HistoryScreen(
     currentSong: Song? = null,
     isPlaying: Boolean = false,
     floatingBarsHeightPx: () -> Int = { 0 },
+    trackSelectionHost: com.music.bitchord.ui.screens.detail.DetailTrackSelectionHost? = null,
     modifier: Modifier = Modifier,
 ) {
     val rows = (state as? UiState.Success)?.data.orEmpty()
     val keys = remember(rows) { uniqueKeys(rows) { it.videoId } }
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val trackSelection = remember { com.music.bitchord.ui.screens.detail.DetailTrackSelectionState() }
+    val selectionVisible = trackSelectionHost != null && trackSelection.active
+    androidx.activity.compose.BackHandler(enabled = selectionVisible) { trackSelection.clear() }
     var scrollPreview by remember { mutableStateOf<String?>(null) }
     val canScroll by remember(listState, rows.size) {
         derivedStateOf { rows.size >= 12 || listState.canScrollForward || listState.canScrollBackward }
@@ -100,7 +106,12 @@ fun HistoryScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(end = gutter),
-                contentPadding = contentPadding,
+                contentPadding = PaddingValues(
+                    start = contentPadding.calculateStartPadding(layoutDirection),
+                    top = contentPadding.calculateTopPadding() + if (selectionVisible) 60.dp else 0.dp,
+                    end = contentPadding.calculateEndPadding(layoutDirection),
+                    bottom = contentPadding.calculateBottomPadding(),
+                ),
             ) {
                 when (state) {
                     is UiState.Loading -> songListSkeleton(count = 10, keyPrefix = "skeleton:history")
@@ -117,14 +128,27 @@ fun HistoryScreen(
                         val songs = state.data
                         val isCurrentRow = playingRowMatcher(songs, currentSong)
                         itemsIndexed(songs, keys) { index, song ->
+                            val isSelected = selectionVisible && song.videoId in trackSelection.selectedIds
                             SongRow(
                                 song = song,
-                                onClick = { onSongClick(songs, index) },
-                                onLongPress = { onSongLongPress(song) },
-                                onSwipeToQueue = { onSongSwipe(song) },
+                                onClick = {
+                                    if (selectionVisible) trackSelection.toggle(song)
+                                    else onSongClick(songs, index)
+                                },
+                                onLongPress = if (trackSelectionHost != null) {
+                                    {
+                                        if (trackSelection.active) trackSelection.toggle(song)
+                                        else trackSelection.start(song)
+                                    }
+                                } else {
+                                    { onSongLongPress(song) }
+                                },
+                                onMore = if (trackSelectionHost != null) ({ onSongLongPress(song) }) else null,
+                                onSwipeToQueue = if (selectionVisible) null else ({ onSongSwipe(song) }),
                                 isCurrent = isCurrentRow(song),
                                 isPlaying = isCurrentRow(song) && isPlaying,
                                 searchPlayingStyle = true,
+                                selected = isSelected,
                             )
                             if (index < songs.lastIndex) {
                                 HorizontalDivider(
@@ -143,7 +167,7 @@ fun HistoryScreen(
                     columns = 1,
                     list = listState,
                     firstRowIndex = 0,
-                    topInset = topInset,
+                    topInset = topInset + if (selectionVisible) 60.dp else 0.dp,
                     bottomInset = contentPadding.calculateBottomPadding(),
                     scrollOffsetPx = scrollOffsetPx,
                     visible = showBar,
@@ -156,6 +180,25 @@ fun HistoryScreen(
                         .padding(end = endMargin)
                         .width(24.dp),
                 )
+            }
+            if (selectionVisible && trackSelectionHost != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .padding(
+                            top = topInset,
+                            start = com.music.bitchord.ui.components.PAGE_GUTTER,
+                            end = com.music.bitchord.ui.components.PAGE_GUTTER,
+                            bottom = 6.dp,
+                        ),
+                ) {
+                    com.music.bitchord.ui.screens.detail.DetailTrackSelectionBar(
+                        state = trackSelection,
+                        host = trackSelectionHost,
+                        songs = rows,
+                    )
+                }
             }
             scrollPreview?.let { label ->
                 Box(

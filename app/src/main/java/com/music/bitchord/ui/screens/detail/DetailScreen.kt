@@ -1666,7 +1666,7 @@ fun DetailScreen(
         searching = searching, query = shelfQuery, onQueryChange = { shelfQuery = it }, onCloseSearch = closeSearch,
         autoFocusSearch = focusShelfSearch, onSearchFocused = { focusShelfSearch = false }, currentSong = currentSong,
         isPlaying = isPlaying, downloadedTint = downloadedTint, onSongClick = onSongClick, onSongLongPress = onSongLongPress,
-        onSongSwipe = onSongSwipe, contentPadding = contentPadding, providedListState = shelfListState,
+        onSongSwipe = onSongSwipe, contentPadding = contentPadding, providedListState = shelfListState, trackSelectionHost = trackSelectionHost,
     )
 } else {
     val resolvedShelf = if (localArtistPage && localArtistAlbumsShelf != null && targetShelf.title == localArtistAlbumsShelf.title) {

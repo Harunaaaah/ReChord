@@ -192,6 +192,11 @@ fun SearchScreen(
      */
     sourceSwitcher: (@Composable () -> Unit)? = null,
     searchElsewhere: SearchElsewhere? = null,
+    selectingSongs: Boolean = false,
+    selectedSongIds: Set<String> = emptySet(),
+    onStartSelectSong: ((Song) -> Unit)? = null,
+    onToggleSelectSong: ((Song) -> Unit)? = null,
+    selectionBar: (@Composable (List<Song>) -> Unit)? = null,
 ) {
     val sourceResults = if (searchingAddons) addonResults else libraryResults
     val sourceKeys = remember(sourceResults) {
@@ -282,6 +287,14 @@ fun SearchScreen(
                 filter = filter.takeIf { results != null && !suggesting && !searchingLibrary && !searchingAddons },
                 onFilterChange = onFilterChange,
             )
+            if (selectingSongs && selectionBar != null) {
+                val visibleSongs = if (searchingLibrary || searchingAddons) {
+                    (sourceResults as? UiState.Success)?.data.orEmpty().filterNot(isBlocked)
+                } else {
+                    tracks
+                }
+                selectionBar(visibleSongs)
+            }
         }
 
         LazyColumn(
@@ -307,6 +320,10 @@ fun SearchScreen(
                     isBlocked = if (searchingAddons) isBlocked else { _ -> false },
                     onBlockedSongClick = onBlockedSongClick,
                     searchElsewhere = searchElsewhere,
+                    selectingSongs = selectingSongs,
+                    selectedSongIds = selectedSongIds,
+                    onStartSelectSong = onStartSelectSong,
+                    onToggleSelectSong = onToggleSelectSong,
                 )
                 suggesting -> {
                     searchSuggestions(
@@ -399,17 +416,33 @@ fun SearchScreen(
                         ) { index, row ->
                             when (row) {
                                 is SearchResult.TopTrack -> Unit
-                                is SearchResult.Track -> SongRow(
-                                    song = row.song,
-                                    onClick = {
-                                        onSongClick(tracks, tracks.indexOf(row.song).coerceAtLeast(0))
-                                    },
-                                    onLongPress = { onSongLongPress(row.song) },
-                                    onSwipeToQueue = { onSongSwipe(row.song) },
-                                    isCurrent = isCurrentRow(row.song),
-                                    isPlaying = isPlaying && isCurrentRow(row.song),
-                                    searchPlayingStyle = true,
-                                )
+                                is SearchResult.Track -> {
+                                    val isSelected = selectingSongs && row.song.videoId in selectedSongIds
+                                    SongRow(
+                                        song = row.song,
+                                        onClick = {
+                                            if (selectingSongs && onToggleSelectSong != null) {
+                                                onToggleSelectSong(row.song)
+                                            } else {
+                                                onSongClick(tracks, tracks.indexOf(row.song).coerceAtLeast(0))
+                                            }
+                                        },
+                                        onLongPress = if (onStartSelectSong != null && onToggleSelectSong != null) {
+                                            {
+                                                if (selectingSongs) onToggleSelectSong(row.song)
+                                                else onStartSelectSong(row.song)
+                                            }
+                                        } else {
+                                            { onSongLongPress(row.song) }
+                                        },
+                                        onMore = if (onStartSelectSong != null) ({ onSongLongPress(row.song) }) else null,
+                                        onSwipeToQueue = if (selectingSongs) null else ({ onSongSwipe(row.song) }),
+                                        isCurrent = isCurrentRow(row.song),
+                                        isPlaying = isPlaying && isCurrentRow(row.song),
+                                        searchPlayingStyle = true,
+                                        selected = isSelected,
+                                    )
+                                }
                                 is SearchResult.Browse -> BrowseRow(
                                     item = row.item,
                                     onClick = { onBrowseClick(row.item) },
@@ -523,6 +556,10 @@ private fun LazyListScope.librarySearchResults(
     isBlocked: (Song) -> Boolean,
     onBlockedSongClick: (Song) -> Unit,
     searchElsewhere: SearchElsewhere?,
+    selectingSongs: Boolean = false,
+    selectedSongIds: Set<String> = emptySet(),
+    onStartSelectSong: ((Song) -> Unit)? = null,
+    onToggleSelectSong: ((Song) -> Unit)? = null,
 ) {
     when (results) {
         null -> if (addons && query.isEmpty() && addonHistory.isNotEmpty()) {
@@ -558,6 +595,7 @@ private fun LazyListScope.librarySearchResults(
             itemsIndexed(tracks, key = { index, _ -> "${if (addons) "addon" else "library"}:${keys[index]}" },
                 contentType = { _, _ -> "track" }) { index, song ->
                 val blocked = isBlocked(song)
+                val isSelected = !blocked && selectingSongs && song.videoId in selectedSongIds
                 SongRow(
                     song = song,
                     // Dimmed rather than hidden, so the listener can see the
@@ -566,6 +604,8 @@ private fun LazyListScope.librarySearchResults(
                     onClick = {
                         if (blocked) {
                             onBlockedSongClick(song)
+                        } else if (selectingSongs && onToggleSelectSong != null) {
+                            onToggleSelectSong(song)
                         } else {
                             // The queue skips blocked rows, or playing through
                             // it would stop at the first one with an error.
@@ -573,12 +613,21 @@ private fun LazyListScope.librarySearchResults(
                             onSongClick(playable, playable.indexOfFirst { it === song })
                         }
                     },
-                    onLongPress = { onSongLongPress(song) },
-                    onSwipeToQueue = { if (blocked) onBlockedSongClick(song) else onSongSwipe(song) },
+                    onLongPress = if (!blocked && onStartSelectSong != null && onToggleSelectSong != null) {
+                        {
+                            if (selectingSongs) onToggleSelectSong(song)
+                            else onStartSelectSong(song)
+                        }
+                    } else {
+                        { onSongLongPress(song) }
+                    },
+                    onMore = if (!blocked && onStartSelectSong != null) ({ onSongLongPress(song) }) else null,
+                    onSwipeToQueue = if (selectingSongs) null else ({ if (blocked) onBlockedSongClick(song) else onSongSwipe(song) }),
                     isCurrent = isCurrentRow(song),
                     isPlaying = isPlaying && isCurrentRow(song),
                     searchPlayingStyle = true,
                     showSourceQuality = addons,
+                    selected = isSelected,
                 )
                 if (index < tracks.lastIndex) {
                     HorizontalDivider(

@@ -118,10 +118,8 @@ internal fun rememberOnlineTrackSelection(
     reorderActive: Boolean,
     host: DetailTrackSelectionHost?,
 ): DetailTrackSelectionState? {
-    val enabled = folder == null && !page.browseId.startsWith("local:") &&
-        (page.type == com.music.bitchord.data.model.BrowseType.PLAYLIST ||
-            page.type == com.music.bitchord.data.model.BrowseType.ALBUM)
-    if (!enabled || host == null) return null
+    val enabled = folder == null && host != null
+    if (!enabled) return null
     val state = androidx.compose.runtime.remember(page.browseId) { DetailTrackSelectionState() }
     androidx.compose.runtime.LaunchedEffect(reorderActive) {
         if (reorderActive && state.active) state.clear()

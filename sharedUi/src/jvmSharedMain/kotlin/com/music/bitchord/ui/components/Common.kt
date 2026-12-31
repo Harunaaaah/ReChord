@@ -647,15 +647,6 @@ private fun SongRowContent(
         if (downloadedTint != null) {
             DownloadedBadge(song.videoId, downloadedTint)
         }
-        if (selected) {
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                Icons.Rounded.CheckCircle,
-                contentDescription = stringResource(Res.string.selected),
-                tint = activeTint,
-                modifier = Modifier.size(20.dp),
-            )
-        }
         if (isCurrent && trackNumber == null && !searchPlayingStyle) {
             Spacer(Modifier.width(8.dp))
             Icon(
@@ -699,6 +690,15 @@ private fun SongRowContent(
                 contentDescription = null,
                 tint = subtitleColor,
                 modifier = Modifier.size(18.dp),
+            )
+        }
+        if (selected) {
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                Icons.Rounded.CheckCircle,
+                contentDescription = stringResource(Res.string.selected),
+                tint = activeTint,
+                modifier = Modifier.size(20.dp),
             )
         }
         // Same sheet the long-press opens, for anyone who doesn't think to hold.
