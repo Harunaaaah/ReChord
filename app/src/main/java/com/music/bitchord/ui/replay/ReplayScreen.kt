@@ -1,8 +1,9 @@
 package com.music.bitchord.ui.replay
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,10 +36,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.components.ShelfRow
+import com.music.bitchord.ui.components.carouselLeadLift
+import com.music.bitchord.ui.effects.tactileCardPress
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -302,14 +309,15 @@ internal fun ReplayCardRow(
             contentPadding.calculateEndPadding(layoutDir)
         val cardWidth = minOf(300.dp, (maxWidth - horizontalPad).coerceAtLeast(180.dp))
         val rowState = rememberLazyListState()
-        LazyRow(
+        val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+        ShelfRow(
             modifier = Modifier.fillMaxWidth(),
             state = rowState,
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            flingBehavior = rememberSnapFlingBehavior(lazyListState = rowState),
+            edgeFade = false,
         ) {
-            items(cards, key = { it.label }) { card ->
+            itemsIndexed(cards, key = { _, card -> card.label }) { index, card ->
                 ReplayCreditCard(
                     label = card.label,
                     value = card.value,
@@ -318,7 +326,9 @@ internal fun ReplayCardRow(
                     holder = holder,
                     memberSince = memberSince,
                     onClick = { onCardClick(card.page) },
-                    modifier = Modifier.width(cardWidth),
+                    modifier = Modifier
+                        .width(cardWidth)
+                        .carouselLeadLift(rowState, index, reduceAnimation),
                 )
             }
         }
@@ -354,12 +364,19 @@ private fun replayChartIndex(summary: ReplaySummary, page: ReplayStoryPage): Int
 private fun ReplayActionRow(icon: ImageVector, label: String, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     Row(
         Modifier
             .padding(horizontal = PAGE_GUTTER + 4.dp, vertical = 14.dp)
             .fillMaxWidth()
+            .tactileCardPress(interactionSource, reduceAnimation)
             .rechordGlassCard(shape)
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick,
+            )
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

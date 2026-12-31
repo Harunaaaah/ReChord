@@ -19,10 +19,13 @@ import org.jetbrains.compose.resources.painterResource
 import com.music.bitchord.sharedui.resources.spotify_logo
 import com.music.bitchord.sharedui.resources.Res
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshState
+import com.music.bitchord.ui.components.PullToRefresh
 import com.music.bitchord.ui.components.glass.ReChordGlassButton
 import com.music.bitchord.ui.components.glass.ReChordPrimaryButton
 import androidx.compose.runtime.Composable
@@ -52,6 +55,7 @@ import com.music.bitchord.data.spotify.SpotifySnapshotCache
  * The signed-in Spotify account's playlists. A tap opens one as an ordinary
  * playlist page ([onOpenPlaylist]) — this screen is only the way in.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SpotifyLibraryScreen(
     onOpenPlaylist: (SpotifyPlaylist) -> Unit,
@@ -59,6 +63,9 @@ fun SpotifyLibraryScreen(
     onOpenTokenSetup: () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    refreshing: Boolean = false,
+    onRefresh: (() -> Unit)? = null,
+    pullState: PullToRefreshState? = null,
 ) {
     val context = LocalContext.current
     val cookie by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
@@ -73,10 +80,11 @@ fun SpotifyLibraryScreen(
         SpotifySnapshotCache.ensureMenuLoaded(context, cookie)
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = contentPadding,
-    ) {
+    val listContent: @Composable () -> Unit = {
+        LazyColumn(
+            modifier = modifier.fillMaxSize(),
+            contentPadding = contentPadding,
+        ) {
         item {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -142,6 +150,18 @@ fun SpotifyLibraryScreen(
                 )
             }
         }
+    }
+    }
+    if (cookie.isNotBlank() && onRefresh != null && pullState != null) {
+        PullToRefresh(
+            refreshing = refreshing,
+            onRefresh = onRefresh,
+            state = pullState,
+            modifier = Modifier.fillMaxSize(),
+            content = listContent,
+        )
+    } else {
+        listContent()
     }
 }
 

@@ -4,6 +4,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.effects.tactileCardPress
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -172,11 +176,18 @@ internal fun SongGridCard(
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     Column(
         modifier = modifier
+            .tactileCardPress(interactionSource, reduceAnimation)
             .clip(CARD_SHAPE)
             .background(selectionFill(selected))
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .longPressMenuClickable(
+                onClick = onClick,
+                onLongClick = onLongPress,
+                interactionSource = interactionSource,
+            )
             .padding(4.dp),
     ) {
         Box(
@@ -292,11 +303,18 @@ internal fun ArtistGridCard(
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     Column(
         modifier = modifier
+            .tactileCardPress(interactionSource, reduceAnimation)
             .clip(CARD_SHAPE)
             .background(selectionFill(selected))
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .longPressMenuClickable(
+                onClick = onClick,
+                onLongClick = onLongPress,
+                interactionSource = interactionSource,
+            )
             .padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -397,11 +415,18 @@ internal fun AlbumGridCard(
     val collage = resolvedArt.collageCovers
     val art = resolvedArt.singleCover
     val isLikedOffline = OfflinePlaylists.isLikedPage(group.browseId)
+    val interactionSource = remember { MutableInteractionSource() }
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     Column(
         modifier = modifier
+            .tactileCardPress(interactionSource, reduceAnimation)
             .clip(CARD_SHAPE)
             .background(selectionFill(selected))
-            .longPressMenuClickable(onClick = { onClick(group.copy(thumbnailUrl = art)) }, onLongClick = onLongPress)
+            .longPressMenuClickable(
+                onClick = { onClick(group.copy(thumbnailUrl = art)) },
+                onLongClick = onLongPress,
+                interactionSource = interactionSource,
+            )
             .padding(4.dp),
     ) {
         Box(

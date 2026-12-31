@@ -48,6 +48,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import com.music.bitchord.ui.components.chrome.IosSwitch
+import com.music.bitchord.ui.components.rechordAnimateItem
 import com.music.bitchord.ui.components.glass.ReChordGlassDialogContainer
 import com.music.bitchord.ui.components.glass.ReChordTextButton
 import com.music.bitchord.ui.components.glass.rechordGlassCard
@@ -271,6 +272,7 @@ internal fun LazyListScope.localMusicHubItems(
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
     onSongSwipe: (Song) -> Unit,
+    reduceAnimation: Boolean = false,
 ) {
     if (folder.isNotConfigured && !scanProgress.isActive && allSongs.isEmpty() && query.isBlank()) {
         item(key = "local-setup-optin") {
@@ -400,6 +402,7 @@ internal fun LazyListScope.localMusicHubItems(
                 val song = matchedSongs[index]
                 SongRow(
                     song = song,
+                    modifier = rechordAnimateItem(reduceAnimation),
                     isCurrent = isCurrentRow(song),
                     isPlaying = isCurrentRow(song) && isPlaying,
                     searchPlayingStyle = true,

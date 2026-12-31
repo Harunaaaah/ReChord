@@ -154,6 +154,7 @@ import kotlinx.coroutines.withContext
 
 import androidx.compose.runtime.Stable
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppReleaseDetailPage(
     page: DetailPage,
@@ -175,6 +176,7 @@ internal fun AppReleaseDetailPage(
     folderViewTypeOf: (String) -> LibraryViewType,
     importLocalPlaylist: () -> Unit,
     launchMediaPermission: () -> Unit,
+    pullStates: AppPullRefreshStates,
     listPadding: PaddingValues,
 ) {
     val localMusicScanMode by AppSettings.localMusicScanMode.collectAsStateWithLifecycle()
@@ -458,12 +460,33 @@ internal fun AppReleaseDetailPage(
         folder = folder,
         contentPadding = listPadding,
         floatingBarsHeightPx = { railBarsPx(windowWidth, windowHeight, shell.floatingBarsHeight.intValue) },
-        onRefreshPlaylist = if (
-            PlaylistSnapshotCache.isPlaylist(page.browseId) ||
-            SpotifySnapshotCache.isSpotifyPlaylist(page.browseId)
-        ) {
-            { viewModel.refreshPlaylist(page.browseId) }
-        } else null,
+        pullState = when {
+            isRefreshablePlaylistBrowseId(page.browseId) -> pullStates.detail
+            isOnlineRefreshableDetail(page.browseId, page.browseId.isDeviceFolder()) -> pullStates.detail
+            page.browseId == "local:all" && localMusicScanMode != LocalMusicScanMode.NOT_CONFIGURED -> pullStates.local
+            else -> null
+        },
+        pullRefreshing = when {
+            isRefreshablePlaylistBrowseId(page.browseId) -> pullStates.detailPlaylistRefreshing
+            isOnlineRefreshableDetail(page.browseId, page.browseId.isDeviceFolder()) -> pullStates.detailOnlineRefreshing
+            page.browseId == "local:all" && localMusicScanMode != LocalMusicScanMode.NOT_CONFIGURED -> pullStates.localRefreshing
+            else -> false
+        },
+        onManualRefresh = when {
+            isRefreshablePlaylistBrowseId(page.browseId) -> ({
+                pullStates.onTriggerPlaylistPull()
+                viewModel.refreshPlaylist(page.browseId)
+            })
+            isOnlineRefreshableDetail(page.browseId, page.browseId.isDeviceFolder()) -> ({
+                viewModel.refreshOnlineDetail(page.browseId)
+            })
+            page.browseId == "local:all" && localMusicScanMode != LocalMusicScanMode.NOT_CONFIGURED -> ({
+                pullStates.onTriggerLocalPull()
+                viewModel.refreshLocalLibrary()
+            })
+            else -> null
+        },
+        isPlaylistRefreshable = isRefreshablePlaylistBrowseId(page.browseId),
         onOpenLocalGroup = { group ->
             if (group.songs.isEmpty()) {
                 viewModel.openDetail(

@@ -8,10 +8,12 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
@@ -210,6 +212,7 @@ internal class AppShellState(
     val exploreListState: LazyListState,
     val moodGenreListState: LazyListState,
     val libraryListState: LazyListState,
+    val libraryStartPaneScrollState: ScrollState,
     val localTabListState: LazyListState,
     val historyListState: LazyListState,
     val libraryShowAllGridState: LazyGridState,
@@ -425,6 +428,7 @@ internal fun rememberAppShellState(): AppShellState {
     val exploreListState = rememberLazyListState()
     val moodGenreListState = rememberLazyListState()
     val libraryListState = rememberLazyListState()
+    val libraryStartPaneScrollState = rememberScrollState()
     val localTabListState = rememberLazyListState()
     val historyListState = rememberLazyListState()
     val libraryShowAllGridState = rememberLazyGridState()
@@ -445,6 +449,7 @@ internal fun rememberAppShellState(): AppShellState {
             exploreListState = exploreListState,
             moodGenreListState = moodGenreListState,
             libraryListState = libraryListState,
+            libraryStartPaneScrollState = libraryStartPaneScrollState,
             localTabListState = localTabListState,
             historyListState = historyListState,
             libraryShowAllGridState = libraryShowAllGridState,

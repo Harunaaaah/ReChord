@@ -466,6 +466,77 @@ internal fun MainViewModel.refreshPlaylistImpl(browseId: String) {
 }
 
 /**
+ * Re-fetches an online Artist or Album detail page in place on manual pull-to-refresh, preserving
+ * visible rows and shelves during the fetch and on offline failures.
+ */
+internal fun MainViewModel.refreshOnlineDetailImpl(browseId: String) {
+    if (browseId in _refreshingDetailIds.value) return
+    val current = releasePages.last(browseId) ?: return
+    if (browseId.startsWith("local:") || browseId.startsWith("remote:") || browseId.startsWith("offline:")) return
+    _refreshingDetailIds.value = _refreshingDetailIds.value + browseId
+    viewModelScope.launch {
+        try {
+            if (current.type == BrowseType.ARTIST) {
+                YtMusicRepository.artistPage(browseId).onSuccess { fetched ->
+                    val art = fetched.thumbnailUrl?.takeIf(String::isNotBlank) ?: current.thumbnailUrl
+                    val songsState = if (fetched.songs.isEmpty()) {
+                        (current.songs as? UiState.Success) ?: UiState.Error(text(R.string.no_tracks_here))
+                    } else {
+                        UiState.Success(fetched.songs.withArtwork(art))
+                    }
+                    releasePages.edit { page ->
+                        if (page.browseId != browseId) page
+                        else page.copy(
+                            title = fetched.name?.takeIf(String::isNotBlank) ?: page.title,
+                            thumbnailUrl = art,
+                            songs = songsState,
+                            sections = fetched.sections,
+                            description = fetched.description ?: page.description,
+                            subscriberCountText = fetched.subscriberCountText ?: page.subscriberCountText,
+                            monthlyListenerCount = fetched.monthlyListenerCount ?: page.monthlyListenerCount,
+                            subscription = fetched.subscription ?: page.subscription,
+                        )
+                    }
+                }
+            } else {
+                YtMusicRepository.browseSongs(browseId).onSuccess { fetched ->
+                    val art = fetched.header?.thumbnailUrl?.takeIf(String::isNotBlank) ?: current.thumbnailUrl
+                    val credit = if (current.type == BrowseType.ALBUM && !fetched.header?.subtitle.isNullOrBlank()) {
+                        fetched.header?.subtitle
+                    } else {
+                        null
+                    }
+                    val songsState = if (fetched.songs.isEmpty()) {
+                        (current.songs as? UiState.Success) ?: UiState.Error(text(R.string.no_tracks_here))
+                    } else {
+                        UiState.Success(fetched.songs.withArtwork(art))
+                    }
+                    releasePages.edit { page ->
+                        if (page.browseId != browseId) page
+                        else page.copy(
+                            title = if (page.title.isBlank()) fetched.header?.title ?: page.title else page.title,
+                            subtitle = credit ?: page.subtitle,
+                            thumbnailUrl = art,
+                            songs = songsState,
+                            sections = fetched.sections,
+                            description = fetched.description ?: page.description,
+                            continuation = fetched.continuation,
+                            suggestedSongs = fetched.suggested.withArtwork(art),
+                            library = fetched.library ?: page.library,
+                        )
+                    }
+                    fetched.continuation?.let { token ->
+                        fillIn(browseId, token, art)
+                    }
+                }
+            }
+        } finally {
+            _refreshingDetailIds.value = _refreshingDetailIds.value - browseId
+        }
+    }
+}
+
+/**
  * A Spotify playlist opened as an ordinary playlist page, backed by
  * [com.music.bitchord.data.spotify.SpotifySnapshotCache] for instant cached opens,
  * incremental YouTube match reuse, and flicker-free batched updates.

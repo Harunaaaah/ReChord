@@ -294,6 +294,7 @@ fun SettingsScreen(
     }
     var showPerformanceWarning by remember { mutableStateOf(false) }
     var showPerformanceConfirmation by remember { mutableStateOf(false) }
+    var confirmExitApp by remember { mutableStateOf(false) }
     val backupScope = rememberCoroutineScope()
 
     val batterySettingsLauncher = rememberLauncherForActivityResult(
@@ -619,6 +620,7 @@ fun SettingsScreen(
             CreditsSection()
         } else if (searching) {
             CreditsSearchGroup(search = search, onOpenSection = onOpenSection)
+            SettingsExitSearchGroup(search = search, onRequestExit = { confirmExitApp = true })
         }
 
         if (searching && !search.anyMatch) {
@@ -626,6 +628,7 @@ fun SettingsScreen(
         }
 
         if (section == null && searchQuery.isBlank()) {
+            SettingsExitGroup(onRequestExit = { confirmExitApp = true })
             SettingsColophon(
                 version = version,
                 onOpenCredits = { onOpenSection(SettingsCategory.CREDITS) },
@@ -680,6 +683,7 @@ fun SettingsScreen(
         showListenBrainzTokenDialog = showListenBrainzTokenDialog,
         onDismissListenBrainzTokenDialog = { showListenBrainzTokenDialog = false },
     )
+    if (confirmExitApp) ExitAppConfirmDialog(onDismiss = { confirmExitApp = false })
 }
 
 @Composable

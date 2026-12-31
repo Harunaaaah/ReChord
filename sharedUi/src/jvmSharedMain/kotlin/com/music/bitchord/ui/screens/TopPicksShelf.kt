@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -121,9 +122,11 @@ import com.music.bitchord.ui.components.glass.rememberGlassSurfaceSpec
 import com.music.bitchord.ui.components.rememberBlurredBackdrop
 import com.music.bitchord.ui.components.ShelfRow
 import com.music.bitchord.ui.components.ShimmerBox
+import com.music.bitchord.ui.components.carouselLeadLift
 import com.music.bitchord.ui.components.contextClick
 import com.music.bitchord.ui.components.longPressMenuClickable
 import com.music.bitchord.ui.components.thumbnailBorder
+import com.music.bitchord.ui.effects.tactileCardPress
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.PI
@@ -160,6 +163,7 @@ internal fun TopPicksShelf(
     viewportWidth: Dp = Dp.Unspecified,
 ) {
     val rowState = rememberLazyListState()
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     var visibleLimit by remember { mutableIntStateOf(8) }
     LaunchedEffect(rowState, picks.size) {
         snapshotFlow { rowState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
@@ -201,7 +205,11 @@ internal fun TopPicksShelf(
                                 listenerName = listenerName,
                                 onClick = onClick,
                                 onLongPress = onLongPress,
-                                modifier = Modifier.width(cardWidth).height(cardHeight),
+                                reduceAnimation = reduceAnimation,
+                                modifier = Modifier
+                                    .width(cardWidth)
+                                    .height(cardHeight)
+                                    .carouselLeadLift(rowState, index, reduceAnimation),
                             )
                         }
                     }
@@ -319,16 +327,23 @@ private fun TopPickCard(
     listenerName: String?,
     onClick: (TopPick, String) -> Unit,
     onLongPress: ((TopPick) -> Unit)?,
+    reduceAnimation: Boolean,
     modifier: Modifier,
 ) {
     val text = cardText(pick, listenerName)
     val longPress = onLongPress?.let { { it(pick) } }
     val cardSpec = rememberGlassSurfaceSpec(role = GlassSurfaceRole.CARD)
+    val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
+            .tactileCardPress(interactionSource, reduceAnimation)
             .clip(TopPickShape)
             .background(cardSpec.fillColor, TopPickShape)
-            .longPressMenuClickable(onClick = { onClick(pick, text.title) }, onLongClick = longPress)
+            .longPressMenuClickable(
+                onClick = { onClick(pick, text.title) },
+                onLongClick = longPress,
+                interactionSource = interactionSource,
+            )
             .contextClick(longPress),
     ) {
         TopPickCardContent(pick, isPlaying, compact, text)

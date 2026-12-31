@@ -2512,4 +2512,8 @@
     <string name="app_backdrop_subtitle_gradient">Płynny gradient dopasowany do motywu Dynamicznego lub koloru</string>
     <string name="app_backdrop_subtitle_none">Czyste jednolite tło bez kolorowej poświaty</string>
     <string name="app_backdrop_suppressed_note">Wstrzymane dla AMOLED, Monochromu lub wyłączonej poświaty</string>
+    <string name="exit_app">Zamknij aplikację</string>
+    <string name="exit_app_confirm_title">Zamknąć ReChord?</string>
+    <string name="exit_app_confirm_message">Odtwarzanie oraz aktywne pobierania zostaną zatrzymane, a aplikacja zostanie zamknięta.</string>
+    <string name="exit_app_action">Zamknij</string>
 </resources>

@@ -6,28 +6,18 @@ import com.music.bitchord.ui.components.trackArtSize
 import android.os.Build
 import com.music.bitchord.R
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import com.music.bitchord.ui.components.resolveArtistHeroParallaxPx
 import com.music.bitchord.ui.components.chrome.horizontalSafeInsets
 import com.music.bitchord.ui.components.chrome.liquidGlassRim
 import com.music.bitchord.ui.components.chrome.continuous
@@ -61,46 +51,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import com.music.bitchord.ui.icons.rounded.Album
-import androidx.compose.material.icons.rounded.Check
-import com.music.bitchord.ui.icons.rounded.ChevronRight
 import com.music.bitchord.data.model.LibraryState
-import androidx.compose.material.icons.rounded.Close
-import com.music.bitchord.ui.icons.rounded.Download
-import com.music.bitchord.ui.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Favorite
-import com.music.bitchord.ui.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Star
-import com.music.bitchord.ui.icons.rounded.StarBorder
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import com.music.bitchord.ui.components.PullToRefresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.produceState
@@ -140,8 +96,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -576,6 +530,8 @@ internal fun PageBackground(
     modifier: Modifier = Modifier,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val artHeightPx = with(LocalDensity.current) { artHeight.toPx() }
     // Not under a canvas: a still blurred over the foot of a moving clip would
     // freeze the bottom of the video into the wrong picture.
     val softenFoot = !overMesh && canvas == null && !reduceDynamicBlur &&
@@ -591,24 +547,21 @@ internal fun PageBackground(
             Modifier
                 .fillMaxWidth()
                 .height(artHeight)
-                .offset { IntOffset(0, listState.headerTop(artHeight.toPx()).roundToInt()) },
+                .offset { IntOffset(0, listState.headerTop(artHeightPx).roundToInt()) }
+                .clipToBounds(),
         ) {
             var canvasCover by remember(canvas) { mutableStateOf(0f) }
-            AsyncImage(
-                model = art,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
+            // Keep the bottom fade mask on an untranslated wrapper around the still photo so
+            // parallax shifts only the photo pixels while the dissolve stays locked to the
+            // track-list edge. CanvasArtworkPlayer uses a hardware TextureView (cannot be masked
+            // by ancestor Compose DstIn) so it stays outside this wrapper with its own bottomFade.
+            Box(
                 modifier = Modifier
                     .matchParentSize()
                     .then(
                         if (overMesh) {
                             Modifier
-                                .graphicsLayer {
-                                    compositingStrategy = CompositingStrategy.Offscreen
-                                    // Hand off to the motion clip so its bottom fade
-                                    // reveals the mesh, not the still photo underneath.
-                                    alpha = 1f - canvasCover
-                                }
+                                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                                 .drawWithContent {
                                     drawContent()
                                     drawRect(
@@ -624,11 +577,29 @@ internal fun PageBackground(
                                 }
                         } else {
                             Modifier
-                                .graphicsLayer { alpha = 1f - canvasCover }
-                                .background(palette.elevated)
                         },
                     ),
-            )
+            ) {
+                AsyncImage(
+                    model = art,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .matchParentSize()
+                        .graphicsLayer {
+                            // Hand off to the motion clip so its bottom fade
+                            // reveals the mesh, not the still photo underneath.
+                            alpha = 1f - canvasCover
+                            translationY = resolveArtistHeroParallaxPx(
+                                firstVisibleItemIndex = listState.firstVisibleItemIndex,
+                                firstVisibleItemScrollOffset = listState.firstVisibleItemScrollOffset,
+                                artHeightPx = artHeightPx,
+                                reduceAnimation = reduceAnimation,
+                            )
+                        }
+                        .then(if (overMesh) Modifier else Modifier.background(palette.elevated)),
+                )
+            }
 
             // Above the still art but below the scrim, so the scrim that
             // settles the header into the page still sits over it. Always
@@ -649,23 +620,36 @@ internal fun PageBackground(
             // rather than a fade to a flat tint. The same request as the sharp
             // copy, so it is a memory-cache hit and lands on the same frame.
             if (softenFoot) {
-                AsyncImage(
-                    model = art,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
+                Box(
                     modifier = Modifier
                         .matchParentSize()
-                        // Offscreen so the mask cuts the blurred result rather
-                        // than each draw beneath it.
+                        // Offscreen so the untranslated mask cuts the blurred result at the
+                        // locked foot boundary while the blurred photo tracks parallax in sync.
                         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                         .drawWithContent {
                             drawContent()
                             drawRect(SOFT_FOOT_MASK, blendMode = BlendMode.DstIn)
-                        }
-                        // Rectangle keeps the edges clamped to the picture's own
-                        // colour rather than fading to transparent at the foot.
-                        .blur(SOFT_FOOT_BLUR, BlurredEdgeTreatment.Rectangle),
-                )
+                        },
+                ) {
+                    AsyncImage(
+                        model = art,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .matchParentSize()
+                            .graphicsLayer {
+                                translationY = resolveArtistHeroParallaxPx(
+                                    firstVisibleItemIndex = listState.firstVisibleItemIndex,
+                                    firstVisibleItemScrollOffset = listState.firstVisibleItemScrollOffset,
+                                    artHeightPx = artHeightPx,
+                                    reduceAnimation = reduceAnimation,
+                                )
+                            }
+                            // Rectangle keeps the edges clamped to the picture's own
+                            // colour rather than fading to transparent at the foot.
+                            .blur(SOFT_FOOT_BLUR, BlurredEdgeTreatment.Rectangle),
+                    )
+                }
             }
 
             if (!overMesh) {

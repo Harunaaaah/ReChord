@@ -2454,4 +2454,8 @@
     <string name="app_backdrop_subtitle_gradient">डायनामिक या रंग थीम के अनुरूप स्मूद ग्रेडिएंट वॉश</string>
     <string name="app_backdrop_subtitle_none">बिना रंग वॉश के साफ सॉलिड बैकग्राउंड</string>
     <string name="app_backdrop_suppressed_note">AMOLED, मोनोक्रोम या एम्बिएंट ग्लो बंद होने पर रुका हुआ</string>
+    <string name="exit_app">ऐप से बाहर निकलें</string>
+    <string name="exit_app_confirm_title">ReChord से बाहर निकलें?</string>
+    <string name="exit_app_confirm_message">प्लेबैक और कोई भी सक्रिय डाउनलोड बंद हो जाएंगे और ऐप बंद हो जाएगा।</string>
+    <string name="exit_app_action">बाहर निकलें</string>
 </resources>

@@ -21,9 +21,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshState
+import com.music.bitchord.ui.components.PullToRefresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -61,6 +64,7 @@ import com.music.bitchord.ui.screens.local.label
  * doubles as a queue that has already been approved once. That is the useful
  * reading of a history: not a receipt, but everything worth playing again.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
     state: UiState<List<Song>>,
@@ -74,6 +78,9 @@ fun HistoryScreen(
     isPlaying: Boolean = false,
     floatingBarsHeightPx: () -> Int = { 0 },
     trackSelectionHost: com.music.bitchord.ui.screens.detail.DetailTrackSelectionHost? = null,
+    refreshing: Boolean = false,
+    onRefresh: (() -> Unit)? = null,
+    pullState: PullToRefreshState? = null,
     modifier: Modifier = Modifier,
 ) {
     val rows = (state as? UiState.Success)?.data.orEmpty()
@@ -98,6 +105,7 @@ fun HistoryScreen(
         .calculateEndPadding(layoutDirection)
     val gutter = if (rows.size >= 12) 32.dp else 0.dp
     com.music.bitchord.ui.components.ProvideShimmerClock(active = state is UiState.Loading) {
+        val body: @Composable () -> Unit = {
         BoxWithConstraints(modifier.fillMaxSize()) {
             val endMargin = safeEndInset + if (maxWidth > maxHeight) 8.dp else 6.dp
             LazyColumn(
@@ -214,6 +222,18 @@ fun HistoryScreen(
                     )
                 }
             }
+        }
+        }
+        if (onRefresh != null && pullState != null) {
+            PullToRefresh(
+                refreshing = refreshing,
+                onRefresh = onRefresh,
+                state = pullState,
+                modifier = Modifier.fillMaxSize(),
+                content = body,
+            )
+        } else {
+            body()
         }
     }
 }

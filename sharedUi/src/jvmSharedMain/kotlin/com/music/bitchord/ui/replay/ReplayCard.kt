@@ -1,7 +1,9 @@
 package com.music.bitchord.ui.replay
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -19,6 +21,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +45,8 @@ import androidx.compose.ui.unit.sp
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import com.music.bitchord.ui.effects.tactileCardPress
+import com.music.bitchord.ui.player.PlayerSettings
 import com.music.bitchord.ui.player.automix.MeshGradientBackground
 import com.music.bitchord.ui.player.automix.rememberArtworkColors
 import java.util.Locale
@@ -102,6 +109,8 @@ fun ReplayCreditCard(
     modifier: Modifier = Modifier,
 ) {
     val palette = rememberArtworkColors(artworkUrl)
+    val interactionSource = remember { MutableInteractionSource() }
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     BoxWithConstraints(modifier = modifier) {
         val cardHeight = if (maxWidth != Dp.Infinity) {
             (maxWidth / CARD_RATIO).coerceAtLeast(158.dp)
@@ -117,9 +126,14 @@ fun ReplayCreditCard(
                         Modifier.aspectRatio(CARD_RATIO)
                     },
                 )
+                .tactileCardPress(interactionSource, reduceAnimation)
                 .shadow(16.dp, CardShape, clip = false)
                 .clip(CardShape)
-                .clickable(onClick = onClick),
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    onClick = onClick,
+                ),
         ) {
         MeshGradientBackground(
             palette = palette,
