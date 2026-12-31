@@ -28,7 +28,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.music.bitchord.ui.components.rechordAnimateItem
+import com.music.bitchord.ui.effects.tactileCardPress
 import com.music.bitchord.ui.components.chrome.LocalStartRailClearance
 import com.music.bitchord.ui.components.chrome.horizontalSafeInsets
 import com.music.bitchord.ui.components.chrome.liquidGlassRim
@@ -696,18 +698,25 @@ internal fun TopReleaseCard(
         if (item.thumbnailUrl.isNullOrBlank()) fallbackSongs else emptyList(),
     )
     val coverUrl = item.thumbnailUrl?.takeIf(String::isNotBlank) ?: remoteCover
+    val interactionSource = remember { MutableInteractionSource() }
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = ARTIST_CONTENT_GUTTER)
             .padding(bottom = 22.dp)
+            .tactileCardPress(interactionSource, reduceAnimation)
             // A light veil rather than the dark glass: Apple's containers read
             // slightly white against the page, and a dark panel reads as a hole.
             .clip(shape)
             .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), shape)
             .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), shape)
             .clip(shape)
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .longPressMenuClickable(
+                onClick = onClick,
+                onLongClick = onLongPress,
+                interactionSource = interactionSource,
+            )
             .padding(
                 start = TOP_RELEASE_INSET,
                 top = TOP_RELEASE_INSET,
@@ -829,9 +838,16 @@ internal fun SectionCard(
         if (item.thumbnailUrl.isNullOrBlank()) fallbackSongs else emptyList(),
     )
     val coverUrl = item.thumbnailUrl?.takeIf(String::isNotBlank) ?: remoteCover
+    val interactionSource = remember { MutableInteractionSource() }
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     Column(
         modifier = modifier
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress),
+            .tactileCardPress(interactionSource, reduceAnimation)
+            .longPressMenuClickable(
+                onClick = onClick,
+                onLongClick = onLongPress,
+                interactionSource = interactionSource,
+            ),
     ) {
         AsyncImage(
             model = rememberCompactArtworkRequest(coverUrl.artworkAt(CARD_ART_PX), CARD_ART_PX),
@@ -972,6 +988,7 @@ internal fun ArtistShelfGridPage(
             .coerceAtLeast(240.dp)
         val grid = libraryGrid(safeW - PAGE_GUTTER * 2)
         val topInset = topBarContentPadding()
+        val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
         LazyVerticalGrid(
             columns = GridCells.Fixed(grid.columns),
             state = gridState,
@@ -1009,7 +1026,9 @@ internal fun ArtistShelfGridPage(
                         palette = palette,
                         onClick = { onItemClick(item) },
                         onLongPress = onItemLongPress?.let { { it(item) } },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(rechordAnimateItem(reduceAnimation)),
                         fallbackSongs = fallbackSongsFor(item),
                     )
                 }

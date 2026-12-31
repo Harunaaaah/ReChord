@@ -209,9 +209,7 @@ internal data class AppPageDetailNav(
 @Stable
 internal data class AppPageLibraryActions(
     val refreshing: Set<MainViewModel.Feed>,
-    val homePull: PullToRefreshState,
-    val explorePull: PullToRefreshState,
-    val libraryPull: PullToRefreshState,
+    val pullStates: AppPullRefreshStates,
     val importLocalPlaylist: () -> Unit,
     val launchMediaPermission: () -> Unit,
 )
@@ -326,7 +324,7 @@ internal fun AppPageHost(
                     signedIn = auth.signedIn,
                     account = auth.account,
                     refreshing = library.refreshing,
-                    explorePull = library.explorePull,
+                    pullStates = library.pullStates,
                     listPadding = chrome.listPadding,
                     replay = replayHost.replay,
                     setReplayPeriod = replayHost.setReplayPeriod,
@@ -354,6 +352,7 @@ internal fun AppPageHost(
                     folderViewTypeOf = nav.folderViewTypeOf,
                     importLocalPlaylist = library.importLocalPlaylist,
                     launchMediaPermission = library.launchMediaPermission,
+                    pullStates = library.pullStates,
                     listPadding = chrome.listPadding,
                 )
                 else -> AppTabPage(
@@ -367,8 +366,8 @@ internal fun AppPageHost(
                     signedIn = auth.signedIn,
                     account = auth.account,
                     refreshing = library.refreshing,
-                    homePull = library.homePull,
-                    libraryPull = library.libraryPull,
+                    homePull = library.pullStates.home,
+                    libraryPull = library.pullStates.library,
                     listPadding = chrome.listPadding,
                     artworkMotion = chrome.artworkMotion,
                     replay = replayHost.replay,

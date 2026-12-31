@@ -67,6 +67,7 @@ internal class FeedViewModelDelegate(
     private val playlistsProvider: () -> List<UserPlaylist>,
     private val libraryProvider: () -> UiState<LibraryPage>,
     private val fetchLibrary: suspend (String?) -> Unit,
+    private val fetchHistory: suspend (String?) -> Unit,
     private val text: (Int) -> String,
     private val friendlyError: (Throwable) -> String,
 ) {
@@ -258,7 +259,7 @@ internal class FeedViewModelDelegate(
 
     fun refresh(feed: MainViewModel.Feed) {
         if (feed in _refreshing.value) return
-        if ((feed == MainViewModel.Feed.LIBRARY || feed == MainViewModel.Feed.MIXES) && !signedIn.value) return
+        if ((feed == MainViewModel.Feed.LIBRARY || feed == MainViewModel.Feed.MIXES || feed == MainViewModel.Feed.HISTORY) && !signedIn.value) return
         val identity = listenerKey()
         _refreshing.value = _refreshing.value + feed
         scope.launch {
@@ -266,13 +267,29 @@ internal class FeedViewModelDelegate(
                 when (feed) {
                     MainViewModel.Feed.HOME -> refreshHome(identity)
                     MainViewModel.Feed.EXPLORE -> fetchExplore()
+                    MainViewModel.Feed.MOOD_GENRE -> fetchMoodGenreInPlace()
                     MainViewModel.Feed.LIBRARY -> fetchLibrary(identity)
                     MainViewModel.Feed.MIXES -> fetchMixes(identity)
+                    MainViewModel.Feed.HISTORY -> fetchHistory(identity)
                 }
             } finally {
                 _refreshing.value = _refreshing.value - feed
             }
         }
+    }
+
+    private suspend fun fetchMoodGenreInPlace() {
+        val item = _selectedMoodGenre.value ?: return
+        val next = YtMusicRepository.moodGenreShelves(item.browseId, item.params, forceRefresh = true).fold(
+            onSuccess = { shelves ->
+                if (shelves.isEmpty()) UiState.Error(text(R.string.nothing_to_explore))
+                else UiState.Success(shelves)
+            },
+            onFailure = { failure ->
+                (_moodGenreShelves.value as? UiState.Success) ?: UiState.Error(friendlyError(failure))
+            },
+        )
+        if (_selectedMoodGenre.value == item) _moodGenreShelves.value = next
     }
 
     fun loadMixes() {

@@ -155,8 +155,7 @@ internal fun BoxScope.AppTopChromeBar(
     scrolled: Boolean,
     replayScrolled: Boolean,
     detailScrolled: Boolean,
-    currentFeed: MainViewModel.Feed?,
-    refreshing: Set<MainViewModel.Feed>,
+    isPullRefreshing: Boolean,
     currentPull: PullToRefreshState?,
     songSort: SongSort,
 ) {
@@ -253,7 +252,7 @@ internal fun BoxScope.AppTopChromeBar(
                     else -> scrolled || shell.selectedTab == TAB_SEARCH
                 }
             },
-            refreshing = currentFeed != null && currentFeed in refreshing,
+            refreshing = isPullRefreshing,
             pullFraction = { currentPull?.distanceFraction ?: 0f },
             onBack = when {
                 route != null || detail != null || selectedMoodGenre != null -> actions::goBack
@@ -814,6 +813,14 @@ internal fun BoxScope.AppBottomChromeBars(
         haptics.play(Haptic.Select)
         scrollJob?.cancel()
         scrollJob = scrollScope.launch {
+            if (shell.selectedTab == TAB_LIBRARY && shell.libraryStartPaneScrollState.value > 0) {
+                launch {
+                    shell.libraryStartPaneScrollState.animateScrollTo(
+                        value = 0,
+                        animationSpec = tween(SCROLL_TO_TOP_DURATION_MS, easing = FastOutSlowInEasing),
+                    )
+                }
+            }
             currentListState.scrollToTopEased()
         }
     }

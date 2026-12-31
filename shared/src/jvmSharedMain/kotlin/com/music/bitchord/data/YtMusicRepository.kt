@@ -398,13 +398,19 @@ object YtMusicRepository {
      * supplies its tile artwork, so caching it avoids a second request when a
      * user taps a category whose cover has already appeared.
      */
-    suspend fun moodGenreShelves(browseId: String, params: String?): Result<List<HomeShelf>> {
+    suspend fun moodGenreShelves(
+        browseId: String,
+        params: String?,
+        forceRefresh: Boolean = false,
+    ): Result<List<HomeShelf>> {
         val key = "$browseId:${params.orEmpty()}"
-        moodGenreShelfCache[key]?.let { return Result.success(it.filterAiShelves()) }
+        if (!forceRefresh) {
+            moodGenreShelfCache[key]?.let { return Result.success(it.filterAiShelves()) }
+        }
         return call("mood-genre:$browseId") {
             val raw = InnertubeParser.parseHome(Innertube.browse(browseId, params))
             if (moodGenreShelfCache.size >= MAX_SHELF_CACHE) moodGenreShelfCache.clear()
-            moodGenreShelfCache.putIfAbsent(key, raw)
+            moodGenreShelfCache[key] = raw
             raw.filterAiShelves()
         }
     }

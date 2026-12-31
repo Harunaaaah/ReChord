@@ -720,6 +720,7 @@ private fun LibraryTabContent(
                 ?: song.localAlbumArtwork?.takeIf(String::isNotBlank)
                 ?: song.thumbnailUrl
         },
+        startPaneScrollState = shell.libraryStartPaneScrollState,
     )
 }
 

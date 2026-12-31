@@ -11,8 +11,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,6 +41,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import com.music.bitchord.ui.components.ShelfRow
+import com.music.bitchord.ui.components.rechordAnimateItem
+import com.music.bitchord.ui.player.PlayerSettings
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -142,6 +144,8 @@ fun LibraryScreen(
     localOnly: Boolean = false,
     /** Currently playing artwork URL for the scroll-fading [AmbientScreenAura] wash. */
     currentSongArtworkUrl: String? = null,
+    /** Hoisted scroll state for the landscape two-pane start column so active-tab tap scrolls both panes. */
+    startPaneScrollState: ScrollState = rememberScrollState(),
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val onDevice = stringResource(Res.string.on_device)
@@ -291,7 +295,7 @@ fun LibraryScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(startPaneScrollState)
                         .padding(contentPadding),
                 ) {
                     if (showTitle) {
@@ -475,6 +479,7 @@ internal fun LibraryGridShelf(
         shelf.items.take((LIBRARY_ROW_MAX_ITEMS - extraCount).coerceAtLeast(0))
     }
     val cardKeys = remember(visibleItems) { shelfCardKeys(visibleItems) }
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(
             title = shelf.title,
@@ -484,7 +489,6 @@ internal fun LibraryGridShelf(
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
-            flingBehavior = ScrollableDefaults.flingBehavior(),
         ) {
             leadingCard?.let { card -> item(key = "leading") { card() } }
             items(visibleItems.size, key = { cardKeys[it] }, contentType = { "card" }) { index ->
@@ -493,6 +497,9 @@ internal fun LibraryGridShelf(
                     item = item,
                     onClick = { onItemClick(item) },
                     onLongPress = { onItemLongPress(item) },
+                    modifier = Modifier
+                        .width(SHELF_CARD_WIDTH)
+                        .then(rechordAnimateItem(reduceAnimation)),
                     isPinned = item.browseId != null && item.browseId in pinnedPlaylists,
                 )
             }
@@ -582,6 +589,7 @@ fun LibraryGridPage(
         bottom = contentPadding.calculateBottomPadding(),
     )
     BoxWithConstraints(modifier.fillMaxSize()) {
+        val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
         val grid = libraryGrid(maxWidth - PAGE_GUTTER * 2)
         LazyVerticalGrid(
             columns = GridCells.Fixed(grid.columns),
@@ -598,7 +606,9 @@ fun LibraryGridPage(
                         label = stringResource(Res.string.new_playlist),
                         subtitle = stringResource(Res.string.saved_to_youtube_music),
                         onClick = onNewPlaylist,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(rechordAnimateItem(reduceAnimation)),
                     )
                 }
             }
@@ -608,7 +618,9 @@ fun LibraryGridPage(
                     item = item,
                     onClick = { onItemClick(item) },
                     onLongPress = { onItemLongPress(item) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(rechordAnimateItem(reduceAnimation)),
                     isPinned = item.browseId != null && item.browseId in pinnedPlaylists,
                 )
             }

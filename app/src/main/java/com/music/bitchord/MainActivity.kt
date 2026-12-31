@@ -487,9 +487,7 @@ private fun BitChordApp(
                     ),
                     library = AppPageLibraryActions(
                         refreshing = chrome.refreshing,
-                        homePull = chrome.homePull,
-                        explorePull = chrome.explorePull,
-                        libraryPull = chrome.libraryPull,
+                        pullStates = chrome.pullStates,
                         importLocalPlaylist = importLocalPlaylist,
                         launchMediaPermission = launchMediaPermission,
                     ),
@@ -535,8 +533,7 @@ private fun BitChordApp(
                     scrolled = chrome.scrolled,
                     replayScrolled = chrome.replayScrolled,
                     detailScrolled = chrome.detailScrolled,
-                    currentFeed = chrome.currentFeed,
-                    refreshing = chrome.refreshing,
+                    isPullRefreshing = chrome.isPullRefreshing,
                     currentPull = chrome.currentPull,
                     songSort = chrome.songSort,
                 )

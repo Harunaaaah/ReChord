@@ -27,8 +27,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import com.music.bitchord.ui.components.ShelfRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -115,7 +115,7 @@ internal fun HomeSpeedDialGrid(
     Column(modifier = modifier.padding(bottom = 24.dp)) {
         SectionHeader(stringResource(Res.string.home_speed_dial))
         if (isLandscape) {
-            LazyRow(
+            ShelfRow(
                 contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
                 horizontalArrangement = Arrangement.spacedBy(SpeedDialGridGap),
             ) {
