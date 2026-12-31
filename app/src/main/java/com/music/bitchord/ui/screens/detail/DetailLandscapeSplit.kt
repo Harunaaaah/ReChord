@@ -160,14 +160,12 @@ internal fun DetailAdaptiveListHost(
         },
         startPane = { spec ->
             // Scale artwork against both pane width and viewport height so on compact landscape
-            // phones (e.g. 844x390) the cover, title, and stacked Play/Shuffle buttons sit above
-            // the fold without needing to scroll the header column.
-            val heightFraction = if (spec.windowClass.isCompactHeight) 0.28f else 0.38f
-            val minSleeve = if (spec.windowClass.isCompactHeight) 92f else 104f
+            // phones (e.g. 844x390) the cover, title, and single-line Play/Shuffle buttons sit
+            // above the fold with full-size artwork proportions.
             val paneSleeve = minOf(
-                spec.startWidthDp * 0.62f,
-                paneHeight.value * heightFraction,
-            ).coerceIn(minSleeve, 224f).dp
+                spec.startWidthDp * 0.65f,
+                paneHeight.value * 0.38f,
+            ).coerceIn(104f, 224f).dp
             val compactHeader = spec.windowClass.isCompactHeight
             Column(
                 modifier = Modifier

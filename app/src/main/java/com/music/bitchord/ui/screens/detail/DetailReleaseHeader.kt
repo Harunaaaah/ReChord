@@ -855,13 +855,14 @@ internal fun ReleaseHeader(
                 // Only where YouTube said the release can be saved and the caller
                 // is willing to take the write — see [onToggleLibrary].
                 val library = page.library?.takeIf { onToggleLibrary != null }
+                val actionRowGutter = if (inTwoPane) 12.dp else HEADER_GUTTER
                 Spacer(Modifier.height(if (compactLandscape) 10.dp else 18.dp))
                 if (page.browseId.startsWith("local:") || (onToggleLibrary != null && page.library == null)) {
                     // Either already on this device (folder, download, local playlist) or a
                     // signed-in view that YouTube never offered to bookmark (own playlists,
-                    // Liked Music, auto-playlists, Spotify/WebDAV/SMB): show Play and Shuffle
-                    // side-by-side when wide enough, or stacked on two rows in narrow landscape
-                    // panes / large font scales so "Shuffle" never crops.
+                    // Liked Music, auto-playlists, Spotify/WebDAV/SMB): keep Play and Shuffle
+                    // side-by-side on one line, automatically stepping down padding/icon/text
+                    // size in narrow landscape panes so neither label crops.
                     PlayShuffleActionPills(
                         onPlay = onPlay,
                         onShuffle = onShuffle,
@@ -870,56 +871,82 @@ internal fun ReleaseHeader(
                         modifier = Modifier
                             .widthIn(max = RELEASE_ACTIONS_MAX_WIDTH)
                             .fillMaxWidth()
-                            .padding(horizontal = HEADER_GUTTER),
+                            .padding(horizontal = actionRowGutter),
                     )
                 } else {
-                    Row(
+                    val playLabel = stringResource(R.string.play)
+                    val labelStyle = MaterialTheme.typography.titleMedium
+                    val measurer = rememberTextMeasurer()
+                    val density = LocalDensity.current
+                    val playWidthsByTier = remember(playLabel, labelStyle, density.density, density.fontScale) {
+                        measureActionLabelWidthsByTier(playLabel, labelStyle, measurer, density)
+                    }
+                    BoxWithConstraints(
                         modifier = Modifier
                             .widthIn(max = RELEASE_ACTIONS_MAX_WIDTH)
                             .fillMaxWidth()
-                            .padding(horizontal = HEADER_GUTTER),
-                        horizontalArrangement = Arrangement.spacedBy(RELEASE_ACTION_GAP),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .padding(horizontal = actionRowGutter),
                     ) {
-                        CircleIconButton(
-                            icon = BitChordIcons.Shuffle,
-                            contentDescription = stringResource(R.string.shuffle),
-                            onClick = onShuffle,
-                            haptic = Haptic.Resume,
-                            size = actionButtonSize,
+                        val tier = resolveSingleActionPillTier(
+                            availableWidthDp = maxWidth.value,
+                            labelWidthsByTier = playWidthsByTier,
+                            sideButtonCount = 2,
+                            buttonSizeDp = actionButtonSize.value,
                         )
-                        ActionPill(
-                            icon = BitChordIcons.Play,
-                            label = stringResource(R.string.play),
-                            onClick = onPlay,
-                            filled = true,
-                            size = actionButtonSize,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (library != null) {
-                            CircleIconButton(
-                                // A tick, not a filled-in plus: the pair reads as
-                                // "not yet / done", which is what the state is.
-                                icon = if (library.saved) BitChordIcons.Check else BitChordIcons.Plus,
-                                contentDescription = if (library.saved) {
-                                    stringResource(R.string.remove_from_library)
-                                } else {
-                                    stringResource(R.string.add_to_library)
-                                },
-                                onClick = { onToggleLibrary?.invoke() },
-                                haptic = if (library.saved) Haptic.ToggleOff else Haptic.ToggleOn,
-                                size = actionButtonSize,
-                            )
+                        val pillTextStyle = if (tier == ActionPillTier.STANDARD) {
+                            labelStyle
                         } else {
-                            // Shown but greyed out for a guest, rather than leaving a
-                            // hole beside Play.
+                            labelStyle.copy(fontSize = tier.fontSizeSp.sp)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(tier.rowGapDp.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             CircleIconButton(
-                                icon = BitChordIcons.Plus,
-                                contentDescription = stringResource(R.string.add_to_library),
-                                onClick = {},
+                                icon = BitChordIcons.Shuffle,
+                                contentDescription = stringResource(R.string.shuffle),
+                                onClick = onShuffle,
+                                haptic = Haptic.Resume,
                                 size = actionButtonSize,
-                                enabled = false,
                             )
+                            ActionPill(
+                                icon = BitChordIcons.Play,
+                                label = playLabel,
+                                onClick = onPlay,
+                                filled = true,
+                                size = actionButtonSize,
+                                horizontalPadding = tier.horizontalPaddingDp.dp,
+                                iconSize = tier.iconSizeDp.dp,
+                                iconSpacing = tier.iconSpacingDp.dp,
+                                textStyle = pillTextStyle,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (library != null) {
+                                CircleIconButton(
+                                    // A tick, not a filled-in plus: the pair reads as
+                                    // "not yet / done", which is what the state is.
+                                    icon = if (library.saved) BitChordIcons.Check else BitChordIcons.Plus,
+                                    contentDescription = if (library.saved) {
+                                        stringResource(R.string.remove_from_library)
+                                    } else {
+                                        stringResource(R.string.add_to_library)
+                                    },
+                                    onClick = { onToggleLibrary?.invoke() },
+                                    haptic = if (library.saved) Haptic.ToggleOff else Haptic.ToggleOn,
+                                    size = actionButtonSize,
+                                )
+                            } else {
+                                // Shown but greyed out for a guest, rather than leaving a
+                                // hole beside Play.
+                                CircleIconButton(
+                                    icon = BitChordIcons.Plus,
+                                    contentDescription = stringResource(R.string.add_to_library),
+                                    onClick = {},
+                                    size = actionButtonSize,
+                                    enabled = false,
+                                )
+                            }
                         }
                     }
                 }
@@ -928,26 +955,145 @@ internal fun ReleaseHeader(
     }
 }
 
+internal enum class ActionPillTier(
+    val fontSizeSp: Float,
+    val horizontalPaddingDp: Float,
+    val iconSizeDp: Float,
+    val iconSpacingDp: Float,
+    val rowGapDp: Float,
+) {
+    STANDARD(
+        fontSizeSp = 16f,
+        horizontalPaddingDp = 24f,
+        iconSizeDp = 18f,
+        iconSpacingDp = 8f,
+        rowGapDp = RELEASE_ACTION_GAP.value,
+    ),
+    COMPACT(fontSizeSp = 14f, horizontalPaddingDp = 12f, iconSizeDp = 16f, iconSpacingDp = 6f, rowGapDp = 8f),
+    TIGHT(fontSizeSp = 12.5f, horizontalPaddingDp = 8f, iconSizeDp = 14f, iconSpacingDp = 4f, rowGapDp = 6f),
+    MINIMUM(fontSizeSp = 11.5f, horizontalPaddingDp = 6f, iconSizeDp = 14f, iconSpacingDp = 4f, rowGapDp = 6f),
+    ;
+
+    val chromeDp: Float
+        get() = horizontalPaddingDp * 2f + iconSizeDp + iconSpacingDp
+
+    val textOnlyChromeDp: Float
+        get() = horizontalPaddingDp * 2f
+}
+
+internal data class SideBySideActionPillSpec(
+    val tier: ActionPillTier,
+    val playWeight: Float,
+    val shuffleWeight: Float,
+    val showIcons: Boolean = true,
+)
+
+private const val ACTION_LABEL_FIT_BUFFER_DP = 4f
+private const val MIN_PROPORTIONAL_WEIGHT = 0.35f
+private const val MAX_PROPORTIONAL_WEIGHT = 0.65f
+
 /**
- * Pure measured-width decision for Play + Shuffle release action pills.
+ * Pure measured-width solver keeping Play and Shuffle side-by-side on one single line.
  *
- * Stacks Play on Row 1 and Shuffle on Row 2 whenever two equal-width side-by-side pills
- * cannot fit the widest measured localized label ([maxLabelWidthDp]) plus pill chrome
- * (horizontal padding, icon, and gap) — covering narrow landscape 2-pane columns,
- * large system font scales, Download All buttons, and long non-English labels (e.g. German/Russian).
+ * Picks the largest [ActionPillTier] whose chrome + measured localized label widths fit
+ * cleanly in [availableWidthDp], preferring equal 50/50 weights (`0.5f / 0.5f`), allowing
+ * clamped proportional sharing (`0.35f..0.65f`) from [ActionPillTier.COMPACT] downward so
+ * longer translations stay as large as possible, and dropping the pill icons at
+ * [ActionPillTier.MINIMUM] only when even minimum-tier chrome + icons cannot fit both labels.
  */
-internal fun shouldStackReleaseActionPills(
+internal fun resolveSideBySideActionPillSpec(
     availableWidthDp: Float,
-    maxLabelWidthDp: Float,
+    playWidthsByTier: FloatArray,
+    shuffleWidthsByTier: FloatArray,
     hasDownloadAll: Boolean,
     buttonSizeDp: Float = RELEASE_SIDE_BUTTON.value,
-    pillChromeDp: Float = 74f,
-    gapDp: Float = RELEASE_ACTION_GAP.value,
-): Boolean {
-    val downloadReserve = if (hasDownloadAll) buttonSizeDp + gapDp else 0f
-    val eachPillDp = (availableWidthDp - gapDp - downloadReserve) / 2f
-    val textSpaceDp = eachPillDp - pillChromeDp
-    return textSpaceDp < maxLabelWidthDp + 4f
+): SideBySideActionPillSpec {
+    val tiers = ActionPillTier.entries
+    require(playWidthsByTier.size == tiers.size && shuffleWidthsByTier.size == tiers.size)
+
+    for (i in tiers.indices) {
+        val tier = tiers[i]
+        val downloadReserve = if (hasDownloadAll) buttonSizeDp + tier.rowGapDp else 0f
+        val pillsTotalDp = (availableWidthDp - tier.rowGapDp - downloadReserve).coerceAtLeast(1f)
+        val playNeedDp = tier.chromeDp + playWidthsByTier[i] + ACTION_LABEL_FIT_BUFFER_DP
+        val shuffleNeedDp = tier.chromeDp + shuffleWidthsByTier[i] + ACTION_LABEL_FIT_BUFFER_DP
+        val halfDp = pillsTotalDp / 2f
+
+        if (playNeedDp <= halfDp && shuffleNeedDp <= halfDp) {
+            return SideBySideActionPillSpec(
+                tier = tier,
+                playWeight = 0.5f,
+                shuffleWeight = 0.5f,
+                showIcons = true,
+            )
+        }
+        if (tier != ActionPillTier.STANDARD) {
+            val totalNeed = (playNeedDp + shuffleNeedDp).coerceAtLeast(1f)
+            val playWeight = (playNeedDp / totalNeed).coerceIn(MIN_PROPORTIONAL_WEIGHT, MAX_PROPORTIONAL_WEIGHT)
+            val shuffleWeight = 1f - playWeight
+            if (playNeedDp <= pillsTotalDp * playWeight && shuffleNeedDp <= pillsTotalDp * shuffleWeight) {
+                return SideBySideActionPillSpec(
+                    tier = tier,
+                    playWeight = playWeight,
+                    shuffleWeight = shuffleWeight,
+                    showIcons = true,
+                )
+            }
+        }
+    }
+
+    // Ultra-tight fallback (e.g. long non-English labels or large font scales in a 240 dp pane):
+    // drop pill icons to reclaim 36 dp of horizontal space so both labels stay readable on 1 line.
+    val lastIdx = tiers.lastIndex
+    val minTier = tiers[lastIdx]
+    val playTextOnlyNeed = minTier.textOnlyChromeDp + playWidthsByTier[lastIdx] + ACTION_LABEL_FIT_BUFFER_DP
+    val shuffleTextOnlyNeed = minTier.textOnlyChromeDp + shuffleWidthsByTier[lastIdx] + ACTION_LABEL_FIT_BUFFER_DP
+    val totalNeed = (playTextOnlyNeed + shuffleTextOnlyNeed).coerceAtLeast(1f)
+    val playWeight = (playTextOnlyNeed / totalNeed).coerceIn(MIN_PROPORTIONAL_WEIGHT, MAX_PROPORTIONAL_WEIGHT)
+    return SideBySideActionPillSpec(
+        tier = minTier,
+        playWeight = playWeight,
+        shuffleWeight = 1f - playWeight,
+        showIcons = false,
+    )
+}
+
+/**
+ * Pure measured-width solver for a single labelled pill flanked by [sideButtonCount]
+ * circular icon buttons (e.g., online Album `[Shuffle circle] [Play pill] [Add circle]`).
+ */
+internal fun resolveSingleActionPillTier(
+    availableWidthDp: Float,
+    labelWidthsByTier: FloatArray,
+    sideButtonCount: Int,
+    buttonSizeDp: Float = RELEASE_SIDE_BUTTON.value,
+): ActionPillTier {
+    val tiers = ActionPillTier.entries
+    require(labelWidthsByTier.size == tiers.size)
+
+    for (i in tiers.indices) {
+        val tier = tiers[i]
+        val sideReserve = sideButtonCount * (buttonSizeDp + tier.rowGapDp)
+        val pillSpaceDp = availableWidthDp - sideReserve
+        val needDp = tier.chromeDp + labelWidthsByTier[i] + ACTION_LABEL_FIT_BUFFER_DP
+        if (needDp <= pillSpaceDp) return tier
+    }
+    return ActionPillTier.MINIMUM
+}
+
+private fun measureActionLabelWidthsByTier(
+    label: String,
+    baseStyle: androidx.compose.ui.text.TextStyle,
+    measurer: androidx.compose.ui.text.TextMeasurer,
+    density: androidx.compose.ui.unit.Density,
+): FloatArray {
+    val tiers = ActionPillTier.entries
+    return FloatArray(tiers.size) { i ->
+        val tier = tiers[i]
+        val style = if (tier == ActionPillTier.STANDARD) baseStyle else baseStyle.copy(fontSize = tier.fontSizeSp.sp)
+        val px = measurer.measure(label, style = style, maxLines = 1, softWrap = false).size.width
+        with(density) { px.toDp().value }
+    }
 }
 
 @Composable
@@ -963,88 +1109,66 @@ private fun PlayShuffleActionPills(
     val labelStyle = MaterialTheme.typography.titleMedium
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val maxLabelWidthDp = remember(playLabel, shuffleLabel, labelStyle, density.density, density.fontScale) {
-        val playW = measurer.measure(playLabel, style = labelStyle, maxLines = 1, softWrap = false).size.width
-        val shuffleW = measurer.measure(shuffleLabel, style = labelStyle, maxLines = 1, softWrap = false).size.width
-        with(density) { maxOf(playW, shuffleW).toDp().value }
+    val playWidthsByTier = remember(playLabel, labelStyle, density.density, density.fontScale) {
+        measureActionLabelWidthsByTier(playLabel, labelStyle, measurer, density)
+    }
+    val shuffleWidthsByTier = remember(shuffleLabel, labelStyle, density.density, density.fontScale) {
+        measureActionLabelWidthsByTier(shuffleLabel, labelStyle, measurer, density)
     }
     BoxWithConstraints(modifier = modifier) {
-        val stacked = shouldStackReleaseActionPills(
+        val spec = resolveSideBySideActionPillSpec(
             availableWidthDp = maxWidth.value,
-            maxLabelWidthDp = maxLabelWidthDp,
+            playWidthsByTier = playWidthsByTier,
+            shuffleWidthsByTier = shuffleWidthsByTier,
             hasDownloadAll = onDownloadAll != null,
             buttonSizeDp = buttonSize.value,
         )
-        if (stacked) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ActionPill(
-                    icon = BitChordIcons.Play,
-                    label = playLabel,
-                    onClick = onPlay,
-                    filled = true,
-                    size = buttonSize,
-                    horizontalPadding = 16.dp,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ActionPill(
-                        icon = BitChordIcons.Shuffle,
-                        label = shuffleLabel,
-                        onClick = onShuffle,
-                        filled = false,
-                        size = buttonSize,
-                        horizontalPadding = 16.dp,
-                        modifier = Modifier.weight(1f),
-                    )
-                    // The song cache's copies, saved to Downloads in one go —
-                    // from disk, so it works offline. See [LocalFolder.onDownload].
-                    onDownloadAll?.let {
-                        CircleIconButton(
-                            icon = Icons.Rounded.Download,
-                            contentDescription = stringResource(R.string.download_all),
-                            onClick = it,
-                            size = buttonSize,
-                        )
-                    }
-                }
-            }
+        val tier = spec.tier
+        val pillTextStyle = if (tier == ActionPillTier.STANDARD) {
+            labelStyle
         } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(RELEASE_ACTION_GAP),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ActionPill(
-                    icon = BitChordIcons.Play,
-                    label = playLabel,
-                    onClick = onPlay,
-                    filled = true,
+            labelStyle.copy(fontSize = tier.fontSizeSp.sp)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(tier.rowGapDp.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ActionPill(
+                icon = BitChordIcons.Play,
+                label = playLabel,
+                onClick = onPlay,
+                filled = true,
+                size = buttonSize,
+                horizontalPadding = tier.horizontalPaddingDp.dp,
+                iconSize = tier.iconSizeDp.dp,
+                iconSpacing = tier.iconSpacingDp.dp,
+                showIcon = spec.showIcons,
+                textStyle = pillTextStyle,
+                modifier = Modifier.weight(spec.playWeight),
+            )
+            ActionPill(
+                icon = BitChordIcons.Shuffle,
+                label = shuffleLabel,
+                onClick = onShuffle,
+                filled = false,
+                size = buttonSize,
+                horizontalPadding = tier.horizontalPaddingDp.dp,
+                iconSize = tier.iconSizeDp.dp,
+                iconSpacing = tier.iconSpacingDp.dp,
+                showIcon = spec.showIcons,
+                textStyle = pillTextStyle,
+                modifier = Modifier.weight(spec.shuffleWeight),
+            )
+            // The song cache's copies, saved to Downloads in one go —
+            // from disk, so it works offline. See [LocalFolder.onDownload].
+            onDownloadAll?.let {
+                CircleIconButton(
+                    icon = Icons.Rounded.Download,
+                    contentDescription = stringResource(R.string.download_all),
+                    onClick = it,
                     size = buttonSize,
-                    modifier = Modifier.weight(1f),
                 )
-                ActionPill(
-                    icon = BitChordIcons.Shuffle,
-                    label = shuffleLabel,
-                    onClick = onShuffle,
-                    filled = false,
-                    size = buttonSize,
-                    modifier = Modifier.weight(1f),
-                )
-                onDownloadAll?.let {
-                    CircleIconButton(
-                        icon = Icons.Rounded.Download,
-                        contentDescription = stringResource(R.string.download_all),
-                        onClick = it,
-                        size = buttonSize,
-                    )
-                }
             }
         }
     }

@@ -149,6 +149,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -339,6 +340,10 @@ internal fun ActionPill(
     modifier: Modifier = Modifier,
     size: Dp = 50.dp,
     horizontalPadding: Dp = 24.dp,
+    iconSize: Dp = 18.dp,
+    iconSpacing: Dp = 8.dp,
+    showIcon: Boolean = true,
+    textStyle: TextStyle = MaterialTheme.typography.titleMedium,
 ) {
     // Resume rather than a flat tap: both start a queue, and the rising pair
     // says so.
@@ -366,16 +371,18 @@ internal fun ActionPill(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = content,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(8.dp))
+        if (showIcon) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = content,
+                modifier = Modifier.size(iconSize),
+            )
+            Spacer(Modifier.width(iconSpacing))
+        }
         Text(
             text = label,
-            style = MaterialTheme.typography.titleMedium,
+            style = textStyle,
             color = content,
             maxLines = 1,
             softWrap = false,
