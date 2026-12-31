@@ -2422,4 +2422,8 @@
     <string name="app_backdrop_subtitle_gradient">ダイナミックまたはカラーテーマに合わせた滑らかなグラデーション</string>
     <string name="app_backdrop_subtitle_none">色味のないシンプルな単色背景</string>
     <string name="app_backdrop_suppressed_note">AMOLED・モノクロ・アンビエント発光オフ時は一時停止</string>
+    <string name="exit_app">アプリを終了</string>
+    <string name="exit_app_confirm_title">ReChordを終了しますか？</string>
+    <string name="exit_app_confirm_message">再生と実行中のダウンロードを停止し、アプリを終了します。</string>
+    <string name="exit_app_action">終了</string>
 </resources>

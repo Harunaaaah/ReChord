@@ -2416,4 +2416,8 @@
     <string name="app_backdrop_subtitle_gradient">隨動態或所選配色主題自適應的平滑漸層</string>
     <string name="app_backdrop_subtitle_none">乾淨的純色背景，無色彩暈染</string>
     <string name="app_backdrop_suppressed_note">開啟 AMOLED、單色或關閉氛圍光效時暫停</string>
+    <string name="exit_app">結束應用程式</string>
+    <string name="exit_app_confirm_title">結束 ReChord？</string>
+    <string name="exit_app_confirm_message">播放與所有進行中的下載將會停止，應用程式將會關閉。</string>
+    <string name="exit_app_action">結束</string>
 </resources>

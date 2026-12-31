@@ -2411,4 +2411,8 @@
     <string name="app_backdrop_subtitle_gradient">Dinamik veya seçili renk temasına uyumlu akıcı gradyan</string>
     <string name="app_backdrop_subtitle_none">Renk geçişi olmadan sade düz arka plan</string>
     <string name="app_backdrop_suppressed_note">AMOLED, Monokrom veya Ortam ışığı kapalıyken duraklatılır</string>
+    <string name="exit_app">Uygulamadan çık</string>
+    <string name="exit_app_confirm_title">ReChord\'dan çıkılsın mı?</string>
+    <string name="exit_app_confirm_message">Oynatma ve etkin indirmeler durdurulacak ve uygulama kapanacaktır.</string>
+    <string name="exit_app_action">Çık</string>
 </resources>

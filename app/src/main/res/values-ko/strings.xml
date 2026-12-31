@@ -2301,4 +2301,8 @@
     <string name="app_backdrop_subtitle_gradient">다이나믹 또는 색상 테마에 맞춘 부드러운 그라데이션</string>
     <string name="app_backdrop_subtitle_none">색상 번짐 없는 깔끔한 단색 배경</string>
     <string name="app_backdrop_suppressed_note">AMOLED, 모노크롬 또는 앰비언트 효과가 꺼진 동안 일시 중지됨</string>
+    <string name="exit_app">앱 종료</string>
+    <string name="exit_app_confirm_title">ReChord를 종료할까요?</string>
+    <string name="exit_app_confirm_message">재생과 진행 중인 다운로드가 중지되고 앱이 종료됩니다.</string>
+    <string name="exit_app_action">종료</string>
 </resources>

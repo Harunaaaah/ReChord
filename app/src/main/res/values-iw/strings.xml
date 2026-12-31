@@ -2459,4 +2459,8 @@
     <string name="app_backdrop_subtitle_gradient">מעבר צבע חלק המותאם לדינמי או לערכת הצבע</string>
     <string name="app_backdrop_subtitle_none">רקע אחיד ונקי ללא שטיפת צבע</string>
     <string name="app_backdrop_suppressed_note">מושהה כאשר AMOLED, מונוכרום או זוהר אווירתי כבוי</string>
+    <string name="exit_app">צא מהאפליקציה</string>
+    <string name="exit_app_confirm_title">לצאת מ-ReChord?</string>
+    <string name="exit_app_confirm_message">ההשמעה וכל ההורדות הפעילות ייעצרו והאפליקציה תיסגר.</string>
+    <string name="exit_app_action">יציאה</string>
 </resources>
